@@ -1,5 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { AiClient } from '../../../core/ai/ai.client';
+import { getLanguage } from '../../../core/ai/languages';
+import { parseModelJsonObject } from '../../../core/ai/parse-json.util';
+import {
+  applyStudioAiDefaults,
+  STUDIO_AI_GLOSS_VARIANT,
+} from '../../../core/ai/studio-ai-defaults';
 import {
   AiCoachAnalysis,
   CoachGlossBundle,
@@ -7,12 +13,20 @@ import {
   HistoryRepository,
   SentenceItem,
 } from '../../../core/database/history.repository';
+import { AiProvidersService } from '../../ai-providers/ai-providers.service';
 
-const GLOSS_LANGUAGE = 'ar';
-const GLOSS_LANGUAGE_NAME = 'Arabic';
-const GLOSS_ENGINE_VERSION = 3;
+const GLOSS_ENGINE_VERSION = 4;
 const GLOSS_BATCH_SIZE = 24;
-const CONTEXT_SENTENCE_MAX_CHARS = 180;
+const CONTEXT_SENTENCE_MAX_CHARS = 200;
+
+export interface CoachGlossOptions {
+  userId?: string | null;
+  language?: string;
+  dialect?: string;
+  keyId?: string;
+  model?: string;
+  variant?: string;
+}
 
 export interface CoachGlossResponse {
   success: boolean;
@@ -27,21 +41,16 @@ export interface CoachGlossResponse {
 
 interface CoachGlossSourceEntry {
   key: string;
-  kind: 'expression' | 'vocabulary';
+  kind: 'connected' | 'expression' | 'vocabulary';
   phrase: string;
   explanation: string;
   context: string;
 }
 
 /**
- * Model-authored Arabic meaning for the items a learner actually takes away
- * from a lesson: expressions / phrasal verbs / idioms and key contextual
- * vocabulary. Connected-speech coaching is pronunciation mechanics, so it is
- * deliberately excluded.
- *
- * Glosses are authored once from the exact analysis plus the source sentence
- * the item came from, then persisted inside the lesson payload so every later
- * visit renders instantly with zero extra model calls.
+ * Model-authored semantic glosses for every Coach item in the learner's chosen
+ * language. Glosses are authored once from the exact analysis + source sentence,
+ * then cached per language inside the lesson payload.
  */
 @Injectable()
 export class MediaHubCoachGlossService {
@@ -50,23 +59,33 @@ export class MediaHubCoachGlossService {
 
   constructor(
     private readonly ai: AiClient,
+    private readonly aiProviders: AiProvidersService,
     private readonly historyRepo: HistoryRepository,
   ) {}
 
-  /** Single-flight per lesson + analysis stamp; cached glosses never hit AI. */
-  async gloss(historyId: string, force = false): Promise<CoachGlossResponse> {
-    const flightKey = `${historyId}:${force ? 'force' : 'std'}`;
+  async gloss(
+    historyId: string,
+    force = false,
+    options: CoachGlossOptions = {},
+  ): Promise<CoachGlossResponse> {
+    const language = getLanguage(options.language || 'ar', options.dialect);
+    const flightKey = `${historyId}:${language.tag}:${force ? 'force' : 'std'}`;
     const running = this.inFlight.get(flightKey);
     if (running) return running;
 
-    const promise = this.glossInternal(historyId, force).finally(() =>
+    const promise = this.glossInternal(historyId, force, language, options).finally(() =>
       this.inFlight.delete(flightKey),
     );
     this.inFlight.set(flightKey, promise);
     return promise;
   }
 
-  private async glossInternal(historyId: string, force: boolean): Promise<CoachGlossResponse> {
+  private async glossInternal(
+    historyId: string,
+    force: boolean,
+    language: ReturnType<typeof getLanguage>,
+    options: CoachGlossOptions,
+  ): Promise<CoachGlossResponse> {
     const item = this.historyRepo.findById(historyId);
     if (!item) {
       throw new Error(`Practice session with ID "${historyId}" not found`);
@@ -74,56 +93,57 @@ export class MediaHubCoachGlossService {
 
     const analysis = item.aiAnalysis;
     const sources = this.buildSources(analysis, item.sentences);
-    if (sources.length === 0) {
-      return this.respond(historyId, {}, true, analysis);
+    if (sources.length === 0 || language.code === 'en') {
+      return this.respond(historyId, {}, true, analysis, language);
     }
 
     const stamp = this.analysisStamp(analysis);
-    const cached = force ? null : this.readCache(item, stamp, sources);
+    const cached = force ? null : this.readCache(item, stamp, sources, language.tag);
 
     if (cached && Object.keys(cached.entries).length === sources.length) {
-      return this.respond(historyId, cached.entries, true, analysis);
+      return this.respond(historyId, cached.entries, true, analysis, language);
     }
 
     const known: Record<string, string> = cached ? { ...cached.entries } : {};
     const missing = sources.filter((entry) => !known[entry.key]);
     if (missing.length === 0) {
-      return this.respond(historyId, known, true, analysis);
+      return this.respond(historyId, known, true, analysis, language);
     }
 
     const startedAt = Date.now();
-    const generated = await this.generate(item, missing);
+    const generated = await this.generate(item, missing, language, options);
 
     if (Object.keys(generated).length === 0) {
       if (Object.keys(known).length === 0) {
-        throw new Error('Arabic meaning is temporarily unavailable. Please try again.');
+        throw new Error('Semantic translations are temporarily unavailable. Please try again.');
       }
-      return this.respond(historyId, known, true, analysis);
+      return this.respond(historyId, known, true, analysis, language);
     }
 
     Object.assign(known, generated);
-    this.persist(item, stamp, known);
+    this.persist(item, stamp, known, language, options);
 
     this.logger.log(
-      `Arabic coach glosses ready (${Object.keys(generated).length} new, ${Object.keys(known).length} total) ` +
+      `${language.name} coach glosses ready (${Object.keys(generated).length} new, ${Object.keys(known).length} total) ` +
         `for ${historyId} in ${Date.now() - startedAt}ms`,
     );
 
-    return this.respond(historyId, known, false, analysis);
+    return this.respond(historyId, known, false, analysis, language);
   }
 
   private respond(
     historyId: string,
     glosses: Record<string, string>,
     fromCache: boolean,
-    analysis?: AiCoachAnalysis,
+    analysis: AiCoachAnalysis | undefined,
+    language: ReturnType<typeof getLanguage>,
   ): CoachGlossResponse {
     return {
       success: true,
       historyId,
-      language: GLOSS_LANGUAGE,
-      languageName: GLOSS_LANGUAGE_NAME,
-      rtl: true,
+      language: language.tag,
+      languageName: language.displayLabel,
+      rtl: Boolean(language.rtl),
       glosses,
       fromCache,
       aiModel: analysis?.aiModel || this.ai.modelName,
@@ -141,10 +161,6 @@ export class MediaHubCoachGlossService {
     ].join('|');
   }
 
-  /**
-   * The gloss key is `<kind>:<arrayIndex>`, matching the Studio card markup, so
-   * the mapping survives a re-render without patching.
-   */
   private buildSources(
     analysis?: AiCoachAnalysis,
     sentences?: SentenceItem[],
@@ -159,12 +175,22 @@ export class MediaHubCoachGlossService {
         : text;
     };
 
+    (analysis.connectedSpeech || []).forEach((entry, index) => {
+      out.push({
+        key: `connected:${index}`,
+        kind: 'connected',
+        phrase: entry.exactPhrase,
+        explanation: [entry.phenomenon, entry.mechanics].filter(Boolean).join(' — '),
+        context: sentenceText(entry.sentenceIndex),
+      });
+    });
+
     (analysis.expressions || []).forEach((entry, index) => {
       out.push({
         key: `expression:${index}`,
         kind: 'expression',
         phrase: entry.phrase,
-        explanation: [entry.meaning, entry.usageNote].filter(Boolean).join(' — '),
+        explanation: [entry.category, entry.meaning, entry.usageNote].filter(Boolean).join(' — '),
         context: sentenceText(entry.sentenceIndex),
       });
     });
@@ -186,8 +212,9 @@ export class MediaHubCoachGlossService {
     item: HistoryItem,
     stamp: string,
     sources: CoachGlossSourceEntry[],
+    languageTag: string,
   ): CoachGlossBundle | null {
-    const bundle = item.coachGlosses?.[GLOSS_LANGUAGE];
+    const bundle = item.coachGlosses?.[languageTag];
     if (!bundle || bundle.analysisStamp !== stamp) return null;
     if (bundle.engineVersion !== GLOSS_ENGINE_VERSION) return null;
 
@@ -195,48 +222,55 @@ export class MediaHubCoachGlossService {
     const entries: Record<string, string> = {};
     for (const [key, value] of Object.entries(bundle.entries || {})) {
       if (!allowed.has(key)) continue;
-      if (typeof value === 'string' && this.isArabicGloss(value)) {
-        entries[key] = value;
+      if (typeof value === 'string' && value.trim()) {
+        entries[key] = value.trim();
       }
     }
     return { ...bundle, entries };
   }
 
-  private persist(item: HistoryItem, stamp: string, entries: Record<string, string>): void {
+  private persist(
+    item: HistoryItem,
+    stamp: string,
+    entries: Record<string, string>,
+    language: ReturnType<typeof getLanguage>,
+    options: CoachGlossOptions,
+  ): void {
     if (!this.historyRepo.findById(item.id)) return;
     const bundle: CoachGlossBundle = {
-      language: GLOSS_LANGUAGE,
+      language: language.tag,
       engineVersion: GLOSS_ENGINE_VERSION,
       analysisStamp: stamp,
-      aiModel: this.ai.modelName,
+      aiModel: options.model || this.ai.modelName,
       updatedAt: new Date().toISOString(),
       entries,
     };
 
-    const coachGlosses = { ...(item.coachGlosses || {}), [GLOSS_LANGUAGE]: bundle };
+    const coachGlosses = { ...(item.coachGlosses || {}), [language.tag]: bundle };
     this.historyRepo.update(item.id, { coachGlosses });
   }
 
   private async generate(
     item: HistoryItem,
     entries: CoachGlossSourceEntry[],
+    language: ReturnType<typeof getLanguage>,
+    options: CoachGlossOptions,
   ): Promise<Record<string, string>> {
-    if (!this.ai.isConfigured()) return {};
-
     const systemPrompt = [
-      `You are an elite Arabic lexicographer and spoken-English teacher. You write the Arabic MEANING of the expressions and vocabulary a learner should take away from a real spoken-English lesson.`,
+      `You are an elite bilingual lexicographer and spoken-English teacher.`,
+      `Write the ${language.displayLabel} MEANING of each study item below.`,
       'RULES:',
-      '1. SENSE, NOT WORDS: give the meaning the speaker actually intends in the given sentence. For an idiom, phrasal verb or slang phrase, give its idiomatic equivalent — never a word-by-word transfer, never a paraphrase of the English explanation.',
-      '2. SELF-CONTAINED: 3-10 Arabic words that read as a complete meaning on their own. Fold the object, preposition, or nuance from the lesson sentence into the gloss when the bare phrase would leave a dangling word: "lines up more with" -> "يتوافق أكثر مع موقف أو استراتيجية" (not "ينسجم أكثر مع").',
-      '3. KEEP THE NUANCE: where the bare Arabic word is thinner than what the lesson means, carry the extra nuance in a short phrase: "implications" -> "الآثار المترتبة المحتملة", "business model" -> "طريقة تحقيق الشركة للإيرادات", "advanced hardware" -> "معدات حاسوبية متقدمة".',
-      '4. CONTEXT: use the supplied lesson sentence to pick the right sense when the word has several (e.g. "bank", "run", "deal"), and to keep the natural register of the speaker.',
-      '5. Arabic script only: clear Modern Standard Arabic (فصحى معاصرة), active phrasing (never passive "تم ... من قِبل"), no transliteration, no English sentences, no notes, no numbering, no surrounding quotes.',
-      '6. Keep proper nouns, brands and tech/dev terms (AI, API, LLM, GPU) in Latin script exactly as written.',
-      '7. Output ONLY compact single-line JSON: {"glosses":{"<key>":"<Arabic meaning>"}}',
+      '1. SENSE, NOT WORDS: give the meaning the speaker actually intends in the supplied sentence. For idioms, phrasal verbs and slang, give the native idiomatic equivalent — never a literal word-by-word transfer.',
+      '2. SELF-CONTAINED: 3-12 natural words in the target language, complete on its own. Keep the object/preposition/nuance from the sentence when the bare phrase would dangle.',
+      '3. KEEP THE NUANCE: if the direct word is thinner than the intended meaning, carry the extra nuance in a short phrase.',
+      '4. CONTEXT: use the sentence to select the right sense and register. For a pronunciation/connected-speech item, give the phrase meaning and, only if useful, a 2-4 word note on how it sounds.',
+      '5. Target-language script only, no English sentence, no transliteration, no numbering, no surrounding quotes, no notes.',
+      '6. Keep proper nouns, brands, and tech terms (AI, API, LLM, GPU) in Latin script exactly as written.',
+      `7. Output ONLY compact single-line JSON: {"glosses":{"<key>":"<${language.name} meaning>"}}`,
     ].join('\n');
 
     const contextLines = [
-      `Title: ${item.title || 'Spoken English Lesson'} | Speaker: ${item.creator || 'Speaker'} | Target: ${GLOSS_LANGUAGE_NAME}`,
+      `Title: ${item.title || 'Spoken English Lesson'} | Speaker: ${item.creator || 'Speaker'} | Target: ${language.displayLabel}`,
     ];
     if (item.aiAnalysis?.overview?.summary) {
       contextLines.push(`Topic: ${item.aiAnalysis.overview.summary}`);
@@ -245,46 +279,77 @@ export class MediaHubCoachGlossService {
     const collected: Record<string, string> = {};
     for (let i = 0; i < entries.length; i += GLOSS_BATCH_SIZE) {
       const batch = entries.slice(i, i + GLOSS_BATCH_SIZE);
-      const lines = batch.flatMap((entry) => [
-        `- key=${entry.key} | ${entry.kind} | "${entry.phrase}" | lesson meaning: ${entry.explanation}`,
-        entry.context ? `  lesson sentence: "${entry.context}"` : '',
-      ]).filter(Boolean);
+      const lines = batch
+        .flatMap((entry) => [
+          `- key=${entry.key} | ${entry.kind} | "${entry.phrase}" | lesson meaning: ${entry.explanation}`,
+          entry.context ? `  lesson sentence: "${entry.context}"` : '',
+        ])
+        .filter(Boolean);
 
       const userPrompt = [
         ...contextLines,
         '',
-        'Items from the video (return one Arabic meaning for every key):',
+        'Items from the video (return one meaning for every key):',
         ...lines,
         '',
-        'Return compact JSON only: {"glosses":{"<key>":"<Arabic meaning>"}}',
+        'Return compact JSON only: {"glosses":{"<key>":"<meaning>"}}',
       ].join('\n');
 
       try {
-        const data = await this.ai.chatJson<{ glosses?: Record<string, unknown> }>(
-          systemPrompt,
-          userPrompt,
+        const target = applyStudioAiDefaults(
           {
-            temperature: 0.15,
-            maxTokens: 1600,
-            timeoutMs: 24000,
-            json: true,
-            reasoningEffort: 'none',
+            keyId: options.keyId,
+            model: options.model,
+            variant: options.variant,
           },
+          { variant: STUDIO_AI_GLOSS_VARIANT },
         );
 
+        let data: { glosses?: Record<string, unknown> } | Record<string, unknown>;
+        try {
+          const response = await this.aiProviders.executeChat(options.userId, {
+            keyId: target.keyId,
+            model: target.model,
+            variant: target.variant,
+            systemPrompt,
+            userPrompt,
+            temperature: 0.15,
+            maxTokens: 3000,
+            timeoutMs: 30000,
+            json: true,
+            allowIntraKeyFailover: true,
+          });
+          data = parseModelJsonObject(
+            response.content,
+            'The translation model returned invalid JSON.',
+          );
+        } catch (providerError: any) {
+          if (!this.ai.isConfigured()) throw providerError;
+          data = await this.ai.chatJson<{ glosses?: Record<string, unknown> }>(
+            systemPrompt,
+            userPrompt,
+            {
+              temperature: 0.15,
+              maxTokens: 3000,
+              timeoutMs: 30000,
+              json: true,
+              reasoningEffort: 'low',
+            },
+          );
+        }
+
         const dictionary =
-          data && typeof data === 'object' && data.glosses && typeof data.glosses === 'object'
-            ? data.glosses
+          data && typeof data === 'object' && (data as any).glosses && typeof (data as any).glosses === 'object'
+            ? ((data as any).glosses as Record<string, unknown>)
             : (data as Record<string, unknown>);
 
         for (const entry of batch) {
-          const raw = dictionary?.[entry.key];
-          const gloss = this.cleanGloss(raw);
+          const gloss = this.cleanGloss((dictionary as any)?.[entry.key]);
           if (gloss) collected[entry.key] = gloss;
         }
       } catch (error: any) {
         this.logger.warn(
-          `Arabic coach gloss batch failed for ${item.id}: ${error?.message || error}`,
+          `Coach gloss batch failed for ${item.id}: ${error?.message || error}`,
         );
       }
     }
@@ -302,14 +367,7 @@ export class MediaHubCoachGlossService {
       .replace(/\s+/g, ' ')
       .trim();
 
-    if (!text) return '';
-    return this.isArabicGloss(text) ? text : '';
-  }
-
-  /** Guard against the model answering in English or Latin transliteration. */
-  private isArabicGloss(text: string): boolean {
-    const arabic = (text.match(/[\u0600-\u06FF]/g) || []).length;
-    const latin = (text.match(/[A-Za-z]/g) || []).length;
-    return arabic >= 2 && arabic >= latin;
+    if (!text || text.length < 2) return '';
+    return text;
   }
 }

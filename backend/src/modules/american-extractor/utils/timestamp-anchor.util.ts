@@ -255,13 +255,14 @@ export function anchorItemsToTimedSentences(
       const endSec = roundMs(Math.max(startSec + 0.25, Number(sent.endSec) || startSec + 1));
       const norm = normalizeTermKey(sent.text);
       const words = Array.isArray(sent.words)
-        ? sent.words
-            .map((w) => ({
-              clean: normalizeWordTokens(w.clean || w.word)[0] || '',
-              startSec: roundMs((Number(w.startMs) || 0) / 1000),
-              endSec: roundMs((Number(w.endMs) || 0) / 1000),
-            }))
-            .filter((w) => w.clean.length > 0 && w.endSec >= w.startSec)
+        ? sent.words.flatMap((w) => {
+            const startSec = roundMs((Number(w.startMs) || 0) / 1000);
+            const endSec = roundMs((Number(w.endMs) || 0) / 1000);
+            if (endSec < startSec) return [];
+            return normalizeWordTokens(w.clean || w.word)
+              .filter(Boolean)
+              .map((part) => ({ clean: part, startSec, endSec }));
+          })
         : [];
       return {
         idx,
@@ -313,24 +314,19 @@ export function anchorItemsToTimedSentences(
 
     let matched: (typeof prepared)[number] | null = null;
     let fallbackWindow: { idx: number; sentenceIndex: number; startSec: number; endSec: number } | null = null;
+    let timingWords: (typeof prepared)[number]['words'] | null = null;
 
-    const exactSingle = prepared.filter(
-      (seg) =>
-        (contextKey && contextKey.length >= 12 && (seg.norm.includes(contextKey) || contextKey.includes(seg.norm))) ||
-        (surfaceKey && surfaceKey.length >= 3 && seg.norm.includes(surfaceKey)),
-    );
-    if (exactSingle.length > 0) {
-      const bothMatch =
-        contextKey && surfaceKey
-          ? exactSingle.filter(
-              (seg) =>
-                seg.norm.includes(surfaceKey) &&
-                (contextKey.includes(seg.norm) || seg.norm.includes(contextKey.slice(0, 40))),
-            )
-          : [];
-      matched = pickByProximity(bothMatch.length > 0 ? bothMatch : exactSingle);
+    // 1. Prefer a direct surface hit in one sentence. Context is only a fallback,
+    // because a model context sentence can span two transcript sentences.
+    if (surfaceKey && surfaceKey.length >= 3) {
+      const surfaceSingle = prepared.filter((seg) => seg.norm.includes(surfaceKey));
+      if (surfaceSingle.length > 0) {
+        matched = pickByProximity(surfaceSingle);
+      }
     }
 
+    // 2. A phrase split across a caption/sentence boundary: match the pair and
+    // keep both sentences' word streams for tight phrase timings.
     if (!matched && prepared.length > 1) {
       const pairCandidates: Array<{
         idx: number;
@@ -338,6 +334,7 @@ export function anchorItemsToTimedSentences(
         startSec: number;
         endSec: number;
         primary: (typeof prepared)[number];
+        words: (typeof prepared)[number]['words'];
       }> = [];
       for (let i = 0; i < prepared.length - 1; i++) {
         const combined = `${prepared[i].norm} ${prepared[i + 1].norm}`;
@@ -351,6 +348,7 @@ export function anchorItemsToTimedSentences(
             startSec: prepared[i].startSec,
             endSec: prepared[i + 1].endSec,
             primary: prepared[i],
+            words: [...prepared[i].words, ...prepared[i + 1].words],
           });
         }
       }
@@ -358,13 +356,28 @@ export function anchorItemsToTimedSentences(
         const chosen = pickByProximity(pairCandidates);
         matched = chosen.primary;
         fallbackWindow = chosen;
+        timingWords = chosen.words;
       }
     }
 
+    // 3. Canonical term match (lemma differs from the verbatim surface).
     if (!matched && termKey && termKey.length >= 3) {
       const termMatches = prepared.filter((seg) => seg.norm.includes(termKey));
       if (termMatches.length > 0) {
         matched = pickByProximity(termMatches);
+      }
+    }
+
+    // 4. Full context match, then token-overlap fallback.
+    if (!matched && contextKey && contextKey.length >= 12) {
+      const contextMatches = prepared.filter(
+        (seg) => seg.norm.includes(contextKey) || contextKey.includes(seg.norm),
+      );
+      if (contextMatches.length > 0) {
+        const bothMatch = surfaceKey
+          ? contextMatches.filter((seg) => seg.norm.includes(surfaceKey))
+          : [];
+        matched = pickByProximity(bothMatch.length > 0 ? bothMatch : contextMatches);
       }
     }
 
@@ -394,17 +407,18 @@ export function anchorItemsToTimedSentences(
     // Locate tight word-level [phraseStartSec, phraseEndSec] inside the matched sentence
     let phraseStartSec: number | undefined;
     let phraseEndSec: number | undefined;
-    if (matched.words.length > 0) {
+    const wordStream = timingWords || matched.words;
+    if (wordStream.length > 0) {
       const needleVariants = [
         normalizeWordTokens(item.surface || ''),
         normalizeWordTokens(item.term || ''),
-      ].filter((tokens) => tokens.length > 0 && tokens.length <= matched.words.length);
+      ].filter((tokens) => tokens.length > 0 && tokens.length <= wordStream.length);
 
       for (const needle of needleVariants) {
-        for (let i = 0; i <= matched.words.length - needle.length; i++) {
+        for (let i = 0; i <= wordStream.length - needle.length; i++) {
           let allMatch = true;
           for (let j = 0; j < needle.length; j++) {
-            const wTok = matched.words[i + j].clean;
+            const wTok = wordStream[i + j].clean;
             const nTok = needle[j];
             if (wTok !== nTok && !wTok.startsWith(nTok) && !nTok.startsWith(wTok)) {
               allMatch = false;
@@ -412,8 +426,8 @@ export function anchorItemsToTimedSentences(
             }
           }
           if (allMatch) {
-            const firstW = matched.words[i];
-            const lastW = matched.words[i + needle.length - 1];
+            const firstW = wordStream[i];
+            const lastW = wordStream[i + needle.length - 1];
             const rawPhraseStart = roundMs(Math.max(startSec, firstW.startSec - 0.06));
             const rawPhraseEnd = roundMs(
               Math.min(endSec, Math.max(rawPhraseStart + 0.16, lastW.endSec + 0.12)),

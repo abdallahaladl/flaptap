@@ -5,6 +5,11 @@ import {
 } from '../american-extractor.types';
 import { getLanguage } from '../../../core/ai/languages';
 import {
+  dedupeNestedItems,
+  EXTRACTION_CATEGORY_PRIORITY,
+  phrasesOverlap,
+} from '../../../core/linguistics/phrase-dedupe.util';
+import {
   ALL_CATEGORIES,
   findContextSentence,
   isAudioDependentCategory,
@@ -409,6 +414,66 @@ function validateAndNormalizeItem(
     ...(tags.length > 0 ? { tags } : {}),
     grounded: true,
   };
+}
+
+
+/**
+ * Removes every item whose surface is nested inside a more specific accepted
+ * item. Audio observations are folded into the matching lexical card first so
+ * pronunciation detail is not lost when the duplicate is suppressed.
+ */
+export function suppressNestedExtractionItems(items: ExtractorItem[]): ExtractorItem[] {
+  if (!Array.isArray(items) || items.length <= 1) return items;
+
+  const enriched = items.map((item) => ({ ...item }));
+  const audioDropped = new Set<number>();
+
+  enriched.forEach((item, index) => {
+    if (!isAudioDependentCategory(item.category)) return;
+    const target = enriched.find(
+      (other, otherIndex) =>
+        otherIndex !== index &&
+        !isAudioDependentCategory(other.category) &&
+        phrasesOverlap(item.surface || item.term, other.surface || other.term),
+    );
+    if (!target) return;
+    if (!target.spokenNote && item.spokenNote) target.spokenNote = item.spokenNote;
+    if (!target.ipa && item.ipa) target.ipa = item.ipa;
+    if (target.phraseStartSec === undefined && item.phraseStartSec !== undefined) {
+      target.phraseStartSec = item.phraseStartSec;
+      target.phraseEndSec = item.phraseEndSec;
+    }
+    audioDropped.add(index);
+  });
+
+  const keep = new Set<number>();
+  const lexical = enriched
+    .map((item, index) => ({ item, index }))
+    .filter(({ item, index }) => !isAudioDependentCategory(item.category) && !audioDropped.has(index));
+  const audio = enriched
+    .map((item, index) => ({ item, index }))
+    .filter(({ item, index }) => isAudioDependentCategory(item.category) && !audioDropped.has(index));
+
+  const keptLexical = dedupeNestedItems(lexical, {
+    textOf: ({ item }) => item.surface || item.term,
+    priorityOf: ({ item }) => EXTRACTION_CATEGORY_PRIORITY[item.category] || 0,
+  });
+  keptLexical.forEach(({ index }) => keep.add(index));
+
+  const keptAudio = dedupeNestedItems(audio, {
+    textOf: ({ item }) => item.surface || item.term,
+    priorityOf: ({ item }) => EXTRACTION_CATEGORY_PRIORITY[item.category] || 0,
+  });
+  for (const { item, index } of keptAudio) {
+    const overlapsLexical = keptLexical.some(({ item: lexicalItem }) =>
+      phrasesOverlap(item.surface || item.term, lexicalItem.surface || lexicalItem.term),
+    );
+    if (!overlapsLexical) keep.add(index);
+  }
+
+  return enriched
+    .filter((_, index) => keep.has(index))
+    .map((item, index) => ({ ...item, index }));
 }
 
 /**

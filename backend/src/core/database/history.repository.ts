@@ -63,7 +63,13 @@ export interface SentenceItem {
   translations?: Record<string, string>;
 }
 
-export interface ConnectedSpeechEntry {
+export interface CoachPhraseTiming {
+  /** Tight millisecond window for this phrase inside the referenced sentence. */
+  phraseStartSec?: number;
+  phraseEndSec?: number;
+}
+
+export interface ConnectedSpeechEntry extends CoachPhraseTiming {
   exactPhrase: string;
   spokenIpa: string;
   phenomenon: string;
@@ -71,21 +77,31 @@ export interface ConnectedSpeechEntry {
   sentenceIndex: number;
 }
 
-export interface ExpressionEntry {
+export interface ExpressionEntry extends CoachPhraseTiming {
   phrase: string;
+  category?: string;
+  cefr?: string;
   meaning: string;
   register: string;
   usageNote: string;
+  example?: string;
   /** General American IPA for the phrase, when the analysis model supplies it. */
   ipa?: string;
+  /** Connected-speech mechanics merged from an overlapping audio entry. */
+  spokenNote?: string;
   sentenceIndex: number;
 }
 
-export interface VocabularyCoachEntry {
+export interface VocabularyCoachEntry extends CoachPhraseTiming {
   term: string;
+  cefr?: string;
   ipa: string;
   partOfSpeech: string;
   definition: string;
+  example?: string;
+  usageNote?: string;
+  /** Connected-speech mechanics merged from an overlapping audio entry. */
+  spokenNote?: string;
   sentenceIndex: number;
 }
 
@@ -110,7 +126,7 @@ export interface AiCoachAnalysis {
   overview: {
     summary: string;
     speakerStyle: string;
-    cefrLevel: 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
+    cefrLevel: 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
     focusTips: string[];
   };
   connectedSpeech: ConnectedSpeechEntry[];

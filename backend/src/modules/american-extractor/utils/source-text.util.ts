@@ -196,6 +196,13 @@ export function splitSourceIntoChunks(
     cursor += cutOffset;
   }
 
+  // Never silently drop the tail when the chunk ceiling is reached: fold the
+  // remaining source into the final chunk so "extract everything" is literal.
+  if (cursor < clean.length && chunks.length > 0) {
+    const tail = clean.slice(cursor).trim();
+    if (tail) chunks[chunks.length - 1] = `${chunks[chunks.length - 1]}\n\n${tail}`.trim();
+  }
+
   return chunks;
 }
 

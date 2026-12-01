@@ -88,7 +88,8 @@
   transition: background 0.14s var(--ap-ease), color 0.14s var(--ap-ease);
 }
 
-.shadow-format-btn svg {
+.shadow-format-btn svg,
+.shadow-format-btn .ft-icon {
   width: 13px;
   height: 13px;
 }
@@ -175,7 +176,8 @@
   transition: color 0.14s var(--ap-ease), background 0.14s var(--ap-ease), border-color 0.14s var(--ap-ease);
 }
 
-.shadow-layer-btn svg {
+.shadow-layer-btn svg,
+.shadow-layer-btn .ft-icon {
   width: 14px;
   height: 14px;
 }
@@ -270,7 +272,8 @@
   transition: color 0.14s var(--ap-ease), background 0.14s var(--ap-ease), border-color 0.14s var(--ap-ease);
 }
 
-.sent-layer-chip svg {
+.sent-layer-chip svg,
+.sent-layer-chip .ft-icon {
   width: 12px;
   height: 12px;
 }
@@ -304,6 +307,20 @@
   color: var(--ap-green);
   background: var(--ap-green-wash);
   border-color: transparent;
+}
+
+.sent-layer-chip.is-empty {
+  color: var(--ap-text-tertiary);
+  background: transparent;
+  border-color: var(--ap-border);
+  border-style: dashed;
+  cursor: default;
+  opacity: 0.72;
+}
+
+.sent-layer-chip.is-empty:hover {
+  color: var(--ap-text-tertiary);
+  border-color: var(--ap-border);
 }
 
 /* Inline coach strip revealed inside a sentence card */
@@ -542,6 +559,9 @@
   z-index: 130;
   width: 336px;
   max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -627,7 +647,8 @@
   color: var(--ap-text-secondary);
 }
 
-.shadow-layer-icon svg {
+.shadow-layer-icon svg,
+.shadow-layer-icon .ft-icon {
   width: 16px;
   height: 16px;
 }
@@ -745,6 +766,94 @@
 .shadow-layer-generate-actions {
   display: flex;
   gap: 6px;
+}
+
+.shadow-ai-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  border-top: 1px solid var(--ap-border);
+  background: var(--ap-surface-secondary);
+}
+
+.shadow-ai-row .shadow-layer-copy strong {
+  font-size: 0.78rem;
+}
+
+.shadow-ai-row .shadow-layer-copy span {
+  font-family: var(--ap-font-mono);
+  font-size: 0.64rem;
+  color: var(--ap-text-secondary);
+}
+
+.shadow-ai-row .shadow-layers-link {
+  margin-inline-start: auto;
+}
+
+.shadow-ai-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  background: rgba(15, 15, 20, 0.38);
+  backdrop-filter: saturate(120%) blur(1px);
+}
+
+.shadow-ai-backdrop[hidden] {
+  display: none;
+}
+
+.shadow-ai-dialog {
+  position: fixed;
+  z-index: 160;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(560px, calc(100vw - 24px));
+  max-height: min(760px, calc(100vh - 32px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 0 12px;
+  border: 1px solid var(--ap-border-strong);
+  border-radius: 18px;
+  background: var(--ap-surface-elevated);
+  box-shadow: var(--ap-shadow-hero), var(--ap-specular);
+}
+
+.shadow-ai-dialog[hidden] {
+  display: none;
+}
+
+.shadow-ai-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid var(--ap-border);
+}
+
+.shadow-ai-note {
+  margin: 0;
+  padding: 10px 16px 4px;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--ap-text-secondary);
+}
+
+.shadow-ai-mount {
+  padding: 4px 14px 8px;
+}
+
+.shadow-ai-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px 0;
+  border-top: 1px solid var(--ap-border);
+  font-size: 0.67rem;
+  color: var(--ap-text-tertiary);
 }
 
 .shadow-layers-foot {
@@ -997,4 +1106,41 @@
   .sent-layer-chip {
     transition: none;
   }
+}
+
+
+/* Model-authored semantic gloss in the learner's chosen language. */
+.sent-coach-strip .coach-gloss {
+  font-family: var(--font-sans);
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: var(--ap-text-secondary);
+}
+
+@media (max-width: 560px) {
+  .shadow-ai-dialog {
+    width: calc(100vw - 12px);
+    max-height: calc(100vh - 12px);
+    border-radius: 16px;
+  }
+}
+
+/* Coach detail: one fresh example line under the meaning. */
+.sent-coach-strip .coach-example {
+  margin: 7px 0 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--ap-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.sent-coach-strip .coach-example span {
+  display: inline-block;
+  margin-inline-end: 5px;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ap-green);
+  vertical-align: 1px;
 }

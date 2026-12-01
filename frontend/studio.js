@@ -2172,6 +2172,7 @@
       rerenderShadowSentenceLayers();
       flushShadowLayerUi();
       if (next) {
+        scheduleCoachGlossHydration(studioState.item?.aiAnalysis);
         requestAnimationFrame(() => {
           document.getElementById('shadow-coach-brief')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
         });
@@ -2209,11 +2210,54 @@
     return entries;
   }
 
+  function normalizeStudyPhrase(value) {
+    return String(value || '')
+      .toLowerCase()
+      .replace(/[‘’]/g, "'")
+      .replace(/[^a-z0-9']+/g, ' ')
+      .replace(/'/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function studyPhraseOverlaps(first, second) {
+    const a = normalizeStudyPhrase(first).split(' ').filter(Boolean);
+    const b = normalizeStudyPhrase(second).split(' ').filter(Boolean);
+    if (a.length === 0 || b.length === 0) return false;
+    const contains = (needle, haystack) => {
+      if (needle.length > haystack.length) return false;
+      for (let start = 0; start <= haystack.length - needle.length; start++) {
+        let match = true;
+        for (let offset = 0; offset < needle.length; offset++) {
+          if (needle[start + offset] !== haystack[offset]) {
+            match = false;
+            break;
+          }
+        }
+        if (match) return true;
+      }
+      return false;
+    };
+    return contains(a, b) || contains(b, a);
+  }
+
   function shadowLexiconEntriesForSentence(sentenceIndex) {
     if (!studioState.layers.lexicon) return [];
     const items = window.FlaptapStudioExtract?.getItems?.() || [];
     const idx = Number(sentenceIndex);
-    return items.filter((item) => Number(item.sentenceIndex) === idx && item.surface);
+    const coachPhrases =
+      studioState.layers.coach && studioState.item?.aiAnalysis
+        ? shadowCoachEntriesForSentence(idx).map((entry) => {
+            const item = entry.entry;
+            return item.exactPhrase || item.phrase || item.term || '';
+          })
+        : [];
+    return items.filter(
+      (item) =>
+        Number(item.sentenceIndex) === idx &&
+        item.surface &&
+        !coachPhrases.some((phrase) => studyPhraseOverlaps(item.surface || item.term, phrase)),
+    );
   }
 
   function renderSentenceCoachCard(entry) {
@@ -2229,6 +2273,13 @@
     const doneSet = getStudioCompletedSet(section.subject);
     const isDone = doneSet.has(Number(entry.index));
 
+    const timing = {
+      startSec: Number(item.phraseStartSec),
+      endSec: Number(item.phraseEndSec),
+      rangeKey: `coach-${entry.kind}-${item.sentenceIndex}-${entry.index}`,
+      playLabel: item.exactPhrase || item.phrase || item.term || '',
+    };
+
     if (entry.kind === 'connected') {
       return renderCoachCardHtml({
         section,
@@ -2239,35 +2290,58 @@
         tag: item.phenomenon,
         ipa: item.spokenIpa,
         bodyHtml: `<p class="coach-desc coach-desc--mechanics">${escapeHtml(item.mechanics || '')}</p>`,
+        glossKey: `connected:${entry.index}`,
+        ...timing,
         isDone,
       });
     }
 
     if (entry.kind === 'expression') {
+      const categoryLabel = String(item.category || 'expression')
+        .replace(/_/g, ' ')
+        .replace(/\b\w/g, (char) => char.toUpperCase());
+      const tag = [categoryLabel, item.cefr].filter(Boolean).join(' · ');
+      const exampleHtml = item.example
+        ? `<p class="coach-example"><span>Example</span> ${escapeHtml(item.example)}</p>`
+        : '';
+      const spokenHtml = item.spokenNote
+        ? `<p class="coach-desc coach-desc--mechanics">${escapeHtml(item.spokenNote)}</p>`
+        : '';
       return renderCoachCardHtml({
         section,
         index: entry.index,
         sentenceIndex: item.sentenceIndex,
         phraseText: item.phrase,
-        tag: item.register || 'Expression',
+        tag: tag || item.register || 'Expression',
         ipa: item.ipa,
-        bodyHtml: `<p class="coach-desc coach-desc--meaning">${escapeHtml(item.meaning || '')}</p><p class="coach-desc">${escapeHtml(item.usageNote || '')}</p>`,
+        bodyHtml: `<p class="coach-desc coach-desc--meaning">${escapeHtml(item.meaning || '')}</p><p class="coach-desc">${escapeHtml(item.usageNote || '')}</p>${spokenHtml}${exampleHtml}`,
+        glossKey: `expression:${entry.index}`,
         saveKind: 'expression',
         isSaved,
+        ...timing,
         isDone,
       });
     }
 
+    const tag = [item.partOfSpeech, item.cefr].filter(Boolean).join(' · ');
+    const exampleHtml = item.example
+      ? `<p class="coach-example"><span>Example</span> ${escapeHtml(item.example)}</p>`
+      : '';
+    const spokenHtml = item.spokenNote
+      ? `<p class="coach-desc coach-desc--mechanics">${escapeHtml(item.spokenNote)}</p>`
+      : '';
     return renderCoachCardHtml({
       section,
       index: entry.index,
       sentenceIndex: item.sentenceIndex,
       phraseText: item.term,
-      tag: item.partOfSpeech || 'Vocabulary',
+      tag: tag || 'Vocabulary',
       ipa: item.ipa,
-      bodyHtml: `<p class="coach-desc coach-desc--meaning">${escapeHtml(item.definition || '')}</p>`,
+      bodyHtml: `<p class="coach-desc coach-desc--meaning">${escapeHtml(item.definition || '')}</p>${spokenHtml}${exampleHtml}`,
+      glossKey: `vocabulary:${entry.index}`,
       saveKind: 'vocabulary',
       isSaved,
+      ...timing,
       isDone,
     });
   }
@@ -2444,8 +2518,10 @@
     }
 
     studioState.mode = target;
-    if (target !== 'shadow' && studioState.lexiconDrawerOpen) {
-      closeLexiconDrawer();
+    if (target !== 'shadow') {
+      if (studioState.lexiconDrawerOpen) closeLexiconDrawer();
+      closeLayersPopover();
+      closeStudioAiDialog();
     }
     if (target === 'shadow') {
       studioState.shadowSurface = targetSurface;
@@ -2771,9 +2847,10 @@
     const coachOpen = studioState.openSentenceCoach.has(idx);
     const lexOpen = studioState.openSentenceLexicon.has(idx);
 
+    const coachDisabled = coachEntries.length === 0;
     const coachChip = coachOn
-      ? `<button type="button" class="sent-layer-chip sent-layer-chip--coach${coachOpen ? ' is-open' : ''}" data-sent-coach-toggle="${idx}" aria-expanded="${coachOpen ? 'true' : 'false'}" title="Reveal coach notes for this line">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 13.9 8.6 19 10.5l-5.1 1.9L12 17.5 10.1 12.4 5 10.5l5.1-1.9Z"></path><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7Z"></path></svg>
+      ? `<button type="button" class="sent-layer-chip sent-layer-chip--coach${coachOpen ? ' is-open' : ''}${coachDisabled ? ' is-empty' : ''}" data-sent-coach-toggle="${idx}" aria-expanded="${coachOpen ? 'true' : 'false'}" ${coachDisabled ? 'disabled aria-disabled="true" title="No coach notes on this line"' : 'title="Reveal coach notes for this line"'}>
+          <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#audio-lines"></use></svg>
           <span>Coach</span>
           <span class="sent-layer-chip-count">${coachEntries.length}</span>
         </button>`
@@ -2781,15 +2858,15 @@
 
     const lexChip = lexiconOn
       ? `<button type="button" class="sent-layer-chip sent-layer-chip--lexicon${lexOpen ? ' is-open' : ''}" data-sent-lex-toggle="${idx}" aria-expanded="${lexOpen ? 'true' : 'false'}" title="Reveal saved phrases for this line">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"></path></svg>
+          <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#book-open"></use></svg>
           <span>Lexicon</span>
           <span class="sent-layer-chip-count">${lexItems.length}</span>
         </button>`
       : '';
 
-    const coachStrip = coachOn
+    const coachStrip = coachOn && !coachDisabled
       ? `<div class="sent-coach-strip" data-sent-coach-strip="${idx}"${coachOpen ? '' : ' hidden'}>
-          ${coachEntries.length > 0 ? coachEntries.map(renderSentenceCoachCard).join('') : '<p class="sent-coach-empty">No coach notes on this line.</p>'}
+          ${coachEntries.map(renderSentenceCoachCard).join('')}
         </div>`
       : '';
 
@@ -2971,6 +3048,7 @@
         .join('');
     }
     syncTranslationUiState();
+    if (studioState.layers.coach) scheduleCoachGlossHydration(studioState.item?.aiAnalysis);
   }
 
   function decorateFlowStudyLayers() {
@@ -2992,29 +3070,30 @@
       const ordered = Array.from(indices).sort((a, b) => a - b);
       const coachEntries = coachOn ? ordered.flatMap((idx) => shadowCoachEntriesForSentence(idx)) : [];
       const lexItems = lexiconOn ? ordered.flatMap((idx) => shadowLexiconEntriesForSentence(idx)) : [];
-      if (coachEntries.length === 0 && lexItems.length === 0) return;
+      if (!coachOn && lexItems.length === 0) return;
 
       const paraId = block.getAttribute('data-paragraph-index');
       const wrapper = document.createElement('div');
       wrapper.className = 'flow-study-layer';
+      const coachDisabled = coachEntries.length === 0;
 
       const coachChip = coachOn
-        ? `<button type="button" class="sent-layer-chip sent-layer-chip--coach" data-flow-coach-toggle="${paraId}" aria-expanded="false">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 13.9 8.6 19 10.5l-5.1 1.9L12 17.5 10.1 12.4 5 10.5l5.1-1.9Z"></path></svg>
+        ? `<button type="button" class="sent-layer-chip sent-layer-chip--coach${coachDisabled ? ' is-empty' : ''}" data-flow-coach-toggle="${paraId}" aria-expanded="false" ${coachDisabled ? 'disabled aria-disabled="true" title="No coach notes in this paragraph"' : 'title="Reveal coach notes in this paragraph"'}>
+            <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#audio-lines"></use></svg>
             <span>Coach</span><span class="sent-layer-chip-count">${coachEntries.length}</span>
           </button>`
         : '';
 
       const lexChip = lexiconOn
         ? `<button type="button" class="sent-layer-chip sent-layer-chip--lexicon" data-flow-lex-toggle="${paraId}" aria-expanded="false">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"></path></svg>
+            <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#book-open"></use></svg>
             <span>Lexicon</span><span class="sent-layer-chip-count">${lexItems.length}</span>
           </button>`
         : '';
 
-      const coachStrip = coachOn
+      const coachStrip = coachOn && !coachDisabled
         ? `<div class="sent-coach-strip" data-flow-coach-strip="${paraId}" hidden>
-            ${coachEntries.length ? coachEntries.map(renderSentenceCoachCard).join('') : '<p class="sent-coach-empty">No coach notes in this paragraph.</p>'}
+            ${coachEntries.map(renderSentenceCoachCard).join('')}
           </div>`
         : '';
 
@@ -3039,6 +3118,7 @@
       wrapper.innerHTML = `<div class="sent-layer-row">${coachChip}${lexChip}</div>${coachStrip}${lexCluster}`;
       block.appendChild(wrapper);
     });
+    if (studioState.layers.coach) scheduleCoachGlossHydration(studioState.item?.aiAnalysis);
   }
 
   function renderReadParagraphsView() {
@@ -6694,6 +6774,99 @@
      MODE 4: DYNAMIC AI COACH (OpenCode Go — Zero Static Regexes!)
      ======================================================================== */
 
+  const STUDIO_AI_SELECTION_KEY = 'flaptap_aisel_media_hub_studio';
+  const STUDIO_AI_MODEL_LABELS = {
+    'gemini-4-argon': 'Gemini 4 Argon',
+    'gpt-5.6-luna': 'GPT-5.6 Luna',
+    'gpt-6-luna': 'GPT-6 Luna',
+    'claude-haiku-5-5': 'Claude Haiku 5.5',
+    'deepseek-v4-pro': 'DeepSeek V4 Pro',
+    'qwen3.8-max': 'Qwen3.8 Max',
+    'kimi-k3.1-pro': 'Kimi K3.1 Pro',
+    'grok-4.7': 'Grok 4.7',
+  };
+
+  function readStudioAiSelection() {
+    try {
+      const raw = localStorage.getItem(STUDIO_AI_SELECTION_KEY);
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return {
+        ...(parsed.keyId ? { keyId: String(parsed.keyId) } : {}),
+        ...(parsed.model ? { model: String(parsed.model) } : {}),
+        ...(parsed.variant ? { variant: String(parsed.variant) } : {}),
+      };
+    } catch {
+      return {};
+    }
+  }
+
+  function getStudioAiSelectionLabel() {
+    const live = studioAiSelector?.getSelection?.();
+    const selection = live?.model ? live : readStudioAiSelection();
+    if (!selection.model) return 'Gemini 4 Argon · High';
+    const model =
+      selection.modelName ||
+      STUDIO_AI_MODEL_LABELS[selection.model] ||
+      selection.model.replace(/[-_]/g, ' ');
+    const variant = String(
+      selection.variantLabel || selection.variant || 'standard',
+    ).replace(/[-_]/g, ' ');
+    return `${model} · ${variant}`;
+  }
+
+  function syncStudioAiLabel() {
+    const label = document.getElementById('shadow-ai-model-label');
+    if (label) label.textContent = getStudioAiSelectionLabel();
+  }
+
+  let studioAiSelector = null;
+
+  async function openStudioAiDialog() {
+    const dialog = document.getElementById('shadow-ai-dialog');
+    const backdrop = document.getElementById('shadow-ai-backdrop');
+    if (!dialog) return;
+
+    closeLayersPopover();
+    dialog.hidden = false;
+    if (backdrop) backdrop.hidden = false;
+
+    if (!studioAiSelector && window.FlaptapAiSelector?.create) {
+      try {
+        studioAiSelector = window.FlaptapAiSelector.create({
+          container: document.getElementById('shadow-ai-mount'),
+          idPrefix: 'shadow-ai',
+          persistenceKey: 'media_hub_studio',
+          title: 'Studio AI model',
+          compact: true,
+          showRunButton: false,
+          hideMetaChips: false,
+          preferredModels: ['gemini-4-argon', 'gpt-5.6-luna', 'gpt-6-luna'],
+          preferredVariants: ['high', 'medium'],
+          fetcher: (url, options) => apiFetch(url, options),
+          onChange: () => syncStudioAiLabel(),
+        });
+        await studioAiSelector.init();
+      } catch {
+        studioAiSelector = null;
+      }
+    }
+
+    syncStudioAiLabel();
+    requestAnimationFrame(() => {
+      dialog.querySelector('button, select, input')?.focus?.();
+    });
+  }
+
+  function closeStudioAiDialog() {
+    const dialog = document.getElementById('shadow-ai-dialog');
+    const backdrop = document.getElementById('shadow-ai-backdrop');
+    if (dialog) dialog.hidden = true;
+    if (backdrop) backdrop.hidden = true;
+    syncStudioAiLabel();
+    document.getElementById('shadow-ai-model-btn')?.focus?.();
+  }
+
   async function triggerDynamicCoachAnalysis(force) {
     if (!studioState.item || studioState.analysisInFlight) return;
 
@@ -6711,12 +6884,14 @@
         body: JSON.stringify({
           historyId: studioState.item.id,
           force: Boolean(force),
+          ...readStudioAiSelection(),
         }),
       });
 
       if (res.analysis) {
         studioState.item.aiAnalysis = res.analysis;
         studioState.item.analysisStatus = 'ready';
+        studioState.coachGlosses = null;
         if (Array.isArray(res.sentences) && res.sentences.length > 0) {
           const oldSentences = studioState.item.sentences || [];
           studioState.item.sentences = res.sentences.map((s, idx) => ({
@@ -6729,6 +6904,7 @@
         renderCoachAnalysis(res.analysis);
         syncReviewStatusChrome();
         applyStudioModeChrome();
+        hydrateCoachGlosses(res.analysis);
       }
     } catch (error) {
       window.FlaptapStudioExtract?.setProsodyState?.({ loading: false, error: error?.message || 'Prosody analysis failed.' });
@@ -6770,19 +6946,24 @@
     return decorateClickableWords(safeHtml, Number(sentenceIndex) || 1);
   }
 
-  function renderCoachClipButtonHtml(sentenceIndex) {
+  function renderCoachClipButtonHtml(sentenceIndex, range = {}) {
     const idx = Number(sentenceIndex) || 1;
     const num = String(idx).padStart(2, '0');
-    const label = t('playBtn');
+    const hasRange =
+      Number.isFinite(Number(range.startSec)) &&
+      Number.isFinite(Number(range.endSec)) &&
+      Number(range.endSec) > Number(range.startSec);
+    const label = hasRange ? 'Play phrase' : `${t('playBtn')} #${num}`;
     return `
       <button
         type="button"
         class="coach-clip-btn icon-action icon-action--sm"
         data-coach-play="${idx}"
+        ${hasRange ? `data-coach-start="${Number(range.startSec).toFixed(3)}" data-coach-end="${Number(range.endSec).toFixed(3)}" data-coach-key="${escapeHtml(range.rangeKey || '')}" data-coach-label="${escapeHtml(range.playLabel || '')}"` : ''}
         data-play-state="idle"
         aria-pressed="false"
-        aria-label="${escapeHtml(label)} #${num}"
-        title="${escapeHtml(label)} #${num}"
+        aria-label="${escapeHtml(label)}"
+        title="${escapeHtml(label)}"
       >
         <span class="coach-clip-icon" aria-hidden="true">${PLAY_ICON_SVG}</span>
         <span class="coach-clip-label visually-hidden">${escapeHtml(label)}</span>
@@ -6825,12 +7006,29 @@
     saveKind = null,
     isSaved = false,
     isDone = false,
+    startSec,
+    endSec,
+    rangeKey = '',
+    playLabel = '',
   }) {
     const kind = section.kind;
     const subject = section.subject;
     const idx = Number(sentenceIndex) || 1;
     const num = String(idx).padStart(2, '0');
     const phraseHtml = renderCoachInteractiveText(phraseText, idx);
+    const hasRange =
+      Number.isFinite(Number(startSec)) &&
+      Number.isFinite(Number(endSec)) &&
+      Number(endSec) > Number(startSec);
+    const rangeAttrs = hasRange
+      ? ` data-coach-start="${Number(startSec).toFixed(3)}" data-coach-end="${Number(endSec).toFixed(3)}" data-coach-key="${escapeHtml(rangeKey)}" data-coach-label="${escapeHtml(playLabel || phraseText)}"`
+      : '';
+    const glossText =
+      glossKey && studioState.coachGlosses?.entries?.[glossKey]
+        ? String(studioState.coachGlosses.entries[glossKey]).trim()
+        : '';
+    const glossLang = studioState.coachGlosses?.language || studioState.translationLang || 'ar';
+    const glossDir = studioState.coachGlosses?.rtl ?? studioState.translationRtl ? 'rtl' : 'ltr';
     return `
       <article
         class="coach-item-card coach-item-card--${kind}${isDone ? ' is-item-completed' : ''}"
@@ -6854,7 +7052,7 @@
                   title="${escapeHtml(t('coachHearPhrase'))}"
                 >${SPEAKER_ICON_SVG}</button>
               </div>
-              ${glossKey ? `<p class="coach-gloss" dir="auto" lang="ar" data-coach-gloss="${escapeHtml(glossKey)}" hidden></p>` : ''}
+              ${glossKey ? `<p class="coach-gloss" dir="${glossDir}" lang="${escapeHtml(glossLang)}" data-coach-gloss="${escapeHtml(glossKey)}"${glossText ? '' : ' hidden'}>${escapeHtml(glossText)}</p>` : ''}
             </div>
             ${tag ? `<span class="coach-tag${tagClass}" title="${escapeHtml(tag)}">${escapeHtml(tag)}</span>` : ''}
           </div>
@@ -6862,16 +7060,17 @@
           ${bodyHtml}
           <div class="coach-item-actions">
             <div class="coach-action-group">
-              ${renderCoachClipButtonHtml(idx)}
+              ${renderCoachClipButtonHtml(idx, { startSec, endSec, rangeKey, playLabel })}
               <button
                 type="button"
                 class="coach-loop-btn icon-action icon-action--sm"
                 data-coach-loop="${idx}"
-                data-coach-loop-key="${escapeHtml(`coach-${kind}-${idx}-${index}`)}"
+                data-coach-loop-key="${escapeHtml(rangeKey || `coach-${kind}-${idx}-${index}`)}"
                 data-coach-loop-label="${escapeHtml(phraseText)}"
+                ${rangeAttrs}
                 aria-pressed="false"
-                aria-label="Loop sentence #${num}"
-                title="Loop sentence #${num} for shadowing"
+                aria-label="${hasRange ? 'Loop phrase' : `Loop sentence #${num}`}"
+                title="${hasRange ? 'Loop this phrase' : `Loop sentence #${num} for shadowing`}"
               >${LOOP_ICON_SVG}</button>
               ${renderStudioCopyBtnHtml(phraseText, 'coach-copy-btn icon-action icon-action--sm')}
               ${renderCoachSaveButtonHtml({ saveKind, index, isSaved })}
@@ -6890,7 +7089,7 @@
    */
   let coachGlossInFlight = null;
 
-  function coachGlossStamp(analysis) {
+  function coachGlossStamp(analysis, languageTag) {
     if (!analysis || !studioState.item?.id) return '';
     return [
       studioState.item.id,
@@ -6899,26 +7098,53 @@
       analysis.connectedSpeech?.length || 0,
       analysis.expressions?.length || 0,
       analysis.vocabulary?.length || 0,
+      languageTag || '',
     ].join('|');
   }
 
-  function applyCoachGlosses(entries) {
-    const map = entries || {};
+  function applyCoachGlosses(bundle) {
+    const map = bundle?.entries || {};
+    const language = bundle?.language || studioState.translationLang || 'ar';
+    const dir = bundle?.rtl ? 'rtl' : 'ltr';
     document.querySelectorAll('[data-coach-gloss]').forEach((el) => {
       const key = el.getAttribute('data-coach-gloss');
       const text = typeof map[key] === 'string' ? map[key].trim() : '';
-      if (!text) return;
+      el.setAttribute('lang', language);
+      el.setAttribute('dir', dir);
+      if (!text) {
+        el.textContent = '';
+        el.hidden = true;
+        return;
+      }
       el.textContent = text;
       el.hidden = false;
     });
   }
 
-  async function hydrateCoachGlosses(analysis) {
-    const stamp = coachGlossStamp(analysis);
+  function resolveStudioGlossLanguage() {
+    const langCode = studioState.translationLang || 'ar';
+    if (langCode === 'none') return null;
+    if (window.FlaptapTranslationPrefs?.parseTag) {
+      const parsed = window.FlaptapTranslationPrefs.parseTag(langCode);
+      if (!parsed?.tag || parsed.code === 'en') return null;
+      return { tag: parsed.tag, dialect: parsed.dialect || '', rtl: Boolean(parsed.rtl) };
+    }
+    return {
+      tag: langCode,
+      dialect: langCode.split(/[-_:]/)[1] || '',
+      rtl: Boolean(studioState.translationRtl),
+    };
+  }
+
+  async function hydrateCoachGlosses(analysis, opts = {}) {
+    if (!analysis || !studioState.item?.id) return;
+    const language = resolveStudioGlossLanguage();
+    if (!language) return;
+    const stamp = coachGlossStamp(analysis, language.tag);
     if (!stamp) return;
 
-    if (studioState.coachGlosses?.stamp === stamp) {
-      applyCoachGlosses(studioState.coachGlosses.entries);
+    if (!opts.force && studioState.coachGlosses?.stamp === stamp) {
+      applyCoachGlosses(studioState.coachGlosses);
       return;
     }
 
@@ -6926,15 +7152,26 @@
 
     const promise = apiFetch('/api/tracks/media-hub/coach-glosses', {
       method: 'POST',
-      body: JSON.stringify({ historyId: studioState.item.id }),
+      body: JSON.stringify({
+        historyId: studioState.item.id,
+        language: language.tag,
+        dialect: language.dialect || undefined,
+        force: Boolean(opts.force),
+        ...readStudioAiSelection(),
+      }),
     })
       .then((res) => {
-        const entries = res?.glosses && typeof res.glosses === 'object' ? res.glosses : {};
-        studioState.coachGlosses = { stamp, entries };
-        applyCoachGlosses(entries);
+        const bundle = {
+          stamp,
+          language: res?.language || language.tag,
+          rtl: Boolean(res?.rtl ?? language.rtl),
+          entries: res?.glosses && typeof res.glosses === 'object' ? res.glosses : {},
+        };
+        studioState.coachGlosses = bundle;
+        applyCoachGlosses(bundle);
       })
       .catch(() => {
-        // English cards stay complete; Arabic simply stays hidden.
+        // English cards and playback stay complete; the translation line simply stays hidden.
       })
       .finally(() => {
         if (coachGlossInFlight?.stamp === stamp) coachGlossInFlight = null;
@@ -6942,6 +7179,13 @@
 
     coachGlossInFlight = { stamp, promise };
     return promise;
+  }
+
+  function scheduleCoachGlossHydration(analysis) {
+    if (!analysis || !studioState.layers.coach) return;
+    requestAnimationFrame(() => {
+      hydrateCoachGlosses(analysis);
+    });
   }
 
   function syncInsightsCombinedBadge() {
@@ -8278,6 +8522,7 @@
 
   function hydrateStudioItem(item) {
     studioState.item = item;
+    studioState.coachGlosses = null;
     studioState.sentenceSpeeds = {};
     studioState.openSentenceCoach.clear();
     studioState.openSentenceLexicon.clear();
@@ -8340,6 +8585,7 @@
     renderSentencesAndParagraphs();
     renderShadowCoachBrief();
     flushShadowLayerUi();
+    scheduleCoachGlossHydration(item.aiAnalysis);
     window.FlaptapStudioReaderFlow?.hydrate(item);
     window.FlaptapStudioReaderAi?.hydrate(item);
     syncStudioPacingUi(item);
@@ -8676,6 +8922,20 @@
     document.getElementById('shadow-lexicon-close')?.addEventListener('click', () => closeLexiconDrawer());
     document.getElementById('shadow-lexicon-backdrop')?.addEventListener('click', () => closeLexiconDrawer());
 
+    document.getElementById('shadow-ai-model-btn')?.addEventListener('click', () => {
+      void openStudioAiDialog();
+    });
+    document.getElementById('shadow-ai-close')?.addEventListener('click', () => closeStudioAiDialog());
+    document.getElementById('shadow-ai-backdrop')?.addEventListener('click', () => closeStudioAiDialog());
+    document.getElementById('shadow-ai-keys-btn')?.addEventListener('click', () => {
+      closeStudioAiDialog();
+      closeLayersPopover();
+      if (window.FlaptapAiSelector?.openKeysManager) {
+        window.FlaptapAiSelector.openKeysManager((url, options) => apiFetch(url, options));
+      }
+    });
+    syncStudioAiLabel();
+
     document.addEventListener('click', (e) => {
       const pop = document.getElementById('shadow-layers-popover');
       if (!pop || pop.hidden) return;
@@ -8684,6 +8944,34 @@
     });
 
     document.addEventListener('keydown', (e) => {
+      const aiDialog = document.getElementById('shadow-ai-dialog');
+      if (aiDialog && !aiDialog.hidden) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closeStudioAiDialog();
+          return;
+        }
+        if (e.key === 'Tab') {
+          const focusables = Array.from(
+            aiDialog.querySelectorAll(
+              'button:not([disabled]):not([hidden]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+            ),
+          ).filter((el) => el.getClientRects().length > 0);
+          if (focusables.length > 0) {
+            const first = focusables[0];
+            const last = focusables[focusables.length - 1];
+            if (e.shiftKey && document.activeElement === first) {
+              e.preventDefault();
+              last.focus();
+            } else if (!e.shiftKey && document.activeElement === last) {
+              e.preventDefault();
+              first.focus();
+            }
+          }
+          return;
+        }
+      }
+
       const drawer = document.getElementById('shadow-lexicon-drawer');
       if (e.key === 'Tab' && drawer && !drawer.hidden) {
         const focusables = Array.from(
@@ -9502,6 +9790,8 @@
           studioState.translationLang = resolved.tag;
           studioState.translationRtl = Boolean(resolved.rtl);
           syncTranslationUiState();
+          studioState.coachGlosses = null;
+          scheduleCoachGlossHydration(studioState.item?.aiAnalysis);
         },
       });
     } else {
@@ -9509,6 +9799,8 @@
         studioState.translationLang = e.target.value || 'none';
         localStorage.setItem('flaptap_trans_lang', studioState.translationLang);
         syncTranslationUiState();
+        studioState.coachGlosses = null;
+        scheduleCoachGlossHydration(studioState.item?.aiAnalysis);
         e.target.blur?.();
       });
     }
@@ -9662,7 +9954,16 @@
       const playClip = e.target.closest('[data-coach-play]');
       if (playClip) {
         const idx = Number(playClip.dataset.coachPlay) || 1;
-        if (studioState.isPlaying && studioState.activeSentence?.index === idx && !studioState.activeRange?.loop) {
+        const startSec = Number(playClip.dataset.coachStart);
+        const endSec = Number(playClip.dataset.coachEnd);
+        const rangeKey = playClip.dataset.coachKey || `coach-play-${idx}`;
+        const label = playClip.dataset.coachLabel || `Line #${idx}`;
+        const hasRange = Number.isFinite(startSec) && Number.isFinite(endSec) && endSec > startSec;
+        if (studioState.isPlaying && studioState.activeRange?.rangeKey === rangeKey) {
+          pauseCurrentPlayback();
+        } else if (hasRange) {
+          playRange(startSec, endSec, { forceMode: 'once', label, rangeKey, sentIndex: idx });
+        } else if (studioState.isPlaying && studioState.activeSentence?.index === idx && !studioState.activeRange?.loop) {
           pauseCurrentPlayback();
         } else {
           playSentence(idx, { forceMode: 'once' });
@@ -9676,10 +9977,22 @@
         const loopKey = loopClip.dataset.coachLoopKey || `coach-loop-${idx}`;
         const label = loopClip.dataset.coachLoopLabel || `Line #${idx}`;
         const sent = (studioState.item?.sentences || []).find((s) => Number(s.index) === idx);
+        const exactStart = Number(loopClip.dataset.coachStart);
+        const exactEnd = Number(loopClip.dataset.coachEnd);
+        const hasExactRange =
+          Number.isFinite(exactStart) && Number.isFinite(exactEnd) && exactEnd > exactStart;
         if (studioState.isPlaying && studioState.activeRange?.rangeKey === loopKey) {
           pauseCurrentPlayback();
           loopClip.classList.remove('active');
           loopClip.setAttribute('aria-pressed', 'false');
+        } else if (hasExactRange) {
+          document.querySelectorAll('#mode-panel-shadow [data-coach-loop]').forEach((b) => {
+            b.classList.remove('active');
+            b.setAttribute('aria-pressed', 'false');
+          });
+          loopClip.classList.add('active');
+          loopClip.setAttribute('aria-pressed', 'true');
+          playRange(exactStart, exactEnd, { loop: true, label, rangeKey: loopKey, sentIndex: idx });
         } else if (sent && typeof sent.startSec === 'number' && typeof sent.endSec === 'number') {
           document.querySelectorAll('#mode-panel-shadow [data-coach-loop]').forEach((b) => {
             b.classList.remove('active');

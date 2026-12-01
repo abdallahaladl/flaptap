@@ -58,7 +58,7 @@ export const EXTRACTION_TYPES: ExtractionFocusOption[] = [
     group: 'all',
     audioDependent: false,
     prompt:
-      'Extract a high-ROI, non-overlapping mix across all eligible categories that genuinely stand out in this source.',
+      'Extract every distinct, genuinely learnable item across all eligible categories. Do not curate down to a sample and do not pad with weak filler.',
   },
   {
     id: 'pattern',
@@ -467,7 +467,7 @@ export const EXTRACTION_DEPTHS: ExtractionFocusOption[] = [
     label: 'Exhaustive · extract everything (A1–C2)',
     shortLabel: 'Everything (A1–C2)',
     prompt:
-      'EXHAUSTIVE FULL-SPECTRUM EXTRACTION: Extract EVERY genuinely learnable linguistic item across ALL CEFR levels (A1, A2, B1, B2, C1, C2) in this section — including foundational words and verbs (A1–A2), everyday phrasal verbs, collocations, structures, discourse markers (B1–B2), idioms, slang, nuanced vocabulary, connected speech, and high-impact key sentences (C1–C2) — up to 55 items per section. Skip ONLY pure function stopwords (the, a, is, of, and) and bare numbers. Tag EVERY item honestly by its exact contextual sense CEFR level (English Vocabulary Profile / Oxford 3000–5000 calibration) and "partOfSpeech" so learners can dynamically filter by their proficiency threshold.',
+      'EXHAUSTIVE FULL-SPECTRUM EXTRACTION: Extract EVERY genuinely learnable linguistic item across ALL CEFR levels (A1–C2) in this section: foundational words and verbs, phrasal verbs, collocations, structures, discourse markers, idioms, slang, nuanced vocabulary, connected speech, and reusable patterns. Do not stop at an arbitrary sample. Skip only pure function stopwords (the, a, is, of, and) and bare numbers. Tag each item honestly with its exact contextual-sense CEFR level and partOfSpeech.',
   },
 ];
 
@@ -670,7 +670,7 @@ export function buildExtractionPrompts(params: {
   const chunkIndex = Math.max(0, Number(params.chunkIndex) || 0);
   const textBody = params.chunkText ?? params.source.text;
   const excludeTerms = Array.isArray(params.excludeTerms)
-    ? params.excludeTerms.filter(Boolean).slice(0, 80)
+    ? params.excludeTerms.filter(Boolean).slice(0, 220)
     : [];
 
   const categoryEnum =
@@ -702,8 +702,9 @@ export function buildExtractionPrompts(params: {
     ...(isEnglishTarget
       ? {}
       : {
-          localizedMeaning: `standalone general + contextual meaning(s) in ${language.displayLabel} (${language.promptStyle}) of ONLY the term itself (leading with the exact creator-intended meaning in context, plus 1-2 common senses), separated by commas (${commaLabel}) when multiple meanings exist — NO sentence, NO example, NO context commentary`,
-          contextTranslation: `natural, context-faithful ${language.displayLabel} (${language.promptStyle}) translation of the exact SOURCE TEXT sentence containing "surface", as if the creator natively spoke it (never literal word-for-word, never distorting meaning)`,
+          localizedMeaning: `native ${language.displayLabel} meaning of the term: contextual sense first, then 1-2 common senses, separated by ${commaLabel}; no example, no commentary`,
+          contextTranslation: `meaning-for-meaning ${language.displayLabel} translation of the exact source sentence containing surface (never literal)`,
+
         }),
     usageNote: 'when/where Americans use it + tone, social context, collocation partner, or pitfall (1 crisp sentence)',
     spokenNote: hasAudio
@@ -713,7 +714,7 @@ export function buildExtractionPrompts(params: {
     ...(isEnglishTarget
       ? {}
       : {
-          exampleTranslation: `natural, context-faithful ${language.displayLabel} (${language.promptStyle}) translation of "example" (never literal word-for-word, never distorting meaning)`,
+          exampleTranslation: `meaning-for-meaning ${language.displayLabel} translation of the example (never literal)`,
         }),
   };
 
@@ -727,16 +728,13 @@ export function buildExtractionPrompts(params: {
     : '- NO AUDIO IS AVAILABLE (text-only source): You are STRICTLY FORBIDDEN from outputting any audio-dependent category (connected_speech, pronunciation_phonetics, word_sentence_stress, linking_sound_changes) and FORBIDDEN from claiming to hear acoustic speaker stress, pitch, or audio reductions. Extract strictly from the eligible text categories above.';
 
   const translationLine = isEnglishTarget
-    ? '- Target language: English only (no translation fields needed).'
+    ? '- Target language: English only (no translation fields).'
     : [
-        `- Standalone term meanings ("localizedMeaning"): ${buildTermTranslationGuidance(language, {
-          preserveSlots: false,
-          multiSense: true,
-        })}`,
-        `- True intended sentence translations ("contextTranslation" & "exampleTranslation"): ${buildSentenceTranslationGuidance(
-          language,
-          ['contextTranslation', 'exampleTranslation'],
-        )}`,
+        `- localizedMeaning: ${buildTermTranslationGuidance(language, { preserveSlots: false, multiSense: true })}`,
+        `- contextTranslation & exampleTranslation: ${buildSentenceTranslationGuidance(language, [
+          'contextTranslation',
+          'exampleTranslation',
+        ])}`,
       ].join('\n');
 
   const needsContextualTitle = Boolean(
@@ -756,7 +754,8 @@ export function buildExtractionPrompts(params: {
     '- Every extracted item MUST actually occur in the provided SOURCE TEXT. Never invent, extrapolate, or supply phrases that are not present in the source.',
     '- "surface" MUST be an exact verbatim substring copied character-for-character from SOURCE TEXT (do not paraphrase or alter spelling).',
     '- "term" is the clean canonical form learners should memorize (e.g., surface "doubled down on" -> term "double down on"; surface "chasing our tail" -> term "chase one\'s tail").',
-    '- Skip proper nouns alone (unless genuine American cultural references when cultural_reference is active), bare numbers, and irrelevant generic filler. Never return duplicate terms.',
+    '- Skip proper nouns alone (unless genuine American cultural references when cultural_reference is active), bare numbers, and irrelevant generic filler.',
+    '- NO NESTED DUPLICATES: one surface belongs to exactly one item. Never return a word or phrase that is contained inside another returned item\'s surface or term. If an idiom or phrasal verb contains a word, do not return that word separately. This rule applies across all categories.',
     audioContractLine,
     contextualTitleLine,
     '',
@@ -771,7 +770,7 @@ export function buildExtractionPrompts(params: {
     `- ${order.prompt}`,
     '- Pronunciation: Provide accurate General American IPA wrapped in slashes (e.g. /ˈdʌbəl daʊn ɑn/) with primary stress ˈ and rhotic /r/.',
     '- Level & frequency: Tag each item honestly with its CEFR level (A1–C2) and everyday US frequency ("very common", "common", or "niche").',
-    '- Practical usage & examples: In "usageNote", explain real American tone/social context/usage; in "example", write one fresh, natural, practical American English sentence learners can immediately reuse.',
+    '- usageNote: real American tone/context; example: one fresh, natural sentence.',
     translationLine,
     totalChunks > 1
       ? `- Multi-part source: You are analyzing part ${chunkIndex + 1} of ${totalChunks}. Extract ONLY items grounded in THIS part, and do NOT repeat any already-extracted terms listed below.`
@@ -801,7 +800,6 @@ export function buildExtractionPrompts(params: {
     `Source type: ${params.source.sourceType} (audio=${hasAudio ? 'available' : 'unavailable'})`,
     params.source.sourceUrl ? `Source URL: ${params.source.sourceUrl}` : '',
     `Target language & dialect: ${language.displayLabel}`,
-    `Profile: categories=${isAll ? 'all' : selectedCategories.join(',')}, style=${style.id}, level=${level.id}, focus=${focus.id}, depth=${depth.id}, goal=${studyGoal.id}, order=${order.id}`,
     totalChunks > 1 ? `Chunk: ${chunkIndex + 1} of ${totalChunks}` : '',
     excludeTerms.length > 0 ? `Already extracted (skip these): ${excludeTerms.join(', ')}` : '',
     '',

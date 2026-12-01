@@ -638,11 +638,11 @@
           <div class="shadow-workspace-lead">
             <div class="shadow-format-switch" role="tablist" aria-label="Transcript format">
               <button type="button" class="shadow-format-btn active" data-shadow-format="drill" role="tab" aria-selected="true" title="Drill — sentence-by-sentence shadowing cards (1)">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"></path><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"></path></svg>
+                <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#list"></use></svg>
                 <span data-i18n="surfaceDrill">Drill</span>
               </button>
               <button type="button" class="shadow-format-btn" data-shadow-format="flow" role="tab" aria-selected="false" title="Flow — continuous transcript prose (2)">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"></path></svg>
+                <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#file-text"></use></svg>
                 <span data-i18n="surfaceFlow">Flow</span>
               </button>
             </div>
@@ -678,12 +678,12 @@
 
           <div class="shadow-layer-actions" role="group" aria-label="Study layers">
             <button type="button" class="shadow-layer-btn" id="shadow-layers-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="shadow-layers-popover" aria-label="Study layers" title="Choose which study layers appear on the transcript">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 12 12 17 22 12"></polyline><polyline points="2 17 12 22 22 17"></polyline></svg>
+              <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#layers"></use></svg>
               <span class="shadow-btn-label" data-i18n="layersBtn">Layers</span>
               <span class="shadow-layer-count ltr-num" id="shadow-layers-count" hidden>0</span>
             </button>
             <button type="button" class="shadow-layer-btn" id="shadow-lexicon-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="shadow-lexicon-drawer" aria-label="Lesson lexicon" title="Open the lesson lexicon workbench">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"></path><path d="M9 7h7M9 11h5"></path></svg>
+              <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#book-open"></use></svg>
               <span class="shadow-btn-label" data-i18n="lexiconBtn">Lexicon</span>
               <span class="shadow-layer-count ltr-num" id="badge-lexicon-count" hidden>0</span>
             </button>
@@ -855,7 +855,7 @@
           <div class="shadow-layer-list">
             <div class="shadow-layer-row" data-shadow-layer-row="translations">
               <span class="shadow-layer-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 6 6"></path><path d="m4 14 6-6 2-3"></path><path d="M2 5h12"></path><path d="M7 2h1"></path><path d="m22 22-5-10-5 10"></path><path d="M14 18h6"></path></svg>
+                <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#languages"></use></svg>
               </span>
               <span class="shadow-layer-copy">
                 <strong data-i18n="layerTranslations">Translations</strong>
@@ -867,7 +867,7 @@
 
             <div class="shadow-layer-row" data-shadow-layer-row="coach">
               <span class="shadow-layer-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 13.9 8.6 19 10.5l-5.1 1.9L12 17.5 10.1 12.4 5 10.5l5.1-1.9Z"></path><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7Z"></path></svg>
+                <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#audio-lines"></use></svg>
               </span>
               <span class="shadow-layer-copy">
                 <strong data-i18n="layerCoach">Coach</strong>
@@ -887,7 +887,7 @@
 
             <div class="shadow-layer-row" data-shadow-layer-row="lexicon">
               <span class="shadow-layer-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"></path></svg>
+                <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#book-open"></use></svg>
               </span>
               <span class="shadow-layer-copy">
                 <strong data-i18n="layerLexicon">Lexicon</strong>
@@ -898,8 +898,17 @@
             </div>
           </div>
 
+          <div class="shadow-ai-row">
+            <span class="shadow-layer-icon" aria-hidden="true"><svg class="ft-icon" focusable="false"><use href="/icons.svg#sparkles"></use></svg></span>
+            <span class="shadow-layer-copy">
+              <strong>Studio AI</strong>
+              <span id="shadow-ai-model-label">Gemini 4 Argon · High</span>
+            </span>
+            <button type="button" class="shadow-layers-link" id="shadow-ai-model-btn">Change</button>
+          </div>
+
           <div class="shadow-layers-foot">
-            <button type="button" class="shadow-layers-link" id="shadow-ai-settings-btn">AI models</button>
+            <button type="button" class="shadow-layers-link" id="shadow-ai-settings-btn">Manage keys</button>
             <span class="shadow-layers-note" data-i18n="layersFooter">Nothing runs until you ask.</span>
           </div>
         </div>
@@ -916,6 +925,26 @@
           </header>
           <div id="mode-panel-extract" class="studio-extract-view"></div>
         </aside>
+
+        <!-- Studio AI model dialog: one selection shared by Coach and Lexicon -->
+        <div id="shadow-ai-backdrop" class="shadow-ai-backdrop" hidden></div>
+        <div id="shadow-ai-dialog" class="shadow-ai-dialog" role="dialog" aria-modal="true" aria-labelledby="shadow-ai-title" hidden>
+          <header class="shadow-ai-head">
+            <div>
+              <span class="shadow-lexicon-kicker">Studio AI</span>
+              <h2 class="shadow-lexicon-title" id="shadow-ai-title">Coach &amp; Lexicon model</h2>
+            </div>
+            <button type="button" class="shadow-lexicon-close" id="shadow-ai-close" aria-label="Close AI settings">×</button>
+          </header>
+          <p class="shadow-ai-note">
+            The default is tuned for exhaustive, multilingual extraction. Changing it affects the next Coach or Lexicon generation.
+          </p>
+          <div id="shadow-ai-mount" class="shadow-ai-mount"></div>
+          <footer class="shadow-ai-foot">
+            <button type="button" class="shadow-layers-link" id="shadow-ai-keys-btn">Manage API keys</button>
+            <span>Default: Gemini 4 Argon · High</span>
+          </footer>
+        </div>
       </div>
 
       <!-- MODE PANEL 2: LISTEN (Active Cloze Dictation) -->

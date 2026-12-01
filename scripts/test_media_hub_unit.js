@@ -65,6 +65,9 @@ const { TranscriptProviderGuard } = require(path.join(
 const { classifyMediaUrl } = require(path.join(distRoot, 'core/media/media-url.js'));
 const { SqliteService } = require(path.join(distRoot, 'core/database/sqlite.service.js'));
 const { HistoryRepository } = require(path.join(distRoot, 'core/database/history.repository.js'));
+const {
+  suppressNestedExtractionItems,
+} = require(path.join(distRoot, 'modules/american-extractor/utils/extraction-normalize.util.js'));
 
 let passed = 0;
 function test(name, fn) {
@@ -1353,6 +1356,32 @@ test('MediaHubController exposes api/tracks/media-hub route and SqliteService mi
       try { fs.unlinkSync(`${tmpDb}${sfx}`); } catch {}
     }
   }
+});
+
+test('suppressNestedExtractionItems removes every nested phrase and folds audio detail', () => {
+  const items = [
+    { index: 0, term: 'keep notes on', surface: 'kept notes on their guests', category: 'collocation' },
+    { index: 1, term: 'notes', surface: 'notes', category: 'vocabulary' },
+    { index: 2, term: 'guest', surface: 'guests', category: 'vocabulary' },
+    { index: 3, term: 'jot down', surface: 'jot down', category: 'phrasal_verb' },
+    { index: 4, term: 'jot down shorthand identifiers', surface: 'jot down shorthand identifiers', category: 'connected_speech', ipa: '/dʒɑt daʊn/', spokenNote: 't links into d' },
+    { index: 5, term: 'shorthand', surface: 'shorthand', category: 'vocabulary' },
+    { index: 6, term: 'back in the day', surface: 'Back in the day', category: 'idiom' },
+    { index: 7, term: 'day', surface: 'day', category: 'vocabulary' },
+    { index: 8, term: 'whole sentence', surface: 'Restaurants have always kept notes on their guests', category: 'key_sentence' },
+  ];
+  const kept = suppressNestedExtractionItems(items);
+  const surfaces = kept.map((item) => item.surface);
+  assert.ok(surfaces.includes('kept notes on their guests'));
+  assert.ok(!surfaces.includes('notes'));
+  assert.ok(!surfaces.includes('guests'));
+  assert.ok(surfaces.includes('jot down'));
+  assert.ok(surfaces.includes('Back in the day'));
+  assert.ok(!surfaces.includes('day'));
+  assert.ok(!surfaces.includes('Restaurants have always kept notes on their guests'));
+  const jot = kept.find((item) => item.surface === 'jot down');
+  assert.ok(jot.spokenNote, 'Audio detail should merge into the surviving lexical item');
+  assert.deepStrictEqual(kept.map((item) => item.index), kept.map((_, index) => index));
 });
 
 (async () => {

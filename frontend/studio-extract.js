@@ -546,11 +546,13 @@
     state.aiSelector = global.FlaptapAiSelector.create({
       container: mount,
       idPrefix: 'stx-aisel',
-      persistenceKey: 'media_hub_extract',
+      persistenceKey: 'media_hub_studio',
       title: 'AI Model',
       compact: true,
       showRunButton: false,
       hideMetaChips: true,
+      preferredModels: ['gemini-4-argon', 'gpt-5.6-luna', 'gpt-6-luna'],
+      preferredVariants: ['high', 'medium'],
       fetcher: (url, opts) => bridge()?.apiFetch?.(url, opts),
     });
     state.aiSelector.init();
@@ -566,7 +568,9 @@
       };
     }
     try {
-      const raw = localStorage.getItem('flaptap_aisel_media_hub_extract');
+      const raw =
+        localStorage.getItem('flaptap_aisel_media_hub_studio') ||
+        localStorage.getItem('flaptap_aisel_media_hub_extract');
       if (raw) {
         const parsed = JSON.parse(raw);
         return {

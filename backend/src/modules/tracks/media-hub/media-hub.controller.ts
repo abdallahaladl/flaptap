@@ -50,6 +50,19 @@ export class TranslateSentencesDto {
 export class AnalyzeLessonDto {
   historyId: string;
   force?: boolean;
+  keyId?: string;
+  model?: string;
+  variant?: string;
+}
+
+export class CoachGlossDto {
+  historyId: string;
+  force?: boolean;
+  language?: string;
+  dialect?: string;
+  keyId?: string;
+  model?: string;
+  variant?: string;
 }
 
 export class DefineWordDto {
@@ -187,13 +200,23 @@ export class MediaHubController {
   @Post('analyze')
   analyzeLesson(@Body() dto: AnalyzeLessonDto, @Req() req: Request) {
     const identity = requireAuthenticatedUser(req, this.authService);
-    return this.mediaHubService.analyzeLesson(dto?.historyId, Boolean(dto?.force), identity);
+    return this.mediaHubService.analyzeLesson(dto?.historyId, Boolean(dto?.force), identity, {
+      keyId: dto?.keyId,
+      model: dto?.model,
+      variant: dto?.variant,
+    });
   }
 
   @Post('coach-glosses')
-  coachGlosses(@Body() dto: AnalyzeLessonDto, @Req() req: Request) {
+  coachGlosses(@Body() dto: CoachGlossDto, @Req() req: Request) {
     const identity = requireAuthenticatedUser(req, this.authService);
-    return this.mediaHubService.coachGlosses(dto?.historyId, Boolean(dto?.force), identity);
+    return this.mediaHubService.coachGlosses(dto?.historyId, Boolean(dto?.force), identity, {
+      language: dto?.language,
+      dialect: dto?.dialect,
+      keyId: dto?.keyId,
+      model: dto?.model,
+      variant: dto?.variant,
+    });
   }
 
   @Post('define-word')

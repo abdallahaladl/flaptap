@@ -51,6 +51,7 @@ import {
   mergeChunkExtractions,
   NormalizedExtraction,
   normalizeExtraction,
+  suppressNestedExtractionItems,
   parseModelJson,
 } from './utils/extraction-normalize.util';
 import {
@@ -63,8 +64,8 @@ import {
 import { anchorItemsToSegments, anchorItemsToTimedSentences } from './utils/timestamp-anchor.util';
 
 const MAX_UPLOAD_MB = 50;
-const EXTRACTOR_PREFERRED_MODELS = ['gpt-6-luna', 'gpt-5.6-luna'];
-const EXTRACTOR_PREFERRED_VARIANTS = ['medium', 'low', 'standard'];
+const EXTRACTOR_PREFERRED_MODELS = ['gemini-4-argon', 'gpt-5.6-luna', 'gpt-6-luna'];
+const EXTRACTOR_PREFERRED_VARIANTS = ['high', 'medium', 'low', 'standard'];
 
 export interface ExtractRequest {
   userId: string;
@@ -542,7 +543,7 @@ export class AmericanExtractorService {
           systemPrompt: prompt.systemPrompt,
           userPrompt: prompt.userPrompt,
           temperature: 0.2,
-          maxTokens: expanded ? 24576 : 16384,
+          maxTokens: expanded ? 32768 : 24576,
           timeoutMs: 180000,
           json: true,
           signal: hooks.signal,
@@ -593,7 +594,8 @@ export class AmericanExtractorService {
 
       chunkResults.push(chunkNormalized);
       for (const item of chunkNormalized.items) {
-        seenTerms.push(item.term);
+        if (item.term) seenTerms.push(item.term);
+        if (item.surface && item.surface !== item.term) seenTerms.push(item.surface);
       }
     }
 
@@ -626,7 +628,7 @@ export class AmericanExtractorService {
 
     const normalized = {
       ...merged,
-      items: anchoredItems,
+      items: suppressNestedExtractionItems(anchoredItems),
     };
 
     let synthesizedTitle = '';
