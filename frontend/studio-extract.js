@@ -553,6 +553,7 @@
       hideMetaChips: true,
       preferredModels: ['gemini-4-argon', 'gpt-5.6-luna', 'gpt-6-luna'],
       preferredVariants: ['high', 'medium'],
+      recommendedModel: 'gemini-4-argon',
       fetcher: (url, opts) => bridge()?.apiFetch?.(url, opts),
     });
     state.aiSelector.init();

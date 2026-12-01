@@ -6843,6 +6843,7 @@
           hideMetaChips: false,
           preferredModels: ['gemini-4-argon', 'gpt-5.6-luna', 'gpt-6-luna'],
           preferredVariants: ['high', 'medium'],
+          recommendedModel: 'gemini-4-argon',
           fetcher: (url, options) => apiFetch(url, options),
           onChange: () => syncStudioAiLabel(),
         });
