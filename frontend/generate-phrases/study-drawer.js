@@ -130,8 +130,11 @@
       const examples = Array.isArray(item.examples) ? item.examples : [];
       const sequenceNumber = Number(item.sequenceNumber) > 0 ? Number(item.sequenceNumber) : idx + 1;
       const catTone = store.getCategoryTone(item.categoryId);
-      const goalLang = String(item.targetLanguage || store.getPreferredLanguage() || 'ar').toLowerCase();
-      const isEnglishTarget = store.getPreferredLanguage() === 'en';
+      const activeLang = store.getPreferredLanguage();
+      const goalLang = String(item.targetLanguage || activeLang || 'ar-eg').toLowerCase();
+      const isEnglishTarget = (global.FlaptapTranslationPrefs
+        ? global.FlaptapTranslationPrefs.parseTag(activeLang).code
+        : activeLang.split(/[-_:]/)[0]) === 'en';
       const isRtl = store.isRtl(goalLang);
       const missingTrans = store.hasMissingSentenceTranslations(item);
       const busyTrans = store.state.translatingItemIds.has(item.id);

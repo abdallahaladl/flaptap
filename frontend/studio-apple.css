@@ -42,6 +42,65 @@ html:has(.studio-body),
   display: none !important;
 }
 
+/* Shared Dual Language + Dialect Selectors inside Studio */
+.studio-body .tp-dual-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.studio-body .tp-dual-row > select:first-child {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+.studio-body .tp-dialect-select {
+  flex: 0 1 150px;
+  min-width: 105px;
+}
+
+.studio-body .tp-studio-select-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.studio-body .tp-dialect-inline {
+  min-width: 112px;
+  max-width: 160px;
+}
+
+.studio-body .tp-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 980px;
+  border: 1px solid color-mix(in srgb, var(--ap-blue) 34%, transparent);
+  background: var(--ap-blue-wash);
+  color: var(--ap-blue);
+  font-family: var(--ap-font-text);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.14s var(--ap-ease), color 0.14s var(--ap-ease);
+}
+
+.studio-body .tp-reset-btn:hover {
+  background: var(--ap-blue);
+  color: #FFFFFF;
+}
+
+.studio-body .tp-reset-btn--inline {
+  height: 24px;
+  padding: 0 9px;
+  font-size: 0.7rem;
+}
+
 .studio-body ::selection {
   background: var(--ap-blue-wash-strong);
   color: var(--ap-text-primary);
@@ -251,6 +310,7 @@ html:has(.studio-body),
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .studio-body .studio-meta-line {
@@ -364,7 +424,7 @@ html:has(.studio-body),
 
 .studio-body .sp-ring-arc {
   fill: none;
-  stroke: var(--ap-blue);
+  stroke: var(--ap-green-solid);
   stroke-width: 2.6;
   stroke-linecap: round;
   stroke-dasharray: 56.55;
@@ -400,8 +460,12 @@ html:has(.studio-body),
 }
 
 .studio-body .studio-progress-pill.has-progress .studio-progress-fraction {
-  background: var(--ap-blue-wash);
-  color: var(--ap-blue);
+  background: color-mix(in srgb, var(--ap-green-solid) 12%, transparent);
+  color: var(--ap-green);
+}
+
+.studio-body .studio-progress-pill.has-progress {
+  border-color: color-mix(in srgb, var(--ap-green-solid) 26%, var(--ap-border));
 }
 
 .studio-body .studio-progress-pill.is-completed {
@@ -410,7 +474,7 @@ html:has(.studio-body),
 }
 
 .studio-body .studio-progress-pill.is-completed .studio-progress-ring-wrap {
-  background: var(--ap-green-solid);
+  background: #158052;
   border-radius: 50%;
 }
 
@@ -428,7 +492,7 @@ html:has(.studio-body),
 }
 
 .studio-body .studio-progress-pill.is-completed .studio-progress-fraction {
-  background: var(--ap-green-solid);
+  background: #158052;
   color: #FFFFFF;
 }
 
@@ -1516,12 +1580,15 @@ html:has(.studio-body),
 /* Zoom Popover */
 .studio-body .zoom-popover-val {
   font-family: var(--ap-font-mono);
-  font-size: 0.76rem;
-  font-weight: 600;
-  padding: 2px 9px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  min-width: 56px;
+  text-align: center;
+  padding: 3px 9px;
   border-radius: 980px;
   background: var(--ap-blue);
   color: #FFFFFF;
+  font-variant-numeric: tabular-nums;
 }
 
 .studio-body .video-zoom-radar {
@@ -1537,53 +1604,64 @@ html:has(.studio-body),
 
 .studio-body .video-zoom-range {
   accent-color: var(--ap-blue);
-  background: var(--ap-fill);
+  background: transparent;
 }
 
 .studio-body .zoom-preset-chip {
-  padding: 6px 0;
+  padding: 7px 0 6px;
   border-radius: 9px;
-  border: 1px solid var(--ap-border);
-  background: var(--ap-fill-subtle);
+  border: 1px solid var(--ap-border-strong);
   color: var(--ap-text-secondary);
   font-family: var(--ap-font-mono);
-  font-size: 0.72rem;
+  font-size: 0.78rem;
 }
 
-.studio-body .zoom-preset-chip:hover {
-  background: var(--ap-fill-hover);
+.studio-body .zoom-preset-chip:hover:not(:disabled) {
   color: var(--ap-text-primary);
-  border-color: var(--ap-border-strong);
+  border-color: var(--ap-blue);
 }
 
-.studio-body .zoom-preset-chip.active {
-  background: var(--ap-blue);
+.studio-body .zoom-preset-chip.active,
+.studio-body .zoom-preset-chip[aria-pressed="true"] {
+  background: linear-gradient(180deg, var(--ap-blue-hover), var(--ap-blue));
   border-color: transparent;
   color: #FFFFFF;
 }
 
 .studio-body .zoom-focal-btn {
-  padding: 8px 10px;
+  padding: 7px 10px;
   border-radius: 10px;
-  border: 1px solid var(--ap-border);
+  border: 1px solid var(--ap-border-strong);
   background: var(--ap-fill-subtle);
   color: var(--ap-text-primary);
   font-family: var(--ap-font-text);
-  font-size: 0.76rem;
+  font-size: 0.74rem;
 }
 
 .studio-body .zoom-focal-btn:hover {
   background: var(--ap-blue-wash);
-  border-color: transparent;
+  border-color: var(--ap-blue);
   color: var(--ap-blue);
 }
 
-.studio-body .zoom-hints-row {
-  border-top: 1px solid var(--ap-border);
+.studio-body .zoom-slider-scale {
+  color: var(--ap-text-tertiary);
 }
 
-.studio-body .zoom-hint-line {
-  color: var(--ap-text-tertiary);
+.studio-body .zoom-action-btn {
+  border-color: var(--ap-border-strong);
+  background: var(--ap-fill-subtle);
+  font-family: var(--ap-font-mono);
+}
+
+.studio-body .zoom-action-btn--reset {
+  font-family: var(--ap-font-text);
+}
+
+.studio-body .zoom-action-btn:hover:not(:disabled) {
+  background: var(--ap-blue-wash);
+  border-color: var(--ap-blue);
+  color: var(--ap-blue);
 }
 
 /* Study Tools Popover (#studio-more-popover) */
@@ -3165,6 +3243,104 @@ html[lang="ar"] .studio-body .trans-switch-input:checked + .trans-switch-track .
   max-width: 100%;
 }
 
+/* Original-source link: provider mark beside the lesson title plus a clickable
+   platform chip in the meta line. Uploaded media with no canonical URL renders
+   as plain, non-interactive chrome. */
+.studio-body .studio-source-icon-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 1px solid var(--ap-border);
+  background: var(--ap-fill-subtle);
+  color: var(--ap-text-secondary);
+  flex-shrink: 0;
+  text-decoration: none;
+  transition: background-color 0.16s var(--ap-ease), border-color 0.16s var(--ap-ease), color 0.16s var(--ap-ease);
+}
+
+.studio-body .studio-source-icon-link:hover {
+  color: var(--ap-text-primary);
+  background: var(--ap-surface);
+  border-color: var(--ap-border-strong);
+}
+
+.studio-body .studio-source-icon-link:focus-visible {
+  outline: 2px solid var(--ap-blue);
+  outline-offset: 1px;
+}
+
+.studio-body .studio-source-icon-slot,
+.studio-body .studio-source-icon-slot svg {
+  display: inline-flex;
+  width: 14px;
+  height: 14px;
+  direction: ltr;
+}
+
+.studio-body .studio-title-link {
+  color: inherit;
+  text-decoration: none;
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-body .studio-title-link.is-linked {
+  cursor: pointer;
+}
+
+.studio-body .studio-title-link.is-linked:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+.studio-body .studio-title-link:focus-visible {
+  outline: 2px solid var(--ap-blue);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.studio-body .studio-source-chip {
+  text-decoration: none;
+  transition: background-color 0.16s var(--ap-ease), border-color 0.16s var(--ap-ease), color 0.16s var(--ap-ease);
+}
+
+.studio-body .studio-source-chip.is-linked {
+  cursor: pointer;
+}
+
+.studio-body .studio-source-chip.is-linked:hover {
+  color: var(--ap-text-primary);
+  background: var(--ap-surface);
+  border-color: var(--ap-border-strong);
+}
+
+.studio-body .studio-source-chip:focus-visible {
+  outline: 2px solid var(--ap-blue);
+  outline-offset: 1px;
+}
+
+.studio-body .studio-source-chip-arrow {
+  flex-shrink: 0;
+  opacity: 0.55;
+  transition: opacity 0.16s var(--ap-ease), transform 0.16s var(--ap-ease);
+}
+
+.studio-body .studio-source-chip.is-linked:hover .studio-source-chip-arrow {
+  opacity: 1;
+  transform: translateY(-1px);
+}
+
+.studio-body .studio-source-chip:not(.is-linked) .studio-source-chip-arrow {
+  display: none;
+}
+
 .studio-body .studio-rename-btn {
   display: inline-flex;
   align-items: center;
@@ -4541,5 +4717,20 @@ html[lang="ar"] .studio-body .trans-switch-input:checked + .trans-switch-track .
 
   .studio-body .studio-read-subbar {
     overflow-x: auto;
+  }
+
+  .studio-body .tts-audio-stage {
+    padding: 14px 16px;
+    gap: 6px;
+  }
+
+  .studio-body .tts-active-quote {
+    font-size: 1.02rem;
+    line-height: 1.32;
+  }
+
+  .studio-body .tts-stage-hint {
+    font-size: 0.72rem;
+    line-height: 1.3;
   }
 }

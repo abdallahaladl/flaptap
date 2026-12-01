@@ -362,7 +362,6 @@
 
       if (el('aex-note-search')) el('aex-note-search').value = '';
       el('aex-sticky-dock')?.classList.remove('is-stuck');
-      if (note.targetLanguage) store.setPreferredLanguage(note.targetLanguage);
       renderNote(note);
       syncClearFiltersButton();
       if (didAutoResume) {
@@ -377,6 +376,25 @@
     function populateLanguageSelect() {
       const select = el('aex-note-lang-select');
       if (!select) return;
+      if (global.FlaptapTranslationPrefs) {
+        const tp = global.FlaptapTranslationPrefs;
+        const localOverride = tp.getLocalTag('phrase_miner_detail');
+        const effectiveTag = localOverride || local.currentNote?.targetLanguage || tp.getGlobalTag();
+        tp.populateDualSelects({
+          langSelect: select,
+          dialectSelect: el('aex-note-dialect-select'),
+          resetBtn: el('aex-note-lang-reset-btn'),
+          featureId: 'phrase_miner_detail',
+          currentTag: effectiveTag,
+        });
+        tp.bindDualSelects({
+          langSelect: select,
+          dialectSelect: el('aex-note-dialect-select'),
+          resetBtn: el('aex-note-lang-reset-btn'),
+          featureId: 'phrase_miner_detail',
+        });
+        return;
+      }
       const items = store.languages();
       const preferred = local.currentNote?.targetLanguage || store.getPreferredLanguage();
       select.innerHTML = items
@@ -764,7 +782,7 @@
       const completed = completedSet.has(idx);
       const saved = store.isTermSaved(item.term);
       const language = store.languageByCode(note.targetLanguage);
-      const isEnglishTarget = (note.targetLanguage || 'en') === 'en';
+      const isEnglishTarget = (language?.code || note.targetLanguage || 'en') === 'en';
       const rtl = Boolean(language?.rtl);
       const category = String(item.category || 'vocabulary');
       const categoryLabel = store.CATEGORY_LABELS[category] || category || 'Phrase';
@@ -1045,7 +1063,7 @@
       const rows = [
         ['Source type', store.SOURCE_TYPE_LABELS[note.sourceType] || note.sourceType],
         ['Pipeline', note.sourceLabel || '—'],
-        ['Meaning language', language ? `${language.name} (${language.native})` : note.targetLanguage],
+        ['Meaning language', language ? (language.displayLabel || `${language.name} (${language.native})`) : note.targetLanguage],
         ['Extract type', opts.extractionTypeLabel || ''],
         ['English style', opts.styleLabel || ''],
         ['Target level', opts.levelLabel || ''],
@@ -1230,8 +1248,14 @@
     async function openLookup(word, contextSentence, sourceEl) {
       if (!word || !global.FlaptapWordLookup) return;
       const note = local.currentNote;
-      const language = el('aex-note-lang-select')?.value || store.getPreferredLanguage();
-      store.setPreferredLanguage(language);
+      const tp = global.FlaptapTranslationPrefs;
+      const language = tp
+        ? tp.getLocalTag('phrase_miner_detail') ||
+          tp.composeTag(
+            el('aex-note-lang-select')?.value || 'ar',
+            el('aex-note-dialect-select')?.value || '',
+          )
+        : el('aex-note-lang-select')?.value || store.getPreferredLanguage();
 
       await global.FlaptapWordLookup.open({
         word,
@@ -1638,9 +1662,11 @@
         if (target) global.location.href = target;
       });
 
-      el('aex-note-lang-select')?.addEventListener('change', (e) => {
-        store.setPreferredLanguage(e.target.value);
-      });
+      if (!global.FlaptapTranslationPrefs) {
+        el('aex-note-lang-select')?.addEventListener('change', (e) => {
+          store.setPreferredLanguage(e.target.value);
+        });
+      }
 
       el('aex-source-toggle')?.addEventListener('click', () => {
         const panel = el('aex-source-panel');

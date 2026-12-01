@@ -1,4 +1,4 @@
-import { LanguageOption } from './languages';
+import { ResolvedLanguage } from './languages';
 
 /**
  * Shared linguistic & translation prompt contracts consumed by both
@@ -129,7 +129,7 @@ export function findLinguisticOption(
 }
 
 export function buildTermTranslationGuidance(
-  language: LanguageOption,
+  language: ResolvedLanguage,
   options: { preserveSlots?: boolean; multiSense?: boolean } = {},
 ): string {
   if (language.code === 'en') {
@@ -141,33 +141,27 @@ export function buildTermTranslationGuidance(
     : '';
   const multiSenseClause = options.multiSense
     ? language.code === 'ar'
-      ? ' When the item has multiple common meanings/senses in English, list ALL of its core general meanings separated by commas (،) — e.g. for "sound": "صوت، سليم، موثوق، متين، يبدو"; for "put the onus on someone": "يحمّل المسؤولية لحد، يرمي العبء على حد".'
+      ? ' When the item has multiple common meanings/senses in English, list ALL of its core general meanings separated by Arabic commas (،) — e.g. for "sound": "صوت، سليم، موثوق، متين، يبدو"; for "put the onus on someone": "يحمّل المسؤولية لحد، يرمي العبء على حد".'
       : ' When the item has multiple common meanings/senses in English, list ALL of its core general meanings separated by commas (,).'
     : '';
 
-  if (language.code === 'ar') {
-    return (
-      'Write "localizedMeaning" as the standalone equivalent of ONLY the expression/term itself in living, polite Egyptian Arabic (عامية مصرية مهذبة وطبيعية) matching the spoken register.' +
-      slotClause +
-      ' NEVER explain the sentence, NEVER add an example, and NEVER write commentary like "هنا معناها..." or "في السياق ده...".' +
-      ' Use natural Egyptian words and grammar (بقى، كده، عشان، اللي، مش، خلّي، في الصورة، على طول) and everyday tech talk (شغّال، عطّل، بلوكر); NO stiff MSA (سوف، ليس، الذي، يجب أن), NO literal word-for-word rendering.' +
-      (options.preserveSlots
-        ? ' Calibration: "off the top of my head, [X]" -> "من دماغي كده، [X]" (never "على راسي"); "pull the receipts on [X]" -> "هات الأدلة على [X]"; "fat-finger [X]" -> "تدوس على [X] بالغلط".'
-        : '') +
-      multiSenseClause
-    );
-  }
+  const isEgyptian = language.tag === 'ar-eg';
+  const calibration =
+    isEgyptian && options.preserveSlots
+      ? ' Calibration: "off the top of my head, [X]" -> "من دماغي كده، [X]" (never "على راسي"); "pull the receipts on [X]" -> "هات الأدلة على [X]"; "fat-finger [X]" -> "تدوس على [X] بالغلط".'
+      : '';
 
   return (
-    `Write "localizedMeaning" as the standalone equivalent of ONLY the expression/term itself in living ${language.name} (${language.native}), matching the spoken register.` +
+    `Write "localizedMeaning" as the standalone equivalent of ONLY the expression/term itself in ${language.displayLabel} using ${language.promptStyle}.` +
     slotClause +
-    ' NEVER explain the sentence, NEVER add an example, and NEVER write meta-commentary; no literal word-for-word rendering.' +
+    ' Capture the real spoken/contextual meaning natives actually mean — NEVER wooden literal dictionary rendering, NEVER distort or omit core meaning, NEVER explain the sentence, and NEVER add meta-commentary.' +
+    calibration +
     multiSenseClause
   );
 }
 
 export function buildSentenceTranslationGuidance(
-  language: LanguageOption,
+  language: ResolvedLanguage,
   fieldNames: string[],
 ): string {
   if (language.code === 'en') {
@@ -175,13 +169,47 @@ export function buildSentenceTranslationGuidance(
   }
 
   const fieldsLabel = fieldNames.map((f) => `"${f}"`).join(' & ');
-  if (language.code === 'ar') {
-    return (
-      `Translate every English example/context sentence into ${fieldsLabel} using natural, idiomatic Egyptian Arabic (عامية مصرية مهذبة وطبيعية) that conveys the true intended meaning and tone of the full sentence — NEVER stiff MSA and NEVER robotic literal word-for-word translation. Keep proper names and English technical terms in Latin script.`
-    );
-  }
-
   return (
-    `Translate every English example/context sentence into ${fieldsLabel} using natural, idiomatic ${language.name} (${language.native}) that conveys the true intended meaning and tone of the full sentence — NEVER robotic literal word-for-word translation. Keep proper names and English technical terms in Latin script.`
+    `Translate every English example/context sentence into ${fieldsLabel} in ${language.displayLabel} using ${language.promptStyle}. ` +
+    'CREATOR-VOICE FIDELITY: Render each line as if the original English creator naturally said that exact thought in this language and dialect — translating idioms, phrasal verbs, and expressions by their true contextual meaning so the learner understands how every piece works inside the sentence, while preserving 100% of the speaker’s facts, tone, and nuance (never robotic literal calques, never distort or drop details). Keep proper names and English technical terms in Latin script.'
   );
+}
+
+export function buildSubtitleTranslationSystemPrompt(language: ResolvedLanguage): string {
+  return [
+    `You are an elite native audiovisual translator working into ${language.displayLabel}.`,
+    `TARGET DIALECT & VOICE: ${language.promptStyle}.`,
+    'RULES:',
+    '1. CREATOR VOICE & CONTEXTUAL MEANING: Translate as if the original English speaker/creator natively spoke this exact thought in the target dialect. Translate idioms, phrasal verbs, slang, and expressions by their real situational meaning in context (never wooden word-for-word calques); resolve pronouns, gender, and speaker intent from surrounding lines.',
+    '2. STRICT FIDELITY: Preserve 100% of the speaker’s factual meaning, nuance, emphasis, and register — never invent content, never omit details, and never distort or over-exaggerate.',
+    ...(language.code === 'ar' && language.dialect === 'msa'
+      ? ['3. ARABIC STYLE: Use active, vibrant Modern Standard Arabic (فصحى معاصرة رشيقة) — avoid passive calques like "تم ... من قِبل".']
+      : []),
+    '4. PRESERVE LATIN TERMS: Keep proper nouns, brands, URLs, numbers, and technical/dev terms & acronyms (AI, API, LLM, GPU, Docker, React, CSS) in Latin script without added quotes or brackets.',
+    '5. OUTPUT: Compact JSON only (no translator notes, no context lines): {"translations":{"<id>":"<subtitle>"}}',
+  ].join('\n');
+}
+
+export function buildWordLookupTranslationGuidance(
+  language: ResolvedLanguage,
+  scope: 'word' | 'phrase' | 'sentence',
+): { generalInstruction: string; contextInstruction: string; scopeInstruction: string } {
+  const voice = `${language.displayLabel} (${language.promptStyle})`;
+  if (scope === 'sentence') {
+    return {
+      generalInstruction:
+        'Treat the selected excerpt as connected discourse: explain its overall meaning and give one natural, context-faithful translation.',
+      contextInstruction: `Translate into ${voice} as if the original speaker said this exact thought naturally — capturing idioms and expressions by their true meaning without distorting or omitting any detail.`,
+      scopeInstruction:
+        'The learner selected a full spoken excerpt inside a transcript. Explain its meaning and discourse function in context rather than listing dictionary senses of each word.',
+    };
+  }
+  return {
+    generalInstruction: `First provide common general meanings ("generalTranslation") in ${voice} covering everyday and alternative senses regardless of this sentence context.`,
+    contextInstruction: `Translate into ${voice} strictly according to its true situational meaning in this exact sentence (never a wooden literal dictionary gloss, and never distorting the speaker’s intent).`,
+    scopeInstruction:
+      scope === 'phrase'
+        ? 'The learner selected a multi-word phrase. Treat it as one phrasal unit (phrasal verb, idiom, collocation, or fixed chunk) when that is what the context implies.'
+        : 'Explain the requested English word strictly according to its exact sense in the given context.',
+  };
 }

@@ -23,6 +23,71 @@ body::before {
   opacity: 0 !important;
 }
 
+/* Shared Dual Language + Dialect Controls & Local Override Reset Pill */
+.tp-dual-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tp-dual-row > select:first-child {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+.tp-dialect-select {
+  flex: 0 1 155px;
+  min-width: 110px;
+}
+
+.tp-pill-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tp-dialect-inline {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  padding-inline-start: 6px;
+  border-inline-start: 1px solid var(--ap-border);
+  max-width: 135px;
+}
+
+.tp-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 980px;
+  border: 1px solid color-mix(in srgb, var(--ap-blue) 32%, transparent);
+  background: var(--ap-blue-wash);
+  color: var(--ap-blue);
+  font-family: var(--ap-font-text);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.14s var(--ap-ease), color 0.14s var(--ap-ease);
+}
+
+.tp-reset-btn:hover {
+  background: var(--ap-blue);
+  color: #FFFFFF;
+}
+
+.tp-reset-btn--inline {
+  height: 22px;
+  padding: 0 8px;
+  font-size: 0.68rem;
+}
+
 .workspace-main {
   max-width: var(--ap-content-max);
   width: 100%;

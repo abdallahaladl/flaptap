@@ -130,7 +130,7 @@ export function buildEvaluationPrompts(params: {
     '1. Preserve the user’s exact ideas and intent when writing `shadowableRecast`. Make it sound like an articulate, natural American speaker talking off the cuff (contractions, crisp transitions, zero corporate fluff).',
     '2. In `calquesAndUpgrades`, identify up to 5 real phrases from the user’s transcript that sound literally translated from another language (calques), stiff/textbook, wordy, or hesitant—and pair each with a natural spoken American upgrade + accurate IPA.',
     '3. In `extractedChunks`, provide 3-5 reusable multi-word `[slot]` chunks inspired by what the user tried to say, including `localizedMeaning` in ' +
-      `${langObj.name} (${langObj.code}). Keep all other fields strictly in English.`,
+      `${langObj.displayLabel} (${langObj.promptStyle}). Keep all other fields strictly in English.`,
     '4. Give 1 specific, concrete `microMission` for tomorrow.',
     '5. Output ONLY valid JSON matching the exact schema, no markdown fences.',
   ].join('\n');

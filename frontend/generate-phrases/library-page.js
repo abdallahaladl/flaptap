@@ -297,6 +297,20 @@
     function populateStudyLanguageSelect() {
       const sel = el('ll-lib-lang-select');
       if (!sel) return;
+      if (global.FlaptapTranslationPrefs) {
+        global.FlaptapTranslationPrefs.bindDualSelects({
+          langSelect: sel,
+          dialectSelect: el('ll-lib-dialect-select'),
+          resetBtn: el('ll-lib-lang-reset-btn'),
+          featureId: 'phrase_builder',
+          onChange: (resolved) => {
+            store.state.targetLanguage = resolved.tag;
+            syncTranslateMissingButton();
+            renderItems();
+          },
+        });
+        return;
+      }
       const langs = store.languages();
       const preferred = store.getPreferredLanguage();
       sel.innerHTML = langs
@@ -315,7 +329,10 @@
       const countSpan = el('ll-translate-missing-count');
       if (!btn) return;
       const lang = store.getPreferredLanguage();
-      if (!store.currentUser() || lang === 'en') {
+      const baseCode = global.FlaptapTranslationPrefs
+        ? global.FlaptapTranslationPrefs.parseTag(lang).code
+        : String(lang || '').split(/[-_:]/)[0];
+      if (!store.currentUser() || baseCode === 'en') {
         btn.hidden = true;
         return;
       }
@@ -1490,11 +1507,20 @@
         renderBatchBanner();
       });
 
-      el('ll-lib-lang-select')?.addEventListener('change', (e) => {
-        const nextLang = e.target.value || 'ar';
-        store.setPreferredLanguage(nextLang);
-        syncTranslateMissingButton();
-        renderItems();
+      if (!global.FlaptapTranslationPrefs) {
+        el('ll-lib-lang-select')?.addEventListener('change', (e) => {
+          const nextLang = e.target.value || 'ar';
+          store.setPreferredLanguage(nextLang);
+          syncTranslateMissingButton();
+          renderItems();
+        });
+      }
+      global.addEventListener('flaptap:translation-prefs-changed', (e) => {
+        if (e.detail?.featureId === 'global' || e.detail?.featureId === 'phrase_builder') {
+          populateStudyLanguageSelect();
+          syncTranslateMissingButton();
+          renderItems();
+        }
       });
 
       el('ll-translate-missing-btn')?.addEventListener('click', () => {

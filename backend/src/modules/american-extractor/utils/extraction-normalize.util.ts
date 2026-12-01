@@ -3,6 +3,7 @@ import {
   ExtractorItem,
   ExtractorItemCategory,
 } from '../american-extractor.types';
+import { getLanguage } from '../../../core/ai/languages';
 import {
   ALL_CATEGORIES,
   findContextSentence,
@@ -329,15 +330,16 @@ function validateAndNormalizeItem(
   );
   if (!meaning) return null;
 
+  const targetLangCode = getLanguage(ctx.targetLanguage).code;
   const localizedSource = raw?.localizedMeaning ?? raw?.translation ?? raw?.nativeMeaning;
   const localizedRaw = Array.isArray(localizedSource)
     ? localizedSource
         .map((entry) => safeText(entry, 140))
         .filter(Boolean)
-        .join(ctx.targetLanguage === 'ar' ? '، ' : ', ')
+        .join(targetLangCode === 'ar' ? '، ' : ', ')
         .slice(0, 520)
     : safeText(localizedSource ?? raw?.meaning, 520);
-  const localizedMeaning = ctx.targetLanguage === 'en' ? meaning : localizedRaw || meaning;
+  const localizedMeaning = targetLangCode === 'en' ? meaning : localizedRaw || meaning;
 
   const contextFromSource = findContextSentence(ctx.sourceText, term, surface);
   const modelContext = safeText(raw?.contextSentence ?? raw?.context ?? raw?.sentence, 420);
@@ -349,7 +351,7 @@ function validateAndNormalizeItem(
       : '');
 
   const rawContextTranslation =
-    ctx.targetLanguage === 'en'
+    targetLangCode === 'en'
       ? ''
       : safeText(
           raw?.contextTranslation ??
@@ -376,7 +378,7 @@ function validateAndNormalizeItem(
   const tags = safeList(raw?.tags, 5, 36);
   const example = safeText(raw?.example ?? raw?.exampleSentence, 420);
   const rawExampleTranslation =
-    ctx.targetLanguage === 'en'
+    targetLangCode === 'en'
       ? ''
       : safeText(raw?.exampleTranslation ?? raw?.exampleSentenceTranslation, 520);
   const exampleTranslation =

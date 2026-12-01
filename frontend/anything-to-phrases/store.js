@@ -244,29 +244,42 @@
   }
 
   function languages() {
+    if (global.FlaptapTranslationPrefs) {
+      const tpList = global.FlaptapTranslationPrefs.getCatalog();
+      if (Array.isArray(tpList) && tpList.length > 0) return tpList;
+    }
     const list = ws()?.getLanguages?.() || [];
     return list.length > 0 ? list : FALLBACK_LANGUAGES;
   }
 
   function languageByCode(code) {
-    return languages().find((l) => l.code === code) || null;
+    if (global.FlaptapTranslationPrefs) {
+      return global.FlaptapTranslationPrefs.parseTag(code);
+    }
+    const base = String(code || '').trim().toLowerCase().split(/[-_:]/)[0];
+    return languages().find((l) => l.code === base) || null;
   }
 
   function getPreferredLanguage() {
+    if (global.FlaptapTranslationPrefs) {
+      return global.FlaptapTranslationPrefs.resolve('phrase_miner').tag;
+    }
     if (state.preferredLanguage) return state.preferredLanguage;
     return (
       currentUser()?.nativeLanguage ||
       safeLocalGet(LANGUAGE_STORAGE_KEY) ||
-      'ar'
+      'ar-eg'
     );
   }
 
   function setPreferredLanguage(code) {
     const clean = String(code || '').trim();
     if (!clean) return;
-    state.preferredLanguage = clean;
-    safeLocalSet(LANGUAGE_STORAGE_KEY, clean);
-    emit('language:changed', clean);
+    const nextTag = global.FlaptapTranslationPrefs
+      ? global.FlaptapTranslationPrefs.setLocalTag('phrase_miner', clean)
+      : clean;
+    state.preferredLanguage = nextTag;
+    emit('language:changed', nextTag);
   }
 
   function loadSavedOptions() {

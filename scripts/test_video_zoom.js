@@ -8,7 +8,7 @@ const H = 450;
 
 // Replicate pure math functions
 function calculateFocalZoom(currentScale, currentPanX, currentPanY, targetScale, focalX, focalY, width, height) {
-  targetScale = Math.min(5.0, Math.max(1.0, targetScale));
+  targetScale = Math.min(10.0, Math.max(1.0, targetScale));
   if (targetScale <= 1.001) {
     return { scale: 1.0, panX: 0, panY: 0 };
   }

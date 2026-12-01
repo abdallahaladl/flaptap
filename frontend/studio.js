@@ -7,9 +7,35 @@
 (function () {
   'use strict';
 
-  const STUDIO_MODES = ['shadow', 'read', 'listen', 'insights', 'notes'];
+  const STUDIO_MODES = ['shadow', 'listen', 'notes'];
+  const SHADOW_SURFACES = ['drill', 'flow'];
+  const SHADOW_OUTLINES = ['paragraphs', 'ideas', 'speakers', 'raw'];
+  const LAYER_PREFS_KEY = 'flaptap_studio_layers';
   const EXACT_SPEED_PRESETS = new Set([0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]);
   const RTL_LANGUAGE_CODES = new Set(['ar', 'he', 'fa', 'ur']);
+
+  function loadWorkspacePref(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw === null ? fallback : raw;
+    } catch {
+      return fallback;
+    }
+  }
+
+  function loadShadowLayerPrefs() {
+    const defaults = { translations: true, coach: false, lexicon: false };
+    try {
+      const parsed = JSON.parse(localStorage.getItem(LAYER_PREFS_KEY) || '{}');
+      return {
+        translations: parsed.translations !== false,
+        coach: parsed.coach === true,
+        lexicon: parsed.lexicon === true,
+      };
+    } catch {
+      return defaults;
+    }
+  }
 
   const PLAY_ICON_SVG =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>';
@@ -114,6 +140,22 @@
       modeExtract: 'Lexicon',
       modeCoach: 'Prosody',
       modeNotes: 'Notes',
+      modeFlow: 'Flow',
+      surfaceDrill: 'Drill',
+      surfaceFlow: 'Flow',
+      layersBtn: 'Layers',
+      lexiconBtn: 'Lexicon',
+      layersTitle: 'Study layers',
+      layersSub: 'Optional. AI runs only when you ask.',
+      layerTranslations: 'Translations',
+      layerTranslationsSub: 'Saved per line · no AI when cached',
+      layerCoach: 'Coach',
+      layerCoachSub: 'Prosody, connected speech & idioms',
+      layerLexicon: 'Lexicon',
+      layerLexiconSub: 'A1–C2 words, idioms & structures',
+      layersFooter: 'Nothing runs until you ask.',
+      lexiconKicker: 'Lesson lexicon',
+      lexiconTitle: 'Words, idioms & structures',
       translationLangLabel: 'Language',
       transLangNone: 'None (Off)',
       translateActiveBtn: 'Translate Active',
@@ -560,7 +602,9 @@
     }
   }
 
-  const initialTranslationLang = localStorage.getItem('flaptap_trans_lang') || 'ar';
+  const initialTranslationLang = window.FlaptapTranslationPrefs
+    ? window.FlaptapTranslationPrefs.resolve('studio_shadow').tag
+    : localStorage.getItem('flaptap_trans_lang') || 'ar-eg';
 
   const studioState = {
     uiLang: localStorage.getItem('flaptap_ui_lang') || 'en',
@@ -570,8 +614,17 @@
     user: null,
     item: null,
     mode: 'shadow',
-    readView: 'paragraphs', // 'paragraphs' | 'ideas' | 'speakers' | 'raw'
-    insightsSubView: 'lexicon', // 'lexicon' | 'prosody'
+    shadowSurface: SHADOW_SURFACES.includes(loadWorkspacePref('flaptap_shadow_surface', 'drill'))
+      ? loadWorkspacePref('flaptap_shadow_surface', 'drill')
+      : 'drill',
+    readView: SHADOW_OUTLINES.includes(loadWorkspacePref('flaptap_shadow_outline', 'paragraphs'))
+      ? loadWorkspacePref('flaptap_shadow_outline', 'paragraphs')
+      : 'paragraphs',
+    layers: loadShadowLayerPrefs(),
+    openSentenceCoach: new Set(),
+    openSentenceLexicon: new Set(),
+    lexiconDrawerOpen: false,
+    coachGenerating: false,
     layout: 'theater',
     ytPlayer: null,
     ytReady: false,
@@ -584,6 +637,8 @@
     endedNaturally: false,
     hasStartedPlaybackOnce: false,
     speed: 1.0,
+    baseSpeed: 1.0,
+    sentenceSpeeds: {},
     seekStepSec: (() => {
       const saved = Number(localStorage.getItem('flaptap_seek_step'));
       return Number.isFinite(saved) && saved >= 1 && saved <= 5 ? Math.round(saved * 2) / 2 : 2;
@@ -649,7 +704,7 @@
     recordedAudioUrl: null,
     autoFollow: true,
     userScrolledAway: false,
-    showTranslations: true,
+    showTranslations: loadShadowLayerPrefs().translations,
     completionFilter: 'all',
     recordingStartTime: 0,
   };
@@ -658,6 +713,7 @@
 
   const MC = window.FlaptapStudioModeController;
   const modeState = MC ? MC.createModeState() : null;
+  let studioExtractBadgeCount = 0;
 
   function hasLessonVideo(item = studioState.item) {
     if (!item) return false;
@@ -693,7 +749,7 @@
 
   function getActiveCompletionFilter() {
     if (MC && modeState) {
-      return MC.getCompletionFilter(modeState, studioState.mode);
+      return MC.getCompletionFilter(modeState, studioState.mode, studioState.shadowSurface);
     }
     return studioState.completionFilter || 'all';
   }
@@ -701,11 +757,13 @@
   function applyStudioModeChrome() {
     const item = studioState.item;
     const mode = studioState.mode || 'shadow';
-    const readView = studioState.readView || 'paragraphs';
+    const surface = normalizeShadowSurface(studioState.shadowSurface);
+    const outline = normalizeShadowOutline(studioState.readView);
     const canvas = document.querySelector('.studio-canvas');
     if (canvas) {
       canvas.dataset.activeMode = mode;
-      canvas.dataset.readView = mode === 'read' ? readView : '';
+      canvas.dataset.shadowSurface = mode === 'shadow' ? surface : '';
+      canvas.dataset.readView = mode === 'shadow' && surface === 'flow' ? outline : '';
       canvas.dataset.insightsSub = '';
     }
 
@@ -722,7 +780,8 @@
 
     const caps = MC.resolveCapabilities({
       mode,
-      readView,
+      surface,
+      outline,
       item,
       hasVideo: hasLessonVideo(item),
       hasTimedMedia: hasTimedMedia(item),
@@ -734,9 +793,8 @@
 
     const searchInput = document.getElementById('studio-search-input');
     MC.applyChrome(caps, {
+      workspaceBar: document.getElementById('studio-transcript-tools'),
       toolsBar: document.getElementById('studio-transcript-tools'),
-      readSubbarWrap: document.getElementById('studio-read-subbar-wrap'),
-      readSubbar: document.getElementById('studio-read-subbar'),
       searchWrap: document.querySelector('.studio-search-wrap'),
       mobileSearchToggle: document.getElementById('studio-mobile-search-toggle'),
       searchInput,
@@ -752,6 +810,7 @@
       transDeck: document.getElementById('translation-control-deck'),
       bookmarkPill: document.getElementById('reader-bookmark-pill'),
       videoToggleBtn: document.getElementById('studio-video-toggle-btn'),
+      outlineWrap: document.getElementById('shadow-outline-wrap'),
     });
 
     window.FlaptapStudioLayouts?.syncFloatingVideoUi?.();
@@ -760,6 +819,7 @@
       renderSpeakerBar();
     }
     syncDeckLiveSubtitle();
+    flushShadowLayerUi();
     return caps;
   }
 
@@ -1463,7 +1523,10 @@
       return true;
     };
 
-    if (mode === 'shadow') {
+    if (mode !== 'shadow') return;
+    const isFlow = normalizeShadowSurface(studioState.shadowSurface) === 'flow';
+
+    if (!isFlow) {
       const sentList = document.getElementById('subview-sentences-list');
       const shadowEmpty = document.getElementById('shadow-filter-empty');
       if (sentList) {
@@ -1481,65 +1544,33 @@
           if (p) p.textContent = emptyMsg;
         }
       }
-      indexKaraokeWords();
-      return;
-    }
-
-    if (mode === 'read') {
-      const chunkList = document.getElementById('subview-chunks-list');
       const readEmpty = document.getElementById('read-filter-empty');
-      const isParas = (studioState.readView || 'paragraphs') === 'paragraphs';
-      if (chunkList && isParas) {
-        let visibleCount = 0;
-        let totalCount = 0;
-        chunkList.querySelectorAll('.editorial-paragraph-block').forEach((blk) => {
-          totalCount++;
-          const show = matchVisible(blk.classList.contains('is-item-completed'));
-          blk.hidden = !show;
-          if (show) visibleCount++;
-        });
-        if (readEmpty) {
-          readEmpty.hidden = totalCount === 0 || visibleCount > 0 || filter === 'all';
-          const p = readEmpty.querySelector('[data-filter-empty-msg]');
-          if (p) p.textContent = emptyMsg;
-        }
-      } else if (readEmpty) {
-        readEmpty.hidden = true;
-      }
+      if (readEmpty) readEmpty.hidden = true;
       indexKaraokeWords();
       return;
     }
 
-    if (mode === 'insights' && studioState.insightsSubView === 'prosody') {
-      const coachEmpty = document.getElementById('coach-filter-empty');
-      let coachVisible = 0;
-      let coachTotal = 0;
-      Object.values(COACH_SECTIONS).forEach((section) => {
-        const grid = document.getElementById(section.gridId);
-        const secEl = grid?.closest('.coach-section');
-        if (!grid) return;
-        let secVisible = 0;
-        let secTotal = 0;
-        grid.querySelectorAll('.coach-item-card').forEach((card) => {
-          secTotal++;
-          coachTotal++;
-          const show = matchVisible(card.classList.contains('is-item-completed'));
-          card.hidden = !show;
-          if (show) {
-            secVisible++;
-            coachVisible++;
-          }
-        });
-        if (secEl) {
-          secEl.hidden = secTotal > 0 && secVisible === 0 && filter !== 'all';
-        }
+    const chunkList = document.getElementById('subview-chunks-list');
+    const readEmpty = document.getElementById('read-filter-empty');
+    const isParagraphOutline = normalizeShadowOutline(studioState.readView) === 'paragraphs';
+    if (chunkList && isParagraphOutline) {
+      let visibleCount = 0;
+      let totalCount = 0;
+      chunkList.querySelectorAll('.editorial-paragraph-block').forEach((blk) => {
+        totalCount++;
+        const show = matchVisible(blk.classList.contains('is-item-completed'));
+        blk.hidden = !show;
+        if (show) visibleCount++;
       });
-      if (coachEmpty) {
-        coachEmpty.hidden = coachTotal === 0 || coachVisible > 0 || filter === 'all';
-        const p = coachEmpty.querySelector('[data-filter-empty-msg]');
+      if (readEmpty) {
+        readEmpty.hidden = totalCount === 0 || visibleCount > 0 || filter === 'all';
+        const p = readEmpty.querySelector('[data-filter-empty-msg]');
         if (p) p.textContent = emptyMsg;
       }
+    } else if (readEmpty) {
+      readEmpty.hidden = true;
     }
+    indexKaraokeWords();
   }
 
   function syncCompletionFilter() {
@@ -1556,7 +1587,7 @@
   function setCompletionFilter(nextFilter) {
     const valid = nextFilter === 'remaining' || nextFilter === 'completed' ? nextFilter : 'all';
     if (MC && modeState) {
-      MC.setCompletionFilter(modeState, studioState.mode, valid);
+      MC.setCompletionFilter(modeState, studioState.mode, valid, studioState.shadowSurface);
     }
     studioState.completionFilter = valid;
     syncCompletionFilter();
@@ -1655,16 +1686,16 @@
     const isCompleted = totalItems > 0 && doneItems === totalItems;
 
     const modes = [
-      { mode: 'shadow', label: t('modeShadow'), done: shadowDone, total: shadowTotal },
+      { mode: 'shadow', surface: 'drill', label: t('modeShadow'), done: shadowDone, total: shadowTotal },
     ];
     if (readTotal > 0) {
-      modes.push({ mode: 'read', label: `${t('modeRead')} (optional)`, done: readDone, total: readTotal });
+      modes.push({ mode: 'paragraphs', label: `${t('modeFlow')} (optional)`, done: readDone, total: readTotal });
     }
     if (listenTotal > 0) {
       modes.push({ mode: 'listen', label: `${t('modeListen')} (optional)`, done: listenDone, total: listenTotal });
     }
     if (coachTotal > 0) {
-      modes.push({ mode: 'insights', sub: 'prosody', label: `${t('modeCoach')} (optional)`, done: coachDone, total: coachTotal });
+      modes.push({ mode: 'coach', layer: 'coach', label: `${t('modeCoach')} (optional)`, done: coachDone, total: coachTotal });
     }
 
     return { doneItems, totalItems, percent, isCompleted, modes };
@@ -1738,7 +1769,7 @@
           const mPct = m.total > 0 ? Math.round((m.done / m.total) * 100) : 0;
           const mDone = m.total > 0 && m.done === m.total;
           return `
-            <button type="button" class="sp-mode-row${mDone ? ' is-done' : ''}" data-sp-jump-mode="${escapeHtml(m.mode)}">
+            <button type="button" class="sp-mode-row${mDone ? ' is-done' : ''}" data-sp-jump-mode="${escapeHtml(m.mode)}"${m.layer ? ` data-sp-jump-layer="${escapeHtml(m.layer)}"` : ''}>
               <div class="sp-mode-row-top">
                 <span class="sp-mode-name">${escapeHtml(m.label)}</span>
                 <span class="sp-mode-nums ltr-num">${m.done}/${m.total} · ${mPct}%</span>
@@ -1782,59 +1813,12 @@
       completed: sentences.filter((s) => sentSet.has(Number(s.index))).length,
     });
 
-    const paragraphs = getCanonicalReadParagraphs(item);
-    const paraSet = getStudioCompletedSet('paragraphs');
-    renderStudioProgressBar('studio-read-progress-bar', {
-      total: paragraphs.length,
-      completed: paragraphs.filter((p, idx) => paraSet.has(Number(p.index) || idx + 1)).length,
-    });
-
     const listenSet = getStudioCompletedSet('listen');
     renderStudioProgressBar('studio-listen-progress-bar', {
       total: sentences.length,
       completed: sentences.filter((s) => listenSet.has(Number(s.index))).length,
     });
     syncDictationCompletionButtonDom();
-
-    const analysis = item.aiAnalysis;
-    if (analysis) {
-      const conn = analysis.connectedSpeech || [];
-      const connSet = getStudioCompletedSet('coachConnected');
-      const connDoneCount = conn.filter((_, idx) => connSet.has(idx)).length;
-      renderStudioProgressBar('studio-coach-connected-progress-bar', {
-        total: conn.length,
-        completed: connDoneCount,
-        compact: true,
-      });
-
-      const expr = analysis.expressions || [];
-      const exprSet = getStudioCompletedSet('coachExpressions');
-      const exprDoneCount = expr.filter((_, idx) => exprSet.has(idx)).length;
-      renderStudioProgressBar('studio-coach-expressions-progress-bar', {
-        total: expr.length,
-        completed: exprDoneCount,
-        compact: true,
-      });
-
-      const vocab = analysis.vocabulary || [];
-      const vocabSet = getStudioCompletedSet('coachVocabulary');
-      const vocabDoneCount = vocab.filter((_, idx) => vocabSet.has(idx)).length;
-      renderStudioProgressBar('studio-coach-vocab-progress-bar', {
-        total: vocab.length,
-        completed: vocabDoneCount,
-        compact: true,
-      });
-
-      renderStudioProgressBar('studio-coach-progress-bar', {
-        total: conn.length + expr.length + vocab.length,
-        completed: connDoneCount + exprDoneCount + vocabDoneCount,
-      });
-    } else {
-      renderStudioProgressBar('studio-coach-connected-progress-bar', { total: 0, completed: 0, compact: true });
-      renderStudioProgressBar('studio-coach-expressions-progress-bar', { total: 0, completed: 0, compact: true });
-      renderStudioProgressBar('studio-coach-vocab-progress-bar', { total: 0, completed: 0, compact: true });
-      renderStudioProgressBar('studio-coach-progress-bar', { total: 0, completed: 0 });
-    }
 
     const canvas = document.querySelector('.studio-canvas');
     const mode = studioState.mode || 'shadow';
@@ -1955,25 +1939,80 @@
      SCALABLE PRIMARY LEARNING MODES (0ms Switch, Zero Page Reload)
      ======================================================================== */
 
-  function switchReadView(viewName, opts = {}) {
-    const valid = ['paragraphs', 'ideas', 'speakers', 'raw'];
-    const target = valid.includes(viewName) ? viewName : 'paragraphs';
-    studioState.readView = target;
+  function normalizeShadowSurface(value) {
+    return SHADOW_SURFACES.includes(value) ? value : 'drill';
+  }
 
-    document.querySelectorAll('[data-read-view]').forEach((btn) => {
-      const act = btn.getAttribute('data-read-view') === target;
-      btn.classList.toggle('active', act);
-      btn.setAttribute('aria-selected', act ? 'true' : 'false');
+  function normalizeShadowOutline(value) {
+    return SHADOW_OUTLINES.includes(value) ? value : 'paragraphs';
+  }
+
+  function persistWorkspacePref(key, value) {
+    try {
+      localStorage.setItem(key, String(value));
+    } catch {}
+  }
+
+  function syncShadowSurfaceChrome() {
+    const isFlow = studioState.shadowSurface === 'flow';
+    document.querySelectorAll('[data-shadow-format]').forEach((btn) => {
+      const active = btn.getAttribute('data-shadow-format') === studioState.shadowSurface;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
     });
+
+    const drill = document.getElementById('shadow-surface-drill');
+    const flow = document.getElementById('shadow-surface-flow');
+    if (drill) drill.hidden = isFlow;
+    if (flow) flow.hidden = !isFlow;
+
+    const outlineWrap = document.getElementById('shadow-outline-wrap');
+    if (outlineWrap) outlineWrap.hidden = !isFlow;
+
+    const select = document.getElementById('shadow-outline-select');
+    if (select && select.value !== studioState.readView) {
+      select.value = studioState.readView;
+    }
 
     document.querySelectorAll('[data-read-panel]').forEach((panel) => {
-      const match = panel.getAttribute('data-read-panel') === target;
-      panel.hidden = !match;
-      if (panel.id === 'subview-chunks-list') {
-        panel.style.display = studioState.mode === 'read' && match ? '' : 'none';
-      }
+      panel.hidden = panel.getAttribute('data-read-panel') !== studioState.readView;
     });
+  }
 
+  function syncWorkspaceUrl() {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('mode', studioState.mode);
+      url.searchParams.delete('sub');
+      url.searchParams.delete('view');
+      if (studioState.mode === 'shadow') {
+        url.searchParams.set('surface', studioState.shadowSurface);
+        if (studioState.shadowSurface === 'flow') {
+          url.searchParams.set('outline', studioState.readView);
+        } else {
+          url.searchParams.delete('outline');
+        }
+      } else {
+        url.searchParams.delete('surface');
+        url.searchParams.delete('outline');
+      }
+      if (studioState.mode === 'shadow' && studioState.lexiconDrawerOpen) {
+        url.searchParams.set('panel', 'lexicon');
+      } else {
+        url.searchParams.delete('panel');
+      }
+      window.history.replaceState({}, '', url.toString());
+    } catch {}
+  }
+
+  function switchShadowOutline(viewName, opts = {}) {
+    const target = normalizeShadowOutline(viewName);
+    studioState.readView = target;
+    studioState.shadowSurface = 'flow';
+    persistWorkspacePref('flaptap_shadow_outline', target);
+    persistWorkspacePref('flaptap_shadow_surface', 'flow');
+
+    syncShadowSurfaceChrome();
     ensureActiveViewRendered();
     applyStudioModeChrome();
     refreshAllStudioProgressBars();
@@ -1982,67 +2021,416 @@
     if (readEmpty && target !== 'paragraphs') readEmpty.hidden = true;
 
     window.FlaptapStudioReaderFlow?.syncReaderToolbar(studioState.item);
+    window.FlaptapStudioReaderFlow?.syncBookmarkDom?.();
     syncSearchMatchesDom();
     indexKaraokeWords();
     requestAnimationFrame(syncStudioDeckStickyHeightVar);
 
-    if (!opts.skipUrlSync) {
-      try {
-        const url = new URL(window.location.href);
-        url.searchParams.set('mode', studioState.mode);
-        if (studioState.mode === 'read') {
-          url.searchParams.set('view', target);
-        } else {
-          url.searchParams.delete('view');
-        }
-        window.history.replaceState({}, '', url.toString());
-      } catch {}
-    }
+    if (!opts.skipUrlSync) syncWorkspaceUrl();
   }
 
-  function switchInsightsSubView(_subName, _opts = {}) {
-    window.FlaptapStudioExtract?.onActivate?.();
+  function switchShadowSurface(surfaceName, opts = {}) {
+    const target = normalizeShadowSurface(surfaceName);
+    const changed = studioState.shadowSurface !== target;
+    studioState.shadowSurface = target;
+    persistWorkspacePref('flaptap_shadow_surface', target);
+
+    if (studioState.mode !== 'shadow') {
+      switchStudioMode('shadow', { surface: target, outline: studioState.readView, skipUrlSync: true });
+      return;
+    }
+
+    syncShadowSurfaceChrome();
+    ensureActiveViewRendered();
     applyStudioModeChrome();
     refreshAllStudioProgressBars();
+
+    if (target === 'flow') {
+      window.FlaptapStudioReaderFlow?.syncReaderToolbar(studioState.item);
+      window.FlaptapStudioReaderFlow?.syncBookmarkDom?.();
+    }
+
+    if (changed) {
+      const searchInput = document.getElementById('studio-search-input');
+      if (searchInput && studioState.searchQuery) {
+        syncSearchMatchesDom();
+      }
+      indexKaraokeWords();
+    }
+
+    if (!opts.skipUrlSync) syncWorkspaceUrl();
   }
 
+  function openLexiconDrawer(opts = {}) {
+    if (studioState.mode !== 'shadow') {
+      switchStudioMode('shadow', { surface: studioState.shadowSurface, outline: studioState.readView, skipUrlSync: true });
+    }
+    const drawer = document.getElementById('shadow-lexicon-drawer');
+    const backdrop = document.getElementById('shadow-lexicon-backdrop');
+    if (!drawer) return;
+    studioState.lexiconDrawerOpen = true;
+    drawer.hidden = false;
+    if (backdrop) backdrop.hidden = false;
+    closeLayersPopover();
+    flushShadowLayerUi();
+    window.FlaptapStudioExtract?.onActivate?.();
+    if (opts.focus !== false) {
+      requestAnimationFrame(() => document.getElementById('shadow-lexicon-close')?.focus?.());
+    }
+    syncWorkspaceUrl();
+  }
+
+  function closeLexiconDrawer() {
+    const drawer = document.getElementById('shadow-lexicon-drawer');
+    const backdrop = document.getElementById('shadow-lexicon-backdrop');
+    if (drawer) drawer.hidden = true;
+    if (backdrop) backdrop.hidden = true;
+    studioState.lexiconDrawerOpen = false;
+    flushShadowLayerUi();
+    syncWorkspaceUrl();
+  }
+
+  function closeLayersPopover() {
+    const pop = document.getElementById('shadow-layers-popover');
+    const btn = document.getElementById('shadow-layers-btn');
+    if (pop) pop.hidden = true;
+    if (btn) {
+      btn.setAttribute('aria-expanded', 'false');
+      btn.classList.remove('is-open');
+    }
+  }
+
+  function positionLayersPopover() {
+    const pop = document.getElementById('shadow-layers-popover');
+    const btn = document.getElementById('shadow-layers-btn');
+    if (!pop || !btn) return;
+    const rect = btn.getBoundingClientRect();
+    const width = Math.min(336, window.innerWidth - 24);
+    const right = Math.max(12, window.innerWidth - rect.right);
+    const top = Math.min(rect.bottom + 8, window.innerHeight - 120);
+    pop.style.top = `${Math.round(top)}px`;
+    pop.style.right = `${Math.round(right)}px`;
+    pop.style.left = 'auto';
+    pop.style.width = `${width}px`;
+  }
+
+  function openLayersPopover() {
+    const pop = document.getElementById('shadow-layers-popover');
+    const btn = document.getElementById('shadow-layers-btn');
+    if (!pop) return;
+    if (!pop.hidden) {
+      closeLayersPopover();
+      return;
+    }
+    flushShadowLayerUi();
+    pop.hidden = false;
+    if (btn) {
+      btn.setAttribute('aria-expanded', 'true');
+      btn.classList.add('is-open');
+    }
+    positionLayersPopover();
+  }
+
+  function saveShadowLayers() {
+    try {
+      localStorage.setItem(LAYER_PREFS_KEY, JSON.stringify(studioState.layers));
+    } catch {}
+  }
+
+  function updateTranslationsVisibility(enabled) {
+    studioState.showTranslations = Boolean(enabled);
+    document.querySelectorAll('.sentence-translation-box').forEach((box) => {
+      const index = Number(box.getAttribute('data-trans-box'));
+      const langCode = studioState.translationLang || 'ar';
+      const map = getLangTranslationMap(langCode);
+      const has = Boolean(map[index] && String(map[index]).trim());
+      box.hidden = !studioState.showTranslations || !has;
+    });
+    syncTranslationUiState();
+    syncDeckLiveSubtitle();
+    flushShadowLayerUi();
+  }
+
+  function setShadowLayer(layer, enabled, opts = {}) {
+    const next = Boolean(enabled);
+    if (layer === 'translations') {
+      studioState.layers.translations = next;
+      saveShadowLayers();
+      updateTranslationsVisibility(next);
+      return;
+    }
+
+    if (layer === 'coach') {
+      if (next && !studioState.item?.aiAnalysis) {
+        const generate = document.getElementById('shadow-coach-generate');
+        if (generate) generate.hidden = false;
+        return;
+      }
+      studioState.layers.coach = next;
+      saveShadowLayers();
+      renderShadowCoachBrief();
+      rerenderShadowSentenceLayers();
+      flushShadowLayerUi();
+      if (next) {
+        requestAnimationFrame(() => {
+          document.getElementById('shadow-coach-brief')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        });
+      }
+      return;
+    }
+
+    if (layer === 'lexicon') {
+      studioState.layers.lexicon = next;
+      saveShadowLayers();
+      if (next) {
+        openLexiconDrawer({ focus: opts.focus !== false });
+      } else if (studioState.lexiconDrawerOpen) {
+        closeLexiconDrawer();
+      }
+      flushShadowLayerUi();
+      rerenderShadowSentenceLayers();
+    }
+  }
+
+  function shadowCoachEntriesForSentence(sentenceIndex) {
+    const analysis = studioState.item?.aiAnalysis;
+    if (!analysis) return [];
+    const idx = Number(sentenceIndex);
+    const entries = [];
+    (analysis.connectedSpeech || []).forEach((entry, i) => {
+      if (Number(entry.sentenceIndex) === idx) entries.push({ kind: 'connected', entry, index: i });
+    });
+    (analysis.expressions || []).forEach((entry, i) => {
+      if (Number(entry.sentenceIndex) === idx) entries.push({ kind: 'expression', entry, index: i });
+    });
+    (analysis.vocabulary || []).forEach((entry, i) => {
+      if (Number(entry.sentenceIndex) === idx) entries.push({ kind: 'vocabulary', entry, index: i });
+    });
+    return entries;
+  }
+
+  function shadowLexiconEntriesForSentence(sentenceIndex) {
+    if (!studioState.layers.lexicon) return [];
+    const items = window.FlaptapStudioExtract?.getItems?.() || [];
+    const idx = Number(sentenceIndex);
+    return items.filter((item) => Number(item.sentenceIndex) === idx && item.surface);
+  }
+
+  function renderSentenceCoachCard(entry) {
+    const section = COACH_SECTIONS[entry.kind];
+    if (!section) return '';
+    const item = entry.entry;
+    const isSaved =
+      entry.kind === 'expression'
+        ? studioState.savedTerms.has(normalizeTermKey(item.phrase))
+        : entry.kind === 'vocabulary'
+          ? studioState.savedTerms.has(normalizeTermKey(item.term))
+          : false;
+    const doneSet = getStudioCompletedSet(section.subject);
+    const isDone = doneSet.has(Number(entry.index));
+
+    if (entry.kind === 'connected') {
+      return renderCoachCardHtml({
+        section,
+        index: entry.index,
+        sentenceIndex: item.sentenceIndex,
+        phraseText: item.exactPhrase,
+        quote: true,
+        tag: item.phenomenon,
+        ipa: item.spokenIpa,
+        bodyHtml: `<p class="coach-desc coach-desc--mechanics">${escapeHtml(item.mechanics || '')}</p>`,
+        isDone,
+      });
+    }
+
+    if (entry.kind === 'expression') {
+      return renderCoachCardHtml({
+        section,
+        index: entry.index,
+        sentenceIndex: item.sentenceIndex,
+        phraseText: item.phrase,
+        tag: item.register || 'Expression',
+        ipa: item.ipa,
+        bodyHtml: `<p class="coach-desc coach-desc--meaning">${escapeHtml(item.meaning || '')}</p><p class="coach-desc">${escapeHtml(item.usageNote || '')}</p>`,
+        saveKind: 'expression',
+        isSaved,
+        isDone,
+      });
+    }
+
+    return renderCoachCardHtml({
+      section,
+      index: entry.index,
+      sentenceIndex: item.sentenceIndex,
+      phraseText: item.term,
+      tag: item.partOfSpeech || 'Vocabulary',
+      ipa: item.ipa,
+      bodyHtml: `<p class="coach-desc coach-desc--meaning">${escapeHtml(item.definition || '')}</p>`,
+      saveKind: 'vocabulary',
+      isSaved,
+      isDone,
+    });
+  }
+
+  function renderShadowCoachBrief() {
+    const brief = document.getElementById('shadow-coach-brief');
+    if (!brief) return;
+    const analysis = studioState.item?.aiAnalysis;
+    if (!studioState.layers.coach || !analysis) {
+      brief.hidden = true;
+      brief.innerHTML = '';
+      return;
+    }
+    const overview = analysis.overview || {};
+    const tips = Array.isArray(overview.focusTips) ? overview.focusTips.filter(Boolean).slice(0, 4) : [];
+    const total =
+      (analysis.connectedSpeech?.length || 0) +
+      (analysis.expressions?.length || 0) +
+      (analysis.vocabulary?.length || 0);
+    brief.hidden = false;
+    brief.innerHTML = `
+      <div class="shadow-coach-brief-head">
+        <div class="shadow-coach-brief-main">
+          <span class="shadow-coach-kicker">Coach layer · ${total} notes</span>
+          <p class="shadow-coach-summary">${escapeHtml(overview.summary || 'Speaker prosody and connected-speech notes are ready on every line.')}</p>
+        </div>
+        <div class="shadow-coach-meta">
+          <span class="shadow-coach-pill">${escapeHtml(overview.cefrLevel || 'B2')}</span>
+          <span class="shadow-coach-pill">${escapeHtml(overview.speakerStyle || 'Spoken')}</span>
+          <button type="button" class="btn-secondary btn-xs" id="shadow-coach-refresh-btn" title="Re-analyze this lesson">Refresh</button>
+        </div>
+      </div>
+      ${
+        tips.length > 0
+          ? `<ul class="shadow-coach-tips">${tips.map((tip) => `<li>${escapeHtml(tip)}</li>`).join('')}</ul>`
+          : ''
+      }
+    `;
+    document.getElementById('shadow-coach-refresh-btn')?.addEventListener('click', () => {
+      triggerDynamicCoachAnalysis(true);
+    });
+  }
+
+  function rerenderShadowSentenceLayers() {
+    if (studioState.mode !== 'shadow') return;
+    if (studioState.shadowSurface === 'drill') {
+      renderShadowView();
+      indexKaraokeWords();
+    } else {
+      window.FlaptapStudioReaderFlow?.syncReaderToolbar?.(studioState.item);
+      decorateFlowStudyLayers();
+    }
+  }
+
+  function flushShadowLayerUi() {
+    const countEl = document.getElementById('shadow-layers-count');
+    const enabledCount = ['translations', 'coach', 'lexicon'].filter((key) => studioState.layers[key]).length;
+    if (countEl) {
+      countEl.textContent = String(enabledCount);
+      countEl.hidden = enabledCount === 0;
+    }
+
+    document.querySelectorAll('[data-shadow-layer-toggle]').forEach((btn) => {
+      const layer = btn.getAttribute('data-shadow-layer-toggle');
+      const on = Boolean(studioState.layers[layer]);
+      btn.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+
+    const transState = document.getElementById('shadow-layer-translations-state');
+    if (transState) transState.textContent = studioState.showTranslations ? 'On' : 'Off';
+
+    const coachState = document.getElementById('shadow-layer-coach-state');
+    if (coachState) {
+      const analysis = studioState.item?.aiAnalysis;
+      const total = analysis
+        ? (analysis.connectedSpeech?.length || 0) + (analysis.expressions?.length || 0) + (analysis.vocabulary?.length || 0)
+        : 0;
+      if (studioState.coachGenerating) {
+        coachState.textContent = 'Analyzing…';
+        coachState.className = 'shadow-layer-state is-loading';
+      } else if (analysis) {
+        coachState.textContent = `${total} notes`;
+        coachState.className = 'shadow-layer-state is-ready';
+      } else {
+        coachState.textContent = 'Not generated';
+        coachState.className = 'shadow-layer-state';
+      }
+    }
+
+    const lexiconState = document.getElementById('shadow-layer-lexicon-state');
+    const lexiconBadge = document.getElementById('badge-lexicon-count');
+    if (lexiconBadge) {
+      lexiconBadge.textContent = String(studioExtractBadgeCount);
+      lexiconBadge.hidden = studioExtractBadgeCount <= 0;
+    }
+    if (lexiconState) {
+      const loading = Boolean(window.FlaptapStudioExtract?.isLoading?.());
+      lexiconState.textContent =
+        studioExtractBadgeCount > 0
+          ? `${studioExtractBadgeCount} insights`
+          : loading
+            ? 'Loading…'
+            : 'Not extracted';
+      lexiconState.className = `shadow-layer-state${
+        studioExtractBadgeCount > 0 ? ' is-ready' : loading ? ' is-loading' : ''
+      }`;
+    }
+
+    const lexiconBtn = document.getElementById('shadow-lexicon-btn');
+    if (lexiconBtn) {
+      lexiconBtn.classList.toggle('is-active', studioState.lexiconDrawerOpen);
+      lexiconBtn.setAttribute('aria-expanded', studioState.lexiconDrawerOpen ? 'true' : 'false');
+    }
+    const generate = document.getElementById('shadow-coach-generate');
+    if (generate && studioState.layers.coach) generate.hidden = true;
+  }
+
+  const LEGACY_MODE_NAMES = new Set([
+    'sentences',
+    'transcript',
+    'chunks',
+    'paragraphs',
+    'ideas',
+    'speakers',
+    'raw',
+    'read',
+    'insights',
+    'extract',
+    'coach',
+  ]);
+
   function switchStudioMode(modeName, opts = {}) {
-    let target = modeName;
-    let forcedReadView = opts.readView || null;
-    let forcedInsightsSub = opts.sub || opts.insightsSub || null;
-    if (target === 'sentences' || target === 'transcript') target = 'shadow';
-    if (target === 'chunks' || target === 'paragraphs') {
-      target = 'read';
-      forcedReadView = forcedReadView || 'paragraphs';
-    }
-    if (target === 'ideas' || target === 'speakers' || target === 'raw') {
-      forcedReadView = target;
-      target = 'read';
-    }
-    if (target === 'extract') {
-      target = 'insights';
-      forcedInsightsSub = forcedInsightsSub || 'lexicon';
-    }
-    if (target === 'coach') {
-      target = 'insights';
-      forcedInsightsSub = forcedInsightsSub || 'prosody';
-    }
-    if (!STUDIO_MODES.includes(target)) target = 'shadow';
+    const resolved = MC
+      ? MC.resolveMode(modeName, opts)
+      : { mode: STUDIO_MODES.includes(modeName) ? modeName : 'shadow', surface: 'drill', outline: 'paragraphs', openLexicon: false };
+    const target = resolved.mode;
+    const isLegacy = LEGACY_MODE_NAMES.has(String(modeName || '').trim());
+    const targetSurface =
+      target === 'shadow'
+        ? normalizeShadowSurface(
+            opts.surface || (isLegacy ? resolved.surface : studioState.shadowSurface),
+          )
+        : null;
+    const targetOutline = normalizeShadowOutline(
+      opts.outline || opts.readView || (isLegacy ? resolved.outline : studioState.readView),
+    );
 
     const prevMode = studioState.mode || 'shadow';
+    const nextSurface = target === 'shadow' ? targetSurface : null;
     const plan = MC
       ? MC.computeTransitionPlan(prevMode, target, {
           activeSentence: studioState.activeSentence,
           dictationIndex: studioState.dictationIndex,
           isPlaying: studioState.isPlaying,
           activeRange: studioState.activeRange,
+          nextSurface,
         })
       : {
           cancelShadowPause: prevMode === 'shadow' && target !== 'shadow',
           syncDictationToActive: target === 'listen',
           pauseIfPlayingMismatch: false,
           resetUserScrolledAway: target === 'shadow' && prevMode !== 'shadow',
-          scrollActiveIfAutoFollow: prevMode !== target && (target === 'shadow' || target === 'read'),
+          scrollActiveIfAutoFollow: target === 'shadow',
         };
 
     if (plan.cancelShadowPause) {
@@ -2056,6 +2444,15 @@
     }
 
     studioState.mode = target;
+    if (target !== 'shadow' && studioState.lexiconDrawerOpen) {
+      closeLexiconDrawer();
+    }
+    if (target === 'shadow') {
+      studioState.shadowSurface = targetSurface;
+      studioState.readView = targetOutline;
+      persistWorkspacePref('flaptap_shadow_surface', studioState.shadowSurface);
+      persistWorkspacePref('flaptap_shadow_outline', studioState.readView);
+    }
     closeWordLookupPopover();
     closeAllControlPopovers();
     closeStudioToolsPopover();
@@ -2073,16 +2470,7 @@
       }
     });
 
-    const sentList = document.getElementById('subview-sentences-list');
-    if (sentList) sentList.style.display = target === 'shadow' ? '' : 'none';
-
-    if (target === 'read') {
-      switchReadView(forcedReadView || studioState.readView || 'paragraphs', { skipUrlSync: true });
-    } else {
-      const chunkList = document.getElementById('subview-chunks-list');
-      if (chunkList) chunkList.style.display = 'none';
-      ensureActiveViewRendered();
-    }
+    syncShadowSurfaceChrome();
 
     const searchInput = document.getElementById('studio-search-input');
     if (searchInput && MC && modeState) {
@@ -2093,10 +2481,11 @@
       studioState.searchQuery = restoredQuery;
     }
 
-    if (target === 'listen') {
+    if (target === 'shadow') {
+      ensureActiveViewRendered();
+      renderShadowCoachBrief();
+    } else if (target === 'listen') {
       renderDictationCard();
-    } else if (target === 'insights') {
-      window.FlaptapStudioExtract?.onActivate?.();
     }
 
     applyStudioModeChrome();
@@ -2120,25 +2509,18 @@
 
     requestAnimationFrame(syncStudioDeckStickyHeightVar);
 
-    if (!opts.skipUrlSync) {
-      try {
-        const url = new URL(window.location.href);
-        url.searchParams.set('mode', target);
-        url.searchParams.delete('sub');
-        if (target === 'read') {
-          url.searchParams.set('view', studioState.readView || 'paragraphs');
-        } else {
-          url.searchParams.delete('view');
-        }
-        window.history.replaceState({}, '', url.toString());
-      } catch {}
-    }
+    if (!opts.skipUrlSync) syncWorkspaceUrl();
+    if (resolved.openLexicon) openLexiconDrawer({ focus: false });
   }
 
   window.switchStudioMode = switchStudioMode;
-  window.switchReadView = switchReadView;
+  window.switchShadowSurface = switchShadowSurface;
+  window.switchShadowOutline = switchShadowOutline;
+  window.switchReadView = function (view) {
+    switchShadowOutline(view || studioState.readView || 'paragraphs');
+  };
   window.switchTranscriptMode = function (legacy) {
-    switchStudioMode(legacy === 'chunks' ? 'read' : 'shadow');
+    switchStudioMode(legacy === 'chunks' ? 'flow' : 'shadow', { surface: legacy === 'chunks' ? 'flow' : 'drill' });
   };
 
   /* ========================================================================
@@ -2192,14 +2574,8 @@
   function syncReviewStatusChrome() {
     const item = studioState.item;
     if (!item) return;
-    const TT = window.FlaptapStudioTranscriptTools;
 
-    const platEl = document.getElementById('studio-platform-badge');
-    const platLabel = TT?.formatPlatformLabel?.(item.platform || (item.videoId ? 'youtube' : '')) || '';
-    if (platEl) {
-      platEl.textContent = platLabel;
-      platEl.hidden = !platLabel;
-    }
+    syncSourceLinkChrome(item);
 
     const hasSentences = Array.isArray(item.sentences) && item.sentences.length > 0;
     const revStatus = item.reviewStatus || (item.transcriptData?.reviewed ? 'ready' : 'pending');
@@ -2384,6 +2760,60 @@
     }
   }
 
+  function renderSentenceStudyLayers(sentence) {
+    const coachOn = Boolean(studioState.layers.coach);
+    const lexiconOn = Boolean(studioState.layers.lexicon);
+    if (!coachOn && !lexiconOn) return '';
+
+    const idx = Number(sentence.index);
+    const coachEntries = coachOn ? shadowCoachEntriesForSentence(idx) : [];
+    const lexItems = lexiconOn ? shadowLexiconEntriesForSentence(idx) : [];
+    const coachOpen = studioState.openSentenceCoach.has(idx);
+    const lexOpen = studioState.openSentenceLexicon.has(idx);
+
+    const coachChip = coachOn
+      ? `<button type="button" class="sent-layer-chip sent-layer-chip--coach${coachOpen ? ' is-open' : ''}" data-sent-coach-toggle="${idx}" aria-expanded="${coachOpen ? 'true' : 'false'}" title="Reveal coach notes for this line">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 13.9 8.6 19 10.5l-5.1 1.9L12 17.5 10.1 12.4 5 10.5l5.1-1.9Z"></path><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7Z"></path></svg>
+          <span>Coach</span>
+          <span class="sent-layer-chip-count">${coachEntries.length}</span>
+        </button>`
+      : '';
+
+    const lexChip = lexiconOn
+      ? `<button type="button" class="sent-layer-chip sent-layer-chip--lexicon${lexOpen ? ' is-open' : ''}" data-sent-lex-toggle="${idx}" aria-expanded="${lexOpen ? 'true' : 'false'}" title="Reveal saved phrases for this line">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"></path></svg>
+          <span>Lexicon</span>
+          <span class="sent-layer-chip-count">${lexItems.length}</span>
+        </button>`
+      : '';
+
+    const coachStrip = coachOn
+      ? `<div class="sent-coach-strip" data-sent-coach-strip="${idx}"${coachOpen ? '' : ' hidden'}>
+          ${coachEntries.length > 0 ? coachEntries.map(renderSentenceCoachCard).join('') : '<p class="sent-coach-empty">No coach notes on this line.</p>'}
+        </div>`
+      : '';
+
+    const lexCluster = lexiconOn
+      ? `<div class="sent-lexicon-cluster" data-sent-lex-strip="${idx}"${lexOpen ? '' : ' hidden'}>
+          ${
+            lexItems.length > 0
+              ? lexItems
+                  .map(
+                    (lex) => `<button type="button" class="sent-lex-chip" data-sent-lex-open="${Number(lex.index)}" title="${escapeHtml(lex.meaning || '')}">
+                      ${lex.cefr ? `<span class="sent-lex-cefr">${escapeHtml(lex.cefr)}</span>` : ''}
+                      <span>${escapeHtml(lex.surface || lex.term || '')}</span>
+                      <span class="sent-lex-meaning">${escapeHtml(lex.localizedMeaning || lex.meaning || '')}</span>
+                    </button>`,
+                  )
+                  .join('')
+              : '<p class="sent-coach-empty">No saved phrases on this line. Open Lexicon to extract them.</p>'
+          }
+        </div>`
+      : '';
+
+    return `<div class="sent-layer-row">${coachChip}${lexChip}</div>${coachStrip}${lexCluster}`;
+  }
+
   function renderShadowView() {
     const item = studioState.item;
     const sentContainer = document.getElementById('subview-sentences-list');
@@ -2485,6 +2915,7 @@
                   ${overlapBadgeHtml}
                 </div>
                 <div class="sent-actions-right">
+                  <div class="sent-speed-slot">${renderSentenceSpeedPill(s.index)}</div>
                   ${renderStudioCopyBtnHtml(s.text, 'sent-action-btn sent-icon-btn sent-copy-btn')}
                   <button
                     type="button"
@@ -2532,12 +2963,82 @@
                   data-trans-sent="${s.index}"
                 ></div>
               </div>
+
+              ${renderSentenceStudyLayers(s)}
             </article>
           `;
         })
         .join('');
     }
     syncTranslationUiState();
+  }
+
+  function decorateFlowStudyLayers() {
+    const root = document.getElementById('subview-chunks-list');
+    if (!root) return;
+    root.querySelectorAll('.flow-study-layer').forEach((el) => el.remove());
+    if (studioState.mode !== 'shadow' || normalizeShadowSurface(studioState.shadowSurface) !== 'flow') return;
+
+    const coachOn = Boolean(studioState.layers.coach);
+    const lexiconOn = Boolean(studioState.layers.lexicon);
+    if (!coachOn && !lexiconOn) return;
+
+    root.querySelectorAll('.editorial-paragraph-block[data-paragraph-index]').forEach((block) => {
+      const indices = new Set();
+      block.querySelectorAll('.reader-flow-sent').forEach((sentEl) => {
+        const idx = Number(sentEl.getAttribute('data-read-sent') || sentEl.getAttribute('data-canon-index'));
+        if (Number.isFinite(idx) && idx > 0) indices.add(idx);
+      });
+      const ordered = Array.from(indices).sort((a, b) => a - b);
+      const coachEntries = coachOn ? ordered.flatMap((idx) => shadowCoachEntriesForSentence(idx)) : [];
+      const lexItems = lexiconOn ? ordered.flatMap((idx) => shadowLexiconEntriesForSentence(idx)) : [];
+      if (coachEntries.length === 0 && lexItems.length === 0) return;
+
+      const paraId = block.getAttribute('data-paragraph-index');
+      const wrapper = document.createElement('div');
+      wrapper.className = 'flow-study-layer';
+
+      const coachChip = coachOn
+        ? `<button type="button" class="sent-layer-chip sent-layer-chip--coach" data-flow-coach-toggle="${paraId}" aria-expanded="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 13.9 8.6 19 10.5l-5.1 1.9L12 17.5 10.1 12.4 5 10.5l5.1-1.9Z"></path></svg>
+            <span>Coach</span><span class="sent-layer-chip-count">${coachEntries.length}</span>
+          </button>`
+        : '';
+
+      const lexChip = lexiconOn
+        ? `<button type="button" class="sent-layer-chip sent-layer-chip--lexicon" data-flow-lex-toggle="${paraId}" aria-expanded="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"></path></svg>
+            <span>Lexicon</span><span class="sent-layer-chip-count">${lexItems.length}</span>
+          </button>`
+        : '';
+
+      const coachStrip = coachOn
+        ? `<div class="sent-coach-strip" data-flow-coach-strip="${paraId}" hidden>
+            ${coachEntries.length ? coachEntries.map(renderSentenceCoachCard).join('') : '<p class="sent-coach-empty">No coach notes in this paragraph.</p>'}
+          </div>`
+        : '';
+
+      const lexCluster = lexiconOn
+        ? `<div class="sent-lexicon-cluster" data-flow-lex-strip="${paraId}" hidden>
+            ${
+              lexItems.length
+                ? lexItems
+                    .map(
+                      (lex) => `<button type="button" class="sent-lex-chip" data-sent-lex-open="${Number(lex.index)}" title="${escapeHtml(lex.meaning || '')}">
+                        ${lex.cefr ? `<span class="sent-lex-cefr">${escapeHtml(lex.cefr)}</span>` : ''}
+                        <span>${escapeHtml(lex.surface || lex.term || '')}</span>
+                        <span class="sent-lex-meaning">${escapeHtml(lex.localizedMeaning || lex.meaning || '')}</span>
+                      </button>`,
+                    )
+                    .join('')
+                : '<p class="sent-coach-empty">No saved phrases in this paragraph.</p>'
+            }
+          </div>`
+        : '';
+
+      wrapper.innerHTML = `<div class="sent-layer-row">${coachChip}${lexChip}</div>${coachStrip}${lexCluster}`;
+      block.appendChild(wrapper);
+    });
   }
 
   function renderReadParagraphsView() {
@@ -2567,6 +3068,7 @@
         },
       );
       window.FlaptapStudioReaderFlow.syncReaderToolbar(item);
+      decorateFlowStudyLayers();
       return;
     }
 
@@ -2621,6 +3123,7 @@
       })
       .filter(Boolean)
       .join('');
+    decorateFlowStudyLayers();
   }
 
   function renderReadIdeasView() {
@@ -2669,33 +3172,36 @@
     if (!item) return;
     if (MC && modeState) MC.markAllViewsDirty(modeState);
     const sentences = Array.isArray(item.sentences) ? item.sentences : [];
-    const paragraphs = getCanonicalReadParagraphs(item);
     const sentBadge = document.getElementById('badge-sentences-count');
-    const paraBadge = document.getElementById('badge-paragraphs-count');
     if (sentBadge) sentBadge.textContent = String(sentences.length);
-    if (paraBadge) paraBadge.textContent = String(paragraphs.length);
     window.FlaptapStudioReaderFlow?.syncReaderToolbar(item);
     renderSpeakerBar();
     syncReviewStatusChrome();
   }
 
+  function getActiveShadowViewKey() {
+    const mode = studioState.mode || 'shadow';
+    if (mode !== 'shadow') return mode;
+    const surface = normalizeShadowSurface(studioState.shadowSurface);
+    if (surface === 'drill') return 'shadow:drill';
+    return `shadow:flow:${normalizeShadowOutline(studioState.readView)}`;
+  }
+
   function ensureActiveViewRendered() {
     const item = studioState.item;
     if (!item) return;
-    const mode = studioState.mode || 'shadow';
-    const readView = studioState.readView || 'paragraphs';
-    const key = MC ? MC.getViewKey(mode, readView) : mode === 'read' ? `read:${readView}` : mode;
+    const key = MC ? getActiveShadowViewKey() : getActiveShadowViewKey();
 
     if (!MC || !modeState || MC.isViewDirty(modeState, key)) {
-      if (key === 'shadow') {
+      if (key === 'shadow:drill') {
         renderShadowView();
-      } else if (key === 'read:paragraphs') {
+      } else if (key === 'shadow:flow:paragraphs') {
         renderReadParagraphsView();
-      } else if (key === 'read:ideas') {
+      } else if (key === 'shadow:flow:ideas') {
         renderReadIdeasView();
-      } else if (key === 'read:speakers') {
+      } else if (key === 'shadow:flow:speakers') {
         renderReadSpeakersView();
-      } else if (key === 'read:raw') {
+      } else if (key === 'shadow:flow:raw') {
         renderReadRawView();
       }
       if (MC && modeState) MC.markViewClean(modeState, key);
@@ -2719,7 +3225,7 @@
      ======================================================================== */
 
   const videoZoom = {
-    scale: 1.0,           // 1.00 to 5.00
+    scale: 1.0,           // 1.00 to 10.00 (100% to 1000%)
     panX: 0,
     panY: 0,
     isDragging: false,
@@ -2860,7 +3366,7 @@
     const width = viewport.clientWidth || 800;
     const height = viewport.clientHeight || 450;
 
-    videoZoom.scale = Math.min(5.0, Math.max(1.0, Number(videoZoom.scale) || 1.0));
+    videoZoom.scale = Math.min(10.0, Math.max(1.0, Number(videoZoom.scale) || 1.0));
 
     if (videoZoom.scale <= 1.001) {
       videoZoom.scale = 1.0;
@@ -2891,7 +3397,7 @@
     const width = viewport.clientWidth || 800;
     const height = viewport.clientHeight || 450;
 
-    targetScale = Math.min(5.0, Math.max(1.0, targetScale));
+    targetScale = Math.min(10.0, Math.max(1.0, targetScale));
 
     if (targetScale <= 1.001) {
       videoZoom.scale = 1.0;
@@ -2915,7 +3421,7 @@
     const viewport = document.getElementById('video-zoom-viewport');
     const width = viewport ? (viewport.clientWidth || 800) : 800;
     const height = viewport ? (viewport.clientHeight || 450) : 450;
-    const target = Math.min(5.0, Math.max(1.0, videoZoom.scale + delta));
+    const target = Math.min(10.0, Math.max(1.0, videoZoom.scale + delta));
     zoomToFocalPoint(target, width / 2, height / 2, animate);
   }
 
@@ -3038,22 +3544,33 @@
     const inBtn = document.getElementById('video-zoom-in-btn');
     const surface = document.getElementById('video-zoom-surface');
     const mouthQuickBtn = document.getElementById('video-zoom-mouth-quick-btn');
+    const popoverOutBtn = document.getElementById('zoom-popover-out-btn');
+    const popoverInBtn = document.getElementById('zoom-popover-in-btn');
+    const popoverResetBtn = document.getElementById('zoom-popover-reset-btn');
 
     if (valText) valText.textContent = `${percent}%`;
     if (popoverVal) popoverVal.textContent = `${percent}%`;
-    if (slider && !slider.matches(':active')) {
-      slider.value = percent;
+
+    if (slider) {
+      const fillPercent = ((percent - 100) / 900) * 100;
+      slider.style.setProperty('--zoom-fill', `${Math.min(100, Math.max(0, fillPercent)).toFixed(2)}%`);
+      if (!slider.matches(':active')) {
+        slider.value = String(percent);
+      }
+      slider.setAttribute('aria-valuetext', `${percent} percent`);
     }
 
-    if (outBtn) {
-      outBtn.disabled = videoZoom.scale <= 1.001;
-    }
-    if (inBtn) {
-      inBtn.disabled = videoZoom.scale >= 4.999;
-    }
+    const atMinZoom = videoZoom.scale <= 1.001;
+    const atMaxZoom = videoZoom.scale >= 9.999;
+
+    if (outBtn) outBtn.disabled = atMinZoom;
+    if (inBtn) inBtn.disabled = atMaxZoom;
+    if (popoverOutBtn) popoverOutBtn.disabled = atMinZoom;
+    if (popoverInBtn) popoverInBtn.disabled = atMaxZoom;
+    if (popoverResetBtn) popoverResetBtn.disabled = atMinZoom;
 
     if (resetBtn) {
-      resetBtn.hidden = videoZoom.scale <= 1.001;
+      resetBtn.hidden = atMinZoom;
     }
 
     const levelPill = document.getElementById('video-zoom-level-pill');
@@ -3079,7 +3596,9 @@
 
     document.querySelectorAll('.zoom-preset-chip').forEach((chip) => {
       const chipZoom = Number(chip.getAttribute('data-zoom')) || 100;
-      chip.classList.toggle('active', Math.abs(chipZoom - percent) < 4);
+      const isActive = Math.abs(chipZoom - percent) <= 3;
+      chip.classList.toggle('active', isActive);
+      chip.setAttribute('aria-pressed', isActive ? 'true' : 'false');
     });
 
     updateRadar();
@@ -3364,6 +3883,23 @@
     document.getElementById('video-zoom-passthrough-btn')?.addEventListener('click', (e) => {
       e.stopPropagation();
       setZoomPassthrough(!videoZoom.passthrough);
+      resetIdleTimer();
+    });
+
+    const bindZoomStep = (id, delta) => {
+      document.getElementById(id)?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setZoomPassthrough(false);
+        zoomByStep(delta, true);
+        resetIdleTimer();
+      });
+    };
+    bindZoomStep('zoom-popover-in-btn', 0.25);
+    bindZoomStep('zoom-popover-out-btn', -0.25);
+
+    document.getElementById('zoom-popover-reset-btn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      resetZoom(true);
       resetIdleTimer();
     });
 
@@ -3895,8 +4431,8 @@
   };
 
   function getKaraokeScopeSelector() {
-    if (studioState.mode === 'shadow') return '#subview-sentences-list';
-    if (studioState.mode !== 'read') return null;
+    if (studioState.mode !== 'shadow') return null;
+    if (normalizeShadowSurface(studioState.shadowSurface) === 'drill') return '#subview-sentences-list';
     if (studioState.readView === 'ideas') return '#subview-ideas-list';
     if (studioState.readView === 'speakers') return '#subview-speakers-list';
     if (studioState.readView === 'raw') return '#subview-raw-list';
@@ -4172,6 +4708,7 @@
     if (matchedSent) {
       studioState.activeSentence = matchedSent;
       updateActiveSentenceDom(matchedSent.index);
+      syncSpeedToActiveSentence(matchedSent.index);
     }
     studioState.hasStartedPlaybackOnce = true;
     studioState.endedNaturally = false;
@@ -4256,6 +4793,7 @@
     if (match) {
       studioState.activeSentence = match;
       updateActiveSentenceDom(match.index);
+      syncSpeedToActiveSentence(match.index);
     }
     const clipLabel = document.getElementById('studio-active-clip-label');
     if (clipLabel) clipLabel.textContent = label || 'Continuous';
@@ -4281,6 +4819,8 @@
     const sentences = studioState.item?.sentences || [];
     const sentence = sentences.find((s) => Number(s.index) === targetIdx);
     if (!sentence) return;
+
+    syncSpeedToActiveSentence(sentence.index);
 
     const wasDifferentSentence = studioState.activeSentence?.index !== sentence.index;
     const shouldInheritLoop =
@@ -4428,6 +4968,7 @@
     studioState.awaitingOnsetUnmute = false;
     studioState.isPlaying = true;
     updateActiveSentenceDom(sentence.index);
+    syncSpeedToActiveSentence(sentence.index);
     syncPlaybackButtonsDom();
     try {
       if (typeof player.setPlaybackRate === 'function') player.setPlaybackRate(studioState.speed);
@@ -4624,15 +5165,21 @@
 
   function toggleAllTranslationsVisibility() {
     if (studioState.translationLang === 'none') {
-      studioState.translationLang = studioState.defaultLanguage || 'ar';
-      try {
-        localStorage.setItem('flaptap_trans_lang', studioState.translationLang);
-      } catch {}
+      const nextTag = window.FlaptapTranslationPrefs
+        ? window.FlaptapTranslationPrefs.resolve('studio_shadow').tag
+        : studioState.defaultLanguage || 'ar-eg';
+      studioState.translationLang = nextTag === 'none' ? 'ar-eg' : nextTag;
+      if (window.FlaptapTranslationPrefs) {
+        window.FlaptapTranslationPrefs.setLocalTag('studio_shadow', studioState.translationLang);
+      }
       studioState.showTranslations = true;
     } else {
       studioState.showTranslations = !studioState.showTranslations;
     }
+    studioState.layers.translations = studioState.showTranslations;
+    saveShadowLayers();
     syncTranslationUiState();
+    flushShadowLayerUi();
     showToast(studioState.showTranslations ? 'Translations shown' : 'Translations hidden');
   }
 
@@ -4641,7 +5188,11 @@
     if (!sentences.length) return;
     const currIdx = getActiveShortcutSentenceIndex();
 
-    if (studioState.mode === 'read') {
+    if (
+      studioState.mode === 'shadow' &&
+      normalizeShadowSurface(studioState.shadowSurface) === 'flow' &&
+      normalizeShadowOutline(studioState.readView) === 'paragraphs'
+    ) {
       const paragraphs = getCanonicalReadParagraphs(studioState.item);
       const activeSentObj = sentences.find((s) => Number(s.index) === currIdx) || null;
       const paraPos = paragraphs.findIndex((p) => {
@@ -4847,12 +5398,16 @@
     const sIdx = Number(idx);
     if (!Number.isFinite(sIdx) || sIdx <= 0) return;
 
-    let langCode = studioState.translationLang || 'ar';
+    let langCode = studioState.translationLang || 'ar-eg';
     if (langCode === 'none') {
-      langCode = 'ar';
-      studioState.translationLang = 'ar';
-      const select = document.getElementById('trans-lang-select');
-      if (select) select.value = 'ar';
+      langCode = window.FlaptapTranslationPrefs
+        ? window.FlaptapTranslationPrefs.getGlobalTag()
+        : 'ar-eg';
+      studioState.translationLang = langCode;
+      if (window.FlaptapTranslationPrefs) {
+        window.FlaptapTranslationPrefs.setLocalTag('studio_shadow', langCode);
+        syncTranslationLanguageOptions(studioState.defaultLanguage);
+      }
     }
 
     const langMap = getLangTranslationMap(langCode);
@@ -4962,7 +5517,7 @@
 
     const sentences = studioState.item?.sentences || [];
     const effectiveFlow = MC
-      ? MC.resolveEffectiveFlow(studioState.mode, studioState.endAction)
+      ? MC.resolveEffectiveFlow(studioState.mode, studioState.endAction, studioState.shadowSurface)
       : studioState.endAction;
 
     // 1.5 Active Word or Section Range Boundary Enforcement (Paragraph, Idea, Speaker Turn, Raw Cue, Word Clip)
@@ -5015,7 +5570,7 @@
           syncPlaybackButtonsDom();
           const durSec = Math.max(0.8, active.endSec - active.startSec);
           startShadowPause(durSec, () => {
-            if (MC ? MC.resolveEffectiveFlow(studioState.mode, studioState.endAction) === 'shadow' : studioState.endAction === 'shadow') {
+            if (MC ? MC.resolveEffectiveFlow(studioState.mode, studioState.endAction, studioState.shadowSurface) === 'shadow' : studioState.endAction === 'shadow') {
               playSentence(active.index, { forceMode: 'once' });
             }
           });
@@ -5069,6 +5624,7 @@
           studioState.activeSentence = nextSentence;
           studioState.activeSentenceStep = 'playing-once';
           updateActiveSentenceDom(nextSentence.index);
+          syncSpeedToActiveSentence(nextSentence.index);
           syncPlaybackButtonsDom();
           scrollSentenceIntoView(nextSentence.index, false);
         } else {
@@ -5115,6 +5671,7 @@
           }
           studioState.activeSentence = match;
           updateActiveSentenceDom(match.index);
+          syncSpeedToActiveSentence(match.index);
           syncPlaybackButtonsDom();
           scrollSentenceIntoView(match.index, false);
         }
@@ -5248,45 +5805,35 @@
   }
 
   function getActiveScrollTargetElement(index) {
-    if (studioState.mode === 'shadow') {
+    if (studioState.mode !== 'shadow') return null;
+    if (normalizeShadowSurface(studioState.shadowSurface) === 'drill') {
       return document.getElementById(`sent-card-${index}`);
     }
-    if (studioState.mode === 'read') {
-      const readView = studioState.readView || 'paragraphs';
-      if (readView === 'ideas') {
-        const row = document.querySelector(`#subview-ideas-list .studio-idea-sent-row[data-sentence-index="${index}"]`);
-        return row?.closest('.studio-idea-card') || row || null;
-      }
-      if (readView === 'speakers') {
-        const cards = Array.from(document.querySelectorAll('#subview-speakers-list .studio-turn-card[data-turn-sents]'));
-        const match = cards.find((c) => (c.getAttribute('data-turn-sents') || '').split(',').map(Number).includes(Number(index)));
-        return match || cards[0] || null;
-      }
-      if (readView === 'raw') {
-        return (
-          document.querySelector(`#subview-raw-list .read-sentence[data-read-sent="${index}"]`) ||
-          document.querySelector(`#subview-raw-list .read-sentence[data-canon-index="${index}"]`) ||
-          null
-        );
-      }
-      const readSent = document.querySelector(`#subview-chunks-list .read-sentence[data-read-sent="${index}"]`);
-      if (readSent) return readSent;
-      const paraDoneSet = getStudioCompletedSet('paragraphs');
-      const paragraphs = getCanonicalReadParagraphs(studioState.item);
-      const firstParaIdx = paragraphs.findIndex((p, idx) => !paraDoneSet.has(Number(p.index) || idx + 1)) + 1;
-      return firstParaIdx > 0
-        ? document.querySelector(`.editorial-paragraph-block[data-paragraph-index="${firstParaIdx}"]`)
-        : null;
+    const readView = normalizeShadowOutline(studioState.readView);
+    if (readView === 'ideas') {
+      const row = document.querySelector(`#subview-ideas-list .studio-idea-sent-row[data-sentence-index="${index}"]`);
+      return row?.closest('.studio-idea-card') || row || null;
     }
-    if (studioState.mode === 'insights') {
+    if (readView === 'speakers') {
+      const cards = Array.from(document.querySelectorAll('#subview-speakers-list .studio-turn-card[data-turn-sents]'));
+      const match = cards.find((c) => (c.getAttribute('data-turn-sents') || '').split(',').map(Number).includes(Number(index)));
+      return match || cards[0] || null;
+    }
+    if (readView === 'raw') {
       return (
-        document.querySelector('#mode-panel-extract .stx-card.is-sync-active') ||
-        document.querySelector('#mode-panel-extract .stx-thought') ||
-        document.querySelector('#mode-panel-extract .stx-card') ||
+        document.querySelector(`#subview-raw-list .read-sentence[data-read-sent="${index}"]`) ||
+        document.querySelector(`#subview-raw-list .read-sentence[data-canon-index="${index}"]`) ||
         null
       );
     }
-    return null;
+    const readSent = document.querySelector(`#subview-chunks-list .read-sentence[data-read-sent="${index}"]`);
+    if (readSent) return readSent;
+    const paraDoneSet = getStudioCompletedSet('paragraphs');
+    const paragraphs = getCanonicalReadParagraphs(studioState.item);
+    const firstParaIdx = paragraphs.findIndex((p, idx) => !paraDoneSet.has(Number(p.index) || idx + 1)) + 1;
+    return firstParaIdx > 0
+      ? document.querySelector(`.editorial-paragraph-block[data-paragraph-index="${firstParaIdx}"]`)
+      : null;
   }
 
   function scrollSentenceIntoView(index, force, behavior = 'smooth') {
@@ -5298,6 +5845,18 @@
       renderDictationCard();
       return;
     }
+
+    const sentences = studioState.item?.sentences || [];
+    const isFirstSentence =
+      Number(index) === Number(sentences[0]?.index) &&
+      studioState.mode === 'shadow' &&
+      normalizeShadowSurface(studioState.shadowSurface) === 'drill';
+    if (isFirstSentence) {
+      const canvas = document.querySelector('.studio-canvas');
+      canvas?.scrollTo({ top: 0, behavior });
+      return;
+    }
+
     const targetEl = getActiveScrollTargetElement(index);
     if (targetEl) {
       scrollElementIntoViewSafe(targetEl, behavior);
@@ -5312,8 +5871,8 @@
       studioState.item?.sentences?.[0]?.index ||
       1;
 
-    if (options.ensureReadableMode && studioState.mode !== 'shadow' && studioState.mode !== 'read') {
-      switchStudioMode('shadow');
+    if (options.ensureReadableMode && studioState.mode !== 'shadow') {
+      switchStudioMode('shadow', { surface: studioState.shadowSurface, outline: studioState.readView });
     }
     if (options.resetFilter && studioState.completionFilter !== 'all') {
       setCompletionFilter('all');
@@ -5369,7 +5928,82 @@
      SPEED CONTROL (0.05x Precision + Stepper Buttons)
      ======================================================================== */
 
-  function setStudioSpeed(rawVal) {
+  const SENTENCE_SPEED_OPTIONS = [0.25, 0.5, 0.75, 1.0];
+
+  function getSentenceSpeedOverride(index) {
+    const raw = studioState.sentenceSpeeds?.[index];
+    const num = Number(raw);
+    return Number.isFinite(num) ? num : null;
+  }
+
+  function getSelectedSentenceSpeed() {
+    const entries = Object.entries(studioState.sentenceSpeeds || {});
+    if (!entries.length) return null;
+    const [key, raw] = entries[entries.length - 1];
+    const index = Number(key);
+    const speed = Number(raw);
+    if (!Number.isFinite(index) || !Number.isFinite(speed)) return null;
+    return { index, speed };
+  }
+
+  function getSentenceEffectiveSpeed(index) {
+    const override = getSentenceSpeedOverride(index);
+    if (override !== null) return override;
+    const base = Number(studioState.baseSpeed);
+    return Number.isFinite(base) ? base : 1.0;
+  }
+
+  // Keep the visible speed controller honest whenever the active sentence
+  // changes through playback, seeking, or continuous flow.
+  function syncSpeedToActiveSentence(index) {
+    const idx = Number(index);
+    if (!Number.isFinite(idx)) return;
+    const target = getSentenceEffectiveSpeed(idx);
+    if (Math.abs(target - (Number(studioState.speed) || 1.0)) > 0.001) {
+      setStudioSpeed(target, { keepBase: true });
+    }
+  }
+
+  function renderSentenceSpeedPill(index) {
+    const selected = getSentenceSpeedOverride(index);
+    const options = SENTENCE_SPEED_OPTIONS.map((value) => {
+      const isActive = selected !== null && Math.abs(value - selected) < 0.001;
+      const label = value === 1 ? '1x' : `${value.toFixed(2)}x`;
+      const classes = `sent-speed-opt${isActive ? ' active' : ''}${isActive && value < 1 ? ' is-slow' : ''}`;
+      return `<button type="button" class="${classes}" data-sent-speed="${value}" aria-pressed="${isActive ? 'true' : 'false'}" title="Play this sentence at ${label}">${label}</button>`;
+    }).join('');
+
+    return `<div class="sent-speed-pill" role="group" aria-label="Sentence playback speed">${options}</div>`;
+  }
+
+  function syncSentenceSpeedPills() {
+    document.querySelectorAll('#subview-sentences-list .sentence-driller-card[data-sentence-index]').forEach((card) => {
+      const selected = getSentenceSpeedOverride(Number(card.dataset.sentenceIndex));
+      card.querySelectorAll('.sent-speed-opt[data-sent-speed]').forEach((btn) => {
+        const value = Number(btn.dataset.sentSpeed);
+        const isActive = selected !== null && Math.abs(value - selected) < 0.001;
+        btn.classList.toggle('active', isActive);
+        btn.classList.toggle('is-slow', isActive && value < 1);
+        btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+      });
+    });
+  }
+
+  function setSentenceSpeed(index, speed) {
+    const idx = Number(index);
+    const value = Math.round((Number(speed) || 1.0) * 20) / 20;
+    if (!Number.isFinite(idx) || value < 0.25 || value > 2.0) return;
+
+    studioState.sentenceSpeeds = { [idx]: value };
+    // Mirror the choice into the global speed controller and live playback.
+    setStudioSpeed(value);
+    syncSentenceSpeedPills();
+
+    const label = value === 1 ? '1x' : `${value.toFixed(2)}x`;
+    showToast(`Sentence ${String(idx).padStart(2, '0')} speed: ${label}`);
+  }
+
+  function setStudioSpeed(rawVal, opts = {}) {
     let num = Number(rawVal);
     if (!Number.isFinite(num)) num = 1.0;
     num = Math.max(0.25, Math.min(2.0, num));
@@ -5378,6 +6012,18 @@
     const speed = Math.round(num * 20) / 20;
 
     studioState.speed = speed;
+    if (opts.keepBase) {
+      if (!Number.isFinite(Number(studioState.baseSpeed))) studioState.baseSpeed = speed;
+    } else {
+      studioState.baseSpeed = speed;
+      // The controller and the single selected sentence stay in lockstep:
+      // update the selected pill, or select the active sentence if none yet.
+      const selected = getSelectedSentenceSpeed();
+      const targetIdx = selected ? selected.index : Number(studioState.activeSentence?.index);
+      if (Number.isFinite(targetIdx)) {
+        studioState.sentenceSpeeds = { [targetIdx]: speed };
+      }
+    }
 
     const badge = document.getElementById('current-speed-badge');
     if (badge) {
@@ -5444,6 +6090,8 @@
         studioState.ytPlayer.setPlaybackRate(speed);
       } catch {}
     }
+
+    syncSentenceSpeedPills();
   }
 
   function stepSpeed(delta) {
@@ -5524,7 +6172,10 @@
       try {
         const data = await apiFetch('/api/languages', { method: 'GET' });
         studioState.languages = Array.isArray(data.languages) ? data.languages : [];
-        studioState.defaultLanguage = data.defaultLanguage || 'ar';
+        studioState.defaultLanguage = data.defaultTag || data.defaultLanguage || 'ar-eg';
+        if (window.FlaptapTranslationPrefs && studioState.languages.length > 0) {
+          window.FlaptapTranslationPrefs.setCatalog(studioState.languages);
+        }
         syncTranslationLanguageOptions(studioState.defaultLanguage);
       } catch {
       } finally {
@@ -5541,7 +6192,29 @@
    */
   function syncTranslationLanguageOptions(defaultLanguage) {
     const select = document.getElementById('trans-lang-select');
-    if (!select || studioState.languages.length === 0) return;
+    const dialectSelect = document.getElementById('trans-dialect-select');
+    const resetBtn = document.getElementById('trans-scope-reset-btn');
+    if (!select) return;
+
+    const tp = window.FlaptapTranslationPrefs;
+    if (tp) {
+      const currentTag = studioState.translationLang || tp.resolve('studio_shadow').tag || defaultLanguage || 'ar-eg';
+      const resolved = tp.populateDualSelects({
+        langSelect: select,
+        dialectSelect,
+        resetBtn,
+        featureId: 'studio_shadow',
+        currentTag,
+        includeOffOption: true,
+        offLabel: t('transLangNone'),
+      });
+      studioState.translationLang = resolved.tag;
+      studioState.translationRtl = Boolean(resolved.rtl);
+      syncTranslationUiState();
+      return;
+    }
+
+    if (studioState.languages.length === 0) return;
 
     const optionsHtml = [
       `<option value="none">${escapeHtml(t('transLangNone'))}</option>`,
@@ -5571,9 +6244,23 @@
   }
 
   function syncTranslationUiState() {
-    const langCode = studioState.translationLang || 'ar';
+    const langCode = studioState.translationLang || 'ar-eg';
+    const tp = window.FlaptapTranslationPrefs;
+    const parsedLang = tp ? tp.parseTag(langCode) : null;
     const select = document.getElementById('trans-lang-select');
-    if (select && select.options.length > 0 && select.value !== langCode) {
+    const dialectSelect = document.getElementById('trans-dialect-select');
+    const resetBtn = document.getElementById('trans-scope-reset-btn');
+    if (tp && select) {
+      tp.populateDualSelects({
+        langSelect: select,
+        dialectSelect,
+        resetBtn,
+        featureId: 'studio_shadow',
+        currentTag: langCode,
+        includeOffOption: true,
+        offLabel: t('transLangNone'),
+      });
+    } else if (select && select.options.length > 0 && select.value !== langCode) {
       if ([...select.options].some((o) => o.value === langCode)) {
         select.value = langCode;
       }
@@ -5593,7 +6280,7 @@
     const transTrigger = document.getElementById('trans-trigger-btn');
     const transBadge = document.getElementById('scb-trans-lang-badge');
     if (transBadge) {
-      transBadge.textContent = langCode === 'none' ? 'OFF' : langCode.toUpperCase();
+      transBadge.textContent = langCode === 'none' ? 'OFF' : (parsedLang ? parsedLang.code.toUpperCase() : langCode.toUpperCase());
     }
     if (transTrigger) {
       const isAllLoading = langCode !== 'none' && Boolean(studioState.translatingAllByLang[langCode]);
@@ -5629,10 +6316,11 @@
       return;
     }
 
-    const langMeta = studioState.languages.find((l) => l.code === langCode);
-    const rtl = Boolean(langMeta ? langMeta.rtl : RTL_LANGUAGE_CODES.has(langCode));
+    const baseLangCode = langCode.split(/[-_:]/)[0];
+    const langMeta = studioState.languages.find((l) => l.code === baseLangCode);
+    const rtl = Boolean(langMeta ? langMeta.rtl : RTL_LANGUAGE_CODES.has(baseLangCode));
     studioState.translationRtl = rtl;
-    const langName = langMeta ? langMeta.name : langCode.toUpperCase();
+    const langName = parsedLang ? parsedLang.displayLabel : langMeta ? langMeta.name : langCode.toUpperCase();
 
     const sentences = studioState.item?.sentences || [];
     const totalSentences = sentences.length;
@@ -6256,23 +6944,13 @@
     return promise;
   }
 
-  let studioExtractBadgeCount = 0;
-
   function syncInsightsCombinedBadge() {
-    const analysis = studioState.item?.aiAnalysis;
-    const coachTotal =
-      (analysis?.connectedSpeech?.length || 0) +
-      (analysis?.expressions?.length || 0) +
-      (analysis?.vocabulary?.length || 0);
-    const combinedEl = document.getElementById('badge-insights-count');
-    if (!combinedEl) return;
-    const displayCount = studioExtractBadgeCount > 0 ? studioExtractBadgeCount : coachTotal;
-    combinedEl.textContent = String(displayCount);
-    combinedEl.hidden = displayCount <= 0;
+    flushShadowLayerUi();
   }
 
   function syncCoachBadgeFromAnalysis(_analysis) {
     syncInsightsCombinedBadge();
+    renderShadowCoachBrief();
   }
 
   function renderCoachAnalysis(analysis) {
@@ -6361,10 +7039,17 @@
         word: term,
         sentenceIndex: contextSentence?.index || resolvedSentenceIndex,
         lookupScope: scope,
-        language:
-          studioState.translationLang && studioState.translationLang !== 'none'
+        language: (() => {
+          const tp = window.FlaptapTranslationPrefs;
+          if (tp) {
+            const featureKey = 'studio_shadow';
+            const resolved = tp.resolve(featureKey);
+            if (resolved.code !== 'none') return resolved.tag;
+          }
+          return studioState.translationLang && studioState.translationLang !== 'none'
             ? studioState.translationLang
-            : 'ar',
+            : 'ar-eg';
+        })(),
       },
       fetcher: apiFetch,
       canPlay: true,
@@ -6885,6 +7570,7 @@
   function applyUpdatedTranscriptItem(nextItem) {
     if (!nextItem) return;
     studioState.item = nextItem;
+    studioState.sentenceSpeeds = {};
     studioState.translationsByLang = {};
     if (nextItem.translationsCache && typeof nextItem.translationsCache === 'object') {
       for (const [lang, map] of Object.entries(nextItem.translationsCache)) {
@@ -6895,8 +7581,7 @@
     studioState.translatingSentencesByLang = {};
 
     document.title = `${nextItem.title || 'Lesson'} — Flaptap Studio`;
-    const titleEl = document.getElementById('studio-title');
-    if (titleEl) titleEl.textContent = nextItem.title || 'English Lesson';
+    setStudioTitleText(nextItem.title);
     const creatorEl = document.getElementById('studio-creator');
     if (creatorEl) creatorEl.textContent = nextItem.creator || 'Speaker';
     const wpmEl = document.getElementById('studio-wpm');
@@ -7104,6 +7789,7 @@
       } catch {}
 
       studioState.item = nextItem;
+      studioState.sentenceSpeeds = {};
 
       // Refresh translation map cleanly so zero stale sentence-index translations linger
       studioState.translationsByLang = {};
@@ -7150,11 +7836,8 @@
       renderSentencesAndParagraphs();
 
       if (nextItem.aiAnalysis) {
-        if (studioState.mode === 'insights') {
-          renderCoachAnalysis(nextItem.aiAnalysis);
-        } else {
-          syncCoachBadgeFromAnalysis(nextItem.aiAnalysis);
-        }
+        syncCoachBadgeFromAnalysis(nextItem.aiAnalysis);
+        if (studioState.layers.coach) renderShadowCoachBrief();
       }
 
       if (matched) {
@@ -7315,35 +7998,14 @@
     const clearBtn = document.getElementById('studio-search-clear');
 
     const hits = [];
-    if (studioState.mode === 'insights' && studioState.insightsSubView === 'prosody') {
-      const coachBox = document.getElementById('coach-content-box');
-      const cards = coachBox ? Array.from(coachBox.querySelectorAll('.coach-item-card')) : [];
-      for (const card of cards) {
-        card.classList.remove('is-search-current');
-        const isHit = Boolean(q && !card.hidden && (card.textContent || '').toLowerCase().includes(q));
-        card.classList.toggle('is-search-hit', isHit);
-        if (isHit) hits.push(card);
-      }
-    } else {
-      const scopeSelector =
-        studioState.mode === 'shadow'
-          ? '#subview-sentences-list'
-          : studioState.readView === 'ideas'
-            ? '#subview-ideas-list'
-            : studioState.readView === 'speakers'
-              ? '#subview-speakers-list'
-              : studioState.readView === 'raw'
-                ? '#subview-raw-list'
-                : '#subview-chunks-list';
-
-      const root = document.querySelector(scopeSelector);
-      const words = root ? Array.from(root.querySelectorAll('.studio-word')) : [];
-      for (const el of words) {
-        el.classList.remove('is-search-current');
-        const isHit = Boolean(q && (el.textContent || '').toLowerCase().includes(q));
-        el.classList.toggle('is-search-hit', isHit);
-        if (isHit) hits.push(el);
-      }
+    const scopeSelector = getKaraokeScopeSelector();
+    const root = scopeSelector ? document.querySelector(scopeSelector) : null;
+    const words = root ? Array.from(root.querySelectorAll('.studio-word')) : [];
+    for (const el of words) {
+      el.classList.remove('is-search-current');
+      const isHit = Boolean(q && (el.textContent || '').toLowerCase().includes(q));
+      el.classList.toggle('is-search-hit', isHit);
+      if (isHit) hits.push(el);
     }
 
     studioState.searchMatches = hits;
@@ -7382,6 +8044,79 @@
     }
     const countEl = document.getElementById('studio-search-count');
     if (countEl) countEl.textContent = `${studioState.searchMatchIdx + 1}/${hits.length}`;
+  }
+
+  function setStudioTitleText(text) {
+    const value = text || 'English Lesson';
+    const link = document.getElementById('studio-title-link');
+    if (link) {
+      link.textContent = value;
+      return;
+    }
+    const titleEl = document.getElementById('studio-title');
+    if (titleEl) titleEl.textContent = value;
+  }
+
+  /**
+   * Turns the lesson title and the platform pill into real links back to the
+   * original provider (YouTube, TikTok, Spotify, …). Uploaded media with no
+   * canonical URL stays as plain, non-clickable chrome.
+   */
+  function syncSourceLinkChrome(item) {
+    if (!item) return;
+    const SP = window.FlaptapSourceProviders;
+    const source = SP?.resolveSource?.(item) || null;
+
+    const titleLink = document.getElementById('studio-title-link');
+    if (titleLink) {
+      if (source) {
+        titleLink.href = source.url;
+        titleLink.target = '_blank';
+        titleLink.rel = 'noopener noreferrer';
+        titleLink.title = `Open on ${source.label}`;
+        titleLink.classList.add('is-linked');
+      } else {
+        titleLink.removeAttribute('href');
+        titleLink.removeAttribute('target');
+        titleLink.removeAttribute('title');
+        titleLink.classList.remove('is-linked');
+      }
+    }
+
+    const iconLink = document.getElementById('studio-source-icon-link');
+    const iconSlot = document.getElementById('studio-source-icon-slot');
+    if (iconLink && iconSlot) {
+      if (source) {
+        iconSlot.innerHTML = SP.iconSvg(source.iconKey, 14);
+        iconLink.href = source.url;
+        iconLink.hidden = false;
+        iconLink.title = `Open on ${source.label}`;
+        iconLink.setAttribute('aria-label', `Open original source on ${source.label}`);
+      } else {
+        iconLink.hidden = true;
+        iconLink.removeAttribute('href');
+        iconSlot.innerHTML = '';
+      }
+    }
+
+    const chip = document.getElementById('studio-platform-badge');
+    const chipLabel = document.getElementById('studio-platform-label');
+    const platformLabel = String(item.platform || '').trim() || source?.label || '';
+    if (chip && chipLabel) {
+      chipLabel.textContent = platformLabel || 'Source';
+      chip.hidden = !platformLabel;
+      if (source) {
+        chip.href = source.url;
+        chip.classList.add('is-linked');
+        chip.title = `Open on ${source.label}`;
+        chip.setAttribute('aria-label', `Open original source on ${source.label}`);
+      } else {
+        chip.removeAttribute('href');
+        chip.classList.remove('is-linked');
+        chip.title = platformLabel;
+        chip.removeAttribute('aria-label');
+      }
+    }
   }
 
   function openInlineTitleEditor() {
@@ -7424,8 +8159,7 @@
       });
       const updatedTitle = res?.data?.title || nextTitle;
       item.title = updatedTitle;
-      const titleEl = document.getElementById('studio-title');
-      if (titleEl) titleEl.textContent = updatedTitle;
+      setStudioTitleText(updatedTitle);
       document.title = `${updatedTitle} — Flaptap Studio`;
       closeInlineTitleEditor();
       showToast('Lesson title updated');
@@ -7464,7 +8198,9 @@
     const sel = document.getElementById('studio-export-view-select');
     const chosen = sel ? sel.value : 'active';
     if (chosen && chosen !== 'active') return chosen;
-    if (studioState.mode === 'read') return studioState.readView || 'paragraphs';
+    if (studioState.mode === 'shadow' && normalizeShadowSurface(studioState.shadowSurface) === 'flow') {
+      return normalizeShadowOutline(studioState.readView);
+    }
     return 'sentences';
   }
 
@@ -7542,6 +8278,9 @@
 
   function hydrateStudioItem(item) {
     studioState.item = item;
+    studioState.sentenceSpeeds = {};
+    studioState.openSentenceCoach.clear();
+    studioState.openSentenceLexicon.clear();
     studioState.translationsByLang = {};
     if (item.translationsCache && typeof item.translationsCache === 'object') {
       for (const [lang, map] of Object.entries(item.translationsCache)) {
@@ -7552,7 +8291,7 @@
     studioState.translatingSentencesByLang = {};
 
     document.title = `${item.title || 'Lesson'} — Flaptap Studio`;
-    document.getElementById('studio-title').textContent = item.title || 'English Lesson';
+    setStudioTitleText(item.title);
     document.getElementById('studio-creator').textContent = item.creator || 'Speaker';
     document.getElementById('studio-wpm').textContent = `${Number(item.pacingWpm || 145)} WPM`;
     document.getElementById('studio-sentence-total').textContent = `${(item.sentences || []).length} ${t('sentencesUnit')}`;
@@ -7594,7 +8333,13 @@
       studioState.activeSentence = initialTarget;
     }
 
+    if (!item.aiAnalysis && studioState.layers.coach) {
+      studioState.layers.coach = false;
+      saveShadowLayers();
+    }
     renderSentencesAndParagraphs();
+    renderShadowCoachBrief();
+    flushShadowLayerUi();
     window.FlaptapStudioReaderFlow?.hydrate(item);
     window.FlaptapStudioReaderAi?.hydrate(item);
     syncStudioPacingUi(item);
@@ -7613,10 +8358,14 @@
 
     window.FlaptapStudioExtract?.onLessonLoaded?.(item);
 
-    if (studioState.mode === 'insights') {
-      window.FlaptapStudioExtract?.onActivate?.();
-    } else if (item.aiAnalysis) {
+    if (item.aiAnalysis) {
       syncCoachBadgeFromAnalysis(item.aiAnalysis);
+    }
+    if (studioState.layers.coach) renderShadowCoachBrief();
+    // The Lexicon layer hydrates from SQLite only; no AI call happens until the
+    // learner explicitly runs an extraction inside the workbench.
+    if (studioState.lexiconDrawerOpen || studioState.layers.lexicon) {
+      window.FlaptapStudioExtract?.onActivate?.();
     }
 
     clearRetryCountdown();
@@ -7669,10 +8418,23 @@
     const forceExtract = params.get('force') === '1';
     const wantsAutoReview = params.get('autoreview') === '1';
     const initialMode = params.get('mode') || 'shadow';
-    const initialView = params.get('view') || null;
-    const initialSub = params.get('sub') || null;
+    const initialSurface = params.get('surface');
+    const initialOutline = params.get('outline') || params.get('view');
+    const initialPanel = params.get('panel');
 
-    switchStudioMode(initialMode, { readView: initialView, sub: initialSub, skipUrlSync: true });
+    switchStudioMode(initialMode, {
+      surface: initialSurface,
+      outline: initialOutline,
+      readView: initialOutline,
+      skipUrlSync: true,
+    });
+
+    if (params.get('view') || params.get('sub') || !STUDIO_MODES.includes(initialMode)) {
+      syncWorkspaceUrl();
+    }
+    if (initialPanel === 'lexicon') {
+      openLexiconDrawer({ focus: false });
+    }
 
     const maybeAutoReview = (loadedItem) => {
       if (!wantsAutoReview || !loadedItem) return;
@@ -7735,8 +8497,11 @@
         nextUrl.searchParams.delete('pacing');
         nextUrl.searchParams.set('id', item.id);
         nextUrl.searchParams.set('mode', studioState.mode);
-        if (studioState.mode === 'read') {
-          nextUrl.searchParams.set('view', studioState.readView || 'paragraphs');
+        if (studioState.mode === 'shadow') {
+          nextUrl.searchParams.set('surface', studioState.shadowSurface);
+          if (studioState.shadowSurface === 'flow') {
+            nextUrl.searchParams.set('outline', studioState.readView || 'paragraphs');
+          }
         }
         window.history.replaceState({}, '', nextUrl.toString());
 
@@ -7794,8 +8559,11 @@
         nextUrl.searchParams.delete('pacing');
         nextUrl.searchParams.set('id', item.id);
         nextUrl.searchParams.set('mode', studioState.mode);
-        if (studioState.mode === 'read') {
-          nextUrl.searchParams.set('view', studioState.readView || 'paragraphs');
+        if (studioState.mode === 'shadow') {
+          nextUrl.searchParams.set('surface', studioState.shadowSurface);
+          if (studioState.shadowSurface === 'flow') {
+            nextUrl.searchParams.set('outline', studioState.readView || 'paragraphs');
+          }
         }
         window.history.replaceState({}, '', nextUrl.toString());
 
@@ -7844,6 +8612,115 @@
     document.querySelectorAll('.mode-tab-btn[data-mode]').forEach((btn) => {
       btn.addEventListener('click', () => switchStudioMode(btn.dataset.mode));
     });
+
+    // Unified Shadow workspace: surface, outline, layers, and lexicon drawer.
+    document.querySelectorAll('[data-shadow-format]').forEach((btn) => {
+      btn.addEventListener('click', () => switchShadowSurface(btn.getAttribute('data-shadow-format')));
+    });
+
+    document.getElementById('shadow-outline-select')?.addEventListener('change', (e) => {
+      switchShadowOutline(e.target.value);
+      e.target.blur?.();
+    });
+
+    document.getElementById('shadow-layers-btn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openLayersPopover();
+    });
+    document.getElementById('shadow-layers-close')?.addEventListener('click', () => closeLayersPopover());
+    document.getElementById('shadow-layers-popover')?.addEventListener('click', (e) => {
+      const toggle = e.target.closest('[data-shadow-layer-toggle]');
+      if (toggle) {
+        const layer = toggle.getAttribute('data-shadow-layer-toggle');
+        const next = toggle.getAttribute('aria-checked') !== 'true';
+        setShadowLayer(layer, next);
+        return;
+      }
+      const aiBtn = e.target.closest('#shadow-ai-settings-btn');
+      if (aiBtn) {
+        closeLayersPopover();
+        if (window.FlaptapAiSelector?.openKeysManager) {
+          window.FlaptapAiSelector.openKeysManager((url, options) => apiFetch(url, options));
+        }
+      }
+    });
+
+    document.getElementById('shadow-coach-generate-btn')?.addEventListener('click', async () => {
+      const generate = document.getElementById('shadow-coach-generate');
+      if (generate) generate.hidden = true;
+      studioState.layers.coach = true;
+      saveShadowLayers();
+      studioState.coachGenerating = true;
+      flushShadowLayerUi();
+      await triggerDynamicCoachAnalysis(false);
+      studioState.coachGenerating = false;
+      if (!studioState.item?.aiAnalysis) {
+        studioState.layers.coach = false;
+        saveShadowLayers();
+      }
+      closeLayersPopover();
+      renderShadowCoachBrief();
+      rerenderShadowSentenceLayers();
+      flushShadowLayerUi();
+    });
+    document.getElementById('shadow-coach-cancel-btn')?.addEventListener('click', () => {
+      const generate = document.getElementById('shadow-coach-generate');
+      if (generate) generate.hidden = true;
+    });
+
+    document.getElementById('shadow-lexicon-btn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (studioState.lexiconDrawerOpen) closeLexiconDrawer();
+      else openLexiconDrawer();
+    });
+    document.getElementById('shadow-lexicon-close')?.addEventListener('click', () => closeLexiconDrawer());
+    document.getElementById('shadow-lexicon-backdrop')?.addEventListener('click', () => closeLexiconDrawer());
+
+    document.addEventListener('click', (e) => {
+      const pop = document.getElementById('shadow-layers-popover');
+      if (!pop || pop.hidden) return;
+      if (pop.contains(e.target) || e.target.closest('#shadow-layers-btn')) return;
+      closeLayersPopover();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      const drawer = document.getElementById('shadow-lexicon-drawer');
+      if (e.key === 'Tab' && drawer && !drawer.hidden) {
+        const focusables = Array.from(
+          drawer.querySelectorAll(
+            'button:not([disabled]):not([hidden]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          ),
+        ).filter((el) => el.offsetParent !== null);
+        if (focusables.length > 0) {
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+        return;
+      }
+
+      if (e.key !== 'Escape') return;
+      if (!document.getElementById('shadow-layers-popover')?.hidden) {
+        closeLayersPopover();
+        document.getElementById('shadow-layers-btn')?.focus?.();
+        return;
+      }
+      if (drawer && !drawer.hidden) {
+        closeLexiconDrawer();
+        document.getElementById('shadow-lexicon-btn')?.focus?.();
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      const pop = document.getElementById('shadow-layers-popover');
+      if (pop && !pop.hidden) positionLayersPopover();
+    }, { passive: true });
 
     document.querySelectorAll('[data-studio-comp-filter]').forEach((btn) => {
       btn.addEventListener('click', () => setCompletionFilter(btn.dataset.studioCompFilter));
@@ -8070,7 +8947,22 @@
         return;
       }
 
-      if (e.target.closest('.clickable-word, .sent-english-line, .sentence-translation-box')) {
+      const speedBtn = e.target.closest('.sent-speed-opt[data-sent-speed]');
+      if (speedBtn) {
+        e.stopPropagation();
+        const card = speedBtn.closest('.sentence-driller-card[data-sentence-index]');
+        const idx = Number(card?.dataset.sentenceIndex);
+        if (Number.isFinite(idx)) {
+          setSentenceSpeed(idx, Number(speedBtn.dataset.sentSpeed));
+        }
+        return;
+      }
+
+      if (
+        e.target.closest(
+          '.clickable-word, .sent-english-line, .sentence-translation-box, .sent-speed-slot, .sent-layer-row, .sent-coach-strip, .sent-lexicon-cluster',
+        )
+      ) {
         return;
       }
 
@@ -8254,13 +9146,6 @@
       });
     });
 
-    // Read Sub-View Switcher (Paragraphs | Ideas | Speakers | Raw Original)
-    document.querySelectorAll('[data-read-view]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        switchReadView(btn.getAttribute('data-read-view') || 'paragraphs');
-      });
-    });
-
     // Word Click Mode & Word Cushion Controls
     setWordClickMode(studioState.wordClickMode);
     setWordCushion(studioState.wordCushion);
@@ -8320,7 +9205,11 @@
     document.getElementById('studio-copy-view-btn')?.addEventListener('click', async () => {
       const TT = window.FlaptapStudioTranscriptTools;
       if (!TT || !studioState.item) return;
-      const text = TT.buildActiveViewPlainText(studioState.item, studioState.mode, studioState.readView);
+      const outline =
+        studioState.mode === 'shadow' && normalizeShadowSurface(studioState.shadowSurface) === 'flow'
+          ? normalizeShadowOutline(studioState.readView)
+          : 'drill';
+      const text = TT.buildActiveViewPlainText(studioState.item, studioState.mode, outline);
       if (!text) return;
       try {
         await navigator.clipboard.writeText(text);
@@ -8487,8 +9376,8 @@
       const view = resolveExportViewKey();
       const text = TT.buildActiveViewPlainText(
         studioState.item,
-        view === 'sentences' ? 'shadow' : 'read',
-        view === 'sentences' ? 'paragraphs' : view,
+        'shadow',
+        view === 'sentences' ? 'drill' : view,
       );
       try {
         await navigator.clipboard.writeText(text);
@@ -8600,13 +9489,29 @@
 
     // Outside click dismissal handled centrally by FlaptapWordLookup
 
-    // Translation Console in Side Deck
-    document.getElementById('trans-lang-select')?.addEventListener('change', (e) => {
-      studioState.translationLang = e.target.value || 'none';
-      localStorage.setItem('flaptap_trans_lang', studioState.translationLang);
-      syncTranslationUiState();
-      e.target.blur?.();
-    });
+    // Translation Console in Side Deck (local override for studio_shadow, never mutating global)
+    if (window.FlaptapTranslationPrefs) {
+      window.FlaptapTranslationPrefs.bindDualSelects({
+        langSelect: document.getElementById('trans-lang-select'),
+        dialectSelect: document.getElementById('trans-dialect-select'),
+        resetBtn: document.getElementById('trans-scope-reset-btn'),
+        featureId: 'studio_shadow',
+        includeOffOption: true,
+        offLabel: t('transLangNone'),
+        onChange: (resolved) => {
+          studioState.translationLang = resolved.tag;
+          studioState.translationRtl = Boolean(resolved.rtl);
+          syncTranslationUiState();
+        },
+      });
+    } else {
+      document.getElementById('trans-lang-select')?.addEventListener('change', (e) => {
+        studioState.translationLang = e.target.value || 'none';
+        localStorage.setItem('flaptap_trans_lang', studioState.translationLang);
+        syncTranslationUiState();
+        e.target.blur?.();
+      });
+    }
 
     document.getElementById('trans-all-btn')?.addEventListener('click', (e) => {
       if (e.currentTarget?.disabled) return;
@@ -8615,7 +9520,10 @@
 
     document.getElementById('side-trans-visibility-toggle')?.addEventListener('change', (e) => {
       studioState.showTranslations = Boolean(e.target.checked);
+      studioState.layers.translations = studioState.showTranslations;
+      saveShadowLayers();
       syncTranslationUiState();
+      flushShadowLayerUi();
     });
 
     // Listen Mode (Cloze Dictation)
@@ -8684,7 +9592,63 @@
       triggerDynamicCoachAnalysis(true);
     });
 
-    document.getElementById('mode-panel-coach')?.addEventListener('click', (e) => {
+    document.getElementById('mode-panel-shadow')?.addEventListener('click', (e) => {
+      const coachToggle = e.target.closest('[data-sent-coach-toggle]');
+      if (coachToggle) {
+        const idx = Number(coachToggle.getAttribute('data-sent-coach-toggle'));
+        const strip = document.querySelector(`[data-sent-coach-strip="${idx}"]`);
+        const open = !studioState.openSentenceCoach.has(idx);
+        if (open) studioState.openSentenceCoach.add(idx);
+        else studioState.openSentenceCoach.delete(idx);
+        coachToggle.classList.toggle('is-open', open);
+        coachToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (strip) strip.hidden = !open;
+        return;
+      }
+
+      const lexToggle = e.target.closest('[data-sent-lex-toggle]');
+      if (lexToggle) {
+        const idx = Number(lexToggle.getAttribute('data-sent-lex-toggle'));
+        const strip = document.querySelector(`[data-sent-lex-strip="${idx}"]`);
+        const open = !studioState.openSentenceLexicon.has(idx);
+        if (open) studioState.openSentenceLexicon.add(idx);
+        else studioState.openSentenceLexicon.delete(idx);
+        lexToggle.classList.toggle('is-open', open);
+        lexToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (strip) strip.hidden = !open;
+        return;
+      }
+
+      const flowCoachToggle = e.target.closest('[data-flow-coach-toggle]');
+      if (flowCoachToggle) {
+        const paraId = flowCoachToggle.getAttribute('data-flow-coach-toggle');
+        const strip = document.querySelector(`[data-flow-coach-strip="${CSS.escape(paraId)}"]`);
+        const open = strip ? strip.hidden : false;
+        if (strip) strip.hidden = !open;
+        flowCoachToggle.classList.toggle('is-open', open);
+        flowCoachToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        return;
+      }
+
+      const flowLexToggle = e.target.closest('[data-flow-lex-toggle]');
+      if (flowLexToggle) {
+        const paraId = flowLexToggle.getAttribute('data-flow-lex-toggle');
+        const strip = document.querySelector(`[data-flow-lex-strip="${CSS.escape(paraId)}"]`);
+        const open = strip ? strip.hidden : false;
+        if (strip) strip.hidden = !open;
+        flowLexToggle.classList.toggle('is-open', open);
+        flowLexToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        return;
+      }
+
+      const lexOpen = e.target.closest('[data-sent-lex-open]');
+      if (lexOpen) {
+        const itemIdx = Number(lexOpen.getAttribute('data-sent-lex-open'));
+        openLexiconDrawer({ focus: false });
+        window.FlaptapStudioExtract?.focusItem?.(itemIdx);
+        return;
+      }
+
       const checkBtn = e.target.closest('[data-studio-check-subject]');
       if (checkBtn) {
         e.stopPropagation();
@@ -8717,7 +9681,7 @@
           loopClip.classList.remove('active');
           loopClip.setAttribute('aria-pressed', 'false');
         } else if (sent && typeof sent.startSec === 'number' && typeof sent.endSec === 'number') {
-          document.querySelectorAll('#mode-panel-coach [data-coach-loop]').forEach((b) => {
+          document.querySelectorAll('#mode-panel-shadow [data-coach-loop]').forEach((b) => {
             b.classList.remove('active');
             b.setAttribute('aria-pressed', 'false');
           });
@@ -8917,24 +9881,6 @@
       '.read-sentence[data-canon-index], .studio-raw-row[data-raw-index]',
     );
 
-    // Select any text inside Coach for an instant contextual lookup.
-    const coachPanel = document.getElementById('mode-panel-coach');
-    if (coachPanel && window.FlaptapWordLookup?.bindSelectionLookup) {
-      window.FlaptapWordLookup.bindSelectionLookup(coachPanel, {
-        onSelect: (text, meta) => {
-          const node = meta?.range?.startContainer;
-          const element = node?.nodeType === 1 ? node : node?.parentElement;
-          const card = element?.closest('[data-coach-sentence]');
-          const sentenceIndex =
-            Number(card?.dataset.coachSentence) ||
-            studioState.activeSentence?.index ||
-            studioState.item?.sentences?.[0]?.index ||
-            1;
-          openWordLookup(text, sentenceIndex, meta?.sourceEl || null);
-        },
-      });
-    }
-
     const insertIntoStudyNotes = (snippet) => {
       const ta = document.getElementById('study-notes-textarea');
       if (!ta || !snippet) return;
@@ -8994,8 +9940,13 @@
       const btn = e.target.closest('[data-sp-jump-mode]');
       if (!btn) return;
       const mode = btn.getAttribute('data-sp-jump-mode');
+      const layer = btn.getAttribute('data-sp-jump-layer');
       closeAllControlPopovers();
       if (mode) switchStudioMode(mode);
+      if (layer === 'coach') {
+        setShadowLayer('coach', true);
+        document.getElementById('subview-sentences-list')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      }
     });
 
     document.getElementById('sp-reset-progress-btn')?.addEventListener('click', async (e) => {
@@ -9599,14 +10550,12 @@
         return;
       }
 
-      // 10. Instant Learning Mode Switching (1–5)
+      // 10. Instant Learning Mode Switching (1–3)
       if (!shift) {
         const modeMap = {
           Digit1: 'shadow',
-          Digit2: 'read',
-          Digit3: 'listen',
-          Digit4: 'insights',
-          Digit5: 'notes',
+          Digit2: 'listen',
+          Digit3: 'notes',
         };
         if (modeMap[code]) {
           e.preventDefault();
@@ -9634,7 +10583,13 @@
       playSentence: (sentenceIndex, opts = {}) => playSentence(sentenceIndex, opts),
       pausePlayback: () => pauseCurrentPlayback(),
       switchMode: (mode, opts = {}) => switchStudioMode(mode, opts),
-      switchInsightsSubView: (sub, opts = {}) => switchInsightsSubView(sub, opts),
+      switchSurface: (surface, opts = {}) => switchShadowSurface(surface, opts),
+      switchOutline: (outline, opts = {}) => switchShadowOutline(outline, opts),
+      openLexicon: (opts = {}) => openLexiconDrawer(opts),
+      closeLexicon: () => closeLexiconDrawer(),
+      setLayer: (layer, enabled) => setShadowLayer(layer, enabled),
+      getLayers: () => ({ ...studioState.layers }),
+      getShadowSurface: () => studioState.shadowSurface,
       getCoachAnalysis: () => studioState.item?.aiAnalysis || null,
       triggerProsodyAnalysis: (force = false) => triggerDynamicCoachAnalysis(force),
       getCoachCompletedSet: (subject) => Array.from(getStudioCompletedSet(subject)),
@@ -9658,6 +10613,97 @@
       saveVocabulary: (entry) => saveWordToVault(entry),
       isTermSaved: (term) => studioState.savedTerms.has(normalizeTermKey(term)),
       loadSavedVocabularyTerms: () => loadSavedVocabularyTerms(),
+      getTranslationLanguage: (featureId = 'studio_insights') => {
+        if (window.FlaptapTranslationPrefs) {
+          const resolved = window.FlaptapTranslationPrefs.resolve(featureId);
+          return resolved.code !== 'none' ? resolved.tag : window.FlaptapTranslationPrefs.getGlobalTag();
+        }
+        return studioState.translationLang && studioState.translationLang !== 'none'
+          ? studioState.translationLang
+          : studioState.defaultLanguage || 'ar-eg';
+      },
+      getSentenceTranslation: (sentenceIndex, langCode) => {
+        const lang =
+          langCode ||
+          (window.FlaptapTranslationPrefs
+            ? window.FlaptapTranslationPrefs.resolve('studio_insights').tag
+            : studioState.translationLang && studioState.translationLang !== 'none'
+              ? studioState.translationLang
+              : studioState.defaultLanguage || 'ar-eg');
+        if (!lang || lang === 'none') return '';
+        const map = getLangTranslationMap(lang);
+        if (map[Number(sentenceIndex)]) return map[Number(sentenceIndex)];
+        const base = String(lang).split(/[-_:]/)[0];
+        if (lang === 'ar-eg' && !map[Number(sentenceIndex)]) {
+          const legacy = getLangTranslationMap(base);
+          if (legacy[Number(sentenceIndex)]) return legacy[Number(sentenceIndex)];
+        }
+        return '';
+      },
+      translateSentenceIndices: async (sentenceIndices, langCode) => {
+        if (!studioState.item?.id) return { translations: {}, rtl: false, language: '' };
+        const rawLang =
+          langCode ||
+          (window.FlaptapTranslationPrefs
+            ? window.FlaptapTranslationPrefs.resolve('studio_insights').tag
+            : studioState.translationLang && studioState.translationLang !== 'none'
+              ? studioState.translationLang
+              : studioState.defaultLanguage || 'ar-eg');
+        const parsed = window.FlaptapTranslationPrefs
+          ? window.FlaptapTranslationPrefs.parseTag(rawLang)
+          : { tag: rawLang, code: String(rawLang).split(/[-_:]/)[0], dialect: '' };
+        const lang = parsed.tag;
+        if (!lang || lang === 'none' || parsed.code === 'en') {
+          return { translations: {}, rtl: false, language: lang || 'en' };
+        }
+
+        const cleanIndices = Array.from(
+          new Set((sentenceIndices || []).map(Number).filter((n) => Number.isFinite(n) && n > 0)),
+        ).sort((a, b) => a - b);
+
+        const langMap = getLangTranslationMap(lang);
+        if (!studioState.translatingSentencesByLang[lang]) {
+          studioState.translatingSentencesByLang[lang] = new Set();
+        }
+        const inFlight = studioState.translatingSentencesByLang[lang];
+        const missing = cleanIndices.filter((idx) => !langMap[idx] && !inFlight.has(idx));
+
+        if (missing.length === 0) {
+          return {
+            translations: langMap,
+            rtl: Boolean(parsed.rtl ?? studioState.translationRtl),
+            language: lang,
+          };
+        }
+
+        missing.forEach((idx) => inFlight.add(idx));
+        try {
+          const res = await apiFetch('/api/tracks/media-hub/translate-sentences', {
+            method: 'POST',
+            body: JSON.stringify({
+              historyId: studioState.item.id,
+              language: lang,
+              dialect: parsed.dialect || undefined,
+              force: false,
+              sentenceIndices: missing,
+            }),
+          });
+          const canonical = res.language || lang;
+          studioState.translationRtl = Boolean(res.rtl);
+          mergeTranslationsIntoStudioState(canonical, res.translations || {});
+          if (canonical !== lang) {
+            mergeTranslationsIntoStudioState(lang, res.translations || {});
+          }
+          syncTranslationUiState();
+          return {
+            translations: getLangTranslationMap(canonical),
+            rtl: Boolean(res.rtl),
+            language: canonical,
+          };
+        } finally {
+          missing.forEach((idx) => inFlight.delete(idx));
+        }
+      },
       onPlaybackTick: (fn) => {
         if (typeof fn !== 'function') return () => {};
         playbackTickListeners.add(fn);
@@ -9666,6 +10712,12 @@
       setExtractBadge: (count) => {
         studioExtractBadgeCount = Number(count) || 0;
         syncInsightsCombinedBadge();
+      },
+      onExtractionItemsChanged: () => {
+        if (studioState.mode === 'shadow' && studioState.layers.lexicon) {
+          rerenderShadowSentenceLayers();
+        }
+        flushShadowLayerUi();
       },
     };
 

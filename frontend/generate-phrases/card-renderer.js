@@ -137,8 +137,10 @@
     const ctxText = ex.speakerContext ? `${prefixLabel} · ${ex.speakerContext}` : prefixLabel;
 
     const activeLang = Store().getPreferredLanguage();
-    const itemLang = String(item?.targetLanguage || activeLang || 'ar').toLowerCase();
-    const isEnglishTarget = activeLang === 'en';
+    const itemLang = String(item?.targetLanguage || activeLang || 'ar-eg').toLowerCase();
+    const isEnglishTarget = (global.FlaptapTranslationPrefs
+      ? global.FlaptapTranslationPrefs.parseTag(activeLang).code
+      : activeLang.split(/[-_:]/)[0]) === 'en';
     const rtl = Store().isRtl(itemLang);
     const hasTranslation =
       !isEnglishTarget &&
@@ -235,8 +237,11 @@
   function renderHeadingBlockHtml(item, { isDone, isMasked }) {
     const showRegister = Store().isDistinctLabel(item.register, item.categoryLabel);
     const catTone = Store().getCategoryTone(item.categoryId);
-    const goalLang = String(item.targetLanguage || Store().getPreferredLanguage() || 'ar').toLowerCase();
-    const isEnglishTarget = Store().getPreferredLanguage() === 'en';
+    const activeLang = Store().getPreferredLanguage();
+    const goalLang = String(item.targetLanguage || activeLang || 'ar-eg').toLowerCase();
+    const isEnglishTarget = (global.FlaptapTranslationPrefs
+      ? global.FlaptapTranslationPrefs.parseTag(activeLang).code
+      : activeLang.split(/[-_:]/)[0]) === 'en';
     const isRtl = Store().isRtl(goalLang);
     const showTranslation = !isEnglishTarget && Boolean(item.localizedMeaning);
 

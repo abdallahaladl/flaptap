@@ -42,6 +42,7 @@ export class ProcessVideoDto {
 export class TranslateSentencesDto {
   historyId: string;
   language?: string;
+  dialect?: string;
   force?: boolean;
   sentenceIndices?: number[];
 }
@@ -56,6 +57,7 @@ export class DefineWordDto {
   word: string;
   sentenceIndex?: number;
   language?: string;
+  dialect?: string;
   lookupScope?: 'word' | 'phrase' | 'sentence';
 }
 
@@ -178,6 +180,7 @@ export class MediaHubController {
       Boolean(dto?.force),
       identity,
       sentenceIndices,
+      dto?.dialect,
     );
   }
 
@@ -196,11 +199,15 @@ export class MediaHubController {
   @Post('define-word')
   defineWord(@Body() dto: DefineWordDto, @Req() req: Request) {
     const identity = requireAuthenticatedUser(req, this.authService);
+    const langTag =
+      dto?.dialect && dto?.language && !String(dto.language).includes('-')
+        ? `${dto.language}-${dto.dialect}`
+        : dto?.language;
     return this.mediaHubService.defineWord(
       dto?.historyId,
       dto?.word,
       dto?.sentenceIndex,
-      dto?.language,
+      langTag,
       dto?.lookupScope,
       identity,
     );

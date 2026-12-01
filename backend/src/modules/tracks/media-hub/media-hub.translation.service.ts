@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { AiClient } from '../../../core/ai/ai.client';
-import { DEFAULT_LANGUAGE, getLanguage } from '../../../core/ai/languages';
+import { DEFAULT_LANGUAGE, getLanguage, ResolvedLanguage } from '../../../core/ai/languages';
+import { buildSubtitleTranslationSystemPrompt } from '../../../core/ai/translation-rules.util';
 import { HistoryRepository, HistoryItem } from '../../../core/database/history.repository';
 import { normalizeTranslationKey } from './utils/pacing-regroup.util';
 
@@ -11,6 +12,9 @@ export interface TranslationResponse {
   success: boolean;
   historyId: string;
   language: string;
+  languageCode: string;
+  dialect: string;
+  dialectName: string;
   languageName: string;
   rtl: boolean;
   translations: Record<number, string>;
@@ -48,14 +52,15 @@ export class MediaHubTranslationService {
     requestedLanguage?: string,
     force = false,
     sentenceIndices?: number[],
+    requestedDialect?: string,
   ): Promise<TranslationResponse> {
-    const language = getLanguage(requestedLanguage || DEFAULT_LANGUAGE);
+    const language = getLanguage(requestedLanguage || DEFAULT_LANGUAGE, requestedDialect);
     const cleanIndices = Array.isArray(sentenceIndices)
       ? Array.from(new Set(sentenceIndices.map(Number).filter((n) => Number.isFinite(n) && n > 0))).sort((a, b) => a - b)
       : [];
     const scopeKey = cleanIndices.length > 0 ? cleanIndices.join(',') : 'all';
-    const allKey = `${historyId}:${language.code}:${force ? 'force' : 'std'}:all`;
-    const key = `${historyId}:${language.code}:${force ? 'force' : 'std'}:${scopeKey}`;
+    const allKey = `${historyId}:${language.tag}:${force ? 'force' : 'std'}:all`;
+    const key = `${historyId}:${language.tag}:${force ? 'force' : 'std'}:${scopeKey}`;
 
     const runningAll = this.inFlight.get(allKey);
     if (runningAll) return runningAll;
@@ -65,9 +70,10 @@ export class MediaHubTranslationService {
 
     const promise = this.translateInternal(
       historyId,
-      language.code,
+      language.tag,
       force,
       cleanIndices.length > 0 ? cleanIndices : undefined,
+      language.dialect,
     ).finally(() => this.inFlight.delete(key));
     this.inFlight.set(key, promise);
     return promise;
@@ -78,14 +84,15 @@ export class MediaHubTranslationService {
     requestedLanguage?: string,
     force = false,
     sentenceIndices?: number[],
+    requestedDialect?: string,
   ): Promise<TranslationResponse> {
     const item = this.historyRepo.findById(historyId);
     if (!item) {
       throw new Error(`Practice session with ID "${historyId}" not found`);
     }
 
-    const language = getLanguage(requestedLanguage || DEFAULT_LANGUAGE);
-    const languageCode = language.code;
+    const language = getLanguage(requestedLanguage || DEFAULT_LANGUAGE, requestedDialect);
+    const languageCode = language.tag;
 
     const allSentences = (item.sentences || [])
       .map((sentence) => ({ index: Number(sentence.index), text: sentence.text }))
@@ -96,7 +103,10 @@ export class MediaHubTranslationService {
         success: true,
         historyId,
         language: languageCode,
-        languageName: language.name,
+        languageCode: language.code,
+        dialect: language.dialect,
+        dialectName: language.dialectName,
+        languageName: language.displayLabel,
         rtl: Boolean(language.rtl),
         translations: {},
         translatedCount: 0,
@@ -119,7 +129,7 @@ export class MediaHubTranslationService {
       : this.readPartialCache(item, languageCode);
 
     // English -> English is an identity target; no model call is needed.
-    if (languageCode === 'en') {
+    if (language.code === 'en') {
       for (const sentence of targetSentences) {
         cached[sentence.index] = this.toDisplayHtml(sentence.text, false);
       }
@@ -128,7 +138,10 @@ export class MediaHubTranslationService {
         success: true,
         historyId,
         language: languageCode,
-        languageName: language.name,
+        languageCode: language.code,
+        dialect: language.dialect,
+        dialectName: language.dialectName,
+        languageName: language.displayLabel,
         rtl: false,
         translations: cached,
         translatedCount: Object.keys(cached).length,
@@ -148,7 +161,10 @@ export class MediaHubTranslationService {
         success: true,
         historyId,
         language: languageCode,
-        languageName: language.name,
+        languageCode: language.code,
+        dialect: language.dialect,
+        dialectName: language.dialectName,
+        languageName: language.displayLabel,
         rtl: Boolean(language.rtl),
         translations: cached,
         translatedCount: Object.keys(cached).length,
@@ -171,7 +187,10 @@ export class MediaHubTranslationService {
       success: true,
       historyId,
       language: languageCode,
-      languageName: language.name,
+      languageCode: language.code,
+      dialect: language.dialect,
+      dialectName: language.dialectName,
+      languageName: language.displayLabel,
       rtl: Boolean(language.rtl),
       translations: cached,
       translatedCount: Object.keys(cached).length,
@@ -184,7 +203,7 @@ export class MediaHubTranslationService {
   private async translateBatches(
     item: HistoryItem,
     sentences: Array<{ index: number; text: string }>,
-    language: ReturnType<typeof getLanguage>,
+    language: ResolvedLanguage,
     languageCode: string,
     accumulatedCache: Record<number, string>,
   ): Promise<Record<number, string>> {
@@ -238,29 +257,17 @@ export class MediaHubTranslationService {
   private async translateBatch(
     item: HistoryItem,
     batch: Array<{ index: number; text: string }>,
-    language: ReturnType<typeof getLanguage>,
+    language: ResolvedLanguage,
   ): Promise<Record<number, string>> {
     const source: Record<string, string> = {};
     for (const sentence of batch) {
       source[String(sentence.index)] = sentence.text;
     }
 
-    const isArabic = language.code === 'ar';
-    const systemPrompt = [
-      `You are an elite audiovisual subtitle translator working into ${language.name} (${language.native}).`,
-      'RULES:',
-      '1. COMMUNICATIVE INTENT: Translate natural spoken intent, idioms, and phrasal verbs contextually (never wooden word-for-word calques); resolve pronouns from surrounding dialogue.',
-      ...(isArabic
-        ? [
-            '2. ARABIC STYLE: Clear Contemporary Standard Arabic (فصحى معاصرة), active fluent phrasing (avoid passive calques like "تم ... من قِبل"), matching speaker/addressee gender & number.',
-          ]
-        : []),
-      '3. PRESERVE LATIN TERMS: Keep proper nouns, brands, URLs, numbers, and tech/dev terms & acronyms (AI, API, LLM, GPU, Docker, React, CSS) in Latin script without added quotes/brackets.',
-      '4. OUTPUT: Compact JSON only (no translator notes, no context lines): {"translations":{"<id>":"<subtitle>"}}',
-    ].join('\n');
+    const systemPrompt = buildSubtitleTranslationSystemPrompt(language);
 
     const contextLines: string[] = [
-      `Title: ${item.title || 'Untitled'} | Creator: ${item.creator || 'Unknown'} | Target: ${language.name} (${language.native})`,
+      `Title: ${item.title || 'Untitled'} | Creator: ${item.creator || 'Unknown'} | Target: ${language.displayLabel}`,
     ];
 
     if (item.aiAnalysis?.overview?.summary) {
@@ -421,7 +428,7 @@ export class MediaHubTranslationService {
       }
     };
 
-    if (item.translationEngineVersion === 5 || item.translationEngineVersion === 4 || !item.translationEngineVersion) {
+    if (item.translationEngineVersion === 6 || item.translationEngineVersion === 5 || item.translationEngineVersion === 4 || !item.translationEngineVersion) {
       absorb(item.translationsCache?.[languageCode]);
     }
 
@@ -455,7 +462,7 @@ export class MediaHubTranslationService {
     };
     if (!item.translationsByText) item.translationsByText = {};
     if (!item.translationsByText[languageCode]) item.translationsByText[languageCode] = {};
-    item.translationEngineVersion = 5;
+    item.translationEngineVersion = 6;
 
     if (item.sentences) {
       for (const sentence of item.sentences) {
@@ -478,7 +485,7 @@ export class MediaHubTranslationService {
       translationsCache: item.translationsCache,
       translationsByText: item.translationsByText,
       sentences: item.sentences,
-      translationEngineVersion: 5,
+      translationEngineVersion: 6,
     });
   }
 }

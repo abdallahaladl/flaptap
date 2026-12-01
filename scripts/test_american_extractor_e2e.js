@@ -280,7 +280,7 @@ async function run() {
 
     assert(textNote.items.length >= 8, `Extracted ${textNote.items.length} high-value items`);
     assert(textNote.itemCount === textNote.items.length, 'Item count matches the item array');
-    assert(textNote.targetLanguage === 'ar' && textNote.rtl === true, 'Arabic target language metadata is correct');
+    assert(String(textNote.targetLanguage || '').startsWith('ar') && textNote.rtl === true, 'Arabic target language metadata is correct');
     assert(textNote.items.some((item) => item.category === 'phrasal_verb'), 'Includes phrasal verbs');
     assert(textNote.items.some((item) => item.category === 'idiom'), 'Includes idioms');
     assert(new Set(textNote.items.map((item) => item.category)).size >= 3, 'Covers at least three distinct categories');

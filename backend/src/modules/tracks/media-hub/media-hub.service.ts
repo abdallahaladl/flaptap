@@ -457,9 +457,10 @@ export class MediaHubService {
     force = false,
     scope?: RequestIdentityScope,
     sentenceIndices?: number[],
+    dialect?: string,
   ): Promise<TranslationResponse> {
     this.assertOwnedLesson(historyId, scope);
-    return this.translationService.translate(historyId, language, force, sentenceIndices);
+    return this.translationService.translate(historyId, language, force, sentenceIndices, dialect);
   }
 
   analyzeLesson(historyId: string, force = false, scope?: RequestIdentityScope) {

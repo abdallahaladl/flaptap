@@ -402,6 +402,114 @@
   }
 
   /**
+   * Groups highlight/text segments into sentence-level spans while preserving
+   * verbatim text character-for-character and never splitting highlight tokens.
+   */
+  function groupSegmentsBySentence(text, segments, sentences) {
+    const source = String(text || '');
+    const segList = Array.isArray(segments) ? segments : [];
+    if (segList.length === 0) return [];
+    if (!source || !Array.isArray(sentences) || sentences.length === 0) {
+      return [{ sentenceIndex: null, segments: segList.slice() }];
+    }
+
+    const sentenceOffsets = buildSentenceOffsetsMap(source, sentences);
+    const orderedOffsets = [];
+    for (const s of sentences) {
+      const idx = Number(s?.index);
+      if (!Number.isFinite(idx)) continue;
+      const span = sentenceOffsets.get(idx);
+      if (span) {
+        orderedOffsets.push({ sentenceIndex: idx, start: span.start, end: span.end });
+      }
+    }
+
+    if (orderedOffsets.length === 0) {
+      return [{ sentenceIndex: null, segments: segList.slice() }];
+    }
+
+    const groups = [];
+    const pushSeg = (sentIdx, seg) => {
+      if (groups.length === 0 || groups[groups.length - 1].sentenceIndex !== sentIdx) {
+        groups.push({ sentenceIndex: sentIdx, segments: [seg] });
+      } else {
+        groups[groups.length - 1].segments.push(seg);
+      }
+    };
+
+    let sentCursor = 0;
+    let runningOffset = 0;
+
+    for (const seg of segList) {
+      const segText = String(seg.text || '');
+      const segStart = typeof seg.start === 'number' ? seg.start : runningOffset;
+      const segEnd = typeof seg.end === 'number' ? seg.end : segStart + segText.length;
+      runningOffset = segEnd;
+
+      if (!segText) continue;
+
+      if (seg.type === 'highlight') {
+        while (
+          sentCursor + 1 < orderedOffsets.length &&
+          segStart >= orderedOffsets[sentCursor + 1].start
+        ) {
+          sentCursor++;
+        }
+        let targetSentIdx = orderedOffsets[sentCursor].sentenceIndex;
+        const itemSentIdx = Number(seg.item?.sentenceIndex);
+        if (Number.isFinite(itemSentIdx)) {
+          const matchedOffset = orderedOffsets.find(
+            (o) => o.sentenceIndex === itemSentIdx && !(segEnd <= o.start || segStart >= o.end),
+          );
+          if (matchedOffset) targetSentIdx = matchedOffset.sentenceIndex;
+        }
+        pushSeg(targetSentIdx, seg);
+        continue;
+      }
+
+      let pos = segStart;
+      let localOffset = 0;
+      while (pos < segEnd) {
+        while (
+          sentCursor + 1 < orderedOffsets.length &&
+          pos >= orderedOffsets[sentCursor + 1].start
+        ) {
+          sentCursor++;
+        }
+        const nextBoundary =
+          sentCursor + 1 < orderedOffsets.length
+            ? Math.max(pos, orderedOffsets[sentCursor + 1].start)
+            : segEnd;
+        const sliceEnd = Math.min(segEnd, nextBoundary);
+        const pieceLen = Math.max(0, sliceEnd - pos);
+        if (pieceLen > 0) {
+          pushSeg(orderedOffsets[sentCursor].sentenceIndex, {
+            ...seg,
+            text: segText.slice(localOffset, localOffset + pieceLen),
+            start: pos,
+            end: sliceEnd,
+          });
+          pos = sliceEnd;
+          localOffset += pieceLen;
+        } else {
+          // Guard against zero-length boundary stalls
+          const restLen = segEnd - pos;
+          pushSeg(orderedOffsets[sentCursor].sentenceIndex, {
+            ...seg,
+            text: segText.slice(localOffset),
+            start: pos,
+            end: segEnd,
+          });
+          pos = segEnd;
+          localOffset += restLen;
+        }
+      }
+    }
+
+    return groups;
+  }
+
+  /**
    * Builds shortest meaningful complete-thought paragraphs and anchors extracted
    * insights to each paragraph without repeating paragraphs per item.
    */
@@ -914,6 +1022,7 @@
     mergeProsodyIntoInsightsItems,
     buildThoughtParagraphs,
     computeParagraphHighlights,
+    groupSegmentsBySentence,
     computeParagraphStats,
     analyzeNativeFlow,
   };

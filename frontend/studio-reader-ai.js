@@ -34,7 +34,10 @@
       };
     }
     const mode = global.studioState?.mode || 'shadow';
+    const surface = global.studioState?.shadowSurface || 'drill';
     const readView = global.studioState?.readView || 'reviewed';
+    const surfaceLabel =
+      mode === 'shadow' ? (surface === 'flow' ? 'Flow' : 'Drill') : mode.charAt(0).toUpperCase() + mode.slice(1);
     const curSent =
       Array.isArray(item.sentences) && Number.isFinite(global.studioState?.activeIdx)
         ? item.sentences[global.studioState.activeIdx]
@@ -44,7 +47,7 @@
       type: resolveTrackContextType(item.track),
       id: item.id,
       label: item.title || 'Studio Lesson',
-      subtitle: `${mode.toUpperCase()} mode · ${readView === 'raw' ? 'Raw' : 'Reviewed'} transcript`,
+      subtitle: `${surfaceLabel} · ${readView === 'raw' ? 'Raw' : 'Reviewed'} transcript`,
       view: readView === 'raw' ? 'raw' : 'reviewed',
       payload: {
         mode,

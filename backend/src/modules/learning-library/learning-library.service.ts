@@ -495,9 +495,9 @@ export class LearningLibraryService {
         preferredRegister,
         level: preferredLevel,
         studyGoal: preferredStudyGoal,
-        targetLanguageCode: lang.code,
-        targetLanguageName: lang.name,
-        targetLanguageNative: lang.native,
+        targetLanguageCode: lang.tag,
+        targetLanguageName: lang.displayLabel,
+        targetLanguageNative: lang.dialectNative || lang.native,
         excludedExpressions: exclusions,
       };
       const { systemPrompt, userPrompt, temperature } = strategy.buildGenerationPrompts(genCtx);
@@ -817,14 +817,14 @@ export class LearningLibraryService {
         word: params.word,
         contextSentence: cleanContext,
         title,
-        targetLanguageCode: lang.code,
+        targetLanguageCode: lang.tag,
       });
     } catch {
       const lookupSys = [
         'You are a concise, authoritative English lexicographer and American pronunciation coach.',
-        `Return ONLY a valid JSON object with fields: term, ipa, partOfSpeech, definition, generalTranslation (in ${lang.name}), translation (contextual ${lang.name}), spokenTip.`,
+        `Return ONLY a valid JSON object with fields: term, ipa, partOfSpeech, definition, generalTranslation (in ${lang.displayLabel}), translation (contextual ${lang.displayLabel} using ${lang.promptStyle}), spokenTip.`,
       ].join('\n');
-      const lookupUsr = `Expression/Topic: "${title}"\nContext sentence: "${cleanContext}"\nWord: "${params.word}"\nTarget language: ${lang.name} (${lang.native})`;
+      const lookupUsr = `Expression/Topic: "${title}"\nContext sentence: "${cleanContext}"\nWord: "${params.word}"\nTarget language & dialect: ${lang.displayLabel}`;
 
       const execRes = await this.aiProviders.executeChat(userId, {
         systemPrompt: lookupSys,
@@ -843,8 +843,10 @@ export class LearningLibraryService {
         definition: String(parsed?.definition || '').trim(),
         generalTranslation: String(parsed?.generalTranslation || '').trim(),
         translation: String(parsed?.translation || '').trim(),
-        targetLanguage: lang.code,
-        targetLanguageName: lang.name,
+        targetLanguage: lang.tag,
+        targetLanguageName: lang.displayLabel,
+        dialect: lang.dialect,
+        dialectName: lang.dialectName,
         rtl: Boolean(lang.rtl),
         spokenTip: String(parsed?.spokenTip || '').trim(),
         contextSentence: cleanContext,

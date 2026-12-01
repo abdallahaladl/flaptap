@@ -72,6 +72,7 @@
     let i = 0;
 
     while (i < lines.length) {
+      const startI = i;
       const line = lines[i];
       const trimmed = line.trim();
 
@@ -195,7 +196,7 @@
       while (
         i < lines.length &&
         lines[i].trim() &&
-        !/^(#{1,4}\s+|>\s?|[-*•]\s+|\d+[.)]\s+|```|([-*_])\1{2,}$)/.test(lines[i].trim()) &&
+        !/^(?:#{1,4}\s+|>\s?|[-*•]\s+|\d+[.)]\s+|```|([-*_])\1{2,}$)/.test(lines[i].trim()) &&
         !(lines[i].trim().includes('|') && i + 1 < lines.length && isTableSeparator(lines[i + 1]))
       ) {
         paraLines.push(lines[i].trim());
@@ -204,6 +205,10 @@
       if (paraLines.length > 0) {
         blocks.push(`<p dir="auto">${paraLines.map((p) => formatInline(p, options)).join('<br/>')}</p>`);
       }
+
+      // Safety net: markdown is rendered on every partial streamed chunk, so a
+      // line no branch consumes must never spin the main thread. Always advance.
+      if (i === startI) i++;
     }
 
     return blocks.join('');

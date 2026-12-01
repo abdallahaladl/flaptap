@@ -1,4 +1,4 @@
-import { getLanguage, LanguageOption } from '../../core/ai/languages';
+import { getLanguage, ResolvedLanguage } from '../../core/ai/languages';
 import {
   buildSentenceTranslationGuidance,
   buildTermTranslationGuidance,
@@ -639,7 +639,7 @@ export function buildExtractionPrompts(params: {
 }): {
   systemPrompt: string;
   userPrompt: string;
-  language: LanguageOption;
+  language: ResolvedLanguage;
   extractionType: ExtractionFocusOption;
   selectedCategories: ExtractorItemCategory[];
   style: ExtractionFocusOption;
@@ -666,7 +666,6 @@ export function buildExtractionPrompts(params: {
   const studyGoal = normalizeStudyGoal(params.studyGoal);
   const order = normalizeOrder(params.order);
   const isEnglishTarget = language.code === 'en';
-  const isArabicTarget = language.code === 'ar';
   const totalChunks = Math.max(1, Number(params.totalChunks) || 1);
   const chunkIndex = Math.max(0, Number(params.chunkIndex) || 0);
   const textBody = params.chunkText ?? params.source.text;
@@ -689,6 +688,7 @@ export function buildExtractionPrompts(params: {
             .join(', ')}. Every item MUST use one of these exact category keys.`
         : extractionType.prompt;
 
+  const commaLabel = language.code === 'ar' ? 'Arabic commas (،)' : 'commas (,)';
   const itemShape: Record<string, unknown> = {
     term: 'canonical citation form (base verb, singular noun, "one\'s" for possessives)',
     surface: 'exact verbatim substring copied directly from SOURCE TEXT',
@@ -701,17 +701,10 @@ export function buildExtractionPrompts(params: {
     meaning: 'crisp, learner-friendly English meaning in this exact context',
     ...(isEnglishTarget
       ? {}
-      : isArabicTarget
-        ? {
-            localizedMeaning:
-              'standalone general Egyptian Arabic (عامية مصرية طبيعية وواضحة) meaning(s) of ONLY the term itself across all its common uses, separated by Arabic commas (،) when multiple meanings exist — NO sentence, NO example, NO context commentary',
-            contextTranslation:
-              'natural, idiomatic Egyptian Arabic (عامية مصرية طبيعية وواضحة) translation of the exact SOURCE TEXT sentence containing "surface", conveying its true intended meaning (never literal word-for-word)',
-          }
-        : {
-            localizedMeaning: `standalone general ${language.name} meaning(s) of ONLY the term itself across all its common uses, separated by commas (,) when multiple meanings exist — NO sentence, NO example, NO context commentary`,
-            contextTranslation: `natural, idiomatic ${language.name} translation of the exact SOURCE TEXT sentence containing "surface", conveying its true intended meaning (never literal word-for-word)`,
-          }),
+      : {
+          localizedMeaning: `standalone general + contextual meaning(s) in ${language.displayLabel} (${language.promptStyle}) of ONLY the term itself (leading with the exact creator-intended meaning in context, plus 1-2 common senses), separated by commas (${commaLabel}) when multiple meanings exist — NO sentence, NO example, NO context commentary`,
+          contextTranslation: `natural, context-faithful ${language.displayLabel} (${language.promptStyle}) translation of the exact SOURCE TEXT sentence containing "surface", as if the creator natively spoke it (never literal word-for-word, never distorting meaning)`,
+        }),
     usageNote: 'when/where Americans use it + tone, social context, collocation partner, or pitfall (1 crisp sentence)',
     spokenNote: hasAudio
       ? 'concrete General American spoken mechanics grounded in this audio (linking, flap-T, stress, reduction), or "" if plain'
@@ -719,14 +712,9 @@ export function buildExtractionPrompts(params: {
     example: '1 natural, practical spoken American English sentence using the term',
     ...(isEnglishTarget
       ? {}
-      : isArabicTarget
-        ? {
-            exampleTranslation:
-              'natural, idiomatic Egyptian Arabic (عامية مصرية طبيعية وواضحة) translation of "example", conveying its true intended meaning (never literal word-for-word)',
-          }
-        : {
-            exampleTranslation: `natural, idiomatic ${language.name} translation of "example", conveying its true intended meaning (never literal word-for-word)`,
-          }),
+      : {
+          exampleTranslation: `natural, context-faithful ${language.displayLabel} (${language.promptStyle}) translation of "example" (never literal word-for-word, never distorting meaning)`,
+        }),
   };
 
   const levelPersona =
@@ -812,7 +800,7 @@ export function buildExtractionPrompts(params: {
     params.source.creator ? `Creator / author: ${params.source.creator}` : '',
     `Source type: ${params.source.sourceType} (audio=${hasAudio ? 'available' : 'unavailable'})`,
     params.source.sourceUrl ? `Source URL: ${params.source.sourceUrl}` : '',
-    `Target language: ${language.name} (${language.native})`,
+    `Target language & dialect: ${language.displayLabel}`,
     `Profile: categories=${isAll ? 'all' : selectedCategories.join(',')}, style=${style.id}, level=${level.id}, focus=${focus.id}, depth=${depth.id}, goal=${studyGoal.id}, order=${order.id}`,
     totalChunks > 1 ? `Chunk: ${chunkIndex + 1} of ${totalChunks}` : '',
     excludeTerms.length > 0 ? `Already extracted (skip these): ${excludeTerms.join(', ')}` : '',

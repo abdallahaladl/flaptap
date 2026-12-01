@@ -277,9 +277,9 @@
     return -1;
   }
 
-  function getActiveWordStream(item, readView, mode) {
+  function getActiveWordStream(item, outline, mode) {
     if (!item) return [];
-    if (mode === 'read' && readView === 'raw') {
+    if (mode === 'shadow' && outline === 'raw') {
       return item.transcriptData?.raw?.words || [];
     }
     const list = [];
@@ -719,12 +719,13 @@
      ACTIVE VIEW TEXT BUILDER (FOR CLIPBOARD COPY)
      ======================================================================== */
 
-  function buildActiveViewPlainText(item, mode, readView) {
+  function buildActiveViewPlainText(item, mode, outline) {
     if (!item) return '';
-    if (mode === 'read' && readView === 'raw') {
+    const readView = outline === 'drill' || outline === 'sentences' ? '' : outline;
+    if (mode === 'shadow' && readView === 'raw') {
       return item.transcriptData?.raw?.fullText || (item.sentences || []).map((s) => s.text).join(' ');
     }
-    if (mode === 'read' && readView === 'ideas' && item.transcriptData?.reviewed?.ideas?.length) {
+    if (mode === 'shadow' && readView === 'ideas' && item.transcriptData?.reviewed?.ideas?.length) {
       const sentMap = new Map((item.sentences || []).map((s) => [Number(s.index), s]));
       return item.transcriptData.reviewed.ideas
         .map((idea) => {
@@ -736,12 +737,12 @@
         })
         .join('\n\n');
     }
-    if (mode === 'read' && readView === 'speakers' && item.transcriptData?.reviewed?.speakerTurns?.length) {
+    if (mode === 'shadow' && readView === 'speakers' && item.transcriptData?.reviewed?.speakerTurns?.length) {
       return item.transcriptData.reviewed.speakerTurns
         .map((t) => `[${formatClockMs(t.startMs)}] ${speakerName(item, t.speakerId, t.speaker || t.speakerName)}: ${t.text}`)
         .join('\n\n');
     }
-    if (mode === 'read') {
+    if (mode === 'shadow' && readView) {
       const flowParas = global.FlaptapStudioReaderFlow?.getParagraphs?.(item, { source: 'reviewed' });
       if (Array.isArray(flowParas) && flowParas.length) {
         return flowParas.map((p) => `[${p.timeRange || ''}] ${p.text}`).join('\n\n');

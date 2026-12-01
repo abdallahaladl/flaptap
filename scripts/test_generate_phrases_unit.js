@@ -15,6 +15,7 @@ const {
   normalizeCefrTag,
   buildTermTranslationGuidance,
   buildSentenceTranslationGuidance,
+  buildSubtitleTranslationSystemPrompt,
 } = require(path.join(ROOT, 'backend/dist/core/ai/translation-rules.util'));
 const { getLanguage } = require(path.join(ROOT, 'backend/dist/core/ai/languages'));
 const { NaturalAmericanEnglishDomainStrategy } = require(path.join(
@@ -188,6 +189,74 @@ test('FlaptapStudyDock renders Botanical Emerald progress ring + clickable pips 
   });
   assert(doneHtml.includes('is-done'));
   assert(doneHtml.includes('Collection completed'));
+});
+
+test('Language dialect catalog defaults Arabic->Egyptian, English->American, and supports Gulf/MSA/LatinAm', () => {
+  const arDefault = getLanguage('ar');
+  assert.strictEqual(arDefault.tag, 'ar-eg');
+  assert.strictEqual(arDefault.dialect, 'eg');
+  assert.strictEqual(arDefault.rtl, true);
+
+  const arGulf = getLanguage('ar-gulf');
+  assert.strictEqual(arGulf.tag, 'ar-gulf');
+  assert.strictEqual(arGulf.dialect, 'gulf');
+  assert(arGulf.promptStyle.includes('Gulf'));
+
+  const arMsa = getLanguage('ar-msa');
+  assert.strictEqual(arMsa.tag, 'ar-msa');
+  const subPrompt = buildSubtitleTranslationSystemPrompt(arMsa);
+  assert(subPrompt.includes('CREATOR VOICE & CONTEXTUAL MEANING'));
+  assert(subPrompt.includes('Modern Standard'));
+
+  const enDefault = getLanguage('en');
+  assert.strictEqual(enDefault.tag, 'en-us');
+  assert.strictEqual(enDefault.dialect, 'us');
+
+  const esMx = getLanguage('es', 'mx');
+  assert.strictEqual(esMx.tag, 'es-mx');
+});
+
+test('FlaptapTranslationPrefs resolves Local override over Global and reverts cleanly', () => {
+  const memStorage = new Map();
+  const tpSandbox = {
+    window: {},
+    document: {},
+    console,
+    CustomEvent: function CustomEvent(name, init) {
+      this.type = name;
+      this.detail = init?.detail;
+    },
+    dispatchEvent: () => {},
+    localStorage: {
+      getItem: (k) => (memStorage.has(k) ? memStorage.get(k) : null),
+      setItem: (k, v) => memStorage.set(k, String(v)),
+      removeItem: (k) => memStorage.delete(k),
+    },
+  };
+  tpSandbox.window = tpSandbox;
+  loadFrontendScript('frontend/translation-prefs.js', tpSandbox);
+
+  const TP = tpSandbox.FlaptapTranslationPrefs;
+  assert.strictEqual(TP.getGlobalTag(), 'ar-eg');
+  assert.strictEqual(TP.resolve('studio_insights').tag, 'ar-eg');
+  assert.strictEqual(TP.resolve('studio_insights').isLocal, false);
+
+  // Set Global to Gulf -> both features inherit Gulf
+  TP.setGlobalTag('ar-gulf');
+  assert.strictEqual(TP.resolve('studio_insights').tag, 'ar-gulf');
+  assert.strictEqual(TP.resolve('phrase_miner').tag, 'ar-gulf');
+
+  // Set Local override on studio_insights -> Local wins over Global without mutating Global or phrase_miner
+  TP.setLocalTag('studio_insights', 'ar-msa');
+  assert.strictEqual(TP.resolve('studio_insights').tag, 'ar-msa');
+  assert.strictEqual(TP.resolve('studio_insights').isLocal, true);
+  assert.strictEqual(TP.getGlobalTag(), 'ar-gulf');
+  assert.strictEqual(TP.resolve('phrase_miner').tag, 'ar-gulf');
+
+  // Clear Local override -> reverts cleanly to Global (ar-gulf)
+  TP.clearLocalTag('studio_insights');
+  assert.strictEqual(TP.resolve('studio_insights').tag, 'ar-gulf');
+  assert.strictEqual(TP.resolve('studio_insights').isLocal, false);
 });
 
 console.log(`\nSummary: ${passed} passed, ${failed} failed.`);

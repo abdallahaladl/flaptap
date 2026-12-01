@@ -116,7 +116,7 @@ export abstract class BaseLearningDomainStrategy implements ILearningDomainStrat
     const userPrompt = [
       `Generate exactly ${ctx.askCount} unique ${this.metadata.itemNounPlural} for "${this.metadata.title}".`,
       `Return exactly ${ctx.askCount} complete objects in "items" (array length ${ctx.askCount}) — no fewer, no placeholders.`,
-      `Target language: ${ctx.targetLanguageName} (${ctx.targetLanguageNative}). ${localizedMeaningRule}`,
+      `Target language & dialect: ${language.displayLabel}. ${localizedMeaningRule}`,
       language.code !== 'en' ? `Sentence translations: ${sentenceTranslationRule}` : '',
       focusedCategory
         ? `Category: ${focusedCategory.id} | ${focusedCategory.label} | ${focusedCategory.promptGuidance}`
@@ -409,7 +409,7 @@ export abstract class BaseLearningDomainStrategy implements ILearningDomainStrat
         .trim(),
       coreMeaning,
       localizedMeaning,
-      targetLanguage: ctx.targetLanguageCode,
+      targetLanguage: getLanguage(ctx.targetLanguageCode).tag,
       textbookEquivalent: String(raw.textbookEquivalent || raw.textbookContrast || '')
         .replace(/\s+/g, ' ')
         .trim(),

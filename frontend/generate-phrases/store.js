@@ -180,31 +180,43 @@
   }
 
   function languages() {
+    if (global.FlaptapTranslationPrefs) {
+      const tpList = global.FlaptapTranslationPrefs.getCatalog();
+      if (Array.isArray(tpList) && tpList.length > 0) return tpList;
+    }
     const list = ws()?.getLanguages?.() || [];
     return list.length > 0 ? list : FALLBACK_LANGUAGES;
   }
 
   function isRtl(code) {
+    if (global.FlaptapTranslationPrefs) {
+      return global.FlaptapTranslationPrefs.parseTag(code).rtl;
+    }
     return global.FlaptapPhraseUtils
       ? global.FlaptapPhraseUtils.isRtlLanguage(code, languages())
       : ['ar', 'fa', 'he', 'ur'].includes(String(code || '').toLowerCase());
   }
 
   function getPreferredLanguage() {
+    if (global.FlaptapTranslationPrefs) {
+      return global.FlaptapTranslationPrefs.resolve('phrase_builder').tag;
+    }
     return (
       state.targetLanguage ||
       currentUser()?.nativeLanguage ||
       safeLocalGet(LANG_STORAGE_KEY) ||
-      'ar'
+      'ar-eg'
     );
   }
 
   function setPreferredLanguage(code) {
     const clean = String(code || '').trim();
     if (!clean) return;
-    state.targetLanguage = clean;
-    safeLocalSet(LANG_STORAGE_KEY, clean);
-    emit('language:changed', clean);
+    const nextTag = global.FlaptapTranslationPrefs
+      ? global.FlaptapTranslationPrefs.setLocalTag('phrase_builder', clean)
+      : clean;
+    state.targetLanguage = nextTag;
+    emit('language:changed', nextTag);
   }
 
   function saveGenPrefs() {
@@ -255,10 +267,14 @@
   }
 
   function hasMissingSentenceTranslations(item, langCode = getPreferredLanguage()) {
-    const cleanLang = String(langCode || 'ar').trim().toLowerCase();
-    if (!item || cleanLang === 'en') return false;
-    const itemLang = String(item.targetLanguage || '').trim().toLowerCase();
-    if (itemLang && itemLang !== cleanLang) return true;
+    const tp = global.FlaptapTranslationPrefs;
+    const targetTag = tp ? tp.parseTag(langCode || 'ar-eg').tag : String(langCode || 'ar').trim().toLowerCase();
+    const targetBase = tp ? tp.parseTag(targetTag).code : targetTag.split(/[-_:]/)[0];
+    if (!item || targetBase === 'en') return false;
+    const itemTag = tp
+      ? tp.parseTag(item.targetLanguage || 'ar').tag
+      : String(item.targetLanguage || '').trim().toLowerCase();
+    if (item.targetLanguage && itemTag !== targetTag) return true;
     if (!String(item.localizedMeaning || '').trim()) return true;
     const examples = Array.isArray(item.examples) ? item.examples : [];
     if (examples.some((ex) => ex?.sentence && !String(ex.translation || '').trim())) return true;

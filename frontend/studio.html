@@ -54,12 +54,14 @@
   <link rel="stylesheet" href="/studio.css" />
   <link rel="stylesheet" href="/studio-apple.css" />
   <link rel="stylesheet" href="/studio-layouts.css" />
+  <link rel="stylesheet" href="/studio-console.css" />
   <link rel="stylesheet" href="/studio-reader.css" />
   <link rel="stylesheet" href="/check-button.css" />
   <link rel="stylesheet" href="/celebration.css" />
   <link rel="stylesheet" href="/confirm-undo.css" />
   <link rel="stylesheet" href="/ai-chat.css" />
   <link rel="stylesheet" href="/studio-extract.css" />
+  <link rel="stylesheet" href="/studio-shadow-workspace.css" />
 </head>
 <body class="studio-body">
   <!-- Minimal Zero-GPU Loading & Error Overlay -->
@@ -102,7 +104,19 @@
 
         <div class="studio-title-block">
           <div class="studio-title-row" id="studio-title-row">
-            <h1 id="studio-title" class="studio-title">Loading lesson...</h1>
+            <a
+              id="studio-source-icon-link"
+              class="studio-source-icon-link"
+              href="#"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Open original source"
+              title="Open original source"
+              hidden
+            >
+              <span class="studio-source-icon-slot" id="studio-source-icon-slot" aria-hidden="true"></span>
+            </a>
+            <h1 id="studio-title" class="studio-title"><a id="studio-title-link" class="studio-title-link">Loading lesson...</a></h1>
             <button type="button" class="studio-rename-btn" id="studio-rename-btn" title="Rename lesson" aria-label="Rename lesson">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>
             </button>
@@ -113,7 +127,10 @@
             <button type="button" class="btn-secondary btn-xs" id="studio-title-cancel-btn">Cancel</button>
           </div>
           <div class="studio-meta-line">
-            <span id="studio-platform-badge" class="studio-platform-pill" hidden>YouTube</span>
+            <a id="studio-platform-badge" class="studio-platform-pill studio-source-chip" href="#" target="_blank" rel="noopener noreferrer" title="Open original source" hidden>
+              <span id="studio-platform-label">YouTube</span>
+              <svg class="studio-source-chip-arrow" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 16 16 8"></path><path d="M9 8h7v7"></path></svg>
+            </a>
             <span id="studio-creator" class="studio-meta-creator">—</span>
             <span class="studio-meta-sep" aria-hidden="true"></span>
             <span id="studio-wpm" class="studio-meta-stat ltr-num">150 WPM</span>
@@ -164,22 +181,6 @@
           </span>
           <span class="studio-layout-trigger-label" id="studio-layout-trigger-label">Theater</span>
           <svg class="studio-layout-trigger-chev" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
-        </button>
-
-        <button
-          type="button"
-          class="studio-float-topbar-btn"
-          id="studio-topbar-float-btn"
-          hidden
-          aria-pressed="false"
-          title="Pop out floating video window (P)"
-          aria-label="Toggle Floating Video"
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="2" y="4" width="20" height="16" rx="2.5"></rect>
-            <rect x="11" y="10" width="9" height="7" rx="1.5" fill="currentColor" fill-opacity="0.22"></rect>
-          </svg>
-          <span id="studio-topbar-float-label">Float Video</span>
         </button>
 
         <div class="topbar-utility-capsule" role="group" aria-label="Workspace tools">
@@ -293,13 +294,23 @@
         var ws = document.getElementById('studio-main-content');
         var boot = window.__flaptapBootLayout;
         if (ws && boot) {
-          var map = { side: 'transcript', top: 'cinema-stack', focus: 'zen' };
+          var map = {
+            side: 'theater',
+            top: 'theater',
+            focus: 'theater',
+            transcript: 'theater',
+            'cinema-stack': 'theater',
+            cockpit: 'theater',
+            zen: 'theater'
+          };
+          var videoHidden = localStorage.getItem('flaptap_studio_video_hidden') === '1';
+          var floatWanted = localStorage.getItem('flaptap_studio_float_video') === '1';
           var dl = map[boot.desktop] || boot.desktop || 'theater';
+          if (dl === 'reader-only' && !floatWanted) dl = 'theater';
+          if (dl !== 'theater' && dl !== 'split-right' && dl !== 'reader-only') dl = 'theater';
           ws.setAttribute('data-layout', dl);
           ws.setAttribute('data-mobile-layout', boot.mobile || 'docked');
           ws.setAttribute('data-compact-dock', boot.compact || '0');
-          var videoHidden = localStorage.getItem('flaptap_studio_video_hidden') === '1';
-          var floatWanted = localStorage.getItem('flaptap_studio_float_video') === '1';
           if (floatWanted && (dl === 'reader-only' || videoHidden || boot.mobile === 'mini')) {
             ws.setAttribute('data-video-float', '1');
           }
@@ -398,7 +409,6 @@
             <div class="studio-timeline-right">
               <button type="button" class="studio-video-toggle-pill" id="studio-mini-expand-video-btn" hidden title="Show video stage">Show Video</button>
               <button type="button" class="studio-define-pill" id="studio-define-word-btn" hidden>Define</button>
-              <button type="button" class="studio-video-toggle-pill studio-float-toggle-pill" id="studio-float-video-btn" hidden aria-pressed="false" title="Pop out draggable floating video (P)">Float Video</button>
               <button type="button" class="studio-video-toggle-pill" id="studio-video-toggle-btn" hidden title="Hide or show video frame (keeps audio playing)">Hide Video</button>
               <button type="button" class="float-console-collapse-btn" id="float-console-collapse-btn" hidden aria-expanded="true" title="Minimize or expand floating control bar" aria-label="Minimize floating control bar">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
@@ -485,19 +495,21 @@
 
               <span class="scb-sep" aria-hidden="true"></span>
 
-              <button type="button" class="scb-btn scb-btn--mouth" id="video-zoom-mouth-quick-btn" title="Focus Mouth 3.2x (Z) · Drag zoomed view to lock speaker mouth" aria-label="Focus on speaker mouth">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M4 12c2.5-3 6-3 8-1 2-2 5.5-2 8 1-2.5 4-6 5-8 5s-5.5-1-8-5z"></path>
-                </svg>
-                <span class="quick-btn-text" data-i18n="mouthFocusBtn">Mouth</span>
-              </button>
+              <div class="scb-inline-sub scb-inline-sub--zoom">
+                <button type="button" class="scb-btn scb-btn--mouth" id="video-zoom-mouth-quick-btn" title="Focus Mouth 3.2x (Z) · Drag zoomed view to lock speaker mouth" aria-label="Focus on speaker mouth">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 12c2.5-3 6-3 8-1 2-2 5.5-2 8 1-2.5 4-6 5-8 5s-5.5-1-8-5z"></path>
+                  </svg>
+                  <span class="quick-btn-text" data-i18n="mouthFocusBtn">Mouth</span>
+                </button>
 
-              <button type="button" class="scb-btn scb-btn--zoom-reset" id="video-zoom-reset-btn" title="Reset Zoom to 100% (0)" aria-label="Reset zoom to 100%" hidden>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
-                  <path d="M3 3v5h5"></path>
-                </svg>
-              </button>
+                <button type="button" class="scb-btn scb-btn--zoom-reset" id="video-zoom-reset-btn" title="Reset Zoom to 100% (0)" aria-label="Reset zoom to 100%" hidden>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                    <path d="M3 3v5h5"></path>
+                  </svg>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -601,48 +613,52 @@
       <header class="canvas-header-dock" id="canvas-header-dock">
         <!-- Primary Learning Modes Rail (0ms switching, zero reload) -->
         <nav class="primary-modes-bar" role="tablist" aria-label="Learning modes">
-          <button type="button" class="mode-tab-btn active" data-mode="shadow" role="tab" aria-selected="true" title="Shadow Mode (1)">
+          <button type="button" class="mode-tab-btn active" data-mode="shadow" role="tab" aria-selected="true" title="Shadow Workspace (1) — transcript, drill, flow, coach & lexicon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>
             <span data-i18n="modeShadow">Shadow</span>
             <span class="mode-badge ltr-num" id="badge-sentences-count">0</span>
           </button>
 
-          <button type="button" class="mode-tab-btn" data-mode="read" role="tab" aria-selected="false" title="Read Mode (2)">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path></svg>
-            <span data-i18n="modeRead">Read</span>
-            <span class="mode-badge ltr-num" id="badge-paragraphs-count">0</span>
-          </button>
-
-          <button type="button" class="mode-tab-btn" data-mode="listen" role="tab" aria-selected="false" title="Listen / Dictation Mode (3)">
+          <button type="button" class="mode-tab-btn" data-mode="listen" role="tab" aria-selected="false" title="Listen / Dictation Mode (2)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 18v-6a9 9 0 0 1 18 0v6"></path><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path></svg>
             <span data-i18n="modeListen">Listen</span>
           </button>
 
-          <button type="button" class="mode-tab-btn" data-mode="insights" role="tab" aria-selected="false" title="Insights: Lexicon &amp; Prosody Coach (4)">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 12 12 17 22 12"></polyline><polyline points="2 17 12 22 22 17"></polyline></svg>
-            <span data-i18n="modeInsights">Insights</span>
-            <span class="mode-badge ltr-num" id="badge-insights-count" hidden>0</span>
-          </button>
-
-          <button type="button" class="mode-tab-btn" data-mode="notes" role="tab" aria-selected="false" title="Study Notes Mode (5)">
+          <button type="button" class="mode-tab-btn" data-mode="notes" role="tab" aria-selected="false" title="Study Notes Mode (3)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>
             <span data-i18n="modeNotes">Notes</span>
           </button>
         </nav>
 
-        <!-- Transcript Utility Bar: Read Sub-Views, Live Search, Sentence Length, Live Highlight & Tools -->
-        <div id="studio-transcript-tools" class="studio-transcript-tools">
-          <div id="studio-read-subbar-wrap" class="studio-read-subbar-wrap" hidden>
-            <div id="studio-read-subbar" class="studio-read-subbar" role="tablist" aria-label="Transcript document views" hidden>
-              <button type="button" class="studio-subtab-btn active" data-read-view="paragraphs" role="tab" aria-selected="true">
-                <span class="subtab-status-dot" id="read-paragraphs-status-dot" aria-hidden="true" hidden></span>
-                <span>Paragraphs</span>
+        <!-- One merged utility row: search + sentence controls + live progress + filters -->
+        <div class="canvas-header-inline-row">
+
+        <!-- Shadow Workspace Toolbar: Format · Outline · Search · Layers · Study Tools -->
+        <div id="studio-transcript-tools" class="studio-transcript-tools shadow-workspace-bar">
+          <div class="shadow-workspace-lead">
+            <div class="shadow-format-switch" role="tablist" aria-label="Transcript format">
+              <button type="button" class="shadow-format-btn active" data-shadow-format="drill" role="tab" aria-selected="true" title="Drill — sentence-by-sentence shadowing cards (1)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"></path><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"></path></svg>
+                <span data-i18n="surfaceDrill">Drill</span>
               </button>
-              <button type="button" class="studio-subtab-btn" data-read-view="ideas" role="tab" aria-selected="false">Ideas</button>
-              <button type="button" class="studio-subtab-btn" data-read-view="speakers" role="tab" aria-selected="false">Speakers</button>
-              <button type="button" class="studio-subtab-btn" data-read-view="raw" role="tab" aria-selected="false">Raw Original</button>
+              <button type="button" class="shadow-format-btn" data-shadow-format="flow" role="tab" aria-selected="false" title="Flow — continuous transcript prose (2)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"></path></svg>
+                <span data-i18n="surfaceFlow">Flow</span>
+              </button>
             </div>
-            <div id="reader-bookmark-pill" class="reader-bookmark-pill" hidden>
+
+            <label class="shadow-outline-wrap" id="shadow-outline-wrap" hidden>
+              <span class="visually-hidden">Outline</span>
+              <select id="shadow-outline-select" class="shadow-outline-select" aria-label="Transcript outline">
+                <option value="paragraphs">Paragraphs</option>
+                <option value="ideas">Ideas</option>
+                <option value="speakers">Speakers</option>
+                <option value="raw">Verbatim</option>
+              </select>
+              <svg class="shadow-outline-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+            </label>
+
+            <div id="reader-bookmark-pill" class="reader-bookmark-pill shadow-bookmark-pill" hidden>
               <button type="button" class="reader-bm-resume-btn" id="reader-bookmark-resume-btn" title="Jump back to where you stopped reading">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"></path></svg>
                 <span>Resume <strong id="reader-bookmark-label" class="ltr-num">#1</strong></span>
@@ -651,54 +667,65 @@
             </div>
           </div>
 
-          <div class="studio-tools-row">
-            <div class="studio-search-wrap" role="search">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-              <input type="search" id="studio-search-input" class="studio-search-input" placeholder="Search transcript..." aria-label="Search transcript" />
-              <span id="studio-search-count" class="studio-search-count ltr-num" hidden>0/0</span>
-              <button type="button" class="studio-search-nav-btn" id="studio-search-prev" hidden aria-label="Previous match" title="Previous match (Shift+Enter)">‹</button>
-              <button type="button" class="studio-search-nav-btn" id="studio-search-next" hidden aria-label="Next match" title="Next match (Enter)">›</button>
-              <button type="button" class="studio-search-nav-btn" id="studio-search-clear" hidden aria-label="Clear search" title="Clear search (Esc)">×</button>
+          <div class="studio-search-wrap" role="search">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            <input type="search" id="studio-search-input" class="studio-search-input" placeholder="Search transcript..." aria-label="Search transcript" />
+            <span id="studio-search-count" class="studio-search-count ltr-num" hidden>0/0</span>
+            <button type="button" class="studio-search-nav-btn" id="studio-search-prev" hidden aria-label="Previous match" title="Previous match (Shift+Enter)">‹</button>
+            <button type="button" class="studio-search-nav-btn" id="studio-search-next" hidden aria-label="Next match" title="Next match (Enter)">›</button>
+            <button type="button" class="studio-search-nav-btn" id="studio-search-clear" hidden aria-label="Clear search" title="Clear search (Esc)">×</button>
+          </div>
+
+          <div class="shadow-layer-actions" role="group" aria-label="Study layers">
+            <button type="button" class="shadow-layer-btn" id="shadow-layers-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="shadow-layers-popover" aria-label="Study layers" title="Choose which study layers appear on the transcript">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 12 12 17 22 12"></polyline><polyline points="2 17 12 22 22 17"></polyline></svg>
+              <span class="shadow-btn-label" data-i18n="layersBtn">Layers</span>
+              <span class="shadow-layer-count ltr-num" id="shadow-layers-count" hidden>0</span>
+            </button>
+            <button type="button" class="shadow-layer-btn" id="shadow-lexicon-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="shadow-lexicon-drawer" aria-label="Lesson lexicon" title="Open the lesson lexicon workbench">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"></path><path d="M9 7h7M9 11h5"></path></svg>
+              <span class="shadow-btn-label" data-i18n="lexiconBtn">Lexicon</span>
+              <span class="shadow-layer-count ltr-num" id="badge-lexicon-count" hidden>0</span>
+            </button>
+          </div>
+
+          <div class="studio-tools-pills">
+            <div class="studio-pacing-group studio-clickmode-group" id="studio-pacing-group" role="radiogroup" aria-label="Sentence length" title="Short: 4–9 word drills at natural pauses · Normal: complete sentences up to ~20 words, longer run-ons break at the best clause boundary">
+              <button type="button" class="studio-tool-pill active" data-pacing="short" role="radio" aria-checked="true" title="4–9 word drill lines; complete thoughts up to 11 words stay intact" data-i18n="pacingShort">Short</button>
+              <button type="button" class="studio-tool-pill" data-pacing="normal" role="radio" aria-checked="false" title="Complete sentences up to ~20 words; longer run-ons break at their strongest clause boundary" data-i18n="pacingNormal">Normal</button>
             </div>
 
-            <div class="studio-tools-pills">
-              <div class="studio-pacing-group studio-clickmode-group" id="studio-pacing-group" role="radiogroup" aria-label="Sentence length" title="Short: 4–9 word drills at natural pauses · Normal: complete sentences up to ~20 words, longer run-ons break at the best clause boundary">
-                <button type="button" class="studio-tool-pill active" data-pacing="short" role="radio" aria-checked="true" title="4–9 word drill lines; complete thoughts up to 11 words stay intact" data-i18n="pacingShort">Short</button>
-                <button type="button" class="studio-tool-pill" data-pacing="normal" role="radio" aria-checked="false" title="Complete sentences up to ~20 words; longer run-ons break at their strongest clause boundary" data-i18n="pacingNormal">Normal</button>
-              </div>
+            <button type="button" class="studio-icon-toggle active" id="studio-toggle-karaoke" aria-pressed="true" aria-label="Live word highlight" title="Live word highlight is ON (click to turn off)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m14.4 4.6 5 5-8.3 8.3a2 2 0 0 1-1.1.6l-3.2.4.4-3.2a2 2 0 0 1 .6-1.1Z"></path>
+                <path d="m13 6 5 5"></path>
+                <path d="M4 21h9"></path>
+              </svg>
+            </button>
 
-              <button type="button" class="studio-icon-toggle active" id="studio-toggle-karaoke" aria-pressed="true" aria-label="Live word highlight" title="Live word highlight is ON (click to turn off)">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="m14.4 4.6 5 5-8.3 8.3a2 2 0 0 1-1.1.6l-3.2.4.4-3.2a2 2 0 0 1 .6-1.1Z"></path>
-                  <path d="m13 6 5 5"></path>
-                  <path d="M4 21h9"></path>
-                </svg>
-              </button>
+            <button type="button" class="studio-icon-toggle" id="studio-toggle-repairs" hidden aria-pressed="true" aria-label="Highlight AI ASR repairs" title="Highlight AI ASR repairs">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3.5 13.7 8.3 18.5 10 13.7 11.7 12 16.5 10.3 11.7 5.5 10 10.3 8.3Z"></path>
+                <path d="M18.5 16.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7Z"></path>
+              </svg>
+              <span class="studio-icon-count ltr-num" id="studio-repairs-count">0</span>
+            </button>
 
-              <button type="button" class="studio-icon-toggle" id="studio-toggle-repairs" hidden aria-pressed="true" aria-label="Highlight AI ASR repairs" title="Highlight AI ASR repairs">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M12 3.5 13.7 8.3 18.5 10 13.7 11.7 12 16.5 10.3 11.7 5.5 10 10.3 8.3Z"></path>
-                  <path d="M18.5 16.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7Z"></path>
-                </svg>
-                <span class="studio-icon-count ltr-num" id="studio-repairs-count">0</span>
-              </button>
+            <button type="button" class="studio-icon-btn studio-mobile-search-toggle" id="studio-mobile-search-toggle" aria-pressed="false" aria-label="Toggle transcript search" title="Search transcript">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+            </button>
 
-              <button type="button" class="studio-icon-btn studio-mobile-search-toggle" id="studio-mobile-search-toggle" aria-pressed="false" aria-label="Toggle transcript search" title="Search transcript">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <circle cx="11" cy="11" r="8"></circle>
-                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                </svg>
-              </button>
-
-              <button type="button" class="studio-icon-btn" id="studio-tools-menu-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="studio-tools-popover" aria-label="Transcript tools" title="Transcript tools">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <line x1="4" y1="7" x2="20" y2="7"></line>
-                  <line x1="4" y1="17" x2="20" y2="17"></line>
-                  <circle cx="9" cy="7" r="2.2"></circle>
-                  <circle cx="15" cy="17" r="2.2"></circle>
-                </svg>
-              </button>
-            </div>
+            <button type="button" class="studio-icon-btn" id="studio-tools-menu-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="studio-tools-popover" aria-label="Transcript tools" title="Transcript tools">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="4" y1="7" x2="20" y2="7"></line>
+                <line x1="4" y1="17" x2="20" y2="17"></line>
+                <circle cx="9" cy="7" r="2.2"></circle>
+                <circle cx="15" cy="17" r="2.2"></circle>
+              </svg>
+            </button>
           </div>
 
           <div id="studio-speaker-bar" class="studio-speaker-bar" hidden></div>
@@ -764,9 +791,7 @@
         <div id="canvas-progress-dock" class="canvas-progress-dock">
           <div class="canvas-progress-bars">
             <div id="studio-shadow-progress-bar" class="subject-progress-bar studio-progress-strip" data-for-mode="shadow" hidden></div>
-            <div id="studio-read-progress-bar" class="subject-progress-bar studio-progress-strip" data-for-mode="read" hidden></div>
             <div id="studio-listen-progress-bar" class="subject-progress-bar studio-progress-strip" data-for-mode="listen" hidden></div>
-            <div id="studio-coach-progress-bar" class="subject-progress-bar studio-progress-strip" data-for-mode="insights" hidden></div>
           </div>
           <div class="canvas-progress-actions">
             <div class="studio-comp-filter" role="group" aria-label="Filter items by completion">
@@ -786,30 +811,114 @@
             </button>
           </div>
         </div>
+        </div>
       </header>
 
-      <!-- MODE PANEL 1: SHADOW (Sentence Drill) -->
-      <div id="mode-panel-shadow">
-        <div id="subview-sentences-list" class="sentences-list"></div>
-        <div id="shadow-filter-empty" class="studio-filter-empty" hidden>
-          <p class="studio-filter-empty-text" data-filter-empty-msg></p>
-          <button type="button" class="btn-secondary studio-filter-reset-btn" data-studio-reset-filter data-i18n="showAllItemsBtn">Show All</button>
+      <!-- MODE PANEL 1: SHADOW (Unified transcript workspace: Drill · Flow · Coach · Lexicon) -->
+      <div id="mode-panel-shadow" class="shadow-workspace">
+        <!-- Lesson-wide coach brief, revealed only when the Coach layer is on -->
+        <div class="shadow-coach-brief-host">
+          <div id="shadow-coach-brief" class="shadow-coach-brief" hidden></div>
         </div>
+
+        <!-- Surface A: Drill — sentence-by-sentence shadowing cards -->
+        <div id="shadow-surface-drill" class="shadow-surface" data-shadow-surface="drill">
+          <div id="subview-sentences-list" class="sentences-list"></div>
+          <div id="shadow-filter-empty" class="studio-filter-empty" hidden>
+            <p class="studio-filter-empty-text" data-filter-empty-msg></p>
+            <button type="button" class="btn-secondary studio-filter-reset-btn" data-studio-reset-filter data-i18n="showAllItemsBtn">Show All</button>
+          </div>
+        </div>
+
+        <!-- Surface B: Flow — continuous transcript prose and structural outlines -->
+        <div id="shadow-surface-flow" class="shadow-surface" data-shadow-surface="flow" hidden>
+          <div id="subview-chunks-list" class="editorial-article-view" data-read-panel="paragraphs"></div>
+          <div id="subview-ideas-list" class="studio-structured-view" data-read-panel="ideas" hidden></div>
+          <div id="subview-speakers-list" class="studio-structured-view" data-read-panel="speakers" hidden></div>
+          <div id="subview-raw-list" class="studio-structured-view" data-read-panel="raw" hidden></div>
+          <div id="read-filter-empty" class="studio-filter-empty" hidden>
+            <p class="studio-filter-empty-text" data-filter-empty-msg></p>
+            <button type="button" class="btn-secondary studio-filter-reset-btn" data-studio-reset-filter data-i18n="showAllItemsBtn">Show All</button>
+          </div>
+        </div>
+
+        <!-- Study Layers popover: opt-in translation, coach, and lexicon annotations -->
+        <div id="shadow-layers-popover" class="shadow-layers-popover" role="dialog" aria-label="Study layers" hidden>
+          <div class="shadow-layers-head">
+            <div>
+              <span class="shadow-layers-kicker" data-i18n="layersTitle">Study layers</span>
+              <p class="shadow-layers-sub" data-i18n="layersSub">Optional. AI runs only when you ask.</p>
+            </div>
+            <button type="button" class="shadow-layers-close" id="shadow-layers-close" aria-label="Close study layers">×</button>
+          </div>
+
+          <div class="shadow-layer-list">
+            <div class="shadow-layer-row" data-shadow-layer-row="translations">
+              <span class="shadow-layer-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 6 6"></path><path d="m4 14 6-6 2-3"></path><path d="M2 5h12"></path><path d="M7 2h1"></path><path d="m22 22-5-10-5 10"></path><path d="M14 18h6"></path></svg>
+              </span>
+              <span class="shadow-layer-copy">
+                <strong data-i18n="layerTranslations">Translations</strong>
+                <span data-i18n="layerTranslationsSub">Saved per line · no AI when cached</span>
+              </span>
+              <span class="shadow-layer-state" id="shadow-layer-translations-state">On</span>
+              <button type="button" class="shadow-switch" role="switch" data-shadow-layer-toggle="translations" aria-checked="true" aria-label="Toggle translations"></button>
+            </div>
+
+            <div class="shadow-layer-row" data-shadow-layer-row="coach">
+              <span class="shadow-layer-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 13.9 8.6 19 10.5l-5.1 1.9L12 17.5 10.1 12.4 5 10.5l5.1-1.9Z"></path><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7Z"></path></svg>
+              </span>
+              <span class="shadow-layer-copy">
+                <strong data-i18n="layerCoach">Coach</strong>
+                <span data-i18n="layerCoachSub">Prosody, connected speech &amp; idioms</span>
+              </span>
+              <span class="shadow-layer-state" id="shadow-layer-coach-state">Not generated</span>
+              <button type="button" class="shadow-switch" role="switch" data-shadow-layer-toggle="coach" aria-checked="false" aria-label="Toggle coach layer"></button>
+            </div>
+
+            <div class="shadow-layer-generate" id="shadow-coach-generate" hidden>
+              <p>One AI pass analyzes the whole lesson. Every line then reveals instantly, with no extra calls.</p>
+              <div class="shadow-layer-generate-actions">
+                <button type="button" class="btn-primary btn-xs" id="shadow-coach-generate-btn">Generate coach</button>
+                <button type="button" class="btn-secondary btn-xs" id="shadow-coach-cancel-btn">Not now</button>
+              </div>
+            </div>
+
+            <div class="shadow-layer-row" data-shadow-layer-row="lexicon">
+              <span class="shadow-layer-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"></path></svg>
+              </span>
+              <span class="shadow-layer-copy">
+                <strong data-i18n="layerLexicon">Lexicon</strong>
+                <span data-i18n="layerLexiconSub">A1–C2 words, idioms &amp; structures</span>
+              </span>
+              <span class="shadow-layer-state" id="shadow-layer-lexicon-state">Not extracted</span>
+              <button type="button" class="shadow-switch" role="switch" data-shadow-layer-toggle="lexicon" aria-checked="false" aria-label="Toggle lexicon layer"></button>
+            </div>
+          </div>
+
+          <div class="shadow-layers-foot">
+            <button type="button" class="shadow-layers-link" id="shadow-ai-settings-btn">AI models</button>
+            <span class="shadow-layers-note" data-i18n="layersFooter">Nothing runs until you ask.</span>
+          </div>
+        </div>
+
+        <!-- Lexicon drawer: the full Phrase Miner workbench, mounted on demand -->
+        <div id="shadow-lexicon-backdrop" class="shadow-lexicon-backdrop" hidden></div>
+        <aside id="shadow-lexicon-drawer" class="shadow-lexicon-drawer" role="dialog" aria-modal="true" aria-label="Lesson lexicon" hidden>
+          <header class="shadow-lexicon-head">
+            <div>
+              <span class="shadow-lexicon-kicker" data-i18n="lexiconKicker">Lesson lexicon</span>
+              <h2 class="shadow-lexicon-title" data-i18n="lexiconTitle">Words, idioms &amp; structures</h2>
+            </div>
+            <button type="button" class="shadow-lexicon-close" id="shadow-lexicon-close" aria-label="Close lexicon">×</button>
+          </header>
+          <div id="mode-panel-extract" class="studio-extract-view"></div>
+        </aside>
       </div>
 
-      <!-- MODE PANEL 2: READ (Natural Continuous Flow · Paragraphs · Ideas · Speakers · Raw Original) -->
-      <div id="mode-panel-read" style="display: none;">
-        <div id="subview-chunks-list" class="editorial-article-view" data-read-panel="paragraphs"></div>
-        <div id="subview-ideas-list" class="studio-structured-view" data-read-panel="ideas" hidden></div>
-        <div id="subview-speakers-list" class="studio-structured-view" data-read-panel="speakers" hidden></div>
-        <div id="subview-raw-list" class="studio-structured-view" data-read-panel="raw" hidden></div>
-        <div id="read-filter-empty" class="studio-filter-empty" hidden>
-          <p class="studio-filter-empty-text" data-filter-empty-msg></p>
-          <button type="button" class="btn-secondary studio-filter-reset-btn" data-studio-reset-filter data-i18n="showAllItemsBtn">Show All</button>
-        </div>
-      </div>
-
-      <!-- MODE PANEL 3: LISTEN (Active Cloze Dictation) -->
+      <!-- MODE PANEL 2: LISTEN (Active Cloze Dictation) -->
       <div id="mode-panel-listen" class="dictation-view" style="display: none;">
         <div class="dictation-toolbar">
           <div style="display: flex; align-items: center; gap: 8px;">
@@ -864,13 +973,7 @@
         </div>
       </div>
 
-      <!-- MODE PANEL 4: INSIGHTS (Unified Lexicon A1-C2 Extractor + Prosody & Mouth Mechanics Coach) -->
-      <!-- MODE PANEL 4: UNIFIED INSIGHTS WORKBENCH (A1–C2 Lexicon + Speaker Prosody & Connected Speech) -->
-      <div id="mode-panel-insights" class="insights-view" style="display: none;">
-        <div id="mode-panel-extract" class="studio-extract-view"></div>
-      </div>
-
-      <!-- MODE PANEL 5: NOTES (SQLite-Persisted Study Notebook) -->
+      <!-- MODE PANEL 3: NOTES (SQLite-Persisted Study Notebook) -->
       <div id="mode-panel-notes" class="notes-view" style="display: none;">
         <div class="notes-header">
           <div>
@@ -906,37 +1009,58 @@
       </div>
     </div>
 
-    <div class="zoom-slider-row">
-      <input type="range" id="video-zoom-slider" class="video-zoom-range" min="100" max="500" step="5" value="100" aria-label="Zoom percentage" />
+    <div class="zoom-slider-block">
+      <input type="range" id="video-zoom-slider" class="video-zoom-range" min="100" max="1000" step="1" value="100" aria-label="Zoom percentage" />
+      <div class="zoom-slider-scale ltr-num" aria-hidden="true">
+        <span>1x</span>
+        <span>10x</span>
+      </div>
     </div>
 
-    <div class="zoom-presets-row">
-      <button type="button" class="zoom-preset-chip active" data-zoom="100">1x</button>
-      <button type="button" class="zoom-preset-chip" data-zoom="150">1.5x</button>
-      <button type="button" class="zoom-preset-chip" data-zoom="200">2x</button>
-      <button type="button" class="zoom-preset-chip" data-zoom="300">3x</button>
-      <button type="button" class="zoom-preset-chip" data-zoom="400">4x</button>
+    <div class="zoom-preset-grid" role="group" aria-label="Zoom presets">
+      <button type="button" class="zoom-preset-chip active" data-zoom="100" aria-pressed="true" aria-label="Zoom 1 times"><span class="zoom-preset-num">1</span><span class="zoom-preset-x">x</span></button>
+      <button type="button" class="zoom-preset-chip" data-zoom="200" aria-pressed="false" aria-label="Zoom 2 times"><span class="zoom-preset-num">2</span><span class="zoom-preset-x">x</span></button>
+      <button type="button" class="zoom-preset-chip" data-zoom="300" aria-pressed="false" aria-label="Zoom 3 times"><span class="zoom-preset-num">3</span><span class="zoom-preset-x">x</span></button>
+      <button type="button" class="zoom-preset-chip" data-zoom="400" aria-pressed="false" aria-label="Zoom 4 times"><span class="zoom-preset-num">4</span><span class="zoom-preset-x">x</span></button>
+      <button type="button" class="zoom-preset-chip" data-zoom="500" aria-pressed="false" aria-label="Zoom 5 times"><span class="zoom-preset-num">5</span><span class="zoom-preset-x">x</span></button>
+      <button type="button" class="zoom-preset-chip" data-zoom="600" aria-pressed="false" aria-label="Zoom 6 times"><span class="zoom-preset-num">6</span><span class="zoom-preset-x">x</span></button>
+      <button type="button" class="zoom-preset-chip" data-zoom="700" aria-pressed="false" aria-label="Zoom 7 times"><span class="zoom-preset-num">7</span><span class="zoom-preset-x">x</span></button>
+      <button type="button" class="zoom-preset-chip" data-zoom="800" aria-pressed="false" aria-label="Zoom 8 times"><span class="zoom-preset-num">8</span><span class="zoom-preset-x">x</span></button>
+      <button type="button" class="zoom-preset-chip" data-zoom="900" aria-pressed="false" aria-label="Zoom 9 times"><span class="zoom-preset-num">9</span><span class="zoom-preset-x">x</span></button>
+      <button type="button" class="zoom-preset-chip" data-zoom="1000" aria-pressed="false" aria-label="Zoom 10 times"><span class="zoom-preset-num">10</span><span class="zoom-preset-x">x</span></button>
     </div>
 
     <div class="zoom-focal-row">
       <button type="button" class="zoom-focal-btn" id="zoom-focal-mouth-btn" title="Focus directly on speaker's mouth for pronunciation &amp; shadowing (Z)">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M4 12c2.5-3 6-3 8-1 2-2 5.5-2 8 1-2.5 4-6 5-8 5s-5.5-1-8-5z"></path>
         </svg>
-        <span>Focus Mouth (3.2x)</span>
+        <span>Mouth 3.2x</span>
       </button>
       <button type="button" class="zoom-focal-btn" id="zoom-focal-face-btn" title="Focus on face &amp; expressions (Shift+Z)">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="8" r="4"></circle>
           <path d="M6 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"></path>
         </svg>
-        <span>Focus Face (1.8x)</span>
+        <span>Face 1.8x</span>
       </button>
     </div>
 
-    <div class="zoom-hints-row">
-      <span class="zoom-hint-line"><strong>Pinch</strong> or <strong>Wheel</strong> to zoom &middot; <strong>Drag</strong> to pan</span>
-      <span class="zoom-hint-line"><strong>Double-click</strong> speaker mouth to focus</span>
+    <div class="zoom-action-row">
+      <button type="button" class="zoom-action-btn" id="zoom-popover-out-btn" aria-label="Zoom out 25 percent" title="Zoom out 25%">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+      </button>
+      <button type="button" class="zoom-action-btn zoom-action-btn--reset" id="zoom-popover-reset-btn" aria-label="Reset zoom to 100%" title="Reset zoom to 1x (0)">
+        <span>Reset 1x</span>
+      </button>
+      <button type="button" class="zoom-action-btn" id="zoom-popover-in-btn" aria-label="Zoom in 25 percent" title="Zoom in 25%">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+          <line x1="12" y1="5" x2="12" y2="19"></line>
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+      </button>
     </div>
   </div>
 
@@ -1206,11 +1330,10 @@
     <div class="trans-toolbar-row">
       <div class="trans-toolbar-select-group">
         <label class="deck-panel-label" for="trans-lang-select" data-i18n="translationLangLabel">Language</label>
-        <div class="trans-select-wrapper">
+        <div class="trans-select-wrapper tp-studio-select-row">
           <select id="trans-lang-select" class="trans-lang-select" aria-label="Translation target language"></select>
-          <span class="trans-select-chevron" aria-hidden="true">
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-          </span>
+          <select id="trans-dialect-select" class="trans-lang-select tp-dialect-inline" aria-label="Translation dialect" hidden></select>
+          <button type="button" id="trans-scope-reset-btn" class="tp-reset-btn tp-reset-btn--inline" hidden title="Use global translation language">Global</button>
         </div>
       </div>
       <div class="trans-toolbar-actions-group">
@@ -1339,7 +1462,7 @@
         </div>
         <div class="shortcut-row">
           <span class="shortcut-desc" data-i18n="keyModes">Switch modes</span>
-          <span class="shortcut-keys"><kbd class="kbd-chip">1</kbd><span class="kbd-sep">–</span><kbd class="kbd-chip">5</kbd></span>
+          <span class="shortcut-keys"><kbd class="kbd-chip">1</kbd><span class="kbd-sep">–</span><kbd class="kbd-chip">3</kbd></span>
         </div>
         <div class="shortcut-row">
           <span class="shortcut-desc" data-i18n="keyLayoutPicker">Layout picker / cycle</span>
@@ -1568,29 +1691,30 @@
 
   <div id="studio-toast" class="editorial-toast" role="status" aria-live="polite"></div>
 
-  <!-- Paired Floating Action Dock Button (Shown alongside Ask AI when video is hidden / closed in Reader Only) -->
+  <!-- Single Floating Video trigger (P), stacked vertically above Ask AI -->
   <button
     type="button"
     id="studio-float-video-fab"
     class="studio-float-video-fab"
     hidden
-    aria-label="Open Floating Video (P)"
+    aria-label="Float Video (P)"
+    aria-pressed="false"
   >
     <span class="sfv-fab-tooltip" aria-hidden="true">
       <span class="sfv-fab-tooltip-dot" id="sfv-fab-tooltip-dot"></span>
-      <span class="sfv-fab-tooltip-label" data-i18n="floatVideoTooltip">Picture-in-Picture</span>
+      <span class="sfv-fab-tooltip-label" id="sfv-fab-tooltip-label" data-i18n="floatVideoTooltip">Float Video</span>
       <kbd class="ft-ai-fab-kbd">P</kbd>
     </span>
     <span class="sfv-fab-surface">
       <span class="sfv-fab-sheen" aria-hidden="true"></span>
       <span class="sfv-fab-orb" aria-hidden="true">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="2.5" y="4" width="19" height="15" rx="2.5"></rect>
-          <rect x="11.5" y="10.5" width="7.5" height="5.5" rx="1.2" fill="currentColor" stroke="none"></rect>
+        <svg class="sfv-fab-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2.5" y="4" width="19" height="15" rx="3"></rect>
+          <path d="M7 8.5l3 3m0 0H7.5m2.5 0V9" opacity="0.72"></path>
+          <rect x="11.5" y="10.75" width="7.25" height="5.5" rx="1.4" fill="currentColor" stroke="none"></rect>
         </svg>
         <span class="sfv-fab-live-dot" id="sfv-fab-live-dot" hidden></span>
       </span>
-      <span class="sfv-fab-title" id="sfv-fab-title">Float Video</span>
     </span>
   </button>
 
@@ -1604,6 +1728,7 @@
   </button>
 
   <script defer src="/shared-utils.js"></script>
+  <script defer src="/translation-prefs.js"></script>
   <script defer src="/icon.js"></script>
   <script defer src="/confirm-undo.js"></script>
   <script defer src="/copy.js"></script>
@@ -1619,6 +1744,7 @@
   <script defer src="/ai-chat/store.js"></script>
   <script defer src="/ai-chat/ui.js"></script>
   <script defer src="/ai-chat/index.js"></script>
+  <script defer src="/source-providers.js"></script>
   <script defer src="/studio-transcript-tools.js"></script>
   <script defer src="/studio-layouts.js"></script>
   <script defer src="/studio-reader-flow.js"></script>

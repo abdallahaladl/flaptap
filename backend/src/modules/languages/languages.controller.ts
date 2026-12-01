@@ -1,6 +1,6 @@
 import { Controller, Get, Req } from '@nestjs/common';
 import { Request } from 'express';
-import { DEFAULT_LANGUAGE, SUPPORTED_LANGUAGES } from '../../core/ai/languages';
+import { DEFAULT_LANGUAGE, DEFAULT_LANGUAGE_TAG, SUPPORTED_LANGUAGES } from '../../core/ai/languages';
 import { AiClient } from '../../core/ai/ai.client';
 import { HistoryRepository } from '../../core/database/history.repository';
 import { AuthService } from '../auth/auth.service';
@@ -18,6 +18,7 @@ export class LanguagesController {
   listLanguages() {
     return {
       defaultLanguage: DEFAULT_LANGUAGE,
+      defaultTag: DEFAULT_LANGUAGE_TAG,
       count: SUPPORTED_LANGUAGES.length,
       languages: SUPPORTED_LANGUAGES,
     };
