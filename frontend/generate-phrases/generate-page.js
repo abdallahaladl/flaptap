@@ -112,6 +112,18 @@
     function populateLanguagesSelect() {
       const sel = el('ll-target-lang-select');
       if (!sel) return;
+      if (global.FlaptapTranslationPrefs) {
+        global.FlaptapTranslationPrefs.bindDualSelects({
+          langSelect: sel,
+          dialectSelect: el('ll-target-dialect-select'),
+          resetBtn: el('ll-target-lang-reset-btn'),
+          featureId: 'phrase_builder',
+          onChange: (resolved) => {
+            store.state.targetLanguage = resolved.tag;
+          },
+        });
+        return;
+      }
       const langs = store.languages();
       const preferred = store.getPreferredLanguage();
       sel.innerHTML = langs
@@ -324,7 +336,12 @@
         register: (regSelect?.value || store.state.genRegister || '').trim(),
         level: (levelSelect?.value || store.state.genLevel || 'all').trim(),
         studyGoal: (goalSelect?.value || store.state.genStudyGoal || 'full').trim(),
-        targetLanguage: langSelect?.value || store.getPreferredLanguage() || 'ar',
+        targetLanguage: global.FlaptapTranslationPrefs
+          ? global.FlaptapTranslationPrefs.composeTag(
+              langSelect?.value || 'ar',
+              el('ll-target-dialect-select')?.value || '',
+            )
+          : langSelect?.value || store.getPreferredLanguage() || 'ar-eg',
         keyId: aiSel.keyId || undefined,
         model: aiSel.model || undefined,
         variant: aiSel.variant || undefined,
@@ -667,8 +684,15 @@
         syncFocusClearBtn();
       });
 
-      el('ll-target-lang-select')?.addEventListener('change', (e) => {
-        store.setPreferredLanguage(e.target.value || 'ar');
+      if (!global.FlaptapTranslationPrefs) {
+        el('ll-target-lang-select')?.addEventListener('change', (e) => {
+          store.setPreferredLanguage(e.target.value || 'ar');
+        });
+      }
+      global.addEventListener('flaptap:translation-prefs-changed', (e) => {
+        if (e.detail?.featureId === 'global' || e.detail?.featureId === 'phrase_builder') {
+          populateLanguagesSelect();
+        }
       });
       el('ll-gen-level-select')?.addEventListener('change', (e) => {
         store.state.genLevel = e.target.value || 'all';

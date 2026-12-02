@@ -40,7 +40,7 @@ export class LearningLibraryTranslationService {
   hasMissingTranslations(item: LearningLibraryItem, targetLanguageCode: string): boolean {
     const lang = getLanguage(targetLanguageCode || item.targetLanguage || DEFAULT_LANGUAGE);
     if (lang.code === 'en') return false;
-    if (String(item.targetLanguage || '').toLowerCase() !== lang.code) return true;
+    if (getLanguage(item.targetLanguage).tag !== lang.tag) return true;
     if (!String(item.localizedMeaning || '').trim()) return true;
 
     const examples = Array.isArray(item.examples) ? item.examples : [];
@@ -76,17 +76,17 @@ export class LearningLibraryTranslationService {
     const lang = getLanguage(options.targetLanguage || DEFAULT_LANGUAGE);
     const existing = this.repository.getItemsByIds(userId, cleanIds);
     if (existing.length === 0) {
-      return { items: [], translatedCount: 0, targetLanguage: lang.code };
+      return { items: [], translatedCount: 0, targetLanguage: lang.tag };
     }
 
     if (lang.code === 'en') {
-      return { items: existing, translatedCount: 0, targetLanguage: lang.code };
+      return { items: existing, translatedCount: 0, targetLanguage: lang.tag };
     }
 
     const force = Boolean(options.force);
-    const pending = existing.filter((it) => force || this.hasMissingTranslations(it, lang.code));
+    const pending = existing.filter((it) => force || this.hasMissingTranslations(it, lang.tag));
     if (pending.length === 0) {
-      return { items: existing, translatedCount: 0, targetLanguage: lang.code };
+      return { items: existing, translatedCount: 0, targetLanguage: lang.tag };
     }
 
     if (!this.aiProviders.hasAnyConfiguredKey(userId)) {
@@ -117,7 +117,7 @@ export class LearningLibraryTranslationService {
 
     const systemPrompt = [
       'You are an elite bilingual American English translator.',
-      `Target language: ${lang.name} (${lang.native}).`,
+      `Target language & dialect: ${lang.displayLabel} (${lang.promptStyle}).`,
       termRule,
       sentenceRule,
       'Return ONLY valid minified JSON with no markdown fences and no commentary:',
@@ -134,7 +134,7 @@ export class LearningLibraryTranslationService {
     }));
 
     const userPrompt = [
-      `Translate these ${pending.length} American English item(s) and their example sentences into ${lang.name} (${lang.native}):`,
+      `Translate these ${pending.length} American English item(s) and their example sentences into ${lang.displayLabel}:`,
       JSON.stringify(payloadItems),
       'Return minified JSON only.',
     ].join('\n');
@@ -163,7 +163,7 @@ export class LearningLibraryTranslationService {
       const tr = byId.get(item.id);
       if (!tr) continue;
 
-      const langChanged = String(item.targetLanguage || '').toLowerCase() !== lang.code;
+      const langChanged = getLanguage(item.targetLanguage).tag !== lang.tag;
       const nextLocalized =
         tr.localizedMeaning && (force || langChanged || !String(item.localizedMeaning || '').trim())
           ? tr.localizedMeaning
@@ -198,7 +198,7 @@ export class LearningLibraryTranslationService {
       });
 
       const saved = this.repository.updateItemTranslations(userId, item.id, {
-        targetLanguage: lang.code,
+        targetLanguage: lang.tag,
         localizedMeaning: nextLocalized,
         examples: nextExamples,
         usagePatterns: nextPatterns,
@@ -211,13 +211,13 @@ export class LearningLibraryTranslationService {
     }
 
     this.logger.log(
-      `Translated ${translatedCount}/${pending.length} Learning Library item(s) to "${lang.code}" via ${res.modelUsed}`,
+      `Translated ${translatedCount}/${pending.length} Learning Library item(s) to "${lang.tag}" via ${res.modelUsed}`,
     );
 
     return {
       items: existing.map((it) => updatedMap.get(it.id) || it),
       translatedCount,
-      targetLanguage: lang.code,
+      targetLanguage: lang.tag,
     };
   }
 

@@ -1,7 +1,7 @@
 /* ==========================================================================
    FLAPTAP STUDIO — MULTI-LAYOUT ENGINE & FLOATING VIDEO WINDOW
    Zero-Remount CSS Grid Orchestration · GPU FLIP Transitions · Pro PiP Float
-   7 Desktop Layouts (incl. Transcript Only) · 4 Mobile Layouts · Split Resizer
+   2 Desktop Layouts · 4 Mobile Layouts · Split Resizer · Floating Video
    ========================================================================== */
 
 (function () {
@@ -17,15 +17,19 @@
   const STORAGE_CONSOLE_COLLAPSED_KEY = 'flaptap_studio_console_collapsed';
 
   const LEGACY_LAYOUT_MAP = {
-    side: 'transcript',
-    top: 'cinema-stack',
-    focus: 'zen',
+    side: 'theater',
+    top: 'theater',
+    focus: 'theater',
+    transcript: 'theater',
+    'cinema-stack': 'theater',
+    cockpit: 'theater',
+    zen: 'theater',
+    'reader-only': 'theater',
   };
 
   const DEFAULT_SPLITS = {
     theater: 62,
     'split-right': 40,
-    transcript: 36,
   };
 
   const FLOAT_SIZE_PRESETS = [
@@ -34,20 +38,9 @@
     { id: 'L', width: 580 },
   ];
 
+  // `reader-only` is an internal floating-video state that removes the docked video pane.
+  // `minimal` is Minimal Paragraph Mode (distraction-free full-width reading with floating bar).
   const DESKTOP_LAYOUTS = [
-    {
-      id: 'reader-only',
-      tag: '100% Canvas',
-      featured: true,
-      en: {
-        name: 'Transcript Only',
-        desc: 'Full-width reading & insights canvas · audio bar below · optional floating video (P)',
-      },
-      ar: {
-        name: 'تفريغ فقط',
-        desc: 'مساحة كاملة للتفريغ والتحليل مع شريط تحكم سفلي وفيديو عائم اختياري',
-      },
-    },
     {
       id: 'theater',
       tag: '62 / 38',
@@ -61,28 +54,10 @@
       ar: { name: 'معكوس', desc: 'الجمل يساراً للقراءة والفيديو يميناً' },
     },
     {
-      id: 'transcript',
-      tag: '36 / 64',
-      en: { name: 'Transcript', desc: 'Wide reading canvas with compact video deck' },
-      ar: { name: 'تفريغ', desc: 'مساحة قراءة واسعة وفيديو مدمج' },
-    },
-    {
-      id: 'cinema-stack',
-      tag: 'Top / List',
-      en: { name: 'Cinema', desc: 'Video & controls pinned above full-width list' },
-      ar: { name: 'سينمائي', desc: 'الفيديو والتحكم بالأعلى والقائمة بعرض الشاشة' },
-    },
-    {
-      id: 'cockpit',
-      tag: 'Stack / Rail',
-      en: { name: 'Cockpit', desc: 'Video & lines stacked with side control rail' },
-      ar: { name: 'كوكبيت', desc: 'الفيديو والجمل معاً ولوحة التحكم بالجانب' },
-    },
-    {
-      id: 'zen',
-      tag: 'Teleprompter',
-      en: { name: 'Zen Focus', desc: 'Spotlight active line with bottom glass bar' },
-      ar: { name: 'تركيز', desc: 'تركيز تفاعلي على الجملة مع شريط سفلي' },
+      id: 'minimal',
+      tag: 'Zen Read',
+      en: { name: 'Minimal', desc: 'Pure paragraph flow without chrome or cards' },
+      ar: { name: 'قراءة صافية', desc: 'فقرات متصلة بدون قوائم أو بطاقات' },
     },
   ];
 
@@ -228,16 +203,23 @@
     if (!floatFab || floatFab.hidden) return;
     const isSplitAi = document.documentElement.getAttribute('data-ai-chat-mode') === 'split';
     if (isSplitAi) {
-      floatFab.style.removeProperty('--sfv-fab-end');
+      floatFab.style.removeProperty('--sfv-fab-bottom');
       return;
     }
     const aiFab = document.getElementById('ft-ai-fab');
-    const edgeInset = (window.innerWidth || 1024) <= 768 ? 14 : 20;
+    const isMobile = (window.innerWidth || 1024) <= 768;
+    const edgeBottom = isMobile ? 14 : 20;
     if (aiFab && !aiFab.hidden) {
-      const aiW = Math.round(aiFab.getBoundingClientRect().width || 104);
-      floatFab.style.setProperty('--sfv-fab-end', `${edgeInset + aiW + 10}px`);
+      const aiH = Math.round(aiFab.getBoundingClientRect().height || (isMobile ? 42 : 46));
+      floatFab.style.setProperty(
+        '--sfv-fab-bottom',
+        `calc(${edgeBottom + aiH + 10}px + env(safe-area-inset-bottom, 0px))`,
+      );
     } else {
-      floatFab.style.setProperty('--sfv-fab-end', `${edgeInset}px`);
+      floatFab.style.setProperty(
+        '--sfv-fab-bottom',
+        `calc(${edgeBottom}px + env(safe-area-inset-bottom, 0px))`,
+      );
     }
   }
 
@@ -311,7 +293,9 @@
   function isVideoPaneRemoved() {
     const ws = getWorkspace();
     const mobile = isMobileViewport();
-    const layoutRemoved = mobile ? state.mobileLayout === 'mini' : state.desktopLayout === 'reader-only';
+    const layoutRemoved = mobile
+      ? state.mobileLayout === 'mini'
+      : state.desktopLayout === 'reader-only' || state.desktopLayout === 'minimal';
     const hiddenFlag = Boolean(window.studioState?.videoHidden) || ws?.getAttribute('data-video-hidden') === '1';
     return layoutRemoved || hiddenFlag;
   }
@@ -393,8 +377,14 @@
   function syncFloatingVideoUi() {
     const ws = getWorkspace();
     const hasVideo = hasVideoMedia();
-    const canFloat = hasVideo && isVideoPaneRemoved();
-    const active = Boolean(state.floatingVideo && canFloat);
+    const mobile = isMobileViewport();
+    const canFloat = Boolean(
+      hasVideo &&
+        (mobile
+          ? MOBILE_IDS.has(state.mobileLayout)
+          : state.desktopLayout === 'reader-only' || DESKTOP_IDS.has(state.desktopLayout)),
+    );
+    const active = Boolean(state.floatingVideo && canFloat && isVideoPaneRemoved());
 
     if (ws) {
       ws.setAttribute('data-has-video', hasVideo ? '1' : '0');
@@ -427,47 +417,32 @@
       }
     }
 
-    const floatBtn = document.getElementById('studio-float-video-btn');
-    if (floatBtn) {
-      floatBtn.hidden = !canFloat;
-      floatBtn.classList.toggle('active', active);
-      floatBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
-      floatBtn.textContent = active ? 'Floating' : 'Float Video';
-    }
-
-    const topFloatBtn = document.getElementById('studio-topbar-float-btn');
-    const topFloatLabel = document.getElementById('studio-topbar-float-label');
-    if (topFloatBtn) {
-      topFloatBtn.hidden = !canFloat;
-      topFloatBtn.classList.toggle('is-active', active);
-      topFloatBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
-    }
-    if (topFloatLabel) {
-      topFloatLabel.textContent = active ? 'Floating' : 'Float Video';
-    }
-
     const videoToggleBtn = document.getElementById('studio-video-toggle-btn');
     if (videoToggleBtn && hasVideoMedia()) {
-      const isReaderDesktop = !isMobileViewport() && state.desktopLayout === 'reader-only';
+      const isReaderDesktop = !isMobileViewport() && (state.desktopLayout === 'reader-only' || state.desktopLayout === 'minimal');
       const isMiniMobile = isMobileViewport() && state.mobileLayout === 'mini';
       videoToggleBtn.hidden = isReaderDesktop || isMiniMobile;
     }
 
+    const scbFloatBtn = document.getElementById('scb-float-video-btn');
+    if (scbFloatBtn) {
+      scbFloatBtn.hidden = !canFloat;
+      scbFloatBtn.classList.toggle('active', active);
+      scbFloatBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    }
+
     const floatFab = document.getElementById('studio-float-video-fab');
     if (floatFab) {
-      const showFloatFab = Boolean(canFloat && !active);
-      floatFab.hidden = !showFloatFab;
-      document.body.classList.toggle('has-float-video-fab', showFloatFab);
-      const fabTitle = document.getElementById('sfv-fab-title');
-      if (fabTitle) {
-        const isNarrow = (window.innerWidth || 1024) <= 460;
-        if (state.uiLang === 'ar') {
-          fabTitle.textContent = isNarrow ? 'الفيديو' : 'فيديو عائم';
-        } else {
-          fabTitle.textContent = isNarrow ? 'Video' : 'Float Video';
-        }
+      floatFab.hidden = !canFloat;
+      floatFab.classList.toggle('is-active', active);
+      floatFab.setAttribute('aria-pressed', active ? 'true' : 'false');
+      floatFab.setAttribute('aria-label', active ? 'Floating Video (P)' : 'Float Video (P)');
+      document.body.classList.toggle('has-float-video-fab', canFloat);
+      const fabLabel = document.getElementById('sfv-fab-tooltip-label');
+      if (fabLabel) {
+        fabLabel.textContent = state.uiLang === 'ar' ? 'فيديو عائم' : active ? 'Floating' : 'Float Video';
       }
-      if (showFloatFab) {
+      if (canFloat) {
         requestAnimationFrame(syncFloatingVideoFabPosition);
       }
     }
@@ -519,11 +494,12 @@
     if (isVideoPaneRemoved()) {
       return setFloatingVideo(!state.floatingVideo, { persist: true, animate: true });
     }
-    // From any docked layout, switch into Transcript Only (or Mini on mobile) + Float Video in one step
+    // Floating uses the internal full-canvas state (or Mini on mobile) without
+    // persisting it as a selectable desktop layout.
     if (isMobileViewport()) {
       setLayout('mini', { scope: 'mobile', animate: false, persist: true });
     } else {
-      setLayout('reader-only', { scope: 'desktop', animate: false, persist: true });
+      setLayout('reader-only', { scope: 'desktop', animate: false, persist: false, internal: true });
     }
     return setFloatingVideo(true, { persist: true, animate: true });
   }
@@ -537,11 +513,13 @@
       if (state.mobileLayout === 'mini') {
         setLayout('docked', { scope: 'mobile', animate: true, persist: true });
       }
-    } else if (state.desktopLayout === 'reader-only') {
+    } else if (state.desktopLayout === 'reader-only' || state.desktopLayout === 'minimal') {
       const target =
-        state.lastDockedDesktopLayout && state.lastDockedDesktopLayout !== 'reader-only'
+        state.lastDockedDesktopLayout &&
+        state.lastDockedDesktopLayout !== 'minimal' &&
+        DESKTOP_IDS.has(state.lastDockedDesktopLayout)
           ? state.lastDockedDesktopLayout
-          : 'transcript';
+          : 'theater';
       setLayout(target, { scope: 'desktop', animate: true, persist: true });
     }
   }
@@ -561,18 +539,10 @@
     }
 
     switch (id) {
-      case 'reader-only':
-        return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="13" x2="17" y2="13"/><line x1="7" y1="17" x2="13" y2="17"/></svg>';
       case 'split-right':
         return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><line x1="10" y1="4" x2="10" y2="20"/></svg>';
-      case 'transcript':
-        return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><line x1="9.5" y1="4" x2="9.5" y2="20"/><line x1="13" y1="9" x2="18" y2="9"/><line x1="13" y1="13" x2="18" y2="13"/></svg>';
-      case 'cinema-stack':
-        return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><line x1="3" y1="12" x2="21" y2="12"/></svg>';
-      case 'cockpit':
-        return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><line x1="15.5" y1="4" x2="15.5" y2="20"/><line x1="3" y1="12" x2="15.5" y2="12"/></svg>';
-      case 'zen':
-        return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><rect x="6.5" y="9" width="11" height="5" rx="1.2"/><line x1="6.5" y1="17" x2="17.5" y2="17"/></svg>';
+      case 'minimal':
+        return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="12.5" x2="17" y2="12.5"/><line x1="7" y1="16" x2="13" y2="16"/></svg>';
       case 'theater':
       default:
         return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><line x1="14.5" y1="4" x2="14.5" y2="20"/></svg>';
@@ -580,23 +550,6 @@
   }
 
   function buildLinesHtml(variant) {
-    if (variant === 'tokens') {
-      return `
-        <div class="slp-m-list">
-          <div class="slp-m-line slp-m-line--a is-lit">
-            <div class="slp-m-tokens"><span class="slp-m-tok is-blue"></span><span class="slp-m-tok"></span><span class="slp-m-tok is-amber"></span></div>
-            <span class="slp-m-barline is-short"></span>
-          </div>
-          <div class="slp-m-line slp-m-line--b">
-            <div class="slp-m-tokens"><span class="slp-m-tok"></span><span class="slp-m-tok is-pink"></span><span class="slp-m-tok"></span></div>
-            <span class="slp-m-barline is-short"></span>
-          </div>
-          <div class="slp-m-line slp-m-line--c">
-            <div class="slp-m-tokens"><span class="slp-m-tok is-amber"></span><span class="slp-m-tok is-blue"></span><span class="slp-m-tok"></span></div>
-          </div>
-        </div>
-      `;
-    }
     const trackClass = variant === 'glide' ? 'slp-m-list slp-m-scroll-track' : 'slp-m-list';
     return `
       <div class="${trackClass}">
@@ -681,14 +634,6 @@
     }
 
     switch (id) {
-      case 'reader-only':
-        return `
-          <div class="slp-stage slp-stage--reader-only" aria-hidden="true">
-            ${buildLinesHtml('tokens')}
-            ${buildBarHtml()}
-            <div class="slp-m-pip">${buildVideoBoxHtml()}</div>
-          </div>
-        `;
       case 'split-right':
         return `
           <div class="slp-stage slp-stage--split-right" aria-hidden="true">
@@ -699,49 +644,16 @@
             </div>
           </div>
         `;
-      case 'transcript':
+      case 'minimal':
         return `
-          <div class="slp-stage slp-stage--transcript" aria-hidden="true">
-            <div class="slp-m-col">
-              ${buildVideoBoxHtml()}
-              ${buildBarHtml()}
+          <div class="slp-stage slp-stage--minimal" aria-hidden="true">
+            <div class="slp-m-prose">
+              <span class="slp-m-barline"></span>
+              <span class="slp-m-barline"></span>
+              <span class="slp-m-barline is-short"></span>
+              <span class="slp-m-barline"></span>
+              <span class="slp-m-barline is-short"></span>
             </div>
-            ${buildLinesHtml('tokens')}
-          </div>
-        `;
-      case 'cinema-stack':
-        return `
-          <div class="slp-stage slp-stage--cinema-stack" aria-hidden="true">
-            <div class="slp-m-video-stage">
-              ${buildVideoBoxHtml()}
-              ${buildBarHtml()}
-            </div>
-            ${buildLinesHtml('glide')}
-          </div>
-        `;
-      case 'cockpit':
-        return `
-          <div class="slp-stage slp-stage--cockpit" aria-hidden="true">
-            <div class="slp-m-col">
-              ${buildVideoBoxHtml()}
-              ${buildLinesHtml('step')}
-            </div>
-            <div class="slp-m-cockpit-rail">
-              ${buildBarHtml()}
-              <div class="slp-m-bar"><span class="slp-m-pill"></span><span class="slp-m-dot"></span></div>
-              <div class="slp-m-caption-box">
-                <span class="slp-m-barline"></span>
-                <span class="slp-m-barline is-short"></span>
-              </div>
-            </div>
-          </div>
-        `;
-      case 'zen':
-        return `
-          <div class="slp-stage slp-stage--zen" aria-hidden="true">
-            ${buildVideoBoxHtml()}
-            ${buildLinesHtml('zen')}
-            ${buildBarHtml()}
           </div>
         `;
       case 'theater':
@@ -761,7 +673,8 @@
   function getActiveMeta() {
     const mobile = isMobileViewport();
     const list = mobile ? MOBILE_LAYOUTS : DESKTOP_LAYOUTS;
-    const id = mobile ? state.mobileLayout : state.desktopLayout;
+    const currentId = mobile ? state.mobileLayout : state.desktopLayout;
+    const id = !mobile && currentId === 'reader-only' ? state.lastDockedDesktopLayout : currentId;
     const entry = list.find((l) => l.id === id) || list[0];
     const loc = state.uiLang === 'ar' ? entry.ar : entry.en;
     return { id: entry.id, isMobile: mobile, name: loc.name, desc: loc.desc, tag: entry.tag };
@@ -790,7 +703,6 @@
     const map = {
       theater: '--studio-split-theater',
       'split-right': '--studio-split-mirror',
-      transcript: '--studio-split-transcript',
     };
     Object.entries(map).forEach(([layoutId, cssVar]) => {
       const val = Number(state.splits[layoutId]);
@@ -803,7 +715,7 @@
   }
 
   function hasAnyCustomSplit() {
-    return ['theater', 'split-right', 'transcript'].some((id) => {
+    return DESKTOP_LAYOUTS.some(({ id }) => {
       const v = Number(state.splits[id]);
       return Number.isFinite(v) && Math.abs(v - DEFAULT_SPLITS[id]) >= 0.5;
     });
@@ -815,7 +727,11 @@
 
     const mobile = isMobileViewport();
     const list = mobile ? MOBILE_LAYOUTS : DESKTOP_LAYOUTS;
-    const activeId = mobile ? state.mobileLayout : state.desktopLayout;
+    const activeId = mobile
+      ? state.mobileLayout
+      : state.desktopLayout === 'reader-only'
+        ? state.lastDockedDesktopLayout
+        : state.desktopLayout;
     const isAr = state.uiLang === 'ar';
 
     const titleText = mobile
@@ -839,11 +755,10 @@
       .map((item) => {
         const loc = isAr ? item.ar : item.en;
         const isActive = item.id === activeId;
-        const featuredCls = !mobile && item.featured ? ' slp-card--featured' : '';
         return `
           <button
             type="button"
-            class="slp-card${featuredCls}${isActive ? ' is-active' : ''}"
+            class="slp-card${isActive ? ' is-active' : ''}"
             data-studio-layout-option="${item.id}"
             data-layout-scope="${mobile ? 'mobile' : 'desktop'}"
             aria-pressed="${isActive ? 'true' : 'false'}"
@@ -940,7 +855,7 @@
       const cards = Array.from(pop.querySelectorAll('[data-studio-layout-option]'));
       const currentIdx = cards.indexOf(document.activeElement);
       if (currentIdx === -1) return;
-      const cols = isMobileViewport() ? 2 : 3;
+      const cols = 2;
       let nextIdx = -1;
       if (e.key === 'ArrowRight') nextIdx = (currentIdx + 1) % cards.length;
       else if (e.key === 'ArrowLeft') nextIdx = (currentIdx - 1 + cards.length) % cards.length;
@@ -957,7 +872,11 @@
     const pop = document.getElementById('studio-layout-popover');
     if (!pop) return;
     const mobile = isMobileViewport();
-    const activeId = mobile ? state.mobileLayout : state.desktopLayout;
+    const activeId = mobile
+      ? state.mobileLayout
+      : state.desktopLayout === 'reader-only'
+        ? state.lastDockedDesktopLayout
+        : state.desktopLayout;
     pop.querySelectorAll('[data-studio-layout-option]').forEach((card) => {
       const active = card.getAttribute('data-studio-layout-option') === activeId;
       card.classList.toggle('is-active', active);
@@ -1067,9 +986,7 @@
       w > 900 &&
       h >= 551 &&
       !Boolean(window.studioState?.videoHidden) &&
-      (state.desktopLayout === 'theater' ||
-        state.desktopLayout === 'split-right' ||
-        state.desktopLayout === 'transcript');
+      (state.desktopLayout === 'theater' || state.desktopLayout === 'split-right');
 
     if (!splitSupported) {
       resizer.hidden = true;
@@ -1125,7 +1042,27 @@
     }
   }
 
-  function setLayout(rawId, { scope, animate = true, persist = true } = {}) {
+  /**
+   * A manually hidden video pane ("Hide Video" / audio focus) forces every
+   * layout into the same single-column canvas, so choosing a video layout
+   * looked like a no-op while the label changed. Restore the pane whenever a
+   * layout that owns a video stage is picked; `reader-only` and mobile `mini`
+   * keep it hidden on purpose.
+   */
+  function restoreVideoPaneForLayout(ws) {
+    const manuallyHidden =
+      Boolean(window.studioState?.videoHidden) || ws?.getAttribute('data-video-hidden') === '1';
+    if (!manuallyHidden) return;
+    if (typeof window.toggleStudioVideoVisibility === 'function') {
+      window.toggleStudioVideoVisibility(false, { persist: true });
+      return;
+    }
+    if (window.studioState) window.studioState.videoHidden = false;
+    ws?.setAttribute('data-video-hidden', '0');
+    document.querySelector('.player-frame-card')?.classList.remove('is-video-hidden');
+  }
+
+  function setLayout(rawId, { scope, animate = true, persist = true, internal = false } = {}) {
     const ws = getWorkspace();
     if (!ws) return getActiveMeta();
 
@@ -1136,18 +1073,24 @@
         state.mobileLayout = nextMobile;
         ws.setAttribute('data-mobile-layout', nextMobile);
         document.documentElement.setAttribute('data-studio-mobile-layout', nextMobile);
+        if (nextMobile !== 'mini') {
+          restoreVideoPaneForLayout(ws);
+        }
         if (persist) {
           try {
             localStorage.setItem(STORAGE_MOBILE_KEY, nextMobile);
           } catch {}
         }
       } else {
-        const nextDesktop = normalizeDesktopLayout(rawId);
-        if (nextDesktop !== 'reader-only') {
+        const internalReaderOnly = internal && String(rawId || '').trim().toLowerCase() === 'reader-only';
+        const nextDesktop = internalReaderOnly ? 'reader-only' : normalizeDesktopLayout(rawId);
+        if (nextDesktop !== 'reader-only' && nextDesktop !== 'minimal') {
           state.lastDockedDesktopLayout = nextDesktop;
+          restoreVideoPaneForLayout(ws);
         }
         state.desktopLayout = nextDesktop;
         ws.setAttribute('data-layout', nextDesktop);
+        document.documentElement.setAttribute('data-studio-minimal', nextDesktop === 'minimal' ? '1' : '0');
         if (window.studioState) {
           window.studioState.layout = nextDesktop;
         }
@@ -1190,7 +1133,11 @@
   function cycleLayout() {
     const mobile = isMobileViewport();
     const list = mobile ? MOBILE_LAYOUTS : DESKTOP_LAYOUTS;
-    const currentId = mobile ? state.mobileLayout : state.desktopLayout;
+    const currentId = mobile
+      ? state.mobileLayout
+      : state.desktopLayout === 'reader-only'
+        ? state.lastDockedDesktopLayout
+        : state.desktopLayout;
     const idx = list.findIndex((l) => l.id === currentId);
     const next = list[(idx + 1) % list.length];
     return setLayout(next.id, {
@@ -1226,9 +1173,9 @@
     const card = document.querySelector('.player-frame-card');
 
     const toggleFloatAction = () => toggleFloatingVideo();
-    document.getElementById('studio-float-video-btn')?.addEventListener('click', toggleFloatAction);
-    document.getElementById('studio-topbar-float-btn')?.addEventListener('click', toggleFloatAction);
     document.getElementById('studio-float-video-fab')?.addEventListener('click', toggleFloatAction);
+    document.getElementById('scb-float-video-btn')?.addEventListener('click', toggleFloatAction);
+    document.getElementById('minimal-float-video-btn')?.addEventListener('click', toggleFloatAction);
 
     // Keep #studio-float-video-fab aligned seamlessly beside dynamically mounted #ft-ai-fab
     if (typeof MutationObserver === 'function' && !state.aiFabObserver) {
@@ -1497,13 +1444,15 @@
       if (!dragging) return;
       const pct = getColumn1Pct(e.clientX);
       const layoutId = state.desktopLayout;
-      if (layoutId === 'theater' || layoutId === 'split-right' || layoutId === 'transcript') {
+      if (DESKTOP_IDS.has(layoutId)) {
         state.splits[layoutId] = pct;
         applyCustomSplitsToWorkspace();
         updateSplitResizerGeometry();
         if (badge) {
+          const videoPct = layoutId === 'split-right' ? 100 - pct : pct;
           badge.hidden = false;
-          badge.textContent = `${Math.round(pct)}% / ${Math.round(100 - pct)}%`;
+          // Keep the badge ordered as video / transcript in both visual modes.
+          badge.textContent = `${Math.round(videoPct)}% / ${Math.round(100 - videoPct)}%`;
         }
       }
     };
@@ -1539,7 +1488,7 @@
     resizer.addEventListener('keydown', (e) => {
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
       const layoutId = state.desktopLayout;
-      if (layoutId !== 'theater' && layoutId !== 'split-right' && layoutId !== 'transcript') return;
+      if (!DESKTOP_IDS.has(layoutId)) return;
       e.preventDefault();
       const isRtl = document.documentElement.getAttribute('dir') === 'rtl';
       const step = (e.key === 'ArrowRight' ? 2 : -2) * (isRtl ? -1 : 1);
@@ -1591,13 +1540,17 @@
     state.onClosePopoverCallback = onClosePopover || null;
 
     try {
-      state.desktopLayout = normalizeDesktopLayout(localStorage.getItem(STORAGE_DESKTOP_KEY) || 'theater');
-      if (state.desktopLayout !== 'reader-only') {
-        state.lastDockedDesktopLayout = state.desktopLayout;
-      }
+      const savedDesktop = localStorage.getItem(STORAGE_DESKTOP_KEY) || 'theater';
+      state.floatingVideo = localStorage.getItem(STORAGE_FLOAT_VIDEO_KEY) === '1';
+      const restoreInternalReader =
+        String(savedDesktop).trim().toLowerCase() === 'reader-only' && state.floatingVideo;
+      state.desktopLayout = restoreInternalReader ? 'reader-only' : normalizeDesktopLayout(savedDesktop);
+      state.lastDockedDesktopLayout =
+        state.desktopLayout === 'reader-only' || state.desktopLayout === 'minimal'
+          ? 'theater'
+          : state.desktopLayout;
       state.mobileLayout = normalizeMobileLayout(localStorage.getItem(STORAGE_MOBILE_KEY) || 'docked');
       state.compactDock = localStorage.getItem(STORAGE_COMPACT_KEY) === '1';
-      state.floatingVideo = localStorage.getItem(STORAGE_FLOAT_VIDEO_KEY) === '1';
     } catch {}
 
     const ws = getWorkspace();
@@ -1607,6 +1560,7 @@
       ws.setAttribute('data-compact-dock', state.compactDock ? '1' : '0');
     }
     document.documentElement.setAttribute('data-studio-mobile-layout', state.mobileLayout);
+    document.documentElement.setAttribute('data-studio-minimal', state.desktopLayout === 'minimal' ? '1' : '0');
 
     applyCustomSplitsToWorkspace();
     state.lastViewportIsMobile = isMobileViewport();

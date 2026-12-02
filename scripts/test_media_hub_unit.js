@@ -65,6 +65,11 @@ const { TranscriptProviderGuard } = require(path.join(
 const { classifyMediaUrl } = require(path.join(distRoot, 'core/media/media-url.js'));
 const { SqliteService } = require(path.join(distRoot, 'core/database/sqlite.service.js'));
 const { HistoryRepository } = require(path.join(distRoot, 'core/database/history.repository.js'));
+const {
+  suppressNestedExtractionItems,
+} = require(path.join(distRoot, 'modules/american-extractor/utils/extraction-normalize.util.js'));
+const { MediaHubAnalysisService } = require(path.join(distRoot, 'modules/tracks/media-hub/media-hub.analysis.service.js'));
+const { applyDynamicHighlights, highlightsAreVerbatim } = require(path.join(distRoot, 'core/linguistics/highlights.js'));
 
 let passed = 0;
 function test(name, fn) {
@@ -1347,6 +1352,138 @@ test('MediaHubController exposes api/tracks/media-hub route and SqliteService mi
   } finally {
     try { sqlite1?.onModuleDestroy?.(); } catch {}
     try { sqlite2?.onModuleDestroy?.(); } catch {}
+    if (prevEnv === undefined) delete process.env.FLAPTAP_SQLITE_PATH;
+    else process.env.FLAPTAP_SQLITE_PATH = prevEnv;
+    for (const sfx of ['', '-wal', '-shm']) {
+      try { fs.unlinkSync(`${tmpDb}${sfx}`); } catch {}
+    }
+  }
+});
+
+test('suppressNestedExtractionItems removes every nested phrase and folds audio detail', () => {
+  const items = [
+    { index: 0, term: 'keep notes on', surface: 'kept notes on their guests', category: 'collocation' },
+    { index: 1, term: 'notes', surface: 'notes', category: 'vocabulary' },
+    { index: 2, term: 'guest', surface: 'guests', category: 'vocabulary' },
+    { index: 3, term: 'jot down', surface: 'jot down', category: 'phrasal_verb' },
+    { index: 4, term: 'jot down shorthand identifiers', surface: 'jot down shorthand identifiers', category: 'connected_speech', ipa: '/dʒɑt daʊn/', spokenNote: 't links into d' },
+    { index: 5, term: 'shorthand', surface: 'shorthand', category: 'vocabulary' },
+    { index: 6, term: 'back in the day', surface: 'Back in the day', category: 'idiom' },
+    { index: 7, term: 'day', surface: 'day', category: 'vocabulary' },
+    { index: 8, term: 'whole sentence', surface: 'Restaurants have always kept notes on their guests', category: 'key_sentence' },
+  ];
+  const kept = suppressNestedExtractionItems(items);
+  const surfaces = kept.map((item) => item.surface);
+  assert.ok(surfaces.includes('kept notes on their guests'));
+  assert.ok(!surfaces.includes('notes'));
+  assert.ok(!surfaces.includes('guests'));
+  assert.ok(surfaces.includes('jot down'));
+  assert.ok(surfaces.includes('Back in the day'));
+  assert.ok(!surfaces.includes('day'));
+  assert.ok(!surfaces.includes('Restaurants have always kept notes on their guests'));
+  const jot = kept.find((item) => item.surface === 'jot down');
+  assert.ok(jot.spokenNote, 'Audio detail should merge into the surviving lexical item');
+  assert.deepStrictEqual(kept.map((item) => item.index), kept.map((_, index) => index));
+});
+
+test('MediaHubAnalysisService groundAndValidateAnalysis grounds grammarPatterns, contraction timing, and hl-grammar highlights', () => {
+  const analysisSvc = new MediaHubAnalysisService({}, {}, {}, {});
+  const sentences = [
+    {
+      index: 1,
+      text: "They've been putting it off all week.",
+      startSec: 1.0,
+      endSec: 3.4,
+      words: [
+        { i: 0, word: "They've", clean: "they've", startMs: 1000, endMs: 1320 },
+        { i: 1, word: 'been', clean: 'been', startMs: 1340, endMs: 1580 },
+        { i: 2, word: 'putting', clean: 'putting', startMs: 1600, endMs: 2050 },
+        { i: 3, word: 'it', clean: 'it', startMs: 2070, endMs: 2210 },
+        { i: 4, word: 'off', clean: 'off', startMs: 2230, endMs: 2500 },
+        { i: 5, word: 'all', clean: 'all', startMs: 2520, endMs: 2780 },
+        { i: 6, word: 'week.', clean: 'week', startMs: 2800, endMs: 3350 },
+      ],
+    },
+  ];
+  const raw = {
+    overview: { cefrLevel: 'C1', speakerStyle: 'Conversational', summary: 'Natural spoken English.', focusTips: [] },
+    expressions: [],
+    grammarPatterns: [
+      {
+        phrase: "They've been putting it off",
+        patternFrame: 'have been + V-ing',
+        category: 'tense_aspect',
+        cefr: 'B2',
+        explanation: 'Present perfect continuous shows an ongoing habit continuing into now.',
+        sentenceIndex: 1,
+      },
+    ],
+    vocabulary: [],
+    connectedSpeech: [],
+  };
+  const grounded = analysisSvc.groundAndValidateAnalysis(raw, sentences, { aiModel: 'unit-test' });
+  assert.strictEqual(grounded.grammarPatterns.length, 1);
+  assert.strictEqual(grounded.grammarPatterns[0].phrase, "They've been putting it off");
+  assert.strictEqual(grounded.grammarPatterns[0].phraseStartSec, 1);
+  assert.strictEqual(grounded.grammarPatterns[0].phraseEndSec, 2.595);
+
+  const html = applyDynamicHighlights(sentences[0].text, [
+    { phrase: "They've been putting it off", category: 'grammar' },
+  ]);
+  assert.ok(html.includes('hl-grammar'), `Expected hl-grammar highlight, got ${html}`);
+  assert.ok(highlightsAreVerbatim(html, sentences[0].text), 'hl-grammar markup must remain verbatim');
+});
+
+test('HistoryRepository tracks coachGrammar & testProgress independently from sentence completion', () => {
+  const tmpDb = path.join(os.tmpdir(), `flaptap-unit-testprog-${Date.now()}-${Math.random().toString(16).slice(2)}.sqlite`);
+  const prevEnv = process.env.FLAPTAP_SQLITE_PATH;
+  process.env.FLAPTAP_SQLITE_PATH = tmpDb;
+  let sqlite;
+  try {
+    sqlite = new SqliteService();
+    const repo = new HistoryRepository(sqlite);
+    const nowIso = new Date().toISOString();
+    sqlite.db.prepare(
+      `INSERT INTO users (id, email, name, password_hash, created_at) VALUES (?, ?, ?, ?, ?)`,
+    ).run('u_tp', 'tp@unit.test', 'TP', 'hash', nowIso);
+    const lessonId = 'les_tp_1';
+    repo.create({
+      id: lessonId,
+      track: 'media_hub',
+      trackTitle: 'Media Hub',
+      title: 'Test Progress Lesson',
+      creator: 'Host',
+      sourceUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      sentences: [
+        { id: 's1', index: 1, text: 'Line one.', startSec: 0, endSec: 1, durationSec: 1, timeRange: '00:00 - 00:01', highlightedHtml: 'Line one.' },
+        { id: 's2', index: 2, text: 'Line two.', startSec: 1, endSec: 2, durationSec: 1, timeRange: '00:01 - 00:02', highlightedHtml: 'Line two.' },
+      ],
+      aiAnalysis: {
+        overview: { cefrLevel: 'B2', speakerStyle: 'Natural', summary: 'Summary', focusTips: [] },
+        connectedSpeech: [],
+        expressions: [],
+        grammarPatterns: [{ phrase: 'Line one', patternFrame: 'Line one', category: 'grammar_structure', cefr: 'B2', explanation: 'Demo', sentenceIndex: 1 }],
+        vocabulary: [],
+      },
+      createdAt: nowIso,
+    }, { userId: 'u_tp' });
+
+    const gOut = repo.setLessonItemCompletion(lessonId, 'coachGrammar', 0, true, { userId: 'u_tp' });
+    assert.deepStrictEqual(gOut.completionProgress.coachGrammar, [0]);
+    assert.strictEqual(gOut.isCompleted, false, 'Completing coachGrammar must NOT mark lesson completed');
+
+    const tOut = repo.updateTestProgress(lessonId, {
+      completedIds: ['vocab-w-0', 'gram-order-1'],
+      scoresBySkill: { vocabulary: { correct: 1, total: 2, bestPct: 50 } },
+    }, { userId: 'u_tp' });
+    assert.deepStrictEqual(tOut.testProgress.completedIds, ['vocab-w-0', 'gram-order-1']);
+    assert.strictEqual(tOut.testProgress.scoresBySkill.vocabulary.bestPct, 50);
+
+    const reloaded = repo.findById(lessonId, { userId: 'u_tp' });
+    assert.strictEqual(reloaded.isCompleted, false, 'Lesson must remain incomplete until all sentences are checked');
+    assert.deepStrictEqual(reloaded.testProgress.completedIds, ['vocab-w-0', 'gram-order-1']);
+  } finally {
+    try { sqlite?.onModuleDestroy?.(); } catch {}
     if (prevEnv === undefined) delete process.env.FLAPTAP_SQLITE_PATH;
     else process.env.FLAPTAP_SQLITE_PATH = prevEnv;
     for (const sfx of ['', '-wal', '-shm']) {

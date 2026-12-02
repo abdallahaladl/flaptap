@@ -1,7 +1,8 @@
 /* ==========================================================================
-   FLAPTAP STUDIO — INSIGHTS LEXICON WORKBENCH (studio-extract.js)
-   Paragraph-first interactive learning + Extraction-list flexible view.
-   Renders inside `#mode-panel-extract` inside Media Hub Studio.
+   FLAPTAP STUDIO — LEXICON WORKBENCH (studio-extract.js)
+   Focused, Apple-grade paragraph-first study + All Phrases view.
+   Mounted inside the Shadow workspace's lexicon drawer. The workbench never
+   runs an AI extraction on open; only the explicit Analyze button starts one.
    Relies on `FlaptapStudioInsightsEngine` (studio-insights-engine.js).
    ========================================================================== */
 
@@ -22,17 +23,17 @@
   const MACRO_GROUPS = [
     {
       id: 'all',
-      label: 'All Types',
+      label: 'All',
       categories: null,
     },
     {
       id: 'words',
-      label: 'Words & Verbs',
+      label: 'Words',
       categories: new Set(['vocabulary', 'phrasal_verb', 'collocation']),
     },
     {
       id: 'idioms',
-      label: 'Phrases & Idioms',
+      label: 'Idioms',
       categories: new Set([
         'idiom',
         'slang',
@@ -45,12 +46,12 @@
     },
     {
       id: 'structures',
-      label: 'Structures & Flow',
+      label: 'Structures',
       categories: new Set(['pattern', 'grammar_structure', 'discourse_marker', 'key_sentence']),
     },
     {
       id: 'spoken',
-      label: 'Spoken & Phonetics',
+      label: 'Spoken',
       categories: new Set([
         'connected_speech',
         'contraction_reduction',
@@ -61,7 +62,7 @@
     },
     {
       id: 'culture',
-      label: 'Pragmatics & Culture',
+      label: 'Culture',
       categories: new Set(['cultural_reference', 'pragmatics_context']),
     },
   ];
@@ -80,30 +81,30 @@
     interjection: 'Interjection',
     contraction_reduction: 'Reduction',
     metaphor_figurative: 'Figurative',
-    cultural_reference: 'Cultural Ref',
+    cultural_reference: 'Cultural Context',
     pragmatics_context: 'Pragmatics',
     native_response: 'Native Reaction',
     connected_speech: 'Connected Speech',
-    pronunciation_phonetics: 'Phonetics',
+    pronunciation_phonetics: 'Pronunciation',
     word_sentence_stress: 'Stress & Rhythm',
     linking_sound_changes: 'Linking',
     key_sentence: 'Key Sentence',
   };
 
   const DEPTH_OPTIONS = [
-    { id: 'exhaustive', label: 'Exhaustive (All A1–C2 items across full transcript)' },
-    { id: 'comprehensive', label: 'Comprehensive (Deep multi-pass)' },
-    { id: 'adaptive', label: 'Adaptive (Balanced)' },
-    { id: 'focused', label: 'Focused (10–15 key items)' },
+    { id: 'exhaustive', label: 'Complete (All A1–C2 insights)' },
+    { id: 'comprehensive', label: 'Detailed (Deep coverage)' },
+    { id: 'adaptive', label: 'Balanced (Recommended)' },
+    { id: 'focused', label: 'Focused (10–15 key insights)' },
     { id: 'essentials', label: 'Essentials (Top 5–8)' },
   ];
 
   const FOCUS_OPTIONS = [
-    { id: 'balanced', label: 'Balanced (All categories)' },
-    { id: 'everyday', label: 'Everyday & social spoken' },
-    { id: 'creator', label: 'Creator & podcast fluency' },
-    { id: 'professional', label: 'Professional & technical' },
-    { id: 'media', label: 'Movies, TV & storytelling' },
+    { id: 'balanced', label: 'Balanced (All areas)' },
+    { id: 'everyday', label: 'Everyday conversation' },
+    { id: 'creator', label: 'Podcasts & talks' },
+    { id: 'professional', label: 'Work & technical' },
+    { id: 'media', label: 'Movies & storytelling' },
   ];
 
   const FREQUENCY_RANK = { essential: 4, common: 3, moderate: 2, rare: 1 };
@@ -112,22 +113,19 @@
   const LANG_PREF_KEY = 'flaptap_trans_lang';
   const DEPTH_PREF_KEY = 'flaptap_extract_depth_pref';
   const VIEW_MODE_PREF_KEY = 'flaptap_insights_view_mode';
+  const PARA_TRANS_PREF_KEY = 'flaptap_lexicon_para_trans';
   const EXTRACTION_PAGE_SIZE = 40;
   const PARAGRAPH_PAGE_SIZE = 16;
 
   const ICONS = {
     layers:
-      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 12 12 17 22 12"></polyline><polyline points="2 17 12 22 22 17"></polyline></svg>',
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 12 12 17 22 12"></polyline><polyline points="2 17 12 22 22 17"></polyline></svg>',
     play:
-      '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>',
+      '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>',
     pause:
-      '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg>',
+      '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg>',
     loop:
       '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="17 2 21 6 17 10"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 22 3 18 7 14"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>',
-    target:
-      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="4"></circle></svg>',
-    mic:
-      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg>',
     speaker:
       '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>',
     bookmark:
@@ -136,24 +134,27 @@
       '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v4"></path><path d="M12 17v4"></path><path d="M3 12h4"></path><path d="M17 12h4"></path><path d="m6.3 6.3 2.8 2.8"></path><path d="m14.9 14.9 2.8 2.8"></path><path d="m17.7 6.3-2.8 2.8"></path><path d="m9.1 14.9-2.8 2.8"></path></svg>',
     sliders:
       '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>',
-    download:
-      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>',
+    translate:
+      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6"></path><path d="m4 14 6-6 2-3"></path><path d="M2 5h12"></path><path d="M7 2h1"></path><path d="m22 22-5-10-5 10"></path><path d="M14 18h6"></path></svg>',
+    more:
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.75"></circle><circle cx="12" cy="12" r="1.75"></circle><circle cx="19" cy="12" r="1.75"></circle></svg>',
+    recall:
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.2 12s3.4-6.2 9.8-6.2S21.8 12 21.8 12s-3.4 6.2-9.8 6.2S2.2 12 2.2 12Z"></path><circle cx="12" cy="12" r="2.6"></circle></svg>',
+    recallOff:
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 3 18 18"></path><path d="M10.7 6.1A11 11 0 0 1 12 6c6.4 0 9.8 6 9.8 6a17.6 17.6 0 0 1-3.3 3.7"></path><path d="M6.3 6.6A17.4 17.4 0 0 0 2.2 12s3.4 6 9.8 6a10.6 10.6 0 0 0 4.2-.85"></path><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path></svg>',
+    chevDown:
+      '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>',
     search:
       '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>',
-    paragraph:
-      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"></line><line x1="4" y1="12" x2="20" y2="12"></line><line x1="4" y1="18" x2="14" y2="18"></line></svg>',
-    list:
-      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><circle cx="4" cy="6" r="1"></circle><circle cx="4" cy="12" r="1"></circle><circle cx="4" cy="18" r="1"></circle></svg>',
-    flow:
-      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>',
     close:
       '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg>',
+    check:
+      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>',
     chevLeft:
       '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>',
     chevRight:
       '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>',
-    arrowRight:
-      '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>',
+    eq: '<span class="stx-eq" aria-hidden="true"><span></span><span></span><span></span></span>',
   };
 
   function bridge() {
@@ -205,10 +206,14 @@
   }
 
   function loadStoredLang() {
+    if (global.FlaptapTranslationPrefs) {
+      return global.FlaptapTranslationPrefs.resolve('studio_insights').tag;
+    }
     try {
-      return localStorage.getItem(LANG_PREF_KEY) || 'ar';
+      const val = localStorage.getItem(LANG_PREF_KEY);
+      return val && val !== 'none' ? val : 'ar-eg';
     } catch {
-      return 'ar';
+      return 'ar-eg';
     }
   }
 
@@ -235,6 +240,22 @@
     } catch {}
   }
 
+  function loadStoredParaTrans() {
+    try {
+      const val = localStorage.getItem(PARA_TRANS_PREF_KEY);
+      // Paragraph translation is an opt-in AI layer. It must never fire on open.
+      return val === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  function saveStoredParaTrans(enabled) {
+    try {
+      localStorage.setItem(PARA_TRANS_PREF_KEY, enabled ? '1' : '0');
+    } catch {}
+  }
+
   const state = {
     lessonId: '',
     loadedLessonId: '',
@@ -248,20 +269,22 @@
     abortController: null,
     settingsOpen: false,
     filtersOpen: false,
+    moreMenuOpen: false,
+    langMenuOpen: false,
     prosodyTipsOpen: false,
     prosodyLoading: false,
     prosodyError: '',
     effectiveNote: null,
     languages: null,
     aiSelector: null,
-    // Config options for next extraction
+    // Options for analysis
     configLanguage: loadStoredLang(),
     configDepth: loadStoredDepth(),
     configFocus: 'balanced',
     configForce: false,
     // View mode ('paragraph' | 'extraction')
     viewMode: loadStoredViewMode(),
-    // Workbench filters
+    // Filters
     levelPreset: loadStoredLevelPref().preset,
     customLevels: loadStoredLevelPref().customLevels,
     macroGroup: 'all',
@@ -272,18 +295,27 @@
     sortBy: 'appearance',
     search: '',
     page: 1,
+    pendingFocusIndex: null,
     // Paragraph view state
     activeItemByPara: new Map(),
     lastParagraphs: [],
     syncActiveParaId: null,
-    syncHighlightIdx: null,
+    syncActiveSentIdx: null,
+    // Paragraph contextual translations
+    showParaTranslations: loadStoredParaTrans(),
+    hiddenParaTransIds: new Set(),
+    shownParaTransIds: new Set(),
+    revealedParaTransIds: new Set(),
+    translatingParaIds: new Set(),
+    autoTransAttempted: new Set(),
     // Study helpers
     recallMode: false,
     revealedIndices: new Set(),
     autoSync: true,
     activeLoopKey: '',
-    exportMenuOpen: false,
     unsubscribeTick: null,
+    outsideClickBound: false,
+    prefsListenerBound: false,
   };
 
   function getContainer() {
@@ -291,12 +323,41 @@
   }
 
   function isRtlLanguage(code) {
-    const c = String(code || '').toLowerCase();
+    if (global.FlaptapTranslationPrefs) {
+      return global.FlaptapTranslationPrefs.parseTag(code).rtl;
+    }
+    const c = String(code || '').toLowerCase().split(/[-_:]/)[0];
     if (Array.isArray(state.languages)) {
       const found = state.languages.find((l) => l.code === c);
       if (found) return Boolean(found.rtl);
     }
     return c === 'ar' || c === 'he' || c === 'fa' || c === 'ur';
+  }
+
+  function resolveTranslationMeta(note) {
+    const tp = global.FlaptapTranslationPrefs;
+    if (tp) {
+      const resolved = tp.resolve('studio_insights');
+      if (resolved.code !== 'none') return resolved;
+      return { ...tp.parseTag(tp.getGlobalTag()), isLocal: false };
+    }
+    const noteLang = String(note?.targetLanguage || '').trim().toLowerCase();
+    const raw =
+      (noteLang && noteLang !== 'none' && noteLang !== 'en' && noteLang) ||
+      String(bridge()?.getTranslationLanguage?.('studio_insights') || '').trim().toLowerCase() ||
+      String(state.configLanguage || '').trim().toLowerCase() ||
+      'ar-eg';
+    return {
+      tag: raw,
+      code: raw.split(/[-_:]/)[0],
+      shortLabel: raw.toUpperCase(),
+      rtl: isRtlLanguage(raw),
+      isLocal: false,
+    };
+  }
+
+  function resolveTranslationLang(note) {
+    return resolveTranslationMeta(note).tag;
   }
 
   function getEffectiveNote(lesson = bridge()?.getItem?.()) {
@@ -315,7 +376,7 @@
     return {
       ...(baseNote || {}),
       id: baseNote?.id || '',
-      title: baseNote?.title || lesson?.title || 'Insights',
+      title: baseNote?.title || lesson?.title || 'Lesson Lexicon',
       targetLanguage: baseNote?.targetLanguage || state.configLanguage || 'ar',
       items: mergedItems,
       completionProgress: baseNote?.completionProgress || { items: [] },
@@ -453,6 +514,12 @@
   }
 
   async function ensureLanguages() {
+    if (global.FlaptapTranslationPrefs) {
+      state.languages = await global.FlaptapTranslationPrefs.ensureCatalog((url, opts) =>
+        bridge()?.apiFetch?.(url, opts),
+      );
+      return state.languages;
+    }
     if (Array.isArray(state.languages)) return state.languages;
     try {
       const res = await bridge()?.apiFetch?.('/api/languages', { method: 'GET' });
@@ -479,11 +546,14 @@
     state.aiSelector = global.FlaptapAiSelector.create({
       container: mount,
       idPrefix: 'stx-aisel',
-      persistenceKey: 'media_hub_extract',
-      title: 'Extraction Model',
+      persistenceKey: 'media_hub_studio',
+      title: 'AI Model',
       compact: true,
       showRunButton: false,
       hideMetaChips: true,
+      preferredModels: ['gemini-4-argon', 'gpt-5.6-luna', 'gpt-6-luna'],
+      preferredVariants: ['high', 'medium'],
+      recommendedModel: 'gemini-4-argon',
       fetcher: (url, opts) => bridge()?.apiFetch?.(url, opts),
     });
     state.aiSelector.init();
@@ -499,7 +569,9 @@
       };
     }
     try {
-      const raw = localStorage.getItem('flaptap_aisel_media_hub_extract');
+      const raw =
+        localStorage.getItem('flaptap_aisel_media_hub_studio') ||
+        localStorage.getItem('flaptap_aisel_media_hub_extract');
       if (raw) {
         const parsed = JSON.parse(raw);
         return {
@@ -533,12 +605,13 @@
       state.settingsOpen = false;
       state.activeItemByPara.clear();
       const eff = getEffectiveNote(bridge()?.getItem?.());
-      bridge()?.setExtractBadge?.(eff?.items?.length || 0);
+      bridge()?.setExtractBadge?.(getEffectiveNote(bridge()?.getItem?.())?.items?.length || 0);
     } catch (err) {
-      state.streamError = err?.message || 'Could not load extraction state.';
+      state.streamError = err?.message || 'Could not load study insights.';
     } finally {
       state.loading = false;
       render();
+      bridge()?.onExtractionItemsChanged?.();
     }
   }
 
@@ -554,11 +627,11 @@
         state.page = 1;
         state.revealedIndices.clear();
         state.activeItemByPara.clear();
-        bridge()?.setExtractBadge?.(state.note?.items?.length || 0);
+        bridge()?.setExtractBadge?.(getEffectiveNote(bridge()?.getItem?.())?.items?.length || 0);
         render();
       }
     } catch (err) {
-      bridge()?.showToast?.(err?.message || 'Could not open selected extraction guide.');
+      bridge()?.showToast?.(err?.message || 'Could not open selected guide.');
     }
   }
 
@@ -566,7 +639,7 @@
     const lesson = bridge()?.getItem?.();
     if (!lesson?.id || state.streaming) return;
     if (!Array.isArray(lesson.sentences) || lesson.sentences.length === 0) {
-      bridge()?.showToast?.('Load or paste a transcript first before extracting.');
+      bridge()?.showToast?.('Load a transcript first before analyzing insights.');
       return;
     }
 
@@ -575,13 +648,14 @@
     state.abortController = ac;
     state.streaming = true;
     state.streamError = '';
-    state.streamStage = 'Preparing full transcript for deep extraction...';
+    state.streamStage = 'Preparing transcript for analysis...';
     state.streamPreview = [];
     render();
 
     const aiOpts = resolveSelectedAiOptions();
+    const effectiveLang = resolveTranslationLang(state.note);
     const body = {
-      language: state.configLanguage || 'ar',
+      language: effectiveLang || state.configLanguage || 'ar-eg',
       depth: state.configDepth || 'exhaustive',
       level: 'all',
       focus: state.configFocus || 'balanced',
@@ -608,7 +682,7 @@
 
       if (!response.ok) {
         const errPayload = await response.json().catch(() => ({}));
-        throw new Error(errPayload.message || `Extraction failed (${response.status})`);
+        throw new Error(errPayload.message || `Could not complete analysis (${response.status})`);
       }
 
       const reader = response.body.getReader();
@@ -638,7 +712,7 @@
           }
 
           if (eventName === 'stage') {
-            state.streamStage = payload.message || payload.stage || 'Extracting...';
+            state.streamStage = payload.message || payload.stage || 'Analyzing...';
             updateStreamDom();
           } else if (eventName === 'item_preview') {
             if (payload.item && state.streamPreview.length < 40) {
@@ -651,7 +725,7 @@
             state.page = 1;
             state.revealedIndices.clear();
             state.activeItemByPara.clear();
-            bridge()?.setExtractBadge?.(state.note?.items?.length || 0);
+            bridge()?.setExtractBadge?.(getEffectiveNote(bridge()?.getItem?.())?.items?.length || 0);
             if (state.note?.id && !state.guides.some((g) => g.id === state.note.id)) {
               state.guides.unshift({
                 id: state.note.id,
@@ -661,28 +735,25 @@
                 targetLanguage: state.note.targetLanguage,
               });
             }
-            bridge()?.showToast?.(
-              payload.cached
-                ? `Loaded cached extraction (${state.note?.items?.length || 0} items)`
-                : `Extracted ${state.note?.items?.length || 0} items across all levels`,
-            );
+            bridge()?.showToast?.(`Ready — ${state.note?.items?.length || 0} insights prepared`);
           } else if (eventName === 'error') {
-            throw new Error(payload.message || 'Extraction stream failed.');
+            throw new Error(payload.message || 'Analysis interrupted.');
           }
         }
       }
     } catch (err) {
       if (err?.name === 'AbortError') {
-        state.streamStage = 'Extraction cancelled.';
-        bridge()?.showToast?.('Extraction cancelled');
+        state.streamStage = 'Analysis cancelled.';
+        bridge()?.showToast?.('Analysis cancelled');
       } else {
-        state.streamError = err?.message || 'Could not complete extraction.';
+        state.streamError = err?.message || 'Could not complete analysis.';
         bridge()?.showToast?.(state.streamError);
       }
     } finally {
       state.streaming = false;
       state.abortController = null;
       render();
+      bridge()?.onExtractionItemsChanged?.();
     }
   }
 
@@ -702,6 +773,220 @@
         .join('');
     }
   }
+
+  /* --- Contextual Paragraph Translation Helpers --------------------------- */
+
+  function getParagraphTranslationData(para, langCode) {
+    const baseLang = String(langCode || '').toLowerCase().split(/[-_:]/)[0];
+    if (!para || !langCode || baseLang === 'en' || baseLang === 'none') {
+      return { hasContent: false, html: '', text: '', complete: false, rtl: false };
+    }
+    const rtl = isRtlLanguage(langCode);
+    const sIndices = Array.isArray(para.sentenceIndices)
+      ? para.sentenceIndices.map(Number).filter((n) => Number.isFinite(n) && n > 0)
+      : [];
+
+    if (sIndices.length > 0 && bridge()?.getSentenceTranslation) {
+      const parts = [];
+      for (const sIdx of sIndices) {
+        const html = bridge().getSentenceTranslation(sIdx, langCode);
+        if (html && String(html).trim()) {
+          parts.push(String(html).trim());
+        }
+      }
+      if (parts.length > 0) {
+        return {
+          hasContent: true,
+          html: parts.join(' '),
+          text: '',
+          complete: parts.length >= sIndices.length,
+          rtl,
+        };
+      }
+    }
+
+    const noteLangTag = global.FlaptapTranslationPrefs
+      ? global.FlaptapTranslationPrefs.parseTag(state.note?.targetLanguage || '').tag
+      : String(state.note?.targetLanguage || '').toLowerCase();
+    const reqLangTag = global.FlaptapTranslationPrefs
+      ? global.FlaptapTranslationPrefs.parseTag(langCode).tag
+      : String(langCode || '').toLowerCase();
+    const canUseNoteFallback = !noteLangTag || noteLangTag === reqLangTag;
+
+    if (canUseNoteFallback) {
+      const seen = new Set();
+      const fallbackLines = [];
+      for (const it of para.items || []) {
+        const tr = String(it.contextTranslation || '').trim();
+        if (tr && !seen.has(tr)) {
+          seen.add(tr);
+          fallbackLines.push(tr);
+        }
+      }
+      if (fallbackLines.length > 0) {
+        return {
+          hasContent: true,
+          html: '',
+          text: fallbackLines.join(' '),
+          complete: sIndices.length <= 1,
+          rtl,
+        };
+      }
+    }
+
+    return { hasContent: false, html: '', text: '', complete: false, rtl };
+  }
+
+  function isParaTranslationVisible(para, data) {
+    if (!para) return false;
+    if (state.hiddenParaTransIds.has(para.id)) return false;
+    const isRequested = state.showParaTranslations || state.shownParaTransIds.has(para.id);
+    if (!isRequested) return false;
+    return state.translatingParaIds.has(para.id) || Boolean(data?.hasContent);
+  }
+
+  function renderParagraphTranslationHtml(para, langCode) {
+    if (!para || !langCode || langCode === 'en' || langCode === 'none') return '';
+    const isTranslating = state.translatingParaIds.has(para.id);
+    const data = getParagraphTranslationData(para, langCode);
+
+    if (state.hiddenParaTransIds.has(para.id)) return '';
+    if (!state.showParaTranslations && !state.shownParaTransIds.has(para.id)) return '';
+
+    if (isTranslating && !data.hasContent) {
+      return '<div class="stx-thought-translation is-loading">Translating paragraph...</div>';
+    }
+
+    if (!data.hasContent) return '';
+
+    const isMasked = state.recallMode && !state.revealedParaTransIds.has(para.id);
+    const innerHtml = data.html ? data.html : escapeHtml(data.text);
+
+    return `<div class="stx-thought-translation${isMasked ? ' is-masked' : ''}" dir="${
+      data.rtl ? 'rtl' : 'ltr'
+    }" data-stx-reveal-para="${escapeHtml(para.id)}">${innerHtml}</div>`;
+  }
+
+  function refreshParagraphTranslationDom(para, langCode) {
+    const thoughtEl = document.querySelector(
+      `#mode-panel-extract .stx-thought[data-stx-para-id="${CSS.escape(para.id)}"]`,
+    );
+    if (!thoughtEl) return;
+
+    const slot = thoughtEl.querySelector(`[data-stx-trans-slot="${CSS.escape(para.id)}"]`);
+    if (slot) {
+      slot.innerHTML = renderParagraphTranslationHtml(para, langCode);
+      slot.querySelectorAll('[data-stx-reveal-para]').forEach((el) => {
+        el.addEventListener('click', () => {
+          if (!el.classList.contains('is-masked')) return;
+          state.revealedParaTransIds.add(el.getAttribute('data-stx-reveal-para'));
+          el.classList.remove('is-masked');
+        });
+      });
+    }
+
+    const btn = thoughtEl.querySelector(`[data-stx-trans-para="${CSS.escape(para.id)}"]`);
+    if (btn) {
+      const data = getParagraphTranslationData(para, langCode);
+      const vis = isParaTranslationVisible(para, data);
+      btn.classList.toggle('is-active', vis);
+      btn.setAttribute('aria-pressed', vis ? 'true' : 'false');
+      btn.title = vis ? 'Hide paragraph translation' : 'Translate paragraph';
+    }
+  }
+
+  async function translateParagraphOnDemand(para) {
+    if (!para) return;
+    const note = state.effectiveNote || state.note;
+    const langCode = resolveTranslationLang(note);
+    if (!langCode || langCode === 'en' || langCode === 'none') return;
+
+    const data = getParagraphTranslationData(para, langCode);
+    const currentlyVisible = isParaTranslationVisible(para, data);
+
+    if (currentlyVisible && data.hasContent) {
+      state.hiddenParaTransIds.add(para.id);
+      state.shownParaTransIds.delete(para.id);
+      refreshParagraphTranslationDom(para, langCode);
+      return;
+    }
+
+    state.hiddenParaTransIds.delete(para.id);
+    state.shownParaTransIds.add(para.id);
+
+    if (data.hasContent && data.complete) {
+      refreshParagraphTranslationDom(para, langCode);
+      return;
+    }
+
+    if (!para.sentenceIndices?.length || !bridge()?.translateSentenceIndices) {
+      refreshParagraphTranslationDom(para, langCode);
+      return;
+    }
+
+    state.translatingParaIds.add(para.id);
+    refreshParagraphTranslationDom(para, langCode);
+
+    try {
+      await bridge().translateSentenceIndices(para.sentenceIndices, langCode);
+    } catch (err) {
+      bridge()?.showToast?.(err?.message || 'Could not translate this paragraph.');
+    } finally {
+      state.translatingParaIds.delete(para.id);
+      refreshParagraphTranslationDom(para, langCode);
+    }
+  }
+
+  async function ensureVisibleParagraphTranslations(pageParagraphs, note) {
+    if (!state.showParaTranslations || !Array.isArray(pageParagraphs) || pageParagraphs.length === 0) return;
+    const lessonId = bridge()?.getItem?.()?.id || state.lessonId;
+    if (!lessonId || !bridge()?.translateSentenceIndices) return;
+    const langCode = resolveTranslationLang(note);
+    if (!langCode || langCode === 'en' || langCode === 'none') return;
+
+    const targets = [];
+    const missingSet = new Set();
+
+    for (const para of pageParagraphs) {
+      if (state.hiddenParaTransIds.has(para.id)) continue;
+      if (!Array.isArray(para.sentenceIndices) || para.sentenceIndices.length === 0) continue;
+      const data = getParagraphTranslationData(para, langCode);
+      if (data.complete) continue;
+      const attemptKey = `${lessonId}:${langCode}:${para.id}`;
+      if (state.autoTransAttempted.has(attemptKey)) continue;
+
+      let paraNeedsAny = false;
+      for (const sIdx of para.sentenceIndices) {
+        if (!bridge()?.getSentenceTranslation?.(sIdx, langCode)) {
+          if (missingSet.size < 40) {
+            missingSet.add(sIdx);
+            paraNeedsAny = true;
+          }
+        }
+      }
+      if (paraNeedsAny) {
+        state.autoTransAttempted.add(attemptKey);
+        state.translatingParaIds.add(para.id);
+        targets.push(para);
+        refreshParagraphTranslationDom(para, langCode);
+      }
+    }
+
+    if (missingSet.size === 0) return;
+
+    try {
+      await bridge().translateSentenceIndices(Array.from(missingSet), langCode);
+    } catch {
+      // Quietly degrade in background mode; explicit click surfaces errors
+    } finally {
+      for (const para of targets) {
+        state.translatingParaIds.delete(para.id);
+        refreshParagraphTranslationDom(para, langCode);
+      }
+    }
+  }
+
+  /* --- Playback Controls -------------------------------------------------- */
 
   function stopLoopOrPlayback() {
     state.activeLoopKey = '';
@@ -780,7 +1065,7 @@
     ) {
       state.activeLoopKey = '';
       b.playRange(para.startSec, para.endSec, {
-        label: `Thought #${para.index}`,
+        label: `Paragraph ${para.index}`,
         rangeKey,
         sentIndex: para.sentenceIndices?.[0] || undefined,
         loop: false,
@@ -826,15 +1111,9 @@
 
       const playBtn = container.querySelector('[data-stx-action="play"]');
       if (playBtn) {
-        const act = playingKey === playKey;
+        const act = playingKey === playKey || playingKey === exactKey;
         playBtn.classList.toggle('is-active', act);
         playBtn.setAttribute('aria-pressed', act ? 'true' : 'false');
-      }
-      const exactBtn = container.querySelector('[data-stx-action="exact"]');
-      if (exactBtn) {
-        const act = playingKey === exactKey;
-        exactBtn.classList.toggle('is-active', act);
-        exactBtn.setAttribute('aria-pressed', act ? 'true' : 'false');
       }
       const loopBtn = container.querySelector('[data-stx-action="loop"]');
       if (loopBtn) {
@@ -849,18 +1128,86 @@
       const act = Boolean(playingKey && playingKey === `stx-para-${paraId}`);
       btn.classList.toggle('is-playing', act);
       btn.setAttribute('aria-pressed', act ? 'true' : 'false');
+      const iconHost = btn.querySelector('[data-stx-play-icon]');
+      if (iconHost) {
+        iconHost.innerHTML = act ? ICONS.pause : ICONS.play;
+      }
       const thoughtEl = btn.closest('.stx-thought');
       if (thoughtEl) thoughtEl.classList.toggle('is-playing-thought', act);
     });
   }
 
+  function clearLivePlaybackSync(panel) {
+    if (state.syncActiveParaId === null && state.syncActiveSentIdx === null) return;
+    state.syncActiveParaId = null;
+    state.syncActiveSentIdx = null;
+    if (!panel) return;
+    panel.querySelectorAll('.stx-thought').forEach((el) => {
+      el.classList.remove('is-sync-active', 'has-playing-sent');
+    });
+    panel.querySelectorAll('.stx-sent.is-playing-sent').forEach((el) => {
+      el.classList.remove('is-playing-sent');
+    });
+    panel.querySelectorAll('.stx-card.is-sync-active').forEach((el) => {
+      el.classList.remove('is-sync-active');
+    });
+  }
+
   function handlePlaybackTick(tick) {
     syncPlaybackDomState();
-    if (!state.autoSync || !state.note || !tick?.isPlaying) return;
     const panel = getContainer();
     if (!panel || panel.style.display === 'none') return;
 
+    if (!state.autoSync || !state.note || !tick?.isPlaying) {
+      clearLivePlaybackSync(panel);
+      return;
+    }
+
     const cur = Number(tick.currentTime || 0);
+
+    if (state.viewMode === 'paragraph') {
+      const paraMatch = (state.lastParagraphs || []).find(
+        (p) =>
+          typeof p.startSec === 'number' &&
+          typeof p.endSec === 'number' &&
+          cur >= p.startSec - 0.15 &&
+          cur <= p.endSec + 0.25,
+      );
+      const nextParaId = paraMatch ? paraMatch.id : null;
+      const sentMatch =
+        paraMatch && Array.isArray(paraMatch.sentences)
+          ? paraMatch.sentences.find(
+              (s) =>
+                typeof s.startSec === 'number' &&
+                typeof s.endSec === 'number' &&
+                cur >= s.startSec - 0.12 &&
+                cur <= s.endSec + 0.18,
+            )
+          : null;
+      const nextSentIdx = sentMatch ? Number(sentMatch.index) : null;
+
+      if (nextParaId !== state.syncActiveParaId || nextSentIdx !== state.syncActiveSentIdx) {
+        state.syncActiveParaId = nextParaId;
+        state.syncActiveSentIdx = nextSentIdx;
+        panel.querySelectorAll('.stx-thought').forEach((el) => {
+          const isMatch = nextParaId !== null && el.getAttribute('data-stx-para-id') === nextParaId;
+          el.classList.toggle('is-sync-active', isMatch);
+          el.classList.toggle('has-playing-sent', isMatch && nextSentIdx !== null);
+        });
+        panel.querySelectorAll('.stx-sent').forEach((sentEl) => {
+          const sentIdx = Number(sentEl.getAttribute('data-stx-sent'));
+          const inActivePara =
+            nextParaId !== null &&
+            sentEl.closest('.stx-thought')?.getAttribute('data-stx-para-id') === nextParaId;
+          sentEl.classList.toggle(
+            'is-playing-sent',
+            Boolean(inActivePara && nextSentIdx !== null && sentIdx === nextSentIdx),
+          );
+        });
+      }
+      return;
+    }
+
     const activeNote = state.effectiveNote || state.note;
     const items = Array.isArray(activeNote?.items) ? activeNote.items : [];
     const match =
@@ -880,34 +1227,49 @@
       );
 
     const nextIdx = match ? Number(match.index) : null;
-
-    if (state.viewMode === 'paragraph') {
-      const paraMatch = (state.lastParagraphs || []).find(
-        (p) =>
-          typeof p.startSec === 'number' &&
-          typeof p.endSec === 'number' &&
-          cur >= p.startSec - 0.15 &&
-          cur <= p.endSec + 0.25,
-      );
-      const nextParaId = paraMatch ? paraMatch.id : null;
-      if (nextParaId !== state.syncActiveParaId || nextIdx !== state.syncHighlightIdx) {
-        state.syncActiveParaId = nextParaId;
-        state.syncHighlightIdx = nextIdx;
-        panel.querySelectorAll('.stx-thought').forEach((el) => {
-          el.classList.toggle('is-sync-active', nextParaId !== null && el.getAttribute('data-stx-para-id') === nextParaId);
-        });
-        panel.querySelectorAll('.stx-hl').forEach((hl) => {
-          hl.classList.toggle('is-sync-playing', nextIdx !== null && Number(hl.getAttribute('data-stx-hl')) === nextIdx);
-        });
-      }
-      return;
-    }
-
-    if (nextIdx === state.syncHighlightIdx) return;
-    state.syncHighlightIdx = nextIdx;
+    if (nextIdx === state.syncActiveSentIdx) return;
+    state.syncActiveSentIdx = nextIdx;
     panel.querySelectorAll('.stx-card').forEach((card) => {
       const isMatch = nextIdx !== null && Number(card.getAttribute('data-stx-idx')) === nextIdx;
       card.classList.toggle('is-sync-active', isMatch);
+    });
+  }
+
+  /* --- Study Progress & Vault --------------------------------------------- */
+
+  /**
+   * The workbench re-renders on every completion toggle, which replaces the
+   * check node. Replay the tactile tick + a single green wash on the freshly
+   * rendered card so the interaction still feels physical.
+   */
+  function animateCompletionFeedback(idx, completed) {
+    const panel = document.getElementById('mode-panel-extract');
+    if (!panel) return;
+    requestAnimationFrame(() => {
+      const btn = panel.querySelector(`[data-stx-check="${idx}"]`);
+      if (btn) global.FlaptapCheck?.animate?.(btn, completed);
+      const host = btn?.closest('.stx-card') || btn?.closest('.stx-thought');
+      if (host) {
+        const flashClass = completed ? 'is-flash-complete' : 'is-flash-unchecked';
+        host.classList.remove('is-flash-complete', 'is-flash-unchecked');
+        void host.offsetWidth;
+        host.classList.add(flashClass);
+        setTimeout(() => host.classList.remove(flashClass), 640);
+        const count = host.querySelector('.stx-thought-count');
+        if (count) {
+          count.classList.remove('is-bumped');
+          void count.offsetWidth;
+          count.classList.add('is-bumped');
+          setTimeout(() => count.classList.remove('is-bumped'), 520);
+        }
+      }
+      const progress = panel.querySelector('.stx-progress-wrap');
+      if (progress) {
+        progress.classList.remove('is-bumped');
+        void progress.offsetWidth;
+        progress.classList.add('is-bumped');
+        setTimeout(() => progress.classList.remove('is-bumped'), 540);
+      }
     });
   }
 
@@ -934,6 +1296,7 @@
       : [];
     note.completionProgress = { items: nextItems };
     render();
+    animateCompletionFeedback(idx, nextCompleted);
 
     try {
       const res = await bridge()?.apiFetch?.(
@@ -945,8 +1308,14 @@
       );
       if (res?.completionProgress) {
         note.completionProgress = res.completionProgress;
+        const serverItems = Array.isArray(res.completionProgress.items)
+          ? res.completionProgress.items.map(Number).sort((a, b) => a - b)
+          : nextItems;
+        const differs =
+          serverItems.length !== nextItems.length ||
+          serverItems.some((value, i) => value !== nextItems[i]);
+        if (differs) render();
       }
-      render();
     } catch (err) {
       note.completionProgress = { items: prevItems };
       bridge()?.showToast?.(err?.message || 'Could not update study progress.');
@@ -975,10 +1344,10 @@
     if (!note) return;
     const items = getFilteredItems();
     const baseName =
-      String(note.title || 'media-hub-extract')
+      String(note.title || 'media-hub-insights')
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '') || 'media-hub-extract';
+        .replace(/^-|-$/g, '') || 'media-hub-insights';
 
     let content = '';
     let mime = 'text/plain;charset=utf-8';
@@ -987,13 +1356,12 @@
       mime = 'application/json;charset=utf-8';
     } else if (format === 'csv') {
       const escCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-      const header = ['Index', 'Term', 'CEFR', 'Category', 'POS', 'IPA', 'Meaning', 'Translation', 'Timestamp', 'Context', 'Example'];
+      const header = ['Index', 'Term', 'CEFR', 'Category', 'IPA', 'Meaning', 'Translation', 'Timestamp', 'Context', 'Example'];
       const rows = items.map((it) => [
         it.index,
         it.term,
         it.cefr || '',
         CATEGORY_LABELS[it.category] || it.category || '',
-        it.partOfSpeech || '',
         it.ipa || '',
         it.meaning || '',
         it.localizedMeaning || '',
@@ -1005,18 +1373,18 @@
       mime = 'text/csv;charset=utf-8';
     } else {
       content = [
-        `# ${note.title || 'Deep Lexical Extraction'}`,
+        `# ${note.title || 'Lesson Lexicon'}`,
         note.summary ? `\n${note.summary}\n` : '',
-        `Exported ${items.length} filtered items.\n`,
+        `Exported ${items.length} filtered insights.\n`,
         ...items.map((it) => {
           const ts = typeof it.startSec === 'number' ? ` [${formatTs(it.startSec)}]` : '';
-          const meta = [it.cefr, CATEGORY_LABELS[it.category] || it.category, it.partOfSpeech].filter(Boolean).join(' · ');
+          const meta = [it.cefr, CATEGORY_LABELS[it.category] || it.category].filter(Boolean).join(' · ');
           return [
             `### ${it.index}. ${it.term}${ts}`,
-            meta ? `*${meta}*${it.ipa ? ` · \`${it.ipa}\`` : ''}` : '',
-            it.meaning ? `- **Meaning:** ${it.meaning}` : '',
+            meta ? `*${meta}*${it.ipa ? ` · ${it.ipa}` : ''}` : '',
             it.localizedMeaning ? `- **Translation:** ${it.localizedMeaning}` : '',
-            it.contextSentence ? `- **Source:** "${it.contextSentence}"` : '',
+            it.meaning ? `- **Meaning:** ${it.meaning}` : '',
+            it.contextSentence ? `- **In context:** "${it.contextSentence}"` : '',
             it.usageNote ? `- **Usage:** ${it.usageNote}` : '',
             it.example ? `- **Example:** ${it.example}` : '',
             '',
@@ -1037,10 +1405,12 @@
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    state.exportMenuOpen = false;
+    state.moreMenuOpen = false;
     render();
-    bridge()?.showToast?.(`Exported ${items.length} items as .${format}`);
+    bridge()?.showToast?.(`Exported ${items.length} insights`);
   }
+
+  /* --- Renderers ---------------------------------------------------------- */
 
   function renderLaunchpadHtml(lesson) {
     const sentenceCount = lesson?.sentences?.length || 0;
@@ -1064,13 +1434,13 @@
       <section class="stx-card-shell">
         <div class="stx-launch-head">
           <div>
-            <span class="stx-launch-kicker">${ICONS.layers} Deep Lexical Workbench</span>
+            <span class="stx-launch-kicker">${ICONS.layers} Lexicon</span>
             <h3 class="stx-launch-title">${
-              hasNote ? 'Configure New Extraction Sweep' : 'Unlock Natural American Insights'
+              hasNote ? 'Update Lexicon' : 'Unlock the Lesson Lexicon'
             }</h3>
             <p class="stx-launch-desc">
-              Explore every complete thought with inline highlights for idioms, phrasal verbs, sentence structures,
-              connected speech, and vocabulary across A1–C2 — anchored to exact playback moments (${sentenceCount} sentences ready).
+              Explore each paragraph with inline highlights for idioms, phrasal verbs, sentence structures,
+              spoken reductions, and vocabulary across A1–C2 (${sentenceCount} sentences ready).
             </p>
           </div>
         </div>
@@ -1080,13 +1450,13 @@
             sentenceCount === 0 || state.streaming ? 'disabled' : ''
           }>
             ${ICONS.layers}
-            <span>${hasNote ? 'Run Updated Extraction' : 'Extract Everything (A1–C2)'}</span>
+            <span>${hasNote ? 'Refresh Lexicon' : 'Analyze Full Lesson'}</span>
           </button>
           <button type="button" class="stx-btn-secondary" id="stx-toggle-settings-btn" aria-expanded="${
             state.settingsOpen ? 'true' : 'false'
           }">
             ${ICONS.sliders}
-            <span>${hasNote ? 'Hide Settings' : 'Configure Options'}</span>
+            <span>${hasNote ? 'Hide Options' : 'Options'}</span>
           </button>
         </div>
 
@@ -1095,15 +1465,18 @@
         <div class="stx-settings-drawer" id="stx-settings-drawer"${state.settingsOpen ? '' : ' hidden'}>
           <div class="stx-settings-grid">
             <div class="stx-field">
-              <label for="stx-lang-select">Target Translation Language</label>
-              <select class="stx-select" id="stx-lang-select">${langOptions}</select>
+              <label for="stx-lang-select">Translation Language</label>
+              <div class="tp-dual-row">
+                <select class="stx-select" id="stx-lang-select">${langOptions}</select>
+                <select class="stx-select tp-dialect-select" id="stx-dialect-select" aria-label="Dialect"></select>
+              </div>
             </div>
             <div class="stx-field">
-              <label for="stx-depth-select">Extraction Depth</label>
+              <label for="stx-depth-select">Coverage</label>
               <select class="stx-select" id="stx-depth-select">${depthOptions}</select>
             </div>
             <div class="stx-field">
-              <label for="stx-focus-select">Domain Focus</label>
+              <label for="stx-focus-select">Focus</label>
               <select class="stx-select" id="stx-focus-select">${focusOptions}</select>
             </div>
           </div>
@@ -1112,7 +1485,7 @@
           </div>
           <label class="stx-checkbox-row">
             <input type="checkbox" id="stx-force-check"${state.configForce ? ' checked' : ''} />
-            <span>Bypass cache and run fresh AI extraction (<code>force</code>)</span>
+            <span>Generate a fresh analysis from scratch</span>
           </label>
         </div>
       </section>
@@ -1125,7 +1498,7 @@
         <div class="stx-stream-head">
           <div class="stx-stream-status">
             <span class="stx-spinner" aria-hidden="true"></span>
-            <span id="stx-stream-stage">${escapeHtml(state.streamStage || 'Running deep extraction...')}</span>
+            <span id="stx-stream-stage">${escapeHtml(state.streamStage || 'Analyzing lesson insights...')}</span>
           </div>
           <button type="button" class="stx-btn-secondary" id="stx-cancel-stream-btn">Cancel</button>
         </div>
@@ -1135,9 +1508,7 @@
   }
 
   function renderInspectorHtml(para, item, doneSet, rtl, hasMedia) {
-    if (!para || !item) {
-      return '';
-    }
+    if (!para || !item) return '';
 
     const idx = Number(item.index);
     const completed = doneSet.has(idx);
@@ -1147,11 +1518,6 @@
     const eng = engine();
     const groupId = eng ? eng.getMacroGroupId(item.category) : 'words';
     const catLabel = CATEGORY_LABELS[item.category] || item.category || 'Phrase';
-    const rawPos = String(item.partOfSpeech || '').trim();
-    const rawReg = String(item.register || '').trim();
-    const genericPos = new Set(['phrase', 'idiom', 'expression', 'structure', 'sentence', 'slang']);
-    const showPos = rawPos && !genericPos.has(rawPos.toLowerCase()) && rawPos.toLowerCase() !== catLabel.toLowerCase();
-    const showReg = rawReg && rawReg.toLowerCase() !== 'neutral' && rawReg.toLowerCase() !== catLabel.toLowerCase();
 
     const posInPara = para.items.findIndex((it) => Number(it.index) === idx);
     const totalInPara = para.items.length;
@@ -1165,7 +1531,6 @@
       hasMedia &&
       ((typeof item.startSec === 'number' && typeof item.endSec === 'number' && item.endSec > item.startSec) ||
         Boolean(item.sentenceIndex));
-    const tsSec = typeof item.phraseStartSec === 'number' ? item.phraseStartSec : item.startSec;
 
     const checkBtn = global.FlaptapCheck?.buttonHtml
       ? global.FlaptapCheck.buttonHtml({
@@ -1178,13 +1543,6 @@
           completed ? 'true' : 'false'
         }">${completed ? 'Done' : 'Study'}</button>`;
 
-    const copyBtn = global.FlaptapCopy?.buttonHtml
-      ? global.FlaptapCopy.buttonHtml(item.term, {
-          className: 'stx-act-btn',
-          label: `Copy ${item.term}`,
-        })
-      : '';
-
     const detailBlocks = [];
     if (item.usageNote) {
       detailBlocks.push(
@@ -1195,22 +1553,22 @@
     }
     if (item.spokenNote) {
       detailBlocks.push(
-        `<div class="stx-ins-detail"><span class="stx-ins-detail-label">Spoken Rhythm &amp; Mechanics</span><p>${escapeHtml(
+        `<div class="stx-ins-detail"><span class="stx-ins-detail-label">Pronunciation</span><p>${escapeHtml(
           item.spokenNote,
         )}</p></div>`,
       );
     }
     if (item.example) {
       detailBlocks.push(
-        `<div class="stx-ins-detail stx-ins-detail--full"><span class="stx-ins-detail-label">Natural Example</span><p>${escapeHtml(
+        `<div class="stx-ins-detail"><span class="stx-ins-detail-label">Example</span><p class="stx-ins-example-en">${escapeHtml(
           item.example,
-        )}${
+        )}</p>${
           item.exampleTranslation
-            ? ` <span class="stx-ins-example-tr" dir="${rtl ? 'rtl' : 'auto'}">— ${escapeHtml(
-                item.exampleTranslation,
-              )}</span>`
+            ? `<p class="stx-ins-example-tr${isMasked ? ' is-masked-inline' : ''}" data-stx-reveal="${idx}"><bdi dir="${
+                rtl ? 'rtl' : 'auto'
+              }">${escapeHtml(item.exampleTranslation)}</bdi></p>`
             : ''
-        }</p></div>`,
+        }</div>`,
       );
     }
 
@@ -1219,86 +1577,81 @@
         <div class="stx-inspector-head">
           <div class="stx-inspector-title-wrap">
             ${checkBtn}
-            <div class="stx-inspector-term-row">
-              <h4 class="stx-inspector-term">${escapeHtml(item.term)}</h4>
+            <div class="stx-term-stack">
+              <div class="stx-inspector-term-row">
+                <h4 class="stx-inspector-term">${escapeHtml(item.term)}</h4>
+                ${
+                  item.surface && item.surface.toLowerCase() !== String(item.term || '').toLowerCase()
+                    ? `<span class="stx-surface">as “${escapeHtml(item.surface)}”</span>`
+                    : ''
+                }
+                ${item.ipa ? `<span class="stx-ipa">${escapeHtml(item.ipa)}</span>` : ''}
+              </div>
               ${
-                item.surface && item.surface.toLowerCase() !== String(item.term || '').toLowerCase()
-                  ? `<span class="stx-surface">as “${escapeHtml(item.surface)}”</span>`
+                item.localizedMeaning
+                  ? `<div class="stx-term-translation${isMasked ? ' is-masked-inline' : ''}" data-stx-reveal="${idx}"><bdi dir="${
+                      rtl ? 'rtl' : 'auto'
+                    }">${escapeHtml(item.localizedMeaning)}</bdi></div>`
                   : ''
               }
-              ${item.ipa ? `<span class="stx-ipa">${escapeHtml(item.ipa)}</span>` : ''}
+              ${
+                item.meaning
+                  ? `<div class="stx-meaning-inline${isMasked ? ' is-masked-inline' : ''}" data-stx-reveal="${idx}">${escapeHtml(
+                      item.meaning,
+                    )}</div>`
+                  : ''
+              }
             </div>
           </div>
 
           <div class="stx-inspector-meta">
             ${cefr ? `<span class="stx-badge stx-badge--cefr-${escapeHtml(cefr)}">${escapeHtml(cefr)}</span>` : ''}
-            <span class="stx-badge stx-badge--cat">${escapeHtml(catLabel)}</span>
-            ${showPos ? `<span class="stx-badge">${escapeHtml(rawPos)}</span>` : ''}
-            ${showReg ? `<span class="stx-badge">${escapeHtml(rawReg)}</span>` : ''}
-            ${
-              typeof tsSec === 'number'
-                ? `<span class="stx-badge stx-badge--time">${escapeHtml(formatTs(tsSec))}</span>`
-                : ''
-            }
+            <span class="stx-badge stx-badge--cat"><span class="stx-dot stx-dot--${escapeHtml(
+              groupId,
+            )}" aria-hidden="true"></span><span>${escapeHtml(catLabel)}</span></span>
             <button type="button" class="stx-inspector-close" data-stx-close-inspector="${escapeHtml(
               para.id,
-            )}" aria-label="Close insight details" title="Close details">${ICONS.close}</button>
+            )}" aria-label="Close phrase details" title="Close">${ICONS.close}</button>
           </div>
         </div>
 
-        <div class="stx-meaning-box${isMasked ? ' is-masked' : ''}" data-stx-reveal="${idx}">
-          ${item.meaning ? `<div class="stx-meaning">${escapeHtml(item.meaning)}</div>` : ''}
-          ${
-            item.localizedMeaning
-              ? `<div class="stx-translation" dir="${rtl ? 'rtl' : 'auto'}">${escapeHtml(item.localizedMeaning)}</div>`
-              : ''
-          }
-        </div>
-
-        ${detailBlocks.length > 0 ? `<div class="stx-ins-details-grid">${detailBlocks.join('')}</div>` : ''}
+        ${
+          detailBlocks.length > 0
+            ? `<div class="stx-ins-details-grid" data-cols="${detailBlocks.length}">${detailBlocks.join('')}</div>`
+            : ''
+        }
 
         <div class="stx-inspector-foot">
           <div class="stx-actions">
             ${
               hasExactWindow
-                ? `<button type="button" class="stx-act-btn stx-act-btn--play" data-stx-action="exact" data-stx-idx="${idx}" title="Play exact phrase audio">${ICONS.target}<span>Play Phrase</span></button>`
+                ? `<button type="button" class="stx-act-btn stx-act-btn--play" data-stx-action="exact" data-stx-idx="${idx}" title="Play exact phrase audio">${ICONS.play}<span>Play</span></button>`
                 : hasSentenceWindow
-                  ? `<button type="button" class="stx-act-btn stx-act-btn--play" data-stx-action="play" data-stx-idx="${idx}" title="Play containing sentence">${ICONS.play}<span>Play Line</span></button>`
+                  ? `<button type="button" class="stx-act-btn stx-act-btn--play" data-stx-action="play" data-stx-idx="${idx}" title="Play containing sentence">${ICONS.play}<span>Play</span></button>`
                   : ''
             }
             ${
-              hasExactWindow && hasSentenceWindow
-                ? `<button type="button" class="stx-act-btn" data-stx-action="play" data-stx-idx="${idx}" title="Play full sentence">${ICONS.play}<span>Sentence</span></button>`
-                : ''
-            }
-            ${
               hasSentenceWindow
-                ? `<button type="button" class="stx-act-btn stx-act-btn--loop" data-stx-action="loop" data-stx-idx="${idx}" title="Loop this phrase for shadowing">${ICONS.loop}<span>Loop</span></button>`
+                ? `<button type="button" class="stx-act-btn stx-act-btn--loop" data-stx-action="loop" data-stx-idx="${idx}" title="Loop for practice">${ICONS.loop}<span>Loop</span></button>`
                 : ''
             }
-            <button type="button" class="stx-act-btn" data-stx-action="speak" data-stx-idx="${idx}" title="Hear clean pronunciation">${ICONS.speaker}<span>Speak</span></button>
-            ${
-              item.sentenceIndex
-                ? `<button type="button" class="stx-act-btn" data-stx-action="shadow" data-stx-idx="${idx}" title="Jump to Shadow mode at sentence #${item.sentenceIndex}">${ICONS.mic}<span>Shadow #${item.sentenceIndex}</span></button>`
-                : ''
-            }
-            <button type="button" class="stx-act-btn stx-act-btn--saved${saved ? ' is-active' : ''}" data-stx-action="save" data-stx-idx="${idx}" title="Save to Vocabulary Vault">${ICONS.bookmark}<span>${
+            <button type="button" class="stx-act-btn" data-stx-action="speak" data-stx-idx="${idx}" title="Hear clear pronunciation">${ICONS.speaker}<span>Speak</span></button>
+            <button type="button" class="stx-act-btn stx-act-btn--saved${saved ? ' is-active' : ''}" data-stx-action="save" data-stx-idx="${idx}" title="Save to Vocabulary">${ICONS.bookmark}<span>${
               saved ? 'Saved' : 'Save'
             }</span></button>
-            <button type="button" class="stx-act-btn" data-stx-action="ask" data-stx-idx="${idx}" title="Ask AI about this item">${ICONS.spark}<span>Ask AI</span></button>
-            ${copyBtn}
+            <button type="button" class="stx-act-btn" data-stx-action="ask" data-stx-idx="${idx}" title="Ask AI about this phrase">${ICONS.spark}<span>Ask AI</span></button>
           </div>
 
           ${
             totalInPara > 1
-              ? `<div class="stx-stepper" role="group" aria-label="Step through paragraph insights">
+              ? `<div class="stx-stepper" role="group" aria-label="Step through paragraph phrases">
                   <button type="button" class="stx-step-btn" data-stx-step-para="${escapeHtml(
                     para.id,
-                  )}" data-stx-step-dir="-1" aria-label="Previous insight" title="Previous insight">${ICONS.chevLeft}</button>
+                  )}" data-stx-step-dir="-1" aria-label="Previous phrase" title="Previous">${ICONS.chevLeft}</button>
                   <span class="stx-step-count ltr-num">${posInPara + 1} / ${totalInPara}</span>
                   <button type="button" class="stx-step-btn" data-stx-step-para="${escapeHtml(
                     para.id,
-                  )}" data-stx-step-dir="1" aria-label="Next insight" title="Next insight">${ICONS.chevRight}</button>
+                  )}" data-stx-step-dir="1" aria-label="Next phrase" title="Next">${ICONS.chevRight}</button>
                 </div>`
               : ''
           }
@@ -1307,15 +1660,9 @@
     `;
   }
 
-  function renderParagraphProseHtml(para, activeIdx, doneSet) {
-    const segments = para?.highlights?.segments || [];
+  function renderSegmentsHtml(segments, para, activeIdx, doneSet) {
     const tokenize = global.FlaptapWordLookup?.tokenizeClickableWords;
     const sentIdx = para?.sentenceIndices?.[0] || undefined;
-
-    if (segments.length === 0) {
-      const escaped = escapeHtml(para?.text || '');
-      return tokenize ? tokenize(escaped, { contextSentence: para?.text || '', sentenceIndex: sentIdx }) : escaped;
-    }
 
     return segments
       .map((seg) => {
@@ -1329,14 +1676,13 @@
         const idx = Number(item.index);
         const isActive = activeIdx !== null && Number(activeIdx) === idx;
         const isDone = doneSet.has(idx);
-        const isSyncing = state.syncHighlightIdx !== null && state.syncHighlightIdx === idx;
         const cefr = String(item.cefr || '').trim().toUpperCase();
-        const catLabel = CATEGORY_LABELS[item.category] || item.category || 'Insight';
-        const tip = [catLabel, cefr, item.meaning ? item.meaning.slice(0, 72) : ''].filter(Boolean).join(' · ');
+        const catLabel = CATEGORY_LABELS[item.category] || item.category || 'Phrase';
+        const tip = [catLabel, cefr, item.localizedMeaning || ''].filter(Boolean).join(' · ');
 
         return `<button type="button" class="stx-hl stx-hl--${escapeHtml(seg.groupId)}${
           isActive ? ' is-active' : ''
-        }${isDone ? ' is-studied' : ''}${isSyncing ? ' is-sync-playing' : ''}" data-stx-para="${escapeHtml(
+        }${isDone ? ' is-studied' : ''}" data-stx-para="${escapeHtml(
           para.id,
         )}" data-stx-hl="${idx}" aria-pressed="${isActive ? 'true' : 'false'}" title="${escapeHtml(
           tip,
@@ -1345,10 +1691,41 @@
       .join('');
   }
 
-  function renderThoughtBlockHtml(para, doneSet, rtl, hasMedia) {
+  function renderParagraphProseHtml(para, activeIdx, doneSet) {
+    const segments = para?.highlights?.segments || [];
+    const eng = engine();
+
+    if (segments.length === 0) {
+      const tokenize = global.FlaptapWordLookup?.tokenizeClickableWords;
+      const sentIdx = para?.sentenceIndices?.[0] || undefined;
+      const escaped = escapeHtml(para?.text || '');
+      return tokenize ? tokenize(escaped, { contextSentence: para?.text || '', sentenceIndex: sentIdx }) : escaped;
+    }
+
+    const groups = eng?.groupSegmentsBySentence
+      ? eng.groupSegmentsBySentence(para.text, segments, para.sentences)
+      : [{ sentenceIndex: para.sentenceIndices?.[0] ?? null, segments }];
+
+    return groups
+      .map((grp) => {
+        const inner = renderSegmentsHtml(grp.segments, para, activeIdx, doneSet);
+        if (grp.sentenceIndex !== null && grp.sentenceIndex !== undefined) {
+          const isPlayingSent =
+            state.syncActiveParaId === para.id &&
+            state.syncActiveSentIdx !== null &&
+            Number(grp.sentenceIndex) === Number(state.syncActiveSentIdx);
+          return `<span class="stx-sent${isPlayingSent ? ' is-playing-sent' : ''}" data-stx-sent="${escapeHtml(
+            grp.sentenceIndex,
+          )}">${inner}</span>`;
+        }
+        return inner;
+      })
+      .join('');
+  }
+
+  function renderThoughtBlockHtml(para, doneSet, rtl, hasMedia, langCode) {
     const eng = engine();
     const stats = eng ? eng.computeParagraphStats(para, doneSet) : null;
-    const flow = eng ? eng.analyzeNativeFlow(para) : null;
 
     const activeIdx = state.activeItemByPara.has(para.id) ? state.activeItemByPara.get(para.id) : null;
     const activeItem =
@@ -1359,33 +1736,12 @@
       ((typeof para.startSec === 'number' && typeof para.endSec === 'number' && para.endSec > para.startSec) ||
         (para.sentenceIndices && para.sentenceIndices.length > 0));
 
-    const timeText =
-      typeof para.startSec === 'number' && typeof para.endSec === 'number' && para.endSec > para.startSec
-        ? `${formatTs(para.startSec)}–${formatTs(para.endSec)}`
-        : typeof para.startSec === 'number'
-          ? formatTs(para.startSec)
-          : '';
-
-    const statPills = [];
-    if (stats) {
-      statPills.push(`<span class="stx-stat-item ltr-num">${stats.wordCount} words</span>`);
-      if (stats.wpm) {
-        statPills.push(
-          `<span class="stx-stat-item ltr-num">${stats.wpm} WPM · ${escapeHtml(stats.paceLabel || '')}</span>`,
-        );
-      } else if (stats.durationSec) {
-        statPills.push(`<span class="stx-stat-item ltr-num">${stats.durationSec}s</span>`);
-      }
-      if (stats.cefrRange) {
-        statPills.push(`<span class="stx-stat-item stx-stat-cefr ltr-num">${escapeHtml(stats.cefrRange)}</span>`);
-      }
-    }
+    const timeText = typeof para.startSec === 'number' ? formatTs(para.startSec) : '';
 
     const extraItems = para.highlights?.extraItems || [];
     const extraHtml =
       extraItems.length > 0
         ? `<div class="stx-extra-pills">
-            <span class="stx-extra-label">Also in this thought:</span>
             ${extraItems
               .map((it) => {
                 const idx = Number(it.index);
@@ -1405,62 +1761,54 @@
           </div>`
         : '';
 
-    const flowChipsHtml =
-      flow && flow.flowChips.length > 0
-        ? `<div class="stx-flow-chain" aria-label="Idea connection path">
-            <span class="stx-flow-kicker" title="${escapeHtml(flow.constructionNote || '')}">Flow</span>
-            ${flow.flowChips
-              .map((chip, cIdx) => {
-                const isAct = activeIdx !== null && Number(activeIdx) === chip.itemIndex;
-                return `${
-                  cIdx > 0 ? `<span class="stx-flow-arrow" aria-hidden="true">${ICONS.arrowRight}</span>` : ''
-                }<button type="button" class="stx-flow-chip stx-flow-chip--${escapeHtml(chip.groupId)}${
-                  isAct ? ' is-active' : ''
-                }" data-stx-para="${escapeHtml(para.id)}" data-stx-hl="${
-                  chip.itemIndex
-                }" title="${escapeHtml(chip.role)}">${escapeHtml(chip.label)}</button>`;
-              })
-              .join('')}
-            ${
-              flow.contractions.length > 0
-                ? `<span class="stx-flow-sep" aria-hidden="true">·</span><span class="stx-contractions-inline" title="Spoken contractions">${flow.contractions
-                    .map((c) => `<code>${escapeHtml(c)}</code>`)
-                    .join(' ')}</span>`
-                : ''
-            }
-          </div>`
-        : '';
-
     const isSyncActive = state.syncActiveParaId === para.id;
+    const hasPlayingSent = isSyncActive && state.syncActiveSentIdx !== null;
+    const doneTier = stats?.isComplete ? 'is-complete' : Number(stats?.studiedInsights) > 0 ? 'is-partial' : '';
+    const transData = getParagraphTranslationData(para, langCode);
+    const transVisible = isParaTranslationVisible(para, transData);
+    const canTranslatePara =
+      Boolean(langCode && langCode !== 'en' && langCode !== 'none') &&
+      ((para.sentenceIndices && para.sentenceIndices.length > 0) || transData.hasContent);
 
     return `
-      <article class="stx-thought${stats?.isComplete ? ' is-complete' : ''}${
+      <article class="stx-thought${doneTier ? ` ${doneTier}` : ''}${
         isSyncActive ? ' is-sync-active' : ''
-      }" data-stx-para-id="${escapeHtml(para.id)}">
+      }${hasPlayingSent ? ' has-playing-sent' : ''}" data-stx-para-id="${escapeHtml(para.id)}">
         <header class="stx-thought-head">
           <div class="stx-thought-id-row">
-            <span class="stx-thought-num ltr-num">${String(para.index).padStart(2, '0')}</span>
-            ${para.speaker ? `<span class="stx-speaker-tag">${escapeHtml(para.speaker)}</span>` : ''}
             ${
               hasRange || timeText
                 ? `<button type="button" class="stx-thought-play-btn" data-stx-play-para="${escapeHtml(
                     para.id,
-                  )}" aria-pressed="false" title="Play this complete thought">
-                    ${ICONS.play}
-                    <span>${timeText || `Play #${para.index}`}</span>
+                  )}" aria-pressed="false" title="Play paragraph">
+                    <span data-stx-play-icon>${ICONS.play}</span>
+                    ${ICONS.eq}
+                    <span>${timeText || 'Play'}</span>
                   </button>`
                 : ''
             }
+            ${para.speaker ? `<span class="stx-speaker-tag">${escapeHtml(para.speaker)}</span>` : ''}
           </div>
 
-          <div class="stx-thought-stats">
-            ${statPills.join('<span class="stx-stat-sep" aria-hidden="true">·</span>')}
+          <div class="stx-thought-head-right">
+            ${
+              canTranslatePara
+                ? `<button type="button" class="stx-para-trans-btn${
+                    transVisible ? ' is-active' : ''
+                  }" data-stx-trans-para="${escapeHtml(para.id)}" aria-pressed="${
+                    transVisible ? 'true' : 'false'
+                  }" title="${transVisible ? 'Hide paragraph translation' : 'Translate paragraph'}">
+                    ${ICONS.translate}
+                  </button>`
+                : ''
+            }
             ${
               stats
-                ? `<span class="stx-thought-mastery${stats.isComplete ? ' is-complete' : ''} ltr-num" title="Derived automatically from studied highlights">
-                    <span class="stx-mastery-bar" aria-hidden="true"><span class="stx-mastery-fill" style="width:${stats.progressPct}%"></span></span>
-                    <span>${stats.studiedInsights}/${stats.totalInsights}</span>
-                  </span>`
+                ? `<span class="stx-thought-count${doneTier ? ` ${doneTier}` : ''} ltr-num" title="${stats.studiedInsights} of ${
+                    stats.totalInsights
+                  } studied">${stats.isComplete ? ICONS.check : ''}<span>${stats.studiedInsights}/${
+                    stats.totalInsights
+                  }</span></span>`
                 : ''
             }
           </div>
@@ -1470,8 +1818,11 @@
           ${renderParagraphProseHtml(para, activeIdx, doneSet)}
         </div>
 
+        <div class="stx-thought-translation-slot" data-stx-trans-slot="${escapeHtml(para.id)}">
+          ${renderParagraphTranslationHtml(para, langCode)}
+        </div>
+
         ${extraHtml}
-        ${flowChipsHtml}
 
         <div class="stx-inspector-slot" data-stx-inspector-slot="${escapeHtml(para.id)}">
           ${renderInspectorHtml(para, activeItem, doneSet, rtl, hasMedia)}
@@ -1487,7 +1838,6 @@
     const studiedCount = items.filter((it) => doneSet.has(Number(it.index))).length;
     const pct = totalCount > 0 ? Math.round((studiedCount / totalCount) * 100) : 0;
 
-    // Counts per CEFR preset and exact level
     const presetCounts = new Map(
       CEFR_PRESETS.map((p) => [p.id, items.filter((it) => itemMatchesCefr(it, p.id, [])).length]),
     );
@@ -1495,7 +1845,6 @@
       CEFR_LEVELS.map((lv) => [lv, items.filter((it) => String(it.cefr || '').toUpperCase() === lv).length]),
     );
 
-    // Macro counts (filtered by active CEFR)
     const cefrFiltered = items.filter((it) => itemMatchesCefr(it));
     const macroCounts = new Map(
       MACRO_GROUPS.map((g) => [
@@ -1504,7 +1853,6 @@
       ]),
     );
 
-    // Granular category counts inside active CEFR + active Macro group
     const activeMacro = MACRO_GROUPS.find((g) => g.id === state.macroGroup);
     const macroItems = activeMacro?.categories
       ? cefrFiltered.filter((it) => activeMacro.categories.has(it.category))
@@ -1536,7 +1884,7 @@
     const pageParagraphs = isParagraphMode ? allParagraphs.slice(startIdx, startIdx + pageSize) : [];
     const pageItems = !isParagraphMode ? filtered.slice(startIdx, startIdx + pageSize) : [];
 
-    // Ensure first visible paragraph starts with its first highlight selected unless explicitly interacted/closed
+    // Select first phrase of first visible paragraph on initial render
     if (isParagraphMode && pageParagraphs.length > 0) {
       const hasAnyVisibleSelection = pageParagraphs.some((p) => state.activeItemByPara.has(p.id));
       if (!hasAnyVisibleSelection && pageParagraphs[0].items.length > 0) {
@@ -1546,18 +1894,20 @@
 
     const pb = bridge()?.getPlaybackState?.();
     const hasMedia = Boolean(pb?.hasMedia);
-    const rtl = isRtlLanguage(note.targetLanguage);
+    const transMeta = resolveTranslationMeta(note);
+    const langCode = transMeta.tag;
+    const rtl = Boolean(transMeta.rtl);
 
     const guideSelectHtml =
       state.guides.length > 1
-        ? `<select class="stx-select stx-guide-select" id="stx-guide-select" aria-label="Extraction sweep">
+        ? `<select class="stx-select" id="stx-guide-select" aria-label="Saved study guide">
             ${state.guides
-              .map(
-                (g) =>
-                  `<option value="${escapeHtml(g.id)}"${g.id === note.id ? ' selected' : ''}>${escapeHtml(
-                    `${g.depth || 'extract'} · ${g.targetLanguage || ''} (${g.itemCount || 0})`,
-                  )}</option>`,
-              )
+              .map((g) => {
+                const langLabel = g.targetLanguage ? String(g.targetLanguage).toUpperCase() : 'Guide';
+                return `<option value="${escapeHtml(g.id)}"${g.id === note.id ? ' selected' : ''}>${escapeHtml(
+                  `${langLabel} · ${g.itemCount || 0} insights`,
+                )}</option>`;
+              })
               .join('')}
           </select>`
         : '';
@@ -1569,7 +1919,7 @@
           <div class="stx-prosody-head">
             <div class="stx-prosody-main">
               <span class="stx-prosody-pill">${escapeHtml(coach.overview?.cefrLevel || 'B2')} · ${escapeHtml(
-                coach.overview?.speakerStyle || 'Prosody Brief',
+                coach.overview?.speakerStyle || 'Speaking Style',
               )}</span>
               <span class="stx-prosody-text">${escapeHtml(coach.overview?.summary || '')}</span>
             </div>
@@ -1578,14 +1928,12 @@
                 focusTips.length > 0
                   ? `<button type="button" class="stx-mini-btn${state.prosodyTipsOpen ? ' is-active' : ''}" id="stx-prosody-tips-btn" aria-expanded="${
                       state.prosodyTipsOpen ? 'true' : 'false'
-                    }">Focus Tips (${focusTips.length})</button>`
+                    }">Tips (${focusTips.length})</button>`
                   : ''
               }
               <button type="button" class="stx-mini-btn" id="stx-refresh-prosody-btn" ${
                 state.prosodyLoading ? 'disabled' : ''
-              } title="Refresh speaker prosody &amp; connected speech analysis">${
-                state.prosodyLoading ? 'Analyzing...' : 'Refresh Prosody'
-              }</button>
+              }>${state.prosodyLoading ? 'Analyzing...' : 'Refresh'}</button>
             </div>
           </div>
           ${
@@ -1599,26 +1947,35 @@
 
     const coachFallbackBarHtml = note._isCoachFallback
       ? `<div class="stx-fallback-bar">
-          <span>Showing Speaker Prosody, Connected Speech &amp; Highlights. Run full A1–C2 extraction for deeper phrase coverage across all paragraphs.</span>
+          <span>Showing key speaking highlights. Analyze the full lesson for complete paragraph coverage.</span>
           <button type="button" class="stx-btn-primary" id="stx-run-fallback-extract-btn" style="height:30px;font-size:0.76rem;padding:0 12px;">
-            ${ICONS.layers}<span>Extract Full A1–C2</span>
+            ${ICONS.layers}<span>Analyze Full Lesson</span>
           </button>
         </div>`
       : '';
 
     const secondaryFilterCount =
+      (state.levelPreset !== 'all' ? 1 : 0) +
       (state.customLevels.length > 0 ? 1 : 0) +
       (catCounts.size > 1 && state.category !== 'all' ? 1 : 0) +
       (state.posFilter !== 'all' ? 1 : 0) +
       (state.registerFilter !== 'all' ? 1 : 0) +
       (state.statusFilter !== 'all' ? 1 : 0) +
       (state.sortBy !== 'appearance' ? 1 : 0);
+    const hasNonSearchFilters =
+      state.levelPreset !== 'all' ||
+      state.customLevels.length > 0 ||
+      state.macroGroup !== 'all' ||
+      state.category !== 'all' ||
+      state.posFilter !== 'all' ||
+      state.registerFilter !== 'all' ||
+      state.statusFilter !== 'all';
 
     const bodyHtml = isParagraphMode
       ? pageParagraphs.length === 0
         ? renderZeroMatchHtml()
         : `<div class="stx-thoughts-list">${pageParagraphs
-            .map((para) => renderThoughtBlockHtml(para, doneSet, rtl, hasMedia))
+            .map((para) => renderThoughtBlockHtml(para, doneSet, rtl, hasMedia, langCode))
             .join('')}</div>`
       : pageItems.length === 0
         ? renderZeroMatchHtml()
@@ -1629,78 +1986,170 @@
     return `
       ${coachFallbackBarHtml}
       ${prosodyBannerHtml}
-      <div class="stx-dock" role="region" aria-label="Insights workbench controls">
+      <div class="stx-dock" role="region" aria-label="Lexicon controls">
         <div class="stx-dock-top">
           <div class="stx-dock-lead">
-            <div class="stx-view-switch" role="tablist" aria-label="Insights display mode">
+            <div class="stx-view-switch" role="tablist" aria-label="Lexicon view">
               <button type="button" class="stx-view-tab${isParagraphMode ? ' is-active' : ''}" data-stx-view="paragraph" role="tab" aria-selected="${
                 isParagraphMode ? 'true' : 'false'
-              }">
-                ${ICONS.paragraph}
-                <span>Paragraphs</span>
+              }" title="Paragraphs — complete thoughts">
+                <span class="stx-view-label">Paragraphs</span>
                 <span class="stx-view-count ltr-num">${allParagraphs.length}</span>
               </button>
               <button type="button" class="stx-view-tab${!isParagraphMode ? ' is-active' : ''}" data-stx-view="extraction" role="tab" aria-selected="${
                 !isParagraphMode ? 'true' : 'false'
-              }">
-                ${ICONS.list}
-                <span>Extractions</span>
+              }" title="All Phrases — every insight">
+                <span class="stx-view-label">All Phrases</span>
                 <span class="stx-view-count ltr-num">${filtered.length}</span>
               </button>
             </div>
 
-            <div class="stx-progress-wrap" title="Overall study progress">
-              <div class="stx-progress-track" aria-hidden="true">
-                <div class="stx-progress-fill" style="width:${pct}%"></div>
-              </div>
-              <span class="stx-progress-label ltr-num">${studiedCount}/${totalCount} (${pct}%)</span>
-              ${guideSelectHtml}
+            <div class="stx-progress-wrap" title="Study progress: ${studiedCount} of ${totalCount} studied">
+              <span class="stx-progress-track" aria-hidden="true">
+                <span class="stx-progress-fill" style="width:${pct}%"></span>
+              </span>
+              <span class="stx-progress-label ltr-num">${studiedCount}/${totalCount}</span>
             </div>
           </div>
 
           <div class="stx-dock-actions">
-            ${
-              !coach
-                ? `<button type="button" class="stx-mini-btn" id="stx-load-prosody-btn" ${
-                    state.prosodyLoading ? 'disabled' : ''
-                  } title="Analyze Speaker Prosody &amp; Connected Speech Mechanics">${
-                    state.prosodyLoading ? 'Loading Prosody...' : '+ Prosody &amp; Mouth'
-                  }</button>`
-                : ''
-            }
-            <button type="button" class="stx-mini-btn${state.recallMode ? ' is-active' : ''}" id="stx-recall-btn" aria-pressed="${
-              state.recallMode ? 'true' : 'false'
-            }" title="Mask meanings & translations for active recall">Recall</button>
-            ${
-              hasMedia
-                ? `<button type="button" class="stx-mini-btn${state.autoSync ? ' is-active' : ''}" id="stx-autosync-btn" aria-pressed="${
-                    state.autoSync ? 'true' : 'false'
-                  }" title="Highlight active thought & phrase during playback">Sync</button>`
-                : ''
-            }
-            <div class="stx-export-wrap">
-              <button type="button" class="stx-mini-btn" id="stx-export-toggle-btn" aria-expanded="${
-                state.exportMenuOpen ? 'true' : 'false'
-              }">${ICONS.download}<span>Export</span></button>
-              <div class="stx-export-menu" id="stx-export-menu"${state.exportMenuOpen ? '' : ' hidden'}>
-                <button type="button" class="stx-export-item" data-stx-export="md">Markdown (.md)</button>
-                <button type="button" class="stx-export-item" data-stx-export="csv">Spreadsheet / Anki (.csv)</button>
-                <button type="button" class="stx-export-item" data-stx-export="json">Structured JSON (.json)</button>
+            <div class="stx-tool-cluster" role="group" aria-label="Lexicon tools">
+              ${
+                !coach
+                  ? `<button type="button" class="stx-mini-btn" id="stx-load-prosody-btn" ${
+                      state.prosodyLoading ? 'disabled' : ''
+                    } aria-label="Analyze speaking style" title="Analyze speaking style">
+                      ${state.prosodyLoading ? '<span class="stx-spinner"></span>' : `${ICONS.spark}<span class="stx-btn-label">Style</span>`}
+                    </button>`
+                  : ''
+              }
+              <div class="stx-more-wrap" id="stx-lang-wrap">
+                <button type="button" class="stx-mini-btn stx-lang-chip${
+                  transMeta.isLocal ? ' is-local' : ''
+                }${state.langMenuOpen ? ' is-active' : ''}" id="stx-lang-toggle-btn" aria-expanded="${
+                  state.langMenuOpen ? 'true' : 'false'
+                }" aria-label="Translations, language and dialect" title="Translations, language and dialect">
+                  ${transMeta.isLocal ? '<span class="stx-local-dot" aria-hidden="true"></span>' : ''}
+                  ${ICONS.translate}
+                  <span class="stx-btn-label ltr-num">${escapeHtml(
+                    String(transMeta.code || langCode || 'en').toUpperCase(),
+                  )}</span>
+                  ${ICONS.chevDown}
+                </button>
+                <div class="stx-export-menu stx-lang-popover" id="stx-lang-popover"${
+                  state.langMenuOpen ? '' : ' hidden'
+                }>
+                  <div class="stx-lang-pop-head">
+                    <span class="stx-group-label">Language &amp; Display</span>
+                    <button type="button" class="tp-reset-btn tp-reset-btn--inline" id="stx-ins-lang-reset-btn" ${
+                      transMeta.isLocal ? '' : 'hidden'
+                    } title="Revert to global translation language">Global</button>
+                  </div>
+                  ${
+                    isParagraphMode && transMeta.code !== 'en' && transMeta.code !== 'none'
+                      ? `<button type="button" class="stx-export-item stx-menu-toggle" id="stx-para-trans-toggle" aria-pressed="${
+                          state.showParaTranslations ? 'true' : 'false'
+                        }">
+                          <span>Show Translations</span>
+                          <span class="stx-menu-state">${state.showParaTranslations ? 'On' : 'Off'}</span>
+                        </button>
+                        <div class="stx-menu-divider" aria-hidden="true"></div>`
+                      : ''
+                  }
+                  <div class="stx-lang-pop-fields">
+                    <select class="stx-select" id="stx-ins-lang-select" aria-label="Lexicon translation language"></select>
+                    <select class="stx-select" id="stx-ins-dialect-select" aria-label="Lexicon translation dialect"></select>
+                  </div>
+                </div>
+              </div>
+              <span class="stx-tool-sep" aria-hidden="true"></span>
+              <button type="button" class="stx-mini-btn${state.recallMode ? ' is-active' : ''}" id="stx-recall-btn" aria-pressed="${
+                state.recallMode ? 'true' : 'false'
+              }" aria-label="Recall mode" title="Recall mode — hide translations until tapped">${
+                state.recallMode ? ICONS.recallOff : ICONS.recall
+              }<span class="stx-btn-label">Recall</span></button>
+              <button type="button" class="stx-mini-btn${state.filtersOpen || secondaryFilterCount > 0 ? ' is-active' : ''}" id="stx-filters-toggle-btn" aria-expanded="${
+                state.filtersOpen ? 'true' : 'false'
+              }" aria-label="Filters and sorting" title="Filters and sorting">
+                ${ICONS.sliders}
+                <span class="stx-btn-label">Filters</span>
+                ${
+                  secondaryFilterCount > 0
+                    ? `<span class="stx-btn-badge ltr-num">${secondaryFilterCount}</span>`
+                    : ''
+                }
+              </button>
+              <span class="stx-tool-sep" aria-hidden="true"></span>
+              <div class="stx-more-wrap" id="stx-more-wrap">
+                <button type="button" class="stx-mini-btn stx-mini-btn--icon${
+                  state.moreMenuOpen ? ' is-active' : ''
+                }" id="stx-more-toggle-btn" aria-expanded="${
+                  state.moreMenuOpen ? 'true' : 'false'
+                }" aria-label="More options" title="More options">${ICONS.more}</button>
+                <div class="stx-export-menu" id="stx-more-menu"${state.moreMenuOpen ? '' : ' hidden'}>
+                  ${
+                    hasMedia
+                      ? `<button type="button" class="stx-export-item stx-menu-toggle" id="stx-autosync-btn" aria-pressed="${
+                          state.autoSync ? 'true' : 'false'
+                        }">
+                          <span>Follow Playback</span>
+                          <span class="stx-menu-state">${state.autoSync ? 'On' : 'Off'}</span>
+                        </button>`
+                      : ''
+                  }
+                  <button type="button" class="stx-export-item" id="stx-workbench-config-btn">Update Analysis</button>
+                  <div class="stx-menu-divider" aria-hidden="true"></div>
+                  <button type="button" class="stx-export-item" data-stx-export="md">Export Study Notes (.md)</button>
+                  <button type="button" class="stx-export-item" data-stx-export="csv">Export Flashcards (.csv)</button>
+                  <button type="button" class="stx-export-item" data-stx-export="json">Export Backup (.json)</button>
+                  ${
+                    note.id
+                      ? `<div class="stx-menu-divider" aria-hidden="true"></div>
+                         <a class="stx-export-item stx-export-link" href="/extractor/note/${encodeURIComponent(
+                           note.id,
+                         )}">Open in Phrase Miner ↗</a>`
+                      : ''
+                  }
+                </div>
               </div>
             </div>
-            <button type="button" class="stx-mini-btn${state.settingsOpen ? ' is-active' : ''}" id="stx-workbench-config-btn">${ICONS.sliders}<span>Re-extract</span></button>
           </div>
         </div>
 
         <div class="stx-controls-row">
           <div class="stx-search-box">
             ${ICONS.search}
-            <input type="search" class="stx-search-input" id="stx-search-input" placeholder="Search thoughts, phrases, meanings..." value="${escapeHtml(
+            <input type="search" class="stx-search-input" id="stx-search-input" placeholder="Search phrases…" aria-label="Search phrases or meaning" value="${escapeHtml(
               state.search,
             )}" />
+            <button type="button" class="stx-search-clear" id="stx-search-clear-btn" aria-label="Clear search" title="Clear search"${
+              state.search ? '' : ' hidden'
+            }>${ICONS.close}</button>
           </div>
 
-          <div class="stx-pill-group stx-cefr-quick" role="group" aria-label="CEFR difficulty threshold">
+          <div class="stx-rail" role="tablist" aria-label="Phrase categories">
+            ${MACRO_GROUPS.map((g) => {
+              const cnt = macroCounts.get(g.id) || 0;
+              if (g.id !== 'all' && cnt === 0 && state.macroGroup !== g.id) return '';
+              const isAct = state.macroGroup === g.id;
+              const dotHtml =
+                g.id !== 'all' ? `<span class="stx-dot stx-dot--${g.id}" aria-hidden="true"></span>` : '';
+              return `<button type="button" class="stx-pill stx-pill--legend${isAct ? ' is-active' : ''}" data-stx-macro="${g.id}" role="tab" aria-selected="${
+                isAct ? 'true' : 'false'
+              }">${dotHtml}<span>${escapeHtml(g.label)}</span> <span class="stx-pill-count">${cnt}</span></button>`;
+            }).join('')}
+          </div>
+
+          ${
+            hasNonSearchFilters
+              ? `<button type="button" class="stx-reset-btn" id="stx-reset-filters-btn" aria-label="Clear all filters" title="Clear all filters">${ICONS.close}</button>`
+              : ''
+          }
+        </div>
+
+        <div class="stx-secondary-filters" id="stx-secondary-filters"${state.filtersOpen ? '' : ' hidden'}>
+          <div class="stx-filter-band" role="group" aria-label="Difficulty level">
+            <span class="stx-group-label">Level</span>
             ${CEFR_PRESETS.map((p) => {
               const cnt = presetCounts.get(p.id) || 0;
               const isAct = state.customLevels.length === 0 && state.levelPreset === p.id;
@@ -1708,31 +2157,7 @@
                 isAct ? 'true' : 'false'
               }">${escapeHtml(p.label)} <span class="stx-pill-count">${cnt}</span></button>`;
             }).join('')}
-          </div>
-
-          <button type="button" class="stx-mini-btn${state.filtersOpen || secondaryFilterCount > 0 ? ' is-active' : ''}" id="stx-filters-toggle-btn" aria-expanded="${
-            state.filtersOpen ? 'true' : 'false'
-          }">
-            ${ICONS.sliders}
-            <span>Filters${secondaryFilterCount > 0 ? ` (${secondaryFilterCount})` : ''}</span>
-          </button>
-        </div>
-
-        <div class="stx-rail" role="tablist" aria-label="Insight highlight categories">
-          ${MACRO_GROUPS.map((g) => {
-            const cnt = macroCounts.get(g.id) || 0;
-            const isAct = state.macroGroup === g.id;
-            const dotHtml =
-              g.id !== 'all' ? `<span class="stx-dot stx-dot--${g.id}" aria-hidden="true"></span>` : '';
-            return `<button type="button" class="stx-pill stx-pill--legend${isAct ? ' is-active' : ''}" data-stx-macro="${g.id}" role="tab" aria-selected="${
-              isAct ? 'true' : 'false'
-            }">${dotHtml}<span>${escapeHtml(g.label)}</span> <span class="stx-pill-count">${cnt}</span></button>`;
-          }).join('')}
-        </div>
-
-        <div class="stx-secondary-filters" id="stx-secondary-filters"${state.filtersOpen ? '' : ' hidden'}>
-          <div class="stx-exact-cefr-wrap" role="group" aria-label="Exact CEFR levels">
-            <span class="stx-group-label">Exact CEFR</span>
+            <span class="stx-filter-sep" aria-hidden="true"></span>
             ${CEFR_LEVELS.map((lv) => {
               const cnt = exactCounts.get(lv) || 0;
               if (cnt === 0) return '';
@@ -1744,8 +2169,8 @@
           </div>
           ${
             catCounts.size > 1
-              ? `<select class="stx-select" id="stx-cat-select" aria-label="Specific category">
-                  <option value="all"${state.category === 'all' ? ' selected' : ''}>All Categories (${macroItems.length})</option>
+              ? `<select class="stx-select" id="stx-cat-select" aria-label="Specific type">
+                  <option value="all"${state.category === 'all' ? ' selected' : ''}>All Types (${macroItems.length})</option>
                   ${Array.from(catCounts.entries())
                     .map(
                       ([catId, cnt]) =>
@@ -1759,8 +2184,8 @@
           }
           ${
             posValues.length > 0
-              ? `<select class="stx-select" id="stx-pos-select" aria-label="Part of speech">
-                  <option value="all">All POS</option>
+              ? `<select class="stx-select" id="stx-pos-select" aria-label="Word type">
+                  <option value="all">All Word Types</option>
                   ${posValues
                     .map(
                       (p) =>
@@ -1772,8 +2197,8 @@
           }
           ${
             regValues.length > 1
-              ? `<select class="stx-select" id="stx-reg-select" aria-label="Register">
-                  <option value="all">All Registers</option>
+              ? `<select class="stx-select" id="stx-reg-select" aria-label="Tone">
+                  <option value="all">All Tones</option>
                   ${regValues
                     .map(
                       (r) =>
@@ -1788,34 +2213,13 @@
             <option value="remaining"${state.statusFilter === 'remaining' ? ' selected' : ''}>Remaining</option>
             <option value="studied"${state.statusFilter === 'studied' ? ' selected' : ''}>Studied</option>
           </select>
-          <select class="stx-select" id="stx-sort-select" aria-label="Sort order">
-            <option value="appearance"${state.sortBy === 'appearance' ? ' selected' : ''}>Source Order</option>
-            <option value="hardest"${state.sortBy === 'hardest' ? ' selected' : ''}>Hardest (C2→A1)</option>
-            <option value="easiest"${state.sortBy === 'easiest' ? ' selected' : ''}>Easiest (A1→C2)</option>
+          <select class="stx-select" id="stx-sort-select" aria-label="Order">
+            <option value="appearance"${state.sortBy === 'appearance' ? ' selected' : ''}>In Order</option>
+            <option value="hardest"${state.sortBy === 'hardest' ? ' selected' : ''}>Most Advanced First</option>
+            <option value="easiest"${state.sortBy === 'easiest' ? ' selected' : ''}>Easiest First</option>
             <option value="importance"${state.sortBy === 'importance' ? ' selected' : ''}>Most Useful</option>
           </select>
-        </div>
-
-        <div class="stx-summary-strip">
-          <span class="ltr-num">${
-            isParagraphMode
-              ? `<strong>${allParagraphs.length}</strong> complete thoughts · <strong>${filtered.length}</strong> of <strong>${totalCount}</strong> insights highlighted`
-              : `Showing <strong>${filtered.length}</strong> of <strong>${totalCount}</strong> extracted items`
-          }</span>
-          <div class="stx-summary-right">
-            ${
-              note.id
-                ? `<a class="stx-summary-link" href="/extractor/note/${encodeURIComponent(
-                    note.id,
-                  )}" title="Open guide in Phrase Miner">Full Guide ↗</a>`
-                : ''
-            }
-            ${
-              hasAnyActiveFilters()
-                ? `<button type="button" class="stx-mini-btn" id="stx-reset-filters-btn">Reset</button>`
-                : ''
-            }
-          </div>
+          ${guideSelectHtml}
         </div>
       </div>
 
@@ -1838,19 +2242,19 @@
     const isLevelFiltered = state.levelPreset !== 'all' || state.customLevels.length > 0;
     return `
       <div class="stx-empty-box">
-        <h4>No insights match the current filters</h4>
+        <h4>No matching phrases</h4>
         <p>${
           isLevelFiltered && allLevelsCount > 0
-            ? `${allLevelsCount} matching items are available at lower CEFR levels.`
-            : 'Try broadening your level threshold, category group, or search query.'
+            ? `${allLevelsCount} matching phrases are available at other levels.`
+            : 'Try broadening your level, category, or search.'
         }</p>
         <div class="stx-empty-actions">
           ${
             isLevelFiltered
-              ? '<button type="button" class="stx-btn-primary" id="stx-show-all-levels-btn">Show All Levels (A1–C2)</button>'
+              ? '<button type="button" class="stx-btn-primary" id="stx-show-all-levels-btn">Show All Levels</button>'
               : ''
           }
-          <button type="button" class="stx-btn-secondary" id="stx-empty-reset-btn">Reset All Filters</button>
+          <button type="button" class="stx-btn-secondary" id="stx-empty-reset-btn">Clear Filters</button>
         </div>
       </div>
     `;
@@ -1874,7 +2278,6 @@
       hasMedia &&
       ((typeof item.startSec === 'number' && typeof item.endSec === 'number' && item.endSec > item.startSec) ||
         Boolean(item.sentenceIndex));
-    const tsSec = typeof item.phraseStartSec === 'number' ? item.phraseStartSec : item.startSec;
 
     const highlightedQuote = highlightVerbatimTerm(item.contextSentence || '', item.term, item.surface);
     const clickableQuote = global.FlaptapWordLookup?.tokenizeClickableWords
@@ -1889,89 +2292,94 @@
           checked: completed,
           className: 'stx-check-btn',
           attrs: `data-stx-check="${idx}"`,
-          label: completed ? 'Completed' : 'Mark studied',
+          label: completed ? 'Studied' : 'Mark studied',
         })
       : `<button type="button" class="item-check-btn${completed ? ' is-checked' : ''}" data-stx-check="${idx}" aria-pressed="${
           completed ? 'true' : 'false'
         }">${completed ? 'Done' : 'Study'}</button>`;
 
-    const copyBtn = global.FlaptapCopy?.buttonHtml
-      ? global.FlaptapCopy.buttonHtml(item.term, {
-          className: 'stx-act-btn',
-          label: `Copy ${item.term}`,
-        })
-      : '';
-
     return `
       <article class="stx-card stx-card--${escapeHtml(groupId)}${completed ? ' is-completed' : ''}${
-        state.syncHighlightIdx === idx ? ' is-sync-active' : ''
+        state.syncActiveSentIdx === idx ? ' is-sync-active' : ''
       }" data-stx-idx="${idx}">
         <div class="stx-card-rail">
           ${checkBtn}
-          <span class="stx-card-idx ltr-num">#${idx}</span>
         </div>
 
         <div class="stx-card-main">
           <div class="stx-card-head">
-            <div class="stx-term-block">
-              <span class="stx-dot stx-dot--${escapeHtml(groupId)}" aria-hidden="true"></span>
-              <h4 class="stx-term">${escapeHtml(item.term)}</h4>
+            <div class="stx-term-stack">
+              <div class="stx-term-block">
+                <span class="stx-dot stx-dot--${escapeHtml(groupId)}" aria-hidden="true"></span>
+                <h4 class="stx-term">${escapeHtml(item.term)}</h4>
+                ${
+                  item.surface && item.surface.toLowerCase() !== String(item.term || '').toLowerCase()
+                    ? `<span class="stx-surface">(${escapeHtml(item.surface)})</span>`
+                    : ''
+                }
+                ${item.ipa ? `<span class="stx-ipa">${escapeHtml(item.ipa)}</span>` : ''}
+              </div>
               ${
-                item.surface && item.surface.toLowerCase() !== String(item.term || '').toLowerCase()
-                  ? `<span class="stx-surface">(${escapeHtml(item.surface)})</span>`
+                item.localizedMeaning
+                  ? `<div class="stx-term-translation${isMasked ? ' is-masked-inline' : ''}" data-stx-reveal="${idx}"><bdi dir="${
+                      rtl ? 'rtl' : 'auto'
+                    }">${escapeHtml(item.localizedMeaning)}</bdi></div>`
                   : ''
               }
-              ${item.ipa ? `<span class="stx-ipa">${escapeHtml(item.ipa)}</span>` : ''}
             </div>
 
             <div class="stx-badges">
               ${cefr ? `<span class="stx-badge stx-badge--cefr-${escapeHtml(cefr)}">${escapeHtml(cefr)}</span>` : ''}
               <span class="stx-badge stx-badge--cat">${escapeHtml(catLabel)}</span>
-              ${item.partOfSpeech ? `<span class="stx-badge">${escapeHtml(item.partOfSpeech)}</span>` : ''}
-              ${item.register ? `<span class="stx-badge">${escapeHtml(item.register)}</span>` : ''}
-              ${
-                typeof tsSec === 'number'
-                  ? `<span class="stx-badge stx-badge--time">${escapeHtml(formatTs(tsSec))}</span>`
-                  : ''
-              }
             </div>
           </div>
 
-          <div class="stx-meaning-box${isMasked ? ' is-masked' : ''}" data-stx-reveal="${idx}">
-            ${item.meaning ? `<div class="stx-meaning">${escapeHtml(item.meaning)}</div>` : ''}
-            ${
-              item.localizedMeaning
-                ? `<div class="stx-translation" dir="${rtl ? 'rtl' : 'auto'}">${escapeHtml(item.localizedMeaning)}</div>`
-                : ''
-            }
-          </div>
-
           ${
-            item.contextSentence
-              ? `<div class="stx-quote-line">${clickableQuote}</div>`
+            item.meaning
+              ? `<div class="stx-meaning-inline${isMasked ? ' is-masked-inline' : ''}" data-stx-reveal="${idx}">${escapeHtml(
+                  item.meaning,
+                )}</div>`
               : ''
           }
 
           ${
-            item.usageNote || item.spokenNote || item.example
-              ? `<div class="stx-notes-grid">
+            item.contextSentence || item.usageNote || item.spokenNote || item.example
+              ? `<div class="stx-card-body-grid" data-has-both="${
+                  item.contextSentence && (item.usageNote || item.spokenNote || item.example) ? '1' : '0'
+                }">
                   ${
-                    item.usageNote
-                      ? `<div class="stx-note-line"><strong>Usage:</strong> ${escapeHtml(item.usageNote)}</div>`
+                    item.contextSentence
+                      ? `<div class="stx-quote-line">${clickableQuote}</div>`
                       : ''
                   }
                   ${
-                    item.spokenNote
-                      ? `<div class="stx-note-line"><strong>Spoken:</strong> ${escapeHtml(item.spokenNote)}</div>`
-                      : ''
-                  }
-                  ${
-                    item.example
-                      ? `<div class="stx-note-line"><strong>Example:</strong> ${escapeHtml(item.example)}${
-                          item.exampleTranslation
-                            ? ` — <span dir="${rtl ? 'rtl' : 'auto'}">${escapeHtml(item.exampleTranslation)}</span>`
-                            : ''
-                        }</div>`
+                    item.usageNote || item.spokenNote || item.example
+                      ? `<div class="stx-notes-grid">
+                          ${
+                            item.usageNote
+                              ? `<div class="stx-note-line"><strong>Usage:</strong> ${escapeHtml(item.usageNote)}</div>`
+                              : ''
+                          }
+                          ${
+                            item.spokenNote
+                              ? `<div class="stx-note-line"><strong>Pronunciation:</strong> ${escapeHtml(item.spokenNote)}</div>`
+                              : ''
+                          }
+                          ${
+                            item.example
+                              ? `<div class="stx-note-line">
+                                  <div><strong>Example:</strong> ${escapeHtml(item.example)}</div>
+                                  ${
+                                    item.exampleTranslation
+                                      ? `<div class="stx-ins-example-tr${isMasked ? ' is-masked-inline' : ''}" data-stx-reveal="${idx}"><bdi dir="${
+                                          rtl ? 'rtl' : 'auto'
+                                        }">${escapeHtml(item.exampleTranslation)}</bdi></div>`
+                                      : ''
+                                  }
+                                </div>`
+                              : ''
+                          }
+                        </div>`
                       : ''
                   }
                 </div>`
@@ -1980,36 +2388,29 @@
 
           <div class="stx-actions">
             ${
-              hasSentenceWindow
-                ? `<button type="button" class="stx-act-btn stx-act-btn--play" data-stx-action="play" data-stx-idx="${idx}" title="Play containing sentence in Studio player">${ICONS.play}<span>Play</span></button>`
-                : ''
-            }
-            ${
               hasExactWindow
-                ? `<button type="button" class="stx-act-btn" data-stx-action="exact" data-stx-idx="${idx}" title="Play exact phrase window">${ICONS.target}<span>Exact</span></button>`
-                : ''
+                ? `<button type="button" class="stx-act-btn stx-act-btn--play" data-stx-action="exact" data-stx-idx="${idx}" title="Play exact phrase audio">${ICONS.play}<span>Play</span></button>`
+                : hasSentenceWindow
+                  ? `<button type="button" class="stx-act-btn stx-act-btn--play" data-stx-action="play" data-stx-idx="${idx}" title="Play containing sentence">${ICONS.play}<span>Play</span></button>`
+                  : ''
             }
             ${
               hasSentenceWindow
-                ? `<button type="button" class="stx-act-btn stx-act-btn--loop" data-stx-action="loop" data-stx-idx="${idx}" title="Continuously loop this moment for shadowing">${ICONS.loop}<span>Loop</span></button>`
+                ? `<button type="button" class="stx-act-btn stx-act-btn--loop" data-stx-action="loop" data-stx-idx="${idx}" title="Loop for practice">${ICONS.loop}<span>Loop</span></button>`
                 : ''
             }
-            ${
-              item.sentenceIndex
-                ? `<button type="button" class="stx-act-btn" data-stx-action="shadow" data-stx-idx="${idx}" title="Jump to Shadow mode at sentence #${item.sentenceIndex}">${ICONS.mic}<span>Shadow #${item.sentenceIndex}</span></button>`
-                : ''
-            }
-            <button type="button" class="stx-act-btn" data-stx-action="speak" data-stx-idx="${idx}" title="Hear clean pronunciation">${ICONS.speaker}<span>Speak</span></button>
-            <button type="button" class="stx-act-btn stx-act-btn--saved${saved ? ' is-active' : ''}" data-stx-action="save" data-stx-idx="${idx}" title="Save to Vocabulary Vault">${ICONS.bookmark}<span>${
+            <button type="button" class="stx-act-btn" data-stx-action="speak" data-stx-idx="${idx}" title="Hear clear pronunciation">${ICONS.speaker}<span>Speak</span></button>
+            <button type="button" class="stx-act-btn stx-act-btn--saved${saved ? ' is-active' : ''}" data-stx-action="save" data-stx-idx="${idx}" title="Save to Vocabulary">${ICONS.bookmark}<span>${
               saved ? 'Saved' : 'Save'
             }</span></button>
-            <button type="button" class="stx-act-btn" data-stx-action="ask" data-stx-idx="${idx}" title="Ask AI about this item">${ICONS.spark}<span>Ask AI</span></button>
-            ${copyBtn}
+            <button type="button" class="stx-act-btn" data-stx-action="ask" data-stx-idx="${idx}" title="Ask AI about this phrase">${ICONS.spark}<span>Ask AI</span></button>
           </div>
         </div>
       </article>
     `;
   }
+
+  /* --- Event Binding ------------------------------------------------------ */
 
   function bindItemActionEvents(scopeRoot) {
     if (!scopeRoot) return;
@@ -2019,9 +2420,19 @@
 
     scopeRoot.querySelectorAll('[data-stx-reveal]').forEach((box) => {
       box.addEventListener('click', () => {
-        if (!box.classList.contains('is-masked')) return;
+        if (!box.classList.contains('is-masked') && !box.classList.contains('is-masked-inline')) return;
         const idx = Number(box.getAttribute('data-stx-reveal'));
         state.revealedIndices.add(idx);
+        scopeRoot.querySelectorAll(`[data-stx-reveal="${idx}"]`).forEach((el) => {
+          el.classList.remove('is-masked', 'is-masked-inline');
+        });
+      });
+    });
+
+    scopeRoot.querySelectorAll('[data-stx-reveal-para]').forEach((box) => {
+      box.addEventListener('click', () => {
+        if (!box.classList.contains('is-masked')) return;
+        state.revealedParaTransIds.add(box.getAttribute('data-stx-reveal-para'));
         box.classList.remove('is-masked');
       });
     });
@@ -2037,7 +2448,6 @@
         if (action === 'play') playItemClip(item, { exact: false, loop: false });
         else if (action === 'exact') playItemClip(item, { exact: true, loop: false });
         else if (action === 'loop') playItemClip(item, { exact: Boolean(item.phraseStartSec), loop: true });
-        else if (action === 'shadow') bridge()?.jumpToShadowSentence?.(item.sentenceIndex);
         else if (action === 'speak') speakEnglishText(item.surface || item.term);
         else if (action === 'save') saveExtractItemToVocab(item);
         else if (action === 'ask') {
@@ -2108,7 +2518,7 @@
 
     const note = state.effectiveNote || state.note;
     const doneSet = completedSetForNote(note);
-    const rtl = isRtlLanguage(note?.targetLanguage);
+    const rtl = isRtlLanguage(resolveTranslationLang(note));
     const hasMedia = Boolean(bridge()?.getPlaybackState?.()?.hasMedia);
     const activeItem = nextIdx !== null ? para.items.find((it) => Number(it.index) === nextIdx) || null : null;
 
@@ -2125,6 +2535,51 @@
     if (pos < 0) pos = 0;
     else pos = (pos + delta + para.items.length) % para.items.length;
     activateParagraphItem(paraId, Number(para.items[pos].index), { toggleIfSame: false });
+  }
+
+  function applyPendingFocus(lesson, note) {
+    const rawIndex = state.pendingFocusIndex;
+    if (rawIndex === null || rawIndex === undefined) return;
+    const idx = Number(rawIndex);
+    state.pendingFocusIndex = null;
+    const items = Array.isArray(note?.items) ? note.items : [];
+    const target = items.find((item) => Number(item.index) === idx);
+    if (!target) return;
+
+    const eng = engine();
+    const paragraphs = eng ? eng.buildThoughtParagraphs(lesson, items, items) : [];
+    const para = paragraphs.find((p) => (p.items || []).some((item) => Number(item.index) === idx));
+    if (!para) return;
+
+    state.viewMode = 'paragraph';
+    const pos = paragraphs.indexOf(para);
+    state.page = Math.max(1, Math.floor(pos / PARAGRAPH_PAGE_SIZE) + 1);
+    state.activeItemByPara.set(para.id, idx);
+    state.focusParaId = para.id;
+
+    requestAnimationFrame(() => {
+      const root = getContainer();
+      const block = root?.querySelector(`.stx-thought[data-stx-para-id="${CSS.escape(para.id)}"]`);
+      block?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    });
+  }
+
+  function focusItem(itemIndex) {
+    const idx = Number(itemIndex);
+    if (!Number.isFinite(idx)) return;
+    state.pendingFocusIndex = idx;
+    const lesson = bridge()?.getItem?.();
+    const note = getEffectiveNote(lesson);
+    if (note && !state.loading) {
+      applyPendingFocus(lesson, note);
+      render();
+    }
+  }
+
+  function getItems() {
+    const lesson = bridge()?.getItem?.();
+    const note = getEffectiveNote(lesson);
+    return Array.isArray(note?.items) ? note.items : [];
   }
 
   function render() {
@@ -2146,7 +2601,7 @@
         <section class="stx-card-shell">
           <div class="stx-stream-status">
             <span class="stx-spinner" aria-hidden="true"></span>
-            <span>Loading Insights workbench...</span>
+            <span>Loading lexicon...</span>
           </div>
         </section>
       `;
@@ -2156,6 +2611,7 @@
     const effectiveNote = getEffectiveNote(lesson);
     state.effectiveNote = effectiveNote;
     bridge()?.setExtractBadge?.(effectiveNote?.items?.length || 0);
+    if (effectiveNote) applyPendingFocus(lesson, effectiveNote);
 
     if (!effectiveNote) {
       panel.innerHTML = renderLaunchpadHtml(lesson);
@@ -2168,9 +2624,93 @@
       mountAiSelector();
     }
     syncPlaybackDomState();
+
+    if (effectiveNote && state.viewMode === 'paragraph' && state.showParaTranslations) {
+      const startIdx = (state.page - 1) * PARAGRAPH_PAGE_SIZE;
+      const pageParagraphs = (state.lastParagraphs || []).slice(startIdx, startIdx + PARAGRAPH_PAGE_SIZE);
+      queueMicrotask(() => {
+        ensureVisibleParagraphTranslations(pageParagraphs, effectiveNote);
+      });
+    }
   }
 
   function bindPanelEvents(panel) {
+    if (!state.outsideClickBound) {
+      state.outsideClickBound = true;
+      document.addEventListener('click', (e) => {
+        if (state.moreMenuOpen) {
+          const wrap = document.getElementById('stx-more-wrap');
+          if (wrap && !wrap.contains(e.target)) {
+            state.moreMenuOpen = false;
+            const menu = document.getElementById('stx-more-menu');
+            const btn = document.getElementById('stx-more-toggle-btn');
+            if (menu) menu.hidden = true;
+            if (btn) {
+              btn.classList.remove('is-active');
+              btn.setAttribute('aria-expanded', 'false');
+            }
+          }
+        }
+        if (state.langMenuOpen) {
+          const lWrap = document.getElementById('stx-lang-wrap');
+          if (lWrap && !lWrap.contains(e.target)) {
+            state.langMenuOpen = false;
+            const lPop = document.getElementById('stx-lang-popover');
+            const lBtn = document.getElementById('stx-lang-toggle-btn');
+            if (lPop) lPop.hidden = true;
+            if (lBtn) {
+              lBtn.classList.remove('is-active');
+              lBtn.setAttribute('aria-expanded', 'false');
+            }
+          }
+        }
+      });
+    }
+
+    if (!state.prefsListenerBound) {
+      state.prefsListenerBound = true;
+      global.addEventListener('flaptap:translation-prefs-changed', (e) => {
+        if (e.detail?.featureId === 'global' || e.detail?.featureId === 'studio_insights') {
+          state.configLanguage = resolveTranslationLang(state.note);
+          if (getContainer() && !(document.getElementById('shadow-lexicon-drawer')?.hidden ?? true)) {
+            render();
+          }
+        }
+      });
+    }
+
+    const tp = global.FlaptapTranslationPrefs;
+    if (tp) {
+      const insLangSel = document.getElementById('stx-ins-lang-select');
+      const insDialSel = document.getElementById('stx-ins-dialect-select');
+      const insResetBtn = document.getElementById('stx-ins-lang-reset-btn');
+      if (insLangSel) {
+        tp.bindDualSelects({
+          langSelect: insLangSel,
+          dialectSelect: insDialSel,
+          resetBtn: insResetBtn,
+          featureId: 'studio_insights',
+          onChange: (resolved) => {
+            state.configLanguage = resolved.tag;
+            render();
+          },
+        });
+      }
+
+      const cfgLangSel = document.getElementById('stx-lang-select');
+      const cfgDialSel = document.getElementById('stx-dialect-select');
+      if (cfgLangSel) {
+        tp.bindDualSelects({
+          langSelect: cfgLangSel,
+          dialectSelect: cfgDialSel,
+          featureId: 'studio_insights',
+          onChange: (resolved) => {
+            state.configLanguage = resolved.tag;
+          },
+        });
+      }
+    }
+
     document.getElementById('stx-run-exhaustive-btn')?.addEventListener('click', () => {
       startExtractionStream({ force: Boolean(state.note || state.configForce) });
     });
@@ -2181,6 +2721,7 @@
     });
 
     document.getElementById('stx-workbench-config-btn')?.addEventListener('click', () => {
+      state.moreMenuOpen = false;
       state.settingsOpen = !state.settingsOpen;
       render();
     });
@@ -2196,11 +2737,33 @@
       });
     });
 
-    document.getElementById('stx-lang-select')?.addEventListener('change', (e) => {
-      state.configLanguage = e.target.value || 'ar';
-      try {
-        localStorage.setItem(LANG_PREF_KEY, state.configLanguage);
-      } catch {}
+    if (!global.FlaptapTranslationPrefs) {
+      document.getElementById('stx-lang-select')?.addEventListener('change', (e) => {
+        state.configLanguage = e.target.value || 'ar-eg';
+        try {
+          localStorage.setItem(LANG_PREF_KEY, state.configLanguage);
+        } catch {}
+      });
+    }
+
+    document.getElementById('stx-lang-toggle-btn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      state.langMenuOpen = !state.langMenuOpen;
+      if (state.langMenuOpen) state.moreMenuOpen = false;
+      const pop = document.getElementById('stx-lang-popover');
+      const btn = document.getElementById('stx-lang-toggle-btn');
+      const moreMenu = document.getElementById('stx-more-menu');
+      const moreBtn = document.getElementById('stx-more-toggle-btn');
+      if (pop) pop.hidden = !state.langMenuOpen;
+      if (btn) {
+        btn.classList.toggle('is-active', state.langMenuOpen);
+        btn.setAttribute('aria-expanded', state.langMenuOpen ? 'true' : 'false');
+      }
+      if (moreMenu) moreMenu.hidden = true;
+      if (moreBtn) {
+        moreBtn.classList.remove('is-active');
+        moreBtn.setAttribute('aria-expanded', 'false');
+      }
     });
 
     document.getElementById('stx-depth-select')?.addEventListener('change', (e) => {
@@ -2222,25 +2785,60 @@
       loadSpecificGuide(e.target.value);
     });
 
+    const toggleParaTranslations = (event) => {
+      event?.stopPropagation();
+      state.showParaTranslations = !state.showParaTranslations;
+      state.hiddenParaTransIds.clear();
+      if (!state.showParaTranslations) {
+        state.shownParaTransIds.clear();
+      }
+      saveStoredParaTrans(state.showParaTranslations);
+      render();
+    };
+    document.getElementById('stx-para-trans-btn')?.addEventListener('click', toggleParaTranslations);
+    document.getElementById('stx-para-trans-toggle')?.addEventListener('click', toggleParaTranslations);
+
+    document.getElementById('stx-search-clear-btn')?.addEventListener('click', () => {
+      state.search = '';
+      state.page = 1;
+      state.activeItemByPara.clear();
+      render();
+      document.getElementById('stx-search-input')?.focus();
+    });
+
     document.getElementById('stx-recall-btn')?.addEventListener('click', () => {
       state.recallMode = !state.recallMode;
       state.revealedIndices.clear();
+      state.revealedParaTransIds.clear();
       render();
     });
 
     document.getElementById('stx-autosync-btn')?.addEventListener('click', () => {
       state.autoSync = !state.autoSync;
       if (!state.autoSync) {
-        state.syncHighlightIdx = null;
-        state.syncActiveParaId = null;
+        clearLivePlaybackSync(panel);
       }
       render();
     });
 
-    document.getElementById('stx-export-toggle-btn')?.addEventListener('click', () => {
-      state.exportMenuOpen = !state.exportMenuOpen;
-      const menu = document.getElementById('stx-export-menu');
-      if (menu) menu.hidden = !state.exportMenuOpen;
+    document.getElementById('stx-more-toggle-btn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      state.moreMenuOpen = !state.moreMenuOpen;
+      if (state.moreMenuOpen) state.langMenuOpen = false;
+      const menu = document.getElementById('stx-more-menu');
+      const btn = document.getElementById('stx-more-toggle-btn');
+      const lPop = document.getElementById('stx-lang-popover');
+      const lBtn = document.getElementById('stx-lang-toggle-btn');
+      if (menu) menu.hidden = !state.moreMenuOpen;
+      if (btn) {
+        btn.classList.toggle('is-active', state.moreMenuOpen);
+        btn.setAttribute('aria-expanded', state.moreMenuOpen ? 'true' : 'false');
+      }
+      if (lPop) lPop.hidden = true;
+      if (lBtn) {
+        lBtn.classList.remove('is-active');
+        lBtn.setAttribute('aria-expanded', 'false');
+      }
     });
 
     panel.querySelectorAll('[data-stx-export]').forEach((btn) => {
@@ -2309,10 +2907,9 @@
     document.getElementById('stx-filters-toggle-btn')?.addEventListener('click', () => {
       state.filtersOpen = !state.filtersOpen;
       const box = document.getElementById('stx-secondary-filters');
+      const btn = document.getElementById('stx-filters-toggle-btn');
       if (box) box.hidden = !state.filtersOpen;
-      document
-        .getElementById('stx-filters-toggle-btn')
-        ?.setAttribute('aria-expanded', state.filtersOpen ? 'true' : 'false');
+      if (btn) btn.setAttribute('aria-expanded', state.filtersOpen ? 'true' : 'false');
     });
 
     const searchInp = document.getElementById('stx-search-input');
@@ -2395,7 +2992,7 @@
       render();
     });
 
-    // Paragraph-view highlight & play bindings
+    // Paragraph-view highlight, translation & play bindings
     panel.querySelectorAll('[data-stx-play-para]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const paraId = btn.getAttribute('data-stx-play-para');
@@ -2404,14 +3001,20 @@
       });
     });
 
+    panel.querySelectorAll('[data-stx-trans-para]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const paraId = btn.getAttribute('data-stx-trans-para');
+        const para = (state.lastParagraphs || []).find((p) => p.id === paraId);
+        if (para) translateParagraphOnDemand(para);
+      });
+    });
+
     panel.querySelectorAll('[data-stx-para][data-stx-hl]').forEach((el) => {
       el.addEventListener('click', (e) => {
         e.stopPropagation();
         const paraId = el.getAttribute('data-stx-para');
         const itemIdx = Number(el.getAttribute('data-stx-hl'));
-        const isFlowOrPeek =
-          el.classList.contains('stx-flow-chip') || el.classList.contains('stx-inspector-peek-btn');
-        activateParagraphItem(paraId, itemIdx, { toggleIfSame: !isFlowOrPeek });
+        activateParagraphItem(paraId, itemIdx, { toggleIfSame: true });
       });
     });
 
@@ -2448,10 +3051,15 @@
       state.guides = [];
       state.page = 1;
       state.revealedIndices.clear();
+      state.revealedParaTransIds.clear();
+      state.hiddenParaTransIds.clear();
+      state.shownParaTransIds.clear();
+      state.translatingParaIds.clear();
+      state.autoTransAttempted.clear();
       state.activeItemByPara.clear();
       state.lastParagraphs = [];
-      state.syncHighlightIdx = null;
       state.syncActiveParaId = null;
+      state.syncActiveSentIdx = null;
       state.activeLoopKey = '';
       bridge()?.setExtractBadge?.(0);
     }
@@ -2478,7 +3086,7 @@
   function setProsodyState({ loading, error } = {}) {
     if (typeof loading === 'boolean') state.prosodyLoading = loading;
     if (typeof error === 'string') state.prosodyError = error;
-    if (getContainer() && document.querySelector('.studio-canvas')?.dataset?.activeMode === 'insights') {
+    if (getContainer() && !(document.getElementById('shadow-lexicon-drawer')?.hidden ?? true)) {
       render();
     }
   }
@@ -2488,6 +3096,9 @@
     onActivate,
     onCoachAnalysisUpdated,
     setProsodyState,
+    getItems,
+    focusItem,
+    isLoading: () => Boolean(state.loading || state.streaming),
     render,
   };
 })(window);

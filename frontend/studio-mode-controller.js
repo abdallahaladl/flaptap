@@ -1,44 +1,95 @@
 /* ==========================================================================
    FLAPTAP SHADOWING STUDIO — UNIFIED MODE CAPABILITIES & TRANSITION ENGINE
-   Single source of truth for per-mode chrome visibility, isolated filters &
-   search state, lazy view dirty-tracking, mode-aware playback flow, and
-   non-spoiling Listen/Dictation transitions across all 5 Studio modes.
+   Single source of truth for the two Studio primary modes (Shadow, Test),
+   the three Shadow presentation surfaces (Drill/Lines, Flow, Minimal),
+   per-surface outline state, isolated filters & search, and transitions.
    ========================================================================== */
 
 (function (global) {
   'use strict';
 
-  const VALID_MODES = ['shadow', 'read', 'listen', 'insights', 'notes'];
-  const VALID_READ_VIEWS = ['paragraphs', 'ideas', 'speakers', 'raw'];
+  const VALID_MODES = ['shadow', 'test'];
+  const VALID_SURFACES = ['drill', 'flow', 'minimal'];
+  const VALID_OUTLINES = ['paragraphs', 'ideas', 'speakers', 'raw'];
   const VALID_FILTERS = ['all', 'remaining', 'completed'];
 
-  function normalizeMode(mode) {
-    if (mode === 'extract' || mode === 'coach') return 'insights';
-    return VALID_MODES.includes(mode) ? mode : 'shadow';
+  const LEGACY_MODE_ALIASES = {
+    listen: { mode: 'test' },
+    dictation: { mode: 'test' },
+    notes: { mode: 'shadow', openNotes: true },
+    sentences: { mode: 'shadow', surface: 'drill' },
+    transcript: { mode: 'shadow', surface: 'drill' },
+    chunks: { mode: 'shadow', surface: 'flow', outline: 'paragraphs' },
+    paragraphs: { mode: 'shadow', surface: 'flow', outline: 'paragraphs' },
+    ideas: { mode: 'shadow', surface: 'flow', outline: 'ideas' },
+    speakers: { mode: 'shadow', surface: 'flow', outline: 'speakers' },
+    raw: { mode: 'shadow', surface: 'flow', outline: 'raw' },
+    read: { mode: 'shadow', surface: 'flow', outline: 'paragraphs' },
+    minimal: { mode: 'shadow', surface: 'minimal' },
+    insights: { mode: 'shadow', surface: 'drill', openGuide: true },
+    extract: { mode: 'shadow', surface: 'drill', openGuide: true },
+    coach: { mode: 'shadow', surface: 'drill', openGuide: true },
+    guide: { mode: 'shadow', surface: 'drill', openGuide: true },
+  };
+
+  function normalizeSurface(surface) {
+    return VALID_SURFACES.includes(surface) ? surface : 'drill';
   }
 
-  function normalizeReadView(view) {
-    return VALID_READ_VIEWS.includes(view) ? view : 'paragraphs';
+  function normalizeOutline(view) {
+    return VALID_OUTLINES.includes(view) ? view : 'paragraphs';
+  }
+
+  function resolveMode(modeName, opts = {}) {
+    const raw = String(modeName || '').trim().toLowerCase();
+    const legacy = LEGACY_MODE_ALIASES[raw];
+    const base = legacy ? legacy.mode : raw;
+    const mode = VALID_MODES.includes(base) ? base : 'shadow';
+    return {
+      mode,
+      surface: normalizeSurface(opts.surface || legacy?.surface),
+      outline: normalizeOutline(opts.outline || opts.readView || legacy?.outline),
+      openGuide: Boolean(legacy?.openGuide),
+      openNotes: Boolean(legacy?.openNotes),
+      openLexicon: Boolean(legacy?.openGuide),
+      isLegacy: Boolean(legacy),
+    };
+  }
+
+  function normalizeMode(mode) {
+    return resolveMode(mode).mode;
   }
 
   function createModeState() {
     return {
-      completionFilterByMode: { shadow: 'all', read: 'all', insights: 'all', coach: 'all' },
-      searchQueryByMode: { shadow: '', read: '', insights: '', coach: '' },
+      completionFilterByMode: {
+        'shadow:drill': 'all',
+        'shadow:flow': 'all',
+        'shadow:minimal': 'all',
+        test: 'all',
+      },
+      searchQueryByMode: { shadow: '', test: '' },
       dirtyViews: {
-        shadow: true,
-        'read:paragraphs': true,
-        'read:ideas': true,
-        'read:speakers': true,
-        'read:raw': true,
+        'shadow:drill': true,
+        'shadow:minimal': true,
+        'shadow:flow:paragraphs': true,
+        'shadow:flow:ideas': true,
+        'shadow:flow:speakers': true,
+        'shadow:flow:raw': true,
       },
     };
   }
 
-  function getViewKey(mode, readView) {
+  function getViewKey(mode, surfaceOrOutline, maybeOutline) {
     const m = normalizeMode(mode);
-    if (m === 'read') return `read:${normalizeReadView(readView)}`;
-    return m;
+    if (m !== 'shadow') return m;
+    if (VALID_OUTLINES.includes(surfaceOrOutline)) {
+      return `shadow:flow:${normalizeOutline(surfaceOrOutline)}`;
+    }
+    const surface = normalizeSurface(surfaceOrOutline);
+    if (surface === 'drill') return 'shadow:drill';
+    if (surface === 'minimal') return 'shadow:minimal';
+    return `shadow:flow:${normalizeOutline(maybeOutline || 'paragraphs')}`;
   }
 
   function markAllViewsDirty(modeState) {
@@ -60,20 +111,25 @@
     return modeState.dirtyViews[key] !== false;
   }
 
-  function getCompletionFilter(modeState, mode) {
+  function getCompletionFilterKey(mode, surface) {
     const m = normalizeMode(mode);
-    if (!modeState?.completionFilterByMode || !(m in modeState.completionFilterByMode)) {
+    return m === 'shadow' ? `shadow:${normalizeSurface(surface)}` : m;
+  }
+
+  function getCompletionFilter(modeState, mode, surface) {
+    const key = getCompletionFilterKey(mode, surface);
+    if (!modeState?.completionFilterByMode || !(key in modeState.completionFilterByMode)) {
       return 'all';
     }
-    const val = modeState.completionFilterByMode[m];
+    const val = modeState.completionFilterByMode[key];
     return VALID_FILTERS.includes(val) ? val : 'all';
   }
 
-  function setCompletionFilter(modeState, mode, value) {
-    const m = normalizeMode(mode);
+  function setCompletionFilter(modeState, mode, value, surface) {
+    const key = getCompletionFilterKey(mode, surface);
     const next = VALID_FILTERS.includes(value) ? value : 'all';
-    if (modeState?.completionFilterByMode && m in modeState.completionFilterByMode) {
-      modeState.completionFilterByMode[m] = next;
+    if (modeState?.completionFilterByMode && key in modeState.completionFilterByMode) {
+      modeState.completionFilterByMode[key] = next;
     }
     return next;
   }
@@ -95,60 +151,57 @@
     return clean;
   }
 
-  /**
-   * Computes exact UI capabilities for the active mode, sub-view, and lesson track/media.
-   */
   function resolveCapabilities(ctx = {}) {
     const mode = normalizeMode(ctx.mode);
-    const readView = normalizeReadView(ctx.readView);
+    const surface = normalizeSurface(ctx.surface);
+    const outline = normalizeOutline(ctx.outline || ctx.readView);
     const item = ctx.item || null;
-    const isMediaHubTrack = Boolean(item && (item.track === 'media_hub' || item.track === 'shadowing'));
-    const isShadowingTrack = isMediaHubTrack;
-    const hasTranscriptData = Boolean(isMediaHubTrack && item.transcriptData);
+    const isShadowingTrack = Boolean(item && (item.track === 'media_hub' || item.track === 'shadowing'));
+    const hasTranscriptData = Boolean(isShadowingTrack && item.transcriptData);
     const hasCoachContent = Boolean(item && item.aiAnalysis);
-    const isReadParagraphs = mode === 'read' && readView === 'paragraphs';
-    const isReadRaw = mode === 'read' && readView === 'raw';
+    const isShadow = mode === 'shadow';
+    const isFlow = isShadow && surface === 'flow';
+    const isMinimal = isShadow && surface === 'minimal';
+    const isFlowParagraphs = isFlow && outline === 'paragraphs';
+    const isFlowRaw = isFlow && outline === 'raw';
 
     return {
       mode,
-      readView,
+      surface,
+      surfaceOrOutline: surface,
+      outline,
+      readView: outline,
       isShadowingTrack,
       hasTranscriptData,
       hasCoachContent,
-      isReadParagraphs,
-      isReadRaw,
-      showReadSubbar: mode === 'read' && hasTranscriptData,
-      showToolsBar: mode === 'shadow' || mode === 'read',
-      showSearch: mode === 'shadow' || mode === 'read',
-      searchPlaceholder: mode === 'shadow' ? 'Search sentences...' : 'Search transcript...',
-      showPacing: mode === 'shadow' && isShadowingTrack,
-      showKaraokeToggle: (mode === 'shadow' || mode === 'read') && Boolean(ctx.hasTimedMedia),
-      showRepairsToggle:
-        (mode === 'shadow' || (mode === 'read' && !isReadRaw)) && Number(ctx.repairCount) > 0,
-      showToolsMenu: mode === 'shadow' || mode === 'read',
+      isMinimal,
+      isReadParagraphs: isFlowParagraphs,
+      isReadRaw: isFlowRaw,
+      showWorkspaceBar: isShadow && !isMinimal,
+      showToolsBar: isShadow && !isMinimal,
+      showReadSubbar: false,
+      showSearch: isShadow && !isMinimal,
+      searchPlaceholder: surface === 'drill' ? 'Search lines...' : 'Search transcript...',
+      showPacing: isShadow && surface === 'drill' && isShadowingTrack,
+      showKaraokeToggle: isShadow && Boolean(ctx.hasTimedMedia),
+      showRepairsToggle: isShadow && !isFlowRaw && Number(ctx.repairCount) > 0,
+      showToolsMenu: isShadow && !isMinimal,
       showSpeakerBar:
-        (mode === 'shadow' || (mode === 'read' && !isReadRaw)) &&
-        (Number(ctx.speakerCount) > 1 || Boolean(ctx.speakerEditorOpen)),
-      showProgressDock: mode === 'shadow' || isReadParagraphs || mode === 'listen',
-      showCompletionFilter: mode === 'shadow' || isReadParagraphs,
-      showActiveJump: mode === 'shadow' || mode === 'read',
-      showTranslationTrigger: mode === 'shadow',
-      maskDeckSubtitle: mode === 'listen',
-      showBookmarkPill:
-        mode === 'read' && (isReadParagraphs || isReadRaw) && Boolean(ctx.hasBookmark),
+        isShadow && !isMinimal && !isFlowRaw && (Number(ctx.speakerCount) > 1 || Boolean(ctx.speakerEditorOpen)),
+      showProgressDock: isShadow && (surface === 'drill' || isFlowParagraphs),
+      showCompletionFilter: isShadow && (surface === 'drill' || isFlowParagraphs),
+      showActiveJump: isShadow && !isMinimal,
+      showTranslationTrigger: isShadow,
+      maskDeckSubtitle: mode === 'test',
+      showBookmarkPill: (isFlowParagraphs || isFlowRaw || isMinimal) && Boolean(ctx.hasBookmark),
       showVideoToggle: Boolean(ctx.hasVideo),
     };
   }
 
-  /**
-   * Atomically applies resolved capability flags to Studio chrome DOM elements so
-   * zero stale controls, filters, or badges remain visible across mode switches.
-   */
   function applyChrome(caps, els = {}) {
     if (!caps) return;
+    if (els.workspaceBar) els.workspaceBar.hidden = !caps.showWorkspaceBar;
     if (els.toolsBar) els.toolsBar.hidden = !caps.showToolsBar;
-    if (els.readSubbarWrap) els.readSubbarWrap.hidden = !caps.showReadSubbar;
-    if (els.readSubbar) els.readSubbar.hidden = !caps.showReadSubbar;
     if (els.searchWrap) els.searchWrap.hidden = !caps.showSearch;
     if (els.mobileSearchToggle) els.mobileSearchToggle.hidden = !caps.showSearch;
     if (els.searchInput && els.searchInput.placeholder !== caps.searchPlaceholder) {
@@ -166,41 +219,39 @@
     if (els.compFilter) els.compFilter.hidden = !caps.showCompletionFilter;
     if (els.activeJumpBtn) els.activeJumpBtn.hidden = !caps.showActiveJump;
     if (els.transTrigger) els.transTrigger.hidden = !caps.showTranslationTrigger;
-    if (els.transDeck && !caps.showTranslationTrigger) {
-      els.transDeck.hidden = true;
-      els.transDeck.style.display = 'none';
+    if (els.transDeck) {
+      if (!caps.showTranslationTrigger) {
+        els.transDeck.hidden = true;
+      }
+      if (els.transDeck.style.display === 'none') {
+        els.transDeck.style.display = '';
+      }
     }
     if (els.bookmarkPill) els.bookmarkPill.hidden = !caps.showBookmarkPill;
     if (els.videoToggleBtn) els.videoToggleBtn.hidden = !caps.showVideoToggle;
+    if (els.viewSwitch) els.viewSwitch.hidden = caps.mode !== 'shadow';
+    if (els.outlineWrap) els.outlineWrap.hidden = !(caps.mode === 'shadow' && caps.surface === 'flow');
   }
 
-  /**
-   * Resolves effective end-of-sentence playback behavior per active mode while
-   * preserving the learner's Shadow flow preference when returning to Shadow.
-   */
-  function resolveEffectiveFlow(mode, userFlow) {
+  function resolveEffectiveFlow(mode, userFlow, surface) {
     const m = normalizeMode(mode);
     const flow = userFlow || 'loop';
-    if (m === 'shadow') return flow;
-    if (m === 'read') {
-      return flow === 'loop' || flow === 'shadow' || flow === 'word' ? 'continue' : flow;
+    if (m === 'shadow') {
+      const s = normalizeSurface(surface);
+      if (s === 'flow' || s === 'minimal') {
+        return flow === 'loop' || flow === 'shadow' || flow === 'word' ? 'continue' : flow;
+      }
+      return flow;
     }
-    if (m === 'listen' || m === 'insights') {
-      return 'pause';
-    }
-    if (m === 'notes') {
-      return flow === 'shadow' || flow === 'word' ? 'continue' : flow;
-    }
+    if (m === 'test') return 'pause';
     return flow;
   }
 
-  /**
-   * Computes deterministic transition side-effects when moving between Studio modes.
-   */
   function computeTransitionPlan(prevMode, nextMode, ctx = {}) {
     const prev = normalizeMode(prevMode);
     const next = normalizeMode(nextMode);
     const sameMode = prev === next;
+    const nextSurface = normalizeSurface(ctx.nextSurface);
     const plan = {
       cancelShadowPause: prev === 'shadow' && next !== 'shadow',
       syncDictationToActive: false,
@@ -209,7 +260,7 @@
       scrollActiveIfAutoFollow: false,
     };
 
-    if (next === 'listen') {
+    if (next === 'test') {
       const activeIdx = Number(ctx.activeSentence?.index);
       const dictIdx = Number(ctx.dictationIndex) || 1;
       plan.syncDictationToActive = Number.isFinite(activeIdx) && activeIdx >= 1;
@@ -222,7 +273,7 @@
     if (!sameMode && next === 'shadow') {
       plan.resetUserScrolledAway = true;
       plan.scrollActiveIfAutoFollow = true;
-    } else if (!sameMode && next === 'read') {
+    } else if (sameMode && next === 'shadow' && prev === 'shadow' && nextSurface === 'drill') {
       plan.scrollActiveIfAutoFollow = true;
     }
 
@@ -230,9 +281,14 @@
   }
 
   global.FlaptapStudioModeController = {
+    getCompletionFilterKey,
+    LEGACY_MODE_ALIASES,
     VALID_MODES,
-    VALID_READ_VIEWS,
+    VALID_SURFACES,
+    VALID_OUTLINES,
+    VALID_READ_VIEWS: VALID_OUTLINES,
     VALID_FILTERS,
+    resolveMode,
     createModeState,
     getViewKey,
     markAllViewsDirty,

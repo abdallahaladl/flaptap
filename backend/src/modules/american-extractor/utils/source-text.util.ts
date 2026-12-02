@@ -196,6 +196,13 @@ export function splitSourceIntoChunks(
     cursor += cutOffset;
   }
 
+  // Never silently drop the tail when the chunk ceiling is reached: fold the
+  // remaining source into the final chunk so "extract everything" is literal.
+  if (cursor < clean.length && chunks.length > 0) {
+    const tail = clean.slice(cursor).trim();
+    if (tail) chunks[chunks.length - 1] = `${chunks[chunks.length - 1]}\n\n${tail}`.trim();
+  }
+
   return chunks;
 }
 
@@ -222,9 +229,9 @@ export function computeExtractionHash(params: {
       ? Array.from(new Set(params.categories.map((c) => String(c).trim().toLowerCase()))).sort().join(',')
       : '';
   const payload = [
-    'v5',
+    'v6',
     normalizedText,
-    params.targetLanguage || 'ar',
+    params.targetLanguage || 'ar-eg',
     params.extractionType || 'all',
     sortedCats,
     params.hasAudio ? 'audio:1' : 'audio:0',

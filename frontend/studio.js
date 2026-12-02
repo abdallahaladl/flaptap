@@ -7,9 +7,29 @@
 (function () {
   'use strict';
 
-  const STUDIO_MODES = ['shadow', 'read', 'listen', 'insights', 'notes'];
+  const STUDIO_MODES = ['shadow', 'test'];
+  const SHADOW_SURFACES = ['drill', 'flow', 'minimal'];
+  const SHADOW_OUTLINES = ['paragraphs', 'ideas', 'speakers', 'raw'];
+  const SHOW_TRANSLATIONS_KEY = 'flaptap_studio_show_translations';
+  const SHOW_GUIDE_INLINE_KEY = 'flaptap_studio_guide_inline';
+  const HEADER_COLLAPSED_KEY = 'flaptap_studio_header_collapsed';
   const EXACT_SPEED_PRESETS = new Set([0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]);
   const RTL_LANGUAGE_CODES = new Set(['ar', 'he', 'fa', 'ur']);
+
+  function loadWorkspacePref(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw === null ? fallback : raw;
+    } catch {
+      return fallback;
+    }
+  }
+
+  function loadBooleanPref(key, fallback) {
+    const raw = loadWorkspacePref(key, null);
+    if (raw === null) return Boolean(fallback);
+    return raw !== '0' && raw !== 'false';
+  }
 
   const PLAY_ICON_SVG =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>';
@@ -108,12 +128,32 @@
       shortcutsCatStudy: 'Study & Translation',
       shortcutsCatVideoModes: 'Video & Modes',
       modeShadow: 'Shadow',
+      modeTest: 'Test',
       modeRead: 'Read',
-      modeListen: 'Listen',
+      modeListen: 'Test',
       modeInsights: 'Insights',
-      modeExtract: 'Lexicon',
-      modeCoach: 'Prosody',
+      modeExtract: 'Study Guide',
+      modeCoach: 'Study Guide',
       modeNotes: 'Notes',
+      modeFlow: 'Flow',
+      surfaceDrill: 'Lines',
+      surfaceFlow: 'Flow',
+      surfaceMinimal: 'Minimal',
+      translateBtn: 'Translate',
+      studyGuideBtn: 'Study Guide',
+      layersBtn: 'Study Guide',
+      lexiconBtn: 'Study Guide',
+      layersTitle: 'Study layers',
+      layersSub: 'Optional. AI runs only when you ask.',
+      layerTranslations: 'Translations',
+      layerTranslationsSub: 'Saved per line · no AI when cached',
+      layerCoach: 'Coach',
+      layerCoachSub: 'Prosody, connected speech & idioms',
+      layerLexicon: 'Lexicon',
+      layerLexiconSub: 'A1–C2 words, idioms & structures',
+      layersFooter: 'Nothing runs until you ask.',
+      lexiconKicker: 'Lesson lexicon',
+      lexiconTitle: 'Words, idioms & structures',
       translationLangLabel: 'Language',
       transLangNone: 'None (Off)',
       translateActiveBtn: 'Translate Active',
@@ -560,7 +600,9 @@
     }
   }
 
-  const initialTranslationLang = localStorage.getItem('flaptap_trans_lang') || 'ar';
+  const initialTranslationLang = window.FlaptapTranslationPrefs
+    ? window.FlaptapTranslationPrefs.resolve('studio_shadow').tag
+    : localStorage.getItem('flaptap_trans_lang') || 'ar-eg';
 
   const studioState = {
     uiLang: localStorage.getItem('flaptap_ui_lang') || 'en',
@@ -570,8 +612,20 @@
     user: null,
     item: null,
     mode: 'shadow',
-    readView: 'paragraphs', // 'paragraphs' | 'ideas' | 'speakers' | 'raw'
-    insightsSubView: 'lexicon', // 'lexicon' | 'prosody'
+    shadowSurface: SHADOW_SURFACES.includes(loadWorkspacePref('flaptap_shadow_surface', 'drill'))
+      ? loadWorkspacePref('flaptap_shadow_surface', 'drill')
+      : 'drill',
+    readView: SHADOW_OUTLINES.includes(loadWorkspacePref('flaptap_shadow_outline', 'paragraphs'))
+      ? loadWorkspacePref('flaptap_shadow_outline', 'paragraphs')
+      : 'paragraphs',
+    showGuideInline: loadBooleanPref(SHOW_GUIDE_INLINE_KEY, true),
+    openSentenceGuide: new Set(),
+    guideDrawerOpen: false,
+    notesDrawerOpen: false,
+    headerCollapsed: loadBooleanPref(HEADER_COLLAPSED_KEY, false),
+    guideFilters: { kind: 'all', cefr: 'all', status: 'all', query: '' },
+    coachGenerating: false,
+    minimalActiveSentence: null,
     layout: 'theater',
     ytPlayer: null,
     ytReady: false,
@@ -584,6 +638,8 @@
     endedNaturally: false,
     hasStartedPlaybackOnce: false,
     speed: 1.0,
+    baseSpeed: 1.0,
+    sentenceSpeeds: {},
     seekStepSec: (() => {
       const saved = Number(localStorage.getItem('flaptap_seek_step'));
       return Number.isFinite(saved) && saved >= 1 && saved <= 5 ? Math.round(saved * 2) / 2 : 2;
@@ -649,7 +705,7 @@
     recordedAudioUrl: null,
     autoFollow: true,
     userScrolledAway: false,
-    showTranslations: true,
+    showTranslations: loadBooleanPref(SHOW_TRANSLATIONS_KEY, true),
     completionFilter: 'all',
     recordingStartTime: 0,
   };
@@ -658,6 +714,7 @@
 
   const MC = window.FlaptapStudioModeController;
   const modeState = MC ? MC.createModeState() : null;
+  let studioExtractBadgeCount = 0;
 
   function hasLessonVideo(item = studioState.item) {
     if (!item) return false;
@@ -693,7 +750,7 @@
 
   function getActiveCompletionFilter() {
     if (MC && modeState) {
-      return MC.getCompletionFilter(modeState, studioState.mode);
+      return MC.getCompletionFilter(modeState, studioState.mode, studioState.shadowSurface);
     }
     return studioState.completionFilter || 'all';
   }
@@ -701,11 +758,13 @@
   function applyStudioModeChrome() {
     const item = studioState.item;
     const mode = studioState.mode || 'shadow';
-    const readView = studioState.readView || 'paragraphs';
+    const surface = normalizeShadowSurface(studioState.shadowSurface);
+    const outline = normalizeShadowOutline(studioState.readView);
     const canvas = document.querySelector('.studio-canvas');
     if (canvas) {
       canvas.dataset.activeMode = mode;
-      canvas.dataset.readView = mode === 'read' ? readView : '';
+      canvas.dataset.shadowSurface = mode === 'shadow' ? surface : '';
+      canvas.dataset.readView = mode === 'shadow' && surface === 'flow' ? outline : '';
       canvas.dataset.insightsSub = '';
     }
 
@@ -722,7 +781,8 @@
 
     const caps = MC.resolveCapabilities({
       mode,
-      readView,
+      surface,
+      outline,
       item,
       hasVideo: hasLessonVideo(item),
       hasTimedMedia: hasTimedMedia(item),
@@ -734,9 +794,8 @@
 
     const searchInput = document.getElementById('studio-search-input');
     MC.applyChrome(caps, {
+      workspaceBar: document.getElementById('studio-transcript-tools'),
       toolsBar: document.getElementById('studio-transcript-tools'),
-      readSubbarWrap: document.getElementById('studio-read-subbar-wrap'),
-      readSubbar: document.getElementById('studio-read-subbar'),
       searchWrap: document.querySelector('.studio-search-wrap'),
       mobileSearchToggle: document.getElementById('studio-mobile-search-toggle'),
       searchInput,
@@ -748,10 +807,12 @@
       progressDock: document.getElementById('canvas-progress-dock'),
       compFilter: document.querySelector('.studio-comp-filter'),
       activeJumpBtn: document.getElementById('canvas-active-jump-btn'),
-      transTrigger: document.getElementById('trans-trigger-btn'),
+      transTrigger: document.getElementById('studio-translate-btn') || document.getElementById('trans-trigger-btn'),
       transDeck: document.getElementById('translation-control-deck'),
       bookmarkPill: document.getElementById('reader-bookmark-pill'),
       videoToggleBtn: document.getElementById('studio-video-toggle-btn'),
+      viewSwitch: document.getElementById('shadow-view-switch'),
+      outlineWrap: document.getElementById('shadow-outline-wrap'),
     });
 
     window.FlaptapStudioLayouts?.syncFloatingVideoUi?.();
@@ -760,6 +821,9 @@
       renderSpeakerBar();
     }
     syncDeckLiveSubtitle();
+    syncStudyGuideBadgeUi();
+    syncNotesIndicatorDot();
+    syncMinimalCommandBarDom();
     return caps;
   }
 
@@ -1030,6 +1094,7 @@
 
     // 8. Unified Single-Icon Sentence Flow Button (#studio-flow-btn)
     syncFlowButtonDom();
+    syncMinimalCommandBarDom();
   }
 
   function getFlowIconSvg(mode) {
@@ -1191,6 +1256,7 @@
 
   const SCB_POPOVER_PAIRS = [
     { triggerId: 'studio-progress-pill', popoverId: 'studio-progress-popover' },
+    { triggerId: 'minimal-progress-btn', popoverId: 'studio-progress-popover' },
     { triggerId: 'studio-layout-btn', popoverId: 'studio-layout-popover' },
     { triggerId: 'studio-review-btn', popoverId: 'studio-review-popover' },
     { triggerId: 'studio-export-btn', popoverId: 'studio-export-popover' },
@@ -1200,6 +1266,8 @@
     { triggerId: 'more-speed-menu-btn', popoverId: 'speed-popover' },
     { triggerId: 'voice-menu-btn', popoverId: 'voice-popover' },
     { triggerId: 'trans-trigger-btn', popoverId: 'translation-control-deck' },
+    { triggerId: 'studio-translate-btn', popoverId: 'translation-control-deck' },
+    { triggerId: 'minimal-translate-btn', popoverId: 'translation-control-deck' },
     { triggerId: 'studio-shortcuts-btn', popoverId: 'shortcuts-popover' },
     { triggerId: 'shortcuts-trigger-btn', popoverId: 'shortcuts-popover' },
   ];
@@ -1463,7 +1531,10 @@
       return true;
     };
 
-    if (mode === 'shadow') {
+    if (mode !== 'shadow') return;
+    const isFlow = normalizeShadowSurface(studioState.shadowSurface) === 'flow';
+
+    if (!isFlow) {
       const sentList = document.getElementById('subview-sentences-list');
       const shadowEmpty = document.getElementById('shadow-filter-empty');
       if (sentList) {
@@ -1481,65 +1552,33 @@
           if (p) p.textContent = emptyMsg;
         }
       }
-      indexKaraokeWords();
-      return;
-    }
-
-    if (mode === 'read') {
-      const chunkList = document.getElementById('subview-chunks-list');
       const readEmpty = document.getElementById('read-filter-empty');
-      const isParas = (studioState.readView || 'paragraphs') === 'paragraphs';
-      if (chunkList && isParas) {
-        let visibleCount = 0;
-        let totalCount = 0;
-        chunkList.querySelectorAll('.editorial-paragraph-block').forEach((blk) => {
-          totalCount++;
-          const show = matchVisible(blk.classList.contains('is-item-completed'));
-          blk.hidden = !show;
-          if (show) visibleCount++;
-        });
-        if (readEmpty) {
-          readEmpty.hidden = totalCount === 0 || visibleCount > 0 || filter === 'all';
-          const p = readEmpty.querySelector('[data-filter-empty-msg]');
-          if (p) p.textContent = emptyMsg;
-        }
-      } else if (readEmpty) {
-        readEmpty.hidden = true;
-      }
+      if (readEmpty) readEmpty.hidden = true;
       indexKaraokeWords();
       return;
     }
 
-    if (mode === 'insights' && studioState.insightsSubView === 'prosody') {
-      const coachEmpty = document.getElementById('coach-filter-empty');
-      let coachVisible = 0;
-      let coachTotal = 0;
-      Object.values(COACH_SECTIONS).forEach((section) => {
-        const grid = document.getElementById(section.gridId);
-        const secEl = grid?.closest('.coach-section');
-        if (!grid) return;
-        let secVisible = 0;
-        let secTotal = 0;
-        grid.querySelectorAll('.coach-item-card').forEach((card) => {
-          secTotal++;
-          coachTotal++;
-          const show = matchVisible(card.classList.contains('is-item-completed'));
-          card.hidden = !show;
-          if (show) {
-            secVisible++;
-            coachVisible++;
-          }
-        });
-        if (secEl) {
-          secEl.hidden = secTotal > 0 && secVisible === 0 && filter !== 'all';
-        }
+    const chunkList = document.getElementById('subview-chunks-list');
+    const readEmpty = document.getElementById('read-filter-empty');
+    const isParagraphOutline = normalizeShadowOutline(studioState.readView) === 'paragraphs';
+    if (chunkList && isParagraphOutline) {
+      let visibleCount = 0;
+      let totalCount = 0;
+      chunkList.querySelectorAll('.editorial-paragraph-block').forEach((blk) => {
+        totalCount++;
+        const show = matchVisible(blk.classList.contains('is-item-completed'));
+        blk.hidden = !show;
+        if (show) visibleCount++;
       });
-      if (coachEmpty) {
-        coachEmpty.hidden = coachTotal === 0 || coachVisible > 0 || filter === 'all';
-        const p = coachEmpty.querySelector('[data-filter-empty-msg]');
+      if (readEmpty) {
+        readEmpty.hidden = totalCount === 0 || visibleCount > 0 || filter === 'all';
+        const p = readEmpty.querySelector('[data-filter-empty-msg]');
         if (p) p.textContent = emptyMsg;
       }
+    } else if (readEmpty) {
+      readEmpty.hidden = true;
     }
+    indexKaraokeWords();
   }
 
   function syncCompletionFilter() {
@@ -1556,57 +1595,65 @@
   function setCompletionFilter(nextFilter) {
     const valid = nextFilter === 'remaining' || nextFilter === 'completed' ? nextFilter : 'all';
     if (MC && modeState) {
-      MC.setCompletionFilter(modeState, studioState.mode, valid);
+      MC.setCompletionFilter(modeState, studioState.mode, valid, studioState.shadowSurface);
     }
     studioState.completionFilter = valid;
     syncCompletionFilter();
   }
 
   function syncDeckLiveSubtitle() {
-    const box = document.getElementById('deck-live-subtitle');
     const item = studioState.item;
-    const isListenMode = studioState.mode === 'listen';
     const ttsStage = document.getElementById('tts-audio-stage');
     const isTtsDeck = Boolean(ttsStage && !ttsStage.hidden);
+    if (!isTtsDeck) return;
     const active = studioState.activeSentence || item?.sentences?.[0] || null;
+    const quoteEl = document.getElementById('tts-active-quote');
+    if (quoteEl && active?.text) {
+      quoteEl.textContent = `“${active.text}”`;
+    }
+  }
 
-    if (isTtsDeck) {
-      const quoteEl = document.getElementById('tts-active-quote');
-      if (quoteEl) {
-        if (isListenMode) {
-          quoteEl.textContent = 'Listen carefully and type the missing words.';
-        } else if (active?.text) {
-          quoteEl.textContent = `“${active.text}”`;
-        }
-      }
-    }
+  function getStudyGuideTotalCount(item = studioState.item) {
+    const analysis = item?.aiAnalysis;
+    if (!analysis) return 0;
+    return (
+      (analysis.connectedSpeech?.length || 0) +
+      (analysis.expressions?.length || 0) +
+      (analysis.grammarPatterns?.length || 0) +
+      (analysis.vocabulary?.length || 0)
+    );
+  }
 
-    if (!box) return;
-    if (!item || !active || isTtsDeck || isListenMode) {
-      box.hidden = true;
-      return;
-    }
-    box.hidden = false;
-    const numEl = document.getElementById('deck-live-num');
-    const timeEl = document.getElementById('deck-live-time');
-    const quoteEl = document.getElementById('deck-live-quote');
-    const transEl = document.getElementById('deck-live-trans');
-    if (numEl) numEl.textContent = `#${String(active.index || 1).padStart(2, '0')}`;
-    if (timeEl) timeEl.textContent = active.timeRange || '00:00.000';
-    if (quoteEl) quoteEl.textContent = active.text || '';
-    if (transEl) {
-      const langCode = studioState.translationLang || 'ar';
-      const langMap = getLangTranslationMap(langCode);
-      const transHtml = langCode !== 'none' ? langMap[Number(active.index)] : '';
-      const hasTrans = Boolean(transHtml && String(transHtml).trim() && studioState.showTranslations);
-      transEl.hidden = !hasTrans;
-      if (hasTrans) {
-        transEl.setAttribute('dir', studioState.translationRtl ? 'rtl' : 'ltr');
-        transEl.innerHTML = transHtml;
-      } else {
-        transEl.textContent = '';
-      }
-    }
+  function getStudyGuideProgressStats(item = studioState.item) {
+    const analysis = item?.aiAnalysis;
+    if (!analysis) return { done: 0, total: 0, percent: 0 };
+    const conn = analysis.connectedSpeech || [];
+    const expr = analysis.expressions || [];
+    const gram = analysis.grammarPatterns || [];
+    const vocab = analysis.vocabulary || [];
+    const connSet = getStudioCompletedSet('coachConnected');
+    const exprSet = getStudioCompletedSet('coachExpressions');
+    const gramSet = getStudioCompletedSet('coachGrammar');
+    const vocabSet = getStudioCompletedSet('coachVocabulary');
+    const total = conn.length + expr.length + gram.length + vocab.length;
+    const done =
+      conn.filter((_, idx) => connSet.has(idx)).length +
+      expr.filter((_, idx) => exprSet.has(idx)).length +
+      gram.filter((_, idx) => gramSet.has(idx)).length +
+      vocab.filter((_, idx) => vocabSet.has(idx)).length;
+    const percent = total > 0 ? Math.round((done / total) * 100) : 0;
+    return { done, total, percent };
+  }
+
+  function getTestProgressStats(item = studioState.item) {
+    const testProg = item?.testProgress || item?.completionProgress?.testProgress;
+    const scores = testProg?.scoresBySkill && typeof testProg.scoresBySkill === 'object' ? testProg.scoresBySkill : {};
+    const skills = Object.values(scores);
+    const total = skills.reduce((sum, s) => sum + (Number(s?.total) || 0), 0);
+    const correct = skills.reduce((sum, s) => sum + (Number(s?.correct) || 0), 0);
+    const completedCount = Array.isArray(testProg?.completedIds) ? testProg.completedIds.length : 0;
+    const percent = total > 0 ? Math.min(100, Math.round((correct / total) * 100)) : 0;
+    return { correct, total, completedCount, percent };
   }
 
   function computeStudioCompletionStats(item) {
@@ -1616,6 +1663,9 @@
         totalItems: 0,
         percent: 0,
         isCompleted: false,
+        studyGuide: { done: 0, total: 0, percent: 0 },
+        test: { correct: 0, total: 0, completedCount: 0, percent: 0 },
+        flow: { done: 0, total: 0, percent: 0 },
         modes: [],
       };
     }
@@ -1630,23 +1680,10 @@
     const paraSet = getStudioCompletedSet('paragraphs');
     const readTotal = paragraphs.length;
     const readDone = paragraphs.filter((p, idx) => paraSet.has(Number(p.index) || idx + 1)).length;
+    const flowPercent = readTotal > 0 ? Math.round((readDone / readTotal) * 100) : 0;
 
-    const listenSet = getStudioCompletedSet('listen');
-    const listenTotal = uniqueSentIndices.size;
-    const listenDone = Array.from(uniqueSentIndices).filter((idx) => listenSet.has(idx)).length;
-
-    const analysis = item.aiAnalysis;
-    const conn = analysis?.connectedSpeech || [];
-    const expr = analysis?.expressions || [];
-    const vocab = analysis?.vocabulary || [];
-    const connSet = getStudioCompletedSet('coachConnected');
-    const exprSet = getStudioCompletedSet('coachExpressions');
-    const vocabSet = getStudioCompletedSet('coachVocabulary');
-    const coachTotal = conn.length + expr.length + vocab.length;
-    const coachDone =
-      conn.filter((_, idx) => connSet.has(idx)).length +
-      expr.filter((_, idx) => exprSet.has(idx)).length +
-      vocab.filter((_, idx) => vocabSet.has(idx)).length;
+    const studyGuide = getStudyGuideProgressStats(item);
+    const testStats = getTestProgressStats(item);
 
     // Overall lesson progress strictly tracks Shadowing sentences.
     const totalItems = shadowTotal;
@@ -1655,19 +1692,28 @@
     const isCompleted = totalItems > 0 && doneItems === totalItems;
 
     const modes = [
-      { mode: 'shadow', label: t('modeShadow'), done: shadowDone, total: shadowTotal },
+      { mode: 'shadow', surface: 'drill', label: 'Shadow Sentences', done: shadowDone, total: shadowTotal },
     ];
+    if (studyGuide.total > 0) {
+      modes.push({ mode: 'guide', label: 'Study Guide', done: studyGuide.done, total: studyGuide.total });
+    }
+    if (testStats.total > 0 || shadowTotal > 0) {
+      modes.push({ mode: 'test', label: 'Testing Hub', done: testStats.correct, total: Math.max(testStats.total, 1), isTest: true, pctOverride: testStats.percent });
+    }
     if (readTotal > 0) {
-      modes.push({ mode: 'read', label: `${t('modeRead')} (optional)`, done: readDone, total: readTotal });
-    }
-    if (listenTotal > 0) {
-      modes.push({ mode: 'listen', label: `${t('modeListen')} (optional)`, done: listenDone, total: listenTotal });
-    }
-    if (coachTotal > 0) {
-      modes.push({ mode: 'insights', sub: 'prosody', label: `${t('modeCoach')} (optional)`, done: coachDone, total: coachTotal });
+      modes.push({ mode: 'paragraphs', label: 'Paragraph Flow', done: readDone, total: readTotal });
     }
 
-    return { doneItems, totalItems, percent, isCompleted, modes };
+    return {
+      doneItems,
+      totalItems,
+      percent,
+      isCompleted,
+      studyGuide,
+      test: testStats,
+      flow: { done: readDone, total: readTotal, percent: flowPercent },
+      modes,
+    };
   }
 
   let resetConfirmArmTimer = null;
@@ -1710,6 +1756,46 @@
       fracEl.textContent = `${computed.doneItems}/${computed.totalItems}`;
     }
 
+    // Mini header & Minimal pill progress
+    const miniFill = document.getElementById('canvas-mini-progress-fill');
+    const miniPct = document.getElementById('canvas-mini-progress-pct');
+    if (miniFill) miniFill.style.width = `${computed.percent}%`;
+    if (miniPct) miniPct.textContent = `${computed.percent}%`;
+    const minProgBtn = document.getElementById('minimal-progress-btn');
+    if (minProgBtn) minProgBtn.textContent = `${computed.percent}%`;
+
+    // Mode & Study Guide badges (4 independent metrics)
+    const testBadge = document.getElementById('badge-test-count');
+    if (testBadge) {
+      const tStats = computed.test || { total: 0, percent: 0 };
+      testBadge.textContent = `${tStats.percent}%`;
+      testBadge.hidden = tStats.total <= 0;
+    }
+
+    const guideStats = computed.studyGuide || { done: 0, total: 0, percent: 0 };
+    const guideBadge = document.getElementById('badge-guide-count');
+    const guideMini = document.getElementById('studio-guide-progress-mini');
+    const guideDrawerProg = document.getElementById('studio-guide-drawer-prog');
+    const minGuideBadge = document.getElementById('minimal-guide-count');
+    if (guideBadge) {
+      guideBadge.textContent = String(guideStats.total);
+      guideBadge.hidden = guideStats.total <= 0;
+    }
+    if (minGuideBadge) {
+      minGuideBadge.textContent = String(guideStats.total);
+      minGuideBadge.hidden = guideStats.total <= 0;
+    }
+    if (guideMini) {
+      guideMini.textContent = `${guideStats.done}/${guideStats.total}`;
+      guideMini.hidden = guideStats.total <= 0;
+      guideMini.classList.toggle('is-all-done', guideStats.total > 0 && guideStats.done === guideStats.total);
+    }
+    if (guideDrawerProg) {
+      guideDrawerProg.textContent = `${guideStats.done}/${guideStats.total} · ${guideStats.percent}%`;
+      guideDrawerProg.hidden = guideStats.total <= 0;
+      guideDrawerProg.classList.toggle('is-all-done', guideStats.total > 0 && guideStats.done === guideStats.total);
+    }
+
     // Popover breakdown
     const popTitle = document.getElementById('sp-pop-title');
     const popSub = document.getElementById('sp-pop-sub');
@@ -1719,12 +1805,12 @@
     const resetBtn = document.getElementById('sp-reset-progress-btn');
 
     if (popTitle) {
-      popTitle.textContent = studioState.uiLang === 'ar' ? 'تقدّم التظليل' : 'Shadowing Progress';
+      popTitle.textContent = studioState.uiLang === 'ar' ? 'تقدّم التعلّم' : 'Learning Progress';
     }
     if (popSub) {
       popSub.textContent = computed.isCompleted
         ? (studioState.uiLang === 'ar' ? 'تم إكمال جميع جمل التظليل في هذا الدرس' : 'All shadowing sentences are checked')
-        : (studioState.uiLang === 'ar' ? 'يكتمل الدرس تلقائياً عند إنهاء كل جمل التظليل' : 'Completes automatically when all shadowing sentences are checked');
+        : (studioState.uiLang === 'ar' ? 'كل مسار تقدّم يُحتسب بشكل مستقل' : 'Each skill track is measured independently');
     }
     if (popBadge) {
       popBadge.textContent = `${computed.doneItems}/${computed.totalItems} · ${computed.percent}%`;
@@ -1733,15 +1819,17 @@
 
     if (modeList) {
       modeList.innerHTML = computed.modes
-        .filter((m) => m.total > 0)
         .map((m) => {
-          const mPct = m.total > 0 ? Math.round((m.done / m.total) * 100) : 0;
-          const mDone = m.total > 0 && m.done === m.total;
+          const mPct = m.isTest ? Number(m.pctOverride || 0) : m.total > 0 ? Math.round((m.done / m.total) * 100) : 0;
+          const mDone = !m.isTest && m.total > 0 && m.done === m.total;
+          const numText = m.isTest
+            ? `${computed.test.correct}/${computed.test.total} · ${mPct}%`
+            : `${m.done}/${m.total} · ${mPct}%`;
           return `
             <button type="button" class="sp-mode-row${mDone ? ' is-done' : ''}" data-sp-jump-mode="${escapeHtml(m.mode)}">
               <div class="sp-mode-row-top">
                 <span class="sp-mode-name">${escapeHtml(m.label)}</span>
-                <span class="sp-mode-nums ltr-num">${m.done}/${m.total} · ${mPct}%</span>
+                <span class="sp-mode-nums ltr-num">${numText}</span>
               </div>
               <div class="sp-mode-bar-track">
                 <div class="sp-mode-bar-fill" style="width: ${mPct}%;"></div>
@@ -1782,108 +1870,38 @@
       completed: sentences.filter((s) => sentSet.has(Number(s.index))).length,
     });
 
-    const paragraphs = getCanonicalReadParagraphs(item);
-    const paraSet = getStudioCompletedSet('paragraphs');
-    renderStudioProgressBar('studio-read-progress-bar', {
-      total: paragraphs.length,
-      completed: paragraphs.filter((p, idx) => paraSet.has(Number(p.index) || idx + 1)).length,
-    });
-
-    const listenSet = getStudioCompletedSet('listen');
-    renderStudioProgressBar('studio-listen-progress-bar', {
-      total: sentences.length,
-      completed: sentences.filter((s) => listenSet.has(Number(s.index))).length,
-    });
-    syncDictationCompletionButtonDom();
-
-    const analysis = item.aiAnalysis;
-    if (analysis) {
-      const conn = analysis.connectedSpeech || [];
-      const connSet = getStudioCompletedSet('coachConnected');
-      const connDoneCount = conn.filter((_, idx) => connSet.has(idx)).length;
-      renderStudioProgressBar('studio-coach-connected-progress-bar', {
-        total: conn.length,
-        completed: connDoneCount,
-        compact: true,
-      });
-
-      const expr = analysis.expressions || [];
-      const exprSet = getStudioCompletedSet('coachExpressions');
-      const exprDoneCount = expr.filter((_, idx) => exprSet.has(idx)).length;
-      renderStudioProgressBar('studio-coach-expressions-progress-bar', {
-        total: expr.length,
-        completed: exprDoneCount,
-        compact: true,
-      });
-
-      const vocab = analysis.vocabulary || [];
-      const vocabSet = getStudioCompletedSet('coachVocabulary');
-      const vocabDoneCount = vocab.filter((_, idx) => vocabSet.has(idx)).length;
-      renderStudioProgressBar('studio-coach-vocab-progress-bar', {
-        total: vocab.length,
-        completed: vocabDoneCount,
-        compact: true,
-      });
-
-      renderStudioProgressBar('studio-coach-progress-bar', {
-        total: conn.length + expr.length + vocab.length,
-        completed: connDoneCount + exprDoneCount + vocabDoneCount,
-      });
-    } else {
-      renderStudioProgressBar('studio-coach-connected-progress-bar', { total: 0, completed: 0, compact: true });
-      renderStudioProgressBar('studio-coach-expressions-progress-bar', { total: 0, completed: 0, compact: true });
-      renderStudioProgressBar('studio-coach-vocab-progress-bar', { total: 0, completed: 0, compact: true });
-      renderStudioProgressBar('studio-coach-progress-bar', { total: 0, completed: 0 });
-    }
-
     const canvas = document.querySelector('.studio-canvas');
     const mode = studioState.mode || 'shadow';
     if (canvas) canvas.dataset.activeMode = mode;
     applyStudioModeChrome();
     syncCompletionFilter();
     syncStudioTopProgressDom();
-  }
-
-  function syncDictationCompletionButtonDom(animate = false) {
-    const btn = document.getElementById('dict-check-complete-btn');
-    const lbl = document.getElementById('dict-complete-label');
-    const card = document.querySelector('#mode-panel-listen .dictation-card');
-    if (!btn) return;
-    const isDone = getStudioCompletedSet('listen').has(Number(studioState.dictationIndex));
-    const doneLabel = isDone ? t('completedLabel') : t('markComplete');
-    if (window.FlaptapCheck?.setState) {
-      window.FlaptapCheck.setState(btn, isDone, { label: doneLabel, animate });
-    } else {
-      btn.classList.toggle('is-checked', isDone);
-      btn.setAttribute('aria-pressed', isDone ? 'true' : 'false');
-      btn.setAttribute('aria-label', doneLabel);
-      btn.title = doneLabel;
-    }
-    if (lbl) lbl.textContent = doneLabel;
-    if (card) card.classList.toggle('is-item-completed', isDone);
+    syncSentenceGuideChipStates();
   }
 
   function updateStudioItemCompletionDom(subject, index, checked) {
-    if (subject === 'listen') {
-      syncDictationCompletionButtonDom(true);
-    } else {
-      const selector = `[data-studio-check-subject="${subject}"][data-studio-check-index="${index}"]`;
-      const label = checked ? t('completedLabel') : t('markComplete');
-      document.querySelectorAll(selector).forEach((btn) => {
-        if (window.FlaptapCheck?.setState) {
-          window.FlaptapCheck.setState(btn, checked, { label, animate: true });
-        } else {
-          btn.classList.toggle('is-checked', checked);
-          btn.setAttribute('aria-pressed', checked ? 'true' : 'false');
-          btn.setAttribute('aria-label', label);
-          btn.setAttribute('title', label);
-          const pillLabel = btn.querySelector('span');
-          if (pillLabel) pillLabel.textContent = label;
-        }
-        const card = btn.closest('.sentence-driller-card, .editorial-paragraph-block, .coach-item-card');
-        if (card) card.classList.toggle('is-item-completed', checked);
+    const selector = `[data-studio-check-subject="${subject}"][data-studio-check-index="${index}"]`;
+    const label = checked ? t('completedLabel') : t('markComplete');
+    document.querySelectorAll(selector).forEach((btn) => {
+      if (window.FlaptapCheck?.setState) {
+        window.FlaptapCheck.setState(btn, checked, { label, animate: true });
+      } else {
+        btn.classList.toggle('is-checked', checked);
+        btn.setAttribute('aria-pressed', checked ? 'true' : 'false');
+        btn.setAttribute('aria-label', label);
+        btn.setAttribute('title', label);
+        const pillLabel = btn.querySelector('span');
+        if (pillLabel) pillLabel.textContent = label;
+      }
+      const card = btn.closest('.sentence-driller-card, .editorial-paragraph-block, .coach-item-card, .guide-item-row, .minimal-sent-span');
+      if (card) card.classList.toggle('is-item-completed', checked);
+    });
+    if (subject === 'sentences') {
+      document.querySelectorAll(`.minimal-sent-span[data-sentence-index="${index}"]`).forEach((el) => {
+        el.classList.toggle('is-item-completed', checked);
       });
     }
+    syncSentenceGuideChipStates();
     refreshAllStudioProgressBars();
   }
 
@@ -1955,25 +1973,168 @@
      SCALABLE PRIMARY LEARNING MODES (0ms Switch, Zero Page Reload)
      ======================================================================== */
 
-  function switchReadView(viewName, opts = {}) {
-    const valid = ['paragraphs', 'ideas', 'speakers', 'raw'];
-    const target = valid.includes(viewName) ? viewName : 'paragraphs';
-    studioState.readView = target;
+  function normalizeShadowSurface(value) {
+    return SHADOW_SURFACES.includes(value) ? value : 'drill';
+  }
 
-    document.querySelectorAll('[data-read-view]').forEach((btn) => {
-      const act = btn.getAttribute('data-read-view') === target;
-      btn.classList.toggle('active', act);
-      btn.setAttribute('aria-selected', act ? 'true' : 'false');
+  function normalizeShadowOutline(value) {
+    return SHADOW_OUTLINES.includes(value) ? value : 'paragraphs';
+  }
+
+  function persistWorkspacePref(key, value) {
+    try {
+      localStorage.setItem(key, String(value));
+    } catch {}
+  }
+
+  function syncShadowSurfaceChrome() {
+    const surface = normalizeShadowSurface(studioState.shadowSurface);
+    const isMinimal = studioState.mode === 'shadow' && surface === 'minimal';
+    document.querySelectorAll('[data-shadow-format]').forEach((btn) => {
+      const active = btn.getAttribute('data-shadow-format') === surface;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
     });
+
+    const drill = document.getElementById('shadow-surface-drill');
+    const flow = document.getElementById('shadow-surface-flow');
+    const minimal = document.getElementById('shadow-surface-minimal');
+    if (drill) drill.hidden = surface !== 'drill';
+    if (flow) flow.hidden = surface !== 'flow';
+    if (minimal) minimal.hidden = surface !== 'minimal';
+
+    document.documentElement.setAttribute('data-studio-minimal', isMinimal ? '1' : '0');
+
+    const outlineWrap = document.getElementById('shadow-outline-wrap');
+    if (outlineWrap) outlineWrap.hidden = !(studioState.mode === 'shadow' && surface === 'flow');
+
+    const select = document.getElementById('shadow-outline-select');
+    if (select && select.value !== studioState.readView) {
+      select.value = studioState.readView;
+    }
 
     document.querySelectorAll('[data-read-panel]').forEach((panel) => {
-      const match = panel.getAttribute('data-read-panel') === target;
-      panel.hidden = !match;
-      if (panel.id === 'subview-chunks-list') {
-        panel.style.display = studioState.mode === 'read' && match ? '' : 'none';
-      }
+      panel.hidden = panel.getAttribute('data-read-panel') !== studioState.readView;
     });
+  }
 
+  function syncWorkspaceUrl() {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('mode', studioState.mode);
+      url.searchParams.delete('sub');
+      url.searchParams.delete('view');
+      if (studioState.mode === 'shadow') {
+        url.searchParams.set('surface', studioState.shadowSurface);
+        if (studioState.shadowSurface === 'flow') {
+          url.searchParams.set('outline', studioState.readView);
+        } else {
+          url.searchParams.delete('outline');
+        }
+      } else {
+        url.searchParams.delete('surface');
+        url.searchParams.delete('outline');
+      }
+      if (studioState.guideDrawerOpen) {
+        url.searchParams.set('panel', 'guide');
+      } else if (studioState.notesDrawerOpen) {
+        url.searchParams.set('panel', 'notes');
+      } else {
+        url.searchParams.delete('panel');
+      }
+      window.history.replaceState({}, '', url.toString());
+    } catch {}
+  }
+
+  function syncCanvasHeaderCollapseDom() {
+    const collapsed = Boolean(studioState.headerCollapsed);
+    const dock = document.getElementById('canvas-header-dock');
+    const full = document.getElementById('canvas-header-full');
+    const mini = document.getElementById('canvas-header-mini-bar');
+    const btn = document.getElementById('canvas-header-collapse-btn');
+    const miniLabel = document.getElementById('canvas-mini-mode-label');
+    if (dock) dock.setAttribute('data-collapsed', collapsed ? '1' : '0');
+    if (full) full.hidden = collapsed;
+    if (mini) mini.hidden = !collapsed;
+    if (btn) {
+      btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      btn.title = collapsed ? 'Expand studio header (X)' : 'Collapse header for maximum reading space (X)';
+    }
+    if (miniLabel) {
+      miniLabel.textContent = studioState.mode === 'test' ? t('modeTest') : t('modeShadow');
+    }
+    document.querySelector('.studio-canvas')?.classList.toggle('is-header-collapsed', collapsed);
+  }
+
+  function setCanvasHeaderCollapsed(collapsed, opts = {}) {
+    studioState.headerCollapsed = Boolean(collapsed);
+    if (!opts.skipPersist) {
+      persistWorkspacePref(HEADER_COLLAPSED_KEY, studioState.headerCollapsed ? '1' : '0');
+    }
+    closeAllControlPopovers();
+    closeStudioToolsPopover();
+    syncCanvasHeaderCollapseDom();
+  }
+
+  function syncNotesIndicatorDot() {
+    const dot = document.getElementById('studio-notes-dot');
+    const ta = document.getElementById('study-notes-textarea');
+    if (dot && ta) {
+      dot.hidden = !String(ta.value || '').trim();
+    }
+    const minBtn = document.getElementById('minimal-notes-btn');
+    if (minBtn && ta) {
+      minBtn.classList.toggle('has-notes', Boolean(String(ta.value || '').trim()));
+    }
+  }
+
+  function openNotesDrawer(opts = {}) {
+    if (studioState.guideDrawerOpen) closeStudyGuideDrawer({ skipUrlSync: true });
+    closeAllControlPopovers();
+    closeStudioToolsPopover();
+    const drawer = document.getElementById('studio-notes-drawer');
+    const backdrop = document.getElementById('studio-notes-backdrop');
+    if (!drawer) return;
+    studioState.notesDrawerOpen = true;
+    drawer.hidden = false;
+    if (backdrop) backdrop.hidden = false;
+    const btn = document.getElementById('studio-notes-btn');
+    if (btn) {
+      btn.classList.add('is-active');
+      btn.setAttribute('aria-expanded', 'true');
+    }
+    if (opts.focus !== false) {
+      requestAnimationFrame(() => document.getElementById('study-notes-textarea')?.focus?.());
+    }
+    if (!opts.skipUrlSync) syncWorkspaceUrl();
+  }
+
+  function closeNotesDrawer(opts = {}) {
+    const drawer = document.getElementById('studio-notes-drawer');
+    const backdrop = document.getElementById('studio-notes-backdrop');
+    if (drawer) drawer.hidden = true;
+    if (backdrop) backdrop.hidden = true;
+    studioState.notesDrawerOpen = false;
+    const btn = document.getElementById('studio-notes-btn');
+    if (btn) {
+      btn.classList.remove('is-active');
+      btn.setAttribute('aria-expanded', 'false');
+    }
+    if (!opts.skipUrlSync) syncWorkspaceUrl();
+  }
+
+  function switchShadowOutline(viewName, opts = {}) {
+    const target = normalizeShadowOutline(viewName);
+    studioState.readView = target;
+    studioState.shadowSurface = 'flow';
+    persistWorkspacePref('flaptap_shadow_outline', target);
+    persistWorkspacePref('flaptap_shadow_surface', 'flow');
+    const curLayout = window.FlaptapStudioLayouts?.getState?.()?.layout;
+    if (curLayout === 'minimal') {
+      window.FlaptapStudioLayouts?.setLayout?.('theater', { silent: true });
+    }
+
+    syncShadowSurfaceChrome();
     ensureActiveViewRendered();
     applyStudioModeChrome();
     refreshAllStudioProgressBars();
@@ -1982,80 +2143,563 @@
     if (readEmpty && target !== 'paragraphs') readEmpty.hidden = true;
 
     window.FlaptapStudioReaderFlow?.syncReaderToolbar(studioState.item);
+    window.FlaptapStudioReaderFlow?.syncBookmarkDom?.();
     syncSearchMatchesDom();
     indexKaraokeWords();
     requestAnimationFrame(syncStudioDeckStickyHeightVar);
 
-    if (!opts.skipUrlSync) {
-      try {
-        const url = new URL(window.location.href);
-        url.searchParams.set('mode', studioState.mode);
-        if (studioState.mode === 'read') {
-          url.searchParams.set('view', target);
-        } else {
-          url.searchParams.delete('view');
-        }
-        window.history.replaceState({}, '', url.toString());
-      } catch {}
+    if (!opts.skipUrlSync) syncWorkspaceUrl();
+  }
+
+  function switchShadowSurface(surfaceName, opts = {}) {
+    const target = normalizeShadowSurface(surfaceName);
+    const prevSurface = studioState.shadowSurface;
+    const changed = prevSurface !== target;
+    studioState.shadowSurface = target;
+    persistWorkspacePref('flaptap_shadow_surface', target);
+
+    if (target === 'minimal' && !opts.skipLayoutSync) {
+      if (window.innerWidth > 768) {
+        window.FlaptapStudioLayouts?.setLayout?.('minimal', { silent: true });
+      }
+    } else if (prevSurface === 'minimal' && target !== 'minimal' && !opts.skipLayoutSync) {
+      const curLayout = window.FlaptapStudioLayouts?.getState?.()?.layout;
+      if (curLayout === 'minimal' && window.innerWidth > 768) {
+        window.FlaptapStudioLayouts?.setLayout?.('theater', { silent: true });
+      }
+    }
+
+    if (studioState.mode !== 'shadow') {
+      switchStudioMode('shadow', { surface: target, outline: studioState.readView, skipUrlSync: true, skipLayoutSync: true });
+      return;
+    }
+
+    closeMinimalSentencePopover();
+    closeAllControlPopovers();
+    closeStudioToolsPopover();
+    syncShadowSurfaceChrome();
+    ensureActiveViewRendered();
+    applyStudioModeChrome();
+    refreshAllStudioProgressBars();
+
+    if (target === 'flow' || target === 'minimal') {
+      window.FlaptapStudioReaderFlow?.syncReaderToolbar(studioState.item);
+      window.FlaptapStudioReaderFlow?.syncBookmarkDom?.();
+    }
+
+    if (changed) {
+      const searchInput = document.getElementById('studio-search-input');
+      if (searchInput && studioState.searchQuery) {
+        syncSearchMatchesDom();
+      }
+      indexKaraokeWords();
+      if (studioState.autoFollow && studioState.activeSentence?.index) {
+        requestAnimationFrame(() => scrollSentenceIntoView(studioState.activeSentence.index, false));
+      }
+    }
+
+    if (!opts.skipUrlSync) syncWorkspaceUrl();
+  }
+
+  function toggleMinimalMode(forceState) {
+    const isCurrentlyMinimal = studioState.mode === 'shadow' && studioState.shadowSurface === 'minimal';
+    const nextMinimal = typeof forceState === 'boolean' ? forceState : !isCurrentlyMinimal;
+    if (nextMinimal) {
+      if (studioState.mode !== 'shadow') {
+        switchStudioMode('shadow', { surface: 'minimal', outline: studioState.readView });
+      } else {
+        switchShadowSurface('minimal');
+      }
+    } else {
+      switchShadowSurface('drill');
     }
   }
 
-  function switchInsightsSubView(_subName, _opts = {}) {
-    window.FlaptapStudioExtract?.onActivate?.();
-    applyStudioModeChrome();
-    refreshAllStudioProgressBars();
+  function updateTranslationsVisibility(enabled) {
+    studioState.showTranslations = Boolean(enabled);
+    persistWorkspacePref(SHOW_TRANSLATIONS_KEY, studioState.showTranslations ? '1' : '0');
+    document.querySelectorAll('.sentence-translation-box, .minimal-sent-trans').forEach((box) => {
+      const index = Number(box.getAttribute('data-trans-box'));
+      const langCode = studioState.translationLang || 'ar';
+      const map = getLangTranslationMap(langCode);
+      const has = Boolean(map[index] && String(map[index]).trim());
+      box.hidden = !studioState.showTranslations || !has;
+    });
+    syncTranslationUiState();
+    syncStudyGuideBadgeUi();
+    syncMinimalCommandBarDom();
+  }
+
+  function shadowGuideEntriesForSentence(sentenceIndex) {
+    const analysis = studioState.item?.aiAnalysis;
+    if (!analysis) return [];
+    const idx = Number(sentenceIndex);
+    const entries = [];
+    (analysis.connectedSpeech || []).forEach((entry, i) => {
+      if (Number(entry.sentenceIndex) === idx) entries.push({ kind: 'connected', entry, index: i });
+    });
+    (analysis.expressions || []).forEach((entry, i) => {
+      if (Number(entry.sentenceIndex) === idx) entries.push({ kind: 'expression', entry, index: i });
+    });
+    (analysis.grammarPatterns || []).forEach((entry, i) => {
+      if (Number(entry.sentenceIndex) === idx) entries.push({ kind: 'grammar', entry, index: i });
+    });
+    (analysis.vocabulary || []).forEach((entry, i) => {
+      if (Number(entry.sentenceIndex) === idx) entries.push({ kind: 'vocabulary', entry, index: i });
+    });
+    return entries;
+  }
+  const shadowCoachEntriesForSentence = shadowGuideEntriesForSentence;
+
+  function getAllStudyGuideEntries(analysis = studioState.item?.aiAnalysis) {
+    if (!analysis) return [];
+    const entries = [];
+    (analysis.connectedSpeech || []).forEach((entry, i) => entries.push({ kind: 'connected', entry, index: i }));
+    (analysis.expressions || []).forEach((entry, i) => entries.push({ kind: 'expression', entry, index: i }));
+    (analysis.grammarPatterns || []).forEach((entry, i) => entries.push({ kind: 'grammar', entry, index: i }));
+    (analysis.vocabulary || []).forEach((entry, i) => entries.push({ kind: 'vocabulary', entry, index: i }));
+    return entries.sort((a, b) => (Number(a.entry?.sentenceIndex) || 0) - (Number(b.entry?.sentenceIndex) || 0));
+  }
+
+  function renderGuideEntryCard(itemEntry, opts = {}) {
+    const { kind, entry, index } = itemEntry;
+    const section = COACH_SECTIONS[kind];
+    if (!section || !entry) return '';
+    const idx = Number(entry.sentenceIndex) || 1;
+    const num = String(idx).padStart(2, '0');
+    const doneSet = getStudioCompletedSet(section.subject);
+    const isDone = doneSet.has(Number(index));
+    const phraseText = entry.exactPhrase || entry.phrase || entry.pattern || entry.term || '';
+    const isSaved =
+      kind === 'expression'
+        ? studioState.savedTerms.has(normalizeTermKey(entry.phrase || phraseText))
+        : kind === 'vocabulary' || kind === 'grammar'
+          ? studioState.savedTerms.has(normalizeTermKey(phraseText))
+          : false;
+
+    const timing = {
+      startSec: Number(entry.phraseStartSec),
+      endSec: Number(entry.phraseEndSec),
+      rangeKey: `guide-${kind}-${idx}-${index}`,
+      playLabel: phraseText,
+    };
+
+    const kindMeta = {
+      connected: { badge: entry.phenomenon || 'Connected Speech', cls: 'connected' },
+      expression: {
+        badge: [String(entry.category || 'Expression').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()), entry.cefr].filter(Boolean).join(' · '),
+        cls: 'expression',
+      },
+      grammar: {
+        badge: [entry.category || 'Grammar Pattern', entry.cefr].filter(Boolean).join(' · '),
+        cls: 'grammar',
+      },
+      vocabulary: {
+        badge: [entry.partOfSpeech || 'Vocabulary', entry.cefr].filter(Boolean).join(' · '),
+        cls: 'vocabulary',
+      },
+    }[kind] || { badge: 'Note', cls: 'vocabulary' };
+
+    const glossKey = `${kind}:${index}`;
+    const glossText =
+      studioState.coachGlosses?.entries?.[glossKey]
+        ? String(studioState.coachGlosses.entries[glossKey]).trim()
+        : '';
+    const glossLang = studioState.coachGlosses?.language || studioState.translationLang || 'ar';
+    const glossDir = studioState.coachGlosses?.rtl ?? studioState.translationRtl ? 'rtl' : 'ltr';
+
+    let bodyParts = '';
+    if (kind === 'connected') {
+      const spokenLine = entry.spokenForm ? `<span class="guide-spoken-form" dir="ltr">→ ${escapeHtml(entry.spokenForm)}</span>` : '';
+      const ipaLine = entry.spokenIpa ? `<span class="coach-ipa ltr-num">${escapeHtml(entry.spokenIpa)}</span>` : '';
+      bodyParts = `
+        ${spokenLine || ipaLine ? `<div class="guide-phonetic-strip">${spokenLine}${ipaLine}</div>` : ''}
+        <p class="coach-desc coach-desc--mechanics">${escapeHtml(entry.mechanics || '')}</p>`;
+    } else if (kind === 'expression') {
+      const contrast = entry.nativeContrast ? `<p class="guide-native-contrast"><span>Native contrast:</span> ${escapeHtml(entry.nativeContrast)}</p>` : '';
+      const ex = entry.example ? `<p class="coach-example"><span>Example</span> ${escapeHtml(entry.example)}</p>` : '';
+      const spoken = entry.spokenNote ? `<p class="coach-desc coach-desc--mechanics">${escapeHtml(entry.spokenNote)}</p>` : '';
+      bodyParts = `
+        ${entry.ipa ? `<div class="coach-ipa ltr-num">${escapeHtml(entry.ipa)}</div>` : ''}
+        <p class="coach-desc coach-desc--meaning">${escapeHtml(entry.meaning || '')}</p>
+        ${entry.usageNote ? `<p class="coach-desc">${escapeHtml(entry.usageNote)}</p>` : ''}
+        ${contrast}${spoken}${ex}`;
+    } else if (kind === 'grammar') {
+      const ex = entry.example ? `<p class="coach-example"><span>Example</span> ${escapeHtml(entry.example)}</p>` : '';
+      bodyParts = `
+        <p class="coach-desc coach-desc--meaning">${escapeHtml(entry.explanation || '')}</p>
+        ${entry.spokenNote ? `<p class="coach-desc coach-desc--mechanics">${escapeHtml(entry.spokenNote)}</p>` : ''}
+        ${ex}`;
+    } else {
+      const collocs = Array.isArray(entry.collocations) && entry.collocations.length
+        ? `<div class="guide-collocs">${entry.collocations.map((c) => `<span class="guide-colloc-pill">${escapeHtml(c)}</span>`).join('')}</div>`
+        : '';
+      const ex = entry.example ? `<p class="coach-example"><span>Example</span> ${escapeHtml(entry.example)}</p>` : '';
+      const spoken = entry.spokenNote ? `<p class="coach-desc coach-desc--mechanics">${escapeHtml(entry.spokenNote)}</p>` : '';
+      bodyParts = `
+        ${entry.ipa ? `<div class="coach-ipa ltr-num">${escapeHtml(entry.ipa)}</div>` : ''}
+        <p class="coach-desc coach-desc--meaning">${escapeHtml(entry.definition || '')}</p>
+        ${collocs}${spoken}${ex}`;
+    }
+
+    const hasRange = Number.isFinite(timing.startSec) && Number.isFinite(timing.endSec) && timing.endSec > timing.startSec;
+    const rangeAttrs = hasRange
+      ? ` data-coach-start="${timing.startSec.toFixed(3)}" data-coach-end="${timing.endSec.toFixed(3)}" data-coach-key="${escapeHtml(timing.rangeKey)}" data-coach-label="${escapeHtml(phraseText)}"`
+      : '';
+    const saveKind = kind === 'expression' ? 'expression' : (kind === 'vocabulary' || kind === 'grammar') ? 'vocabulary' : null;
+    const jumpChip = opts.showSentenceChip
+      ? `<button type="button" class="guide-sent-jump ltr-num" data-guide-jump-sent="${idx}" title="Jump to line #${num}">#${num}</button>`
+      : '';
+
+    return `
+      <article class="guide-item-row guide-item-row--${kindMeta.cls} coach-item-card coach-item-card--${kind}${isDone ? ' is-item-completed' : ''}" data-coach-kind="${kind}" data-coach-sentence="${idx}">
+        <div class="guide-row-head">
+          <div class="guide-row-title-wrap">
+            ${jumpChip}
+            <span class="guide-kind-badge guide-kind-badge--${kindMeta.cls}">${escapeHtml(kindMeta.badge)}</span>
+            <span class="coach-phrase" dir="ltr">${kind === 'connected' ? `“${renderCoachInteractiveText(phraseText, idx)}”` : renderCoachInteractiveText(phraseText, idx)}</span>
+            <button type="button" class="coach-say-btn" data-coach-say="${escapeHtml(phraseText)}" aria-label="${escapeHtml(t('coachHearPhrase'))}" title="${escapeHtml(t('coachHearPhrase'))}">${SPEAKER_ICON_SVG}</button>
+          </div>
+          <div class="guide-row-actions">
+            ${renderCoachClipButtonHtml(idx, timing)}
+            <button type="button" class="coach-loop-btn icon-action icon-action--sm" data-coach-loop="${idx}" data-coach-loop-key="${escapeHtml(timing.rangeKey)}" data-coach-loop-label="${escapeHtml(phraseText)}" ${rangeAttrs} aria-pressed="false" title="${hasRange ? 'Loop phrase' : `Loop #${num}`}">${LOOP_ICON_SVG}</button>
+            ${renderStudioCopyBtnHtml(phraseText, 'coach-copy-btn icon-action icon-action--sm')}
+            ${renderCoachSaveButtonHtml({ saveKind, index, isSaved })}
+            <span class="coach-done-wrap">${renderStudioCheckBtnHtml({ checked: isDone, subject: section.subject, index })}</span>
+          </div>
+        </div>
+        ${glossText ? `<p class="coach-gloss" dir="${glossDir}" lang="${escapeHtml(glossLang)}" data-coach-gloss="${escapeHtml(glossKey)}">${escapeHtml(glossText)}</p>` : `<p class="coach-gloss" dir="${glossDir}" lang="${escapeHtml(glossLang)}" data-coach-gloss="${escapeHtml(glossKey)}" hidden></p>`}
+        <div class="guide-row-body">${bodyParts}</div>
+      </article>`;
+  }
+
+  function syncSentenceGuideChipStates() {
+    const analysis = studioState.item?.aiAnalysis;
+    document.querySelectorAll('[data-sent-guide-toggle]').forEach((chip) => {
+      const idx = Number(chip.getAttribute('data-sent-guide-toggle'));
+      if (!Number.isFinite(idx)) return;
+      const entries = analysis ? shadowGuideEntriesForSentence(idx) : [];
+      const total = entries.length;
+      const done = entries.filter((e) => {
+        const sec = COACH_SECTIONS[e.kind];
+        return sec ? getStudioCompletedSet(sec.subject).has(Number(e.index)) : false;
+      }).length;
+      const allDone = total > 0 && done === total;
+      const hasProg = done > 0 && done < total;
+
+      chip.disabled = total === 0;
+      chip.setAttribute('aria-disabled', total === 0 ? 'true' : 'false');
+      chip.classList.toggle('is-empty', total === 0);
+      chip.classList.toggle('has-items', total > 0 && done === 0);
+      chip.classList.toggle('has-progress', hasProg);
+      chip.classList.toggle('is-all-done', allDone);
+
+      const countEl = chip.querySelector('.sent-layer-chip-count');
+      if (countEl) {
+        countEl.textContent = total === 0 ? '0' : done > 0 ? `${done}/${total}` : String(total);
+      }
+      const checkMark = chip.querySelector('.sent-guide-done-mark');
+      if (checkMark) checkMark.hidden = !allDone;
+      chip.title =
+        total === 0
+          ? 'No study notes extracted on this line'
+          : allDone
+            ? `All ${total} study guide items completed`
+            : `${done} of ${total} study guide items completed — click to ${studioState.openSentenceGuide.has(idx) ? 'hide' : 'inspect'}`;
+    });
+  }
+
+  function syncStudyGuideBadgeUi() {
+    const stats = getStudyGuideProgressStats(studioState.item);
+    const guideBtn = document.getElementById('studio-guide-btn');
+    const badge = document.getElementById('badge-guide-count');
+    const mini = document.getElementById('studio-guide-progress-mini');
+    const minBadge = document.getElementById('minimal-guide-count');
+    if (guideBtn) {
+      guideBtn.classList.toggle('is-active', studioState.guideDrawerOpen);
+      guideBtn.classList.toggle('is-ready', stats.total > 0);
+      guideBtn.classList.toggle('is-all-done', stats.total > 0 && stats.done === stats.total);
+      guideBtn.setAttribute('aria-expanded', studioState.guideDrawerOpen ? 'true' : 'false');
+    }
+    if (badge) {
+      badge.textContent = String(stats.total);
+      badge.hidden = stats.total <= 0;
+    }
+    if (minBadge) {
+      minBadge.textContent = String(stats.total);
+      minBadge.hidden = stats.total <= 0;
+    }
+    if (mini) {
+      mini.textContent = `${stats.done}/${stats.total}`;
+      mini.hidden = stats.total <= 0;
+      mini.classList.toggle('is-all-done', stats.total > 0 && stats.done === stats.total);
+    }
+    if (studioState.guideDrawerOpen) {
+      renderStudyGuideDrawer();
+    }
+  }
+
+  function openStudyGuideDrawer(opts = {}) {
+    if (studioState.notesDrawerOpen) closeNotesDrawer({ skipUrlSync: true });
+    closeAllControlPopovers();
+    closeStudioToolsPopover();
+    const drawer = document.getElementById('studio-guide-drawer');
+    const backdrop = document.getElementById('studio-guide-backdrop');
+    if (!drawer) return;
+    studioState.guideDrawerOpen = true;
+    drawer.hidden = false;
+    if (backdrop) backdrop.hidden = false;
+    renderStudyGuideDrawer();
+    syncStudyGuideBadgeUi();
+    if (opts.focus !== false) {
+      requestAnimationFrame(() => document.getElementById('studio-guide-close')?.focus?.());
+    }
+    if (!opts.skipUrlSync) syncWorkspaceUrl();
+  }
+
+  function closeStudyGuideDrawer(opts = {}) {
+    const drawer = document.getElementById('studio-guide-drawer');
+    const backdrop = document.getElementById('studio-guide-backdrop');
+    if (drawer) drawer.hidden = true;
+    if (backdrop) backdrop.hidden = true;
+    studioState.guideDrawerOpen = false;
+    syncStudyGuideBadgeUi();
+    if (!opts.skipUrlSync) syncWorkspaceUrl();
+  }
+
+  function renderStudyGuideDrawer() {
+    const body = document.getElementById('studio-guide-drawer-body');
+    if (!body) return;
+    const item = studioState.item;
+    const analysis = item?.aiAnalysis;
+    const stats = getStudyGuideProgressStats(item);
+    const progEl = document.getElementById('studio-guide-drawer-prog');
+    if (progEl) {
+      progEl.textContent = `${stats.done}/${stats.total} · ${stats.percent}%`;
+      progEl.hidden = stats.total <= 0;
+      progEl.classList.toggle('is-all-done', stats.total > 0 && stats.done === stats.total);
+    }
+
+    if (!analysis) {
+      body.innerHTML = `
+        <div class="guide-drawer-empty">
+          <div class="guide-drawer-empty-icon" aria-hidden="true">${SPEAKER_ICON_SVG}</div>
+          <h3>Transform This Transcript Into a Study Guide</h3>
+          <p>Extract native expressions, idioms, phrasal verbs, connected speech &amp; reductions, reusable grammar patterns, and C1/C2 vocabulary with exact millisecond audio links.</p>
+          <div class="guide-drawer-cta-row">
+            <button type="button" class="btn-vox" id="guide-extract-btn" ${studioState.coachGenerating ? 'disabled' : ''}>
+              ${studioState.coachGenerating ? 'Extracting Study Guide…' : 'Extract Study Guide with AI'}
+            </button>
+            <button type="button" class="btn-secondary" id="guide-ai-model-btn">Choose AI Model</button>
+          </div>
+        </div>`;
+      return;
+    }
+
+    const overview = analysis.overview || {};
+    const tips = Array.isArray(overview.focusTips) ? overview.focusTips.filter(Boolean).slice(0, 4) : [];
+    const entries = getAllStudyGuideEntries(analysis);
+    const filters = studioState.guideFilters || { kind: 'all', cefr: 'all', status: 'all', query: '' };
+    const q = String(filters.query || '').trim().toLowerCase();
+
+    const counts = {
+      all: entries.length,
+      connected: (analysis.connectedSpeech || []).length,
+      expression: (analysis.expressions || []).length,
+      grammar: (analysis.grammarPatterns || []).length,
+      vocabulary: (analysis.vocabulary || []).length,
+    };
+
+    const filtered = entries.filter((entryObj) => {
+      if (filters.kind !== 'all' && entryObj.kind !== filters.kind) return false;
+      const cefr = String(entryObj.entry?.cefr || '').toUpperCase();
+      if (filters.cefr !== 'all' && cefr !== filters.cefr) return false;
+      const sec = COACH_SECTIONS[entryObj.kind];
+      const isDone = sec ? getStudioCompletedSet(sec.subject).has(Number(entryObj.index)) : false;
+      if (filters.status === 'remaining' && isDone) return false;
+      if (filters.status === 'completed' && !isDone) return false;
+      if (q) {
+        const hay = `${entryObj.entry?.phrase || ''} ${entryObj.entry?.exactPhrase || ''} ${entryObj.entry?.pattern || ''} ${entryObj.entry?.term || ''} ${entryObj.entry?.meaning || ''} ${entryObj.entry?.definition || ''} ${entryObj.entry?.explanation || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const langBadge = studioState.translationLang && studioState.translationLang !== 'none'
+      ? studioState.translationLang.toUpperCase()
+      : 'AR';
+
+    body.innerHTML = `
+      <div class="guide-drawer-overview">
+        <div class="guide-overview-top">
+          <div class="guide-overview-badges">
+            <span class="shadow-coach-pill">${escapeHtml(overview.cefrLevel || 'B2')}</span>
+            <span class="shadow-coach-pill">${escapeHtml(overview.speakerStyle || 'Spoken English')}</span>
+            ${analysis.aiModel ? `<span class="shadow-coach-pill ltr-num">${escapeHtml(analysis.aiModel)}</span>` : ''}
+          </div>
+          <div class="guide-overview-actions">
+            <button type="button" class="btn-secondary btn-xs" id="guide-ai-model-btn" title="Choose AI provider/model">AI Model</button>
+            <button type="button" class="btn-secondary btn-xs" id="guide-translate-all-btn" title="Translate Study Guide items (${escapeHtml(langBadge)})">Translate (${escapeHtml(langBadge)})</button>
+            <button type="button" class="btn-secondary btn-xs" id="guide-reextract-btn" ${studioState.coachGenerating ? 'disabled' : ''}>${studioState.coachGenerating ? 'Extracting…' : 'Re-extract'}</button>
+          </div>
+        </div>
+        <p class="guide-overview-summary">${escapeHtml(overview.summary || 'Native-level expressions, connected speech, grammar patterns, and key vocabulary grounded in this transcript.')}</p>
+        ${tips.length ? `<ul class="guide-overview-tips">${tips.map((tip) => `<li>${escapeHtml(tip)}</li>`).join('')}</ul>` : ''}
+        <div class="guide-progress-bar-wrap">
+          <div class="guide-progress-meta">
+            <span>Study Guide Mastery</span>
+            <span class="ltr-num">${stats.done}/${stats.total} (${stats.percent}%)</span>
+          </div>
+          <div class="guide-progress-track"><div class="guide-progress-fill" style="width:${stats.percent}%;"></div></div>
+        </div>
+      </div>
+
+      <div class="guide-drawer-controls">
+        <div class="guide-search-inline-row">
+          <input type="search" id="guide-filter-query" class="guide-filter-search" value="${escapeHtml(filters.query || '')}" placeholder="Filter phrases, idioms, grammar, vocab..." aria-label="Filter study guide" />
+          <label class="guide-inline-toggle" title="Show or hide Study Guide chips under transcript lines">
+            <input type="checkbox" id="guide-inline-toggle-chk" ${studioState.showGuideInline ? 'checked' : ''} />
+            <span>Inline chips</span>
+          </label>
+        </div>
+
+        <div class="guide-kind-tabs" role="tablist" aria-label="Study Guide categories">
+          <button type="button" class="guide-kind-tab${filters.kind === 'all' ? ' active' : ''}" data-guide-kind="all">All (${counts.all})</button>
+          <button type="button" class="guide-kind-tab${filters.kind === 'connected' ? ' active' : ''}" data-guide-kind="connected">Connected (${counts.connected})</button>
+          <button type="button" class="guide-kind-tab${filters.kind === 'expression' ? ' active' : ''}" data-guide-kind="expression">Expressions (${counts.expression})</button>
+          <button type="button" class="guide-kind-tab${filters.kind === 'grammar' ? ' active' : ''}" data-guide-kind="grammar">Grammar (${counts.grammar})</button>
+          <button type="button" class="guide-kind-tab${filters.kind === 'vocabulary' ? ' active' : ''}" data-guide-kind="vocabulary">Vocab (${counts.vocabulary})</button>
+        </div>
+
+        <div class="guide-subfilters-row">
+          <div class="guide-status-pills">
+            <button type="button" class="guide-sub-pill${filters.status === 'all' ? ' active' : ''}" data-guide-status="all">All</button>
+            <button type="button" class="guide-sub-pill${filters.status === 'remaining' ? ' active' : ''}" data-guide-status="remaining">Remaining</button>
+            <button type="button" class="guide-sub-pill${filters.status === 'completed' ? ' active' : ''}" data-guide-status="completed">Done</button>
+          </div>
+          <select id="guide-cefr-select" class="guide-cefr-select" aria-label="Filter by CEFR level">
+            <option value="all"${filters.cefr === 'all' ? ' selected' : ''}>All levels</option>
+            <option value="B1"${filters.cefr === 'B1' ? ' selected' : ''}>B1</option>
+            <option value="B2"${filters.cefr === 'B2' ? ' selected' : ''}>B2</option>
+            <option value="C1"${filters.cefr === 'C1' ? ' selected' : ''}>C1</option>
+            <option value="C2"${filters.cefr === 'C2' ? ' selected' : ''}>C2</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="guide-drawer-list">
+        ${
+          filtered.length > 0
+            ? filtered.map((e) => renderGuideEntryCard(e, { showSentenceChip: true })).join('')
+            : '<p class="guide-drawer-none">No Study Guide items match the current filter.</p>'
+        }
+      </div>
+    `;
+  }
+
+  function rerenderShadowSentenceLayers() {
+    if (studioState.mode !== 'shadow') return;
+    if (studioState.shadowSurface === 'drill') {
+      renderShadowView();
+      indexKaraokeWords();
+    } else if (studioState.shadowSurface === 'flow') {
+      window.FlaptapStudioReaderFlow?.syncReaderToolbar?.(studioState.item);
+      decorateFlowStudyLayers();
+    } else {
+      renderMinimalParagraphsView();
+      indexKaraokeWords();
+    }
+    if (studioState.guideDrawerOpen) {
+      renderStudyGuideDrawer();
+    }
+  }
+
+  function syncMinimalCommandBarDom() {
+    const playBtn = document.getElementById('minimal-play-btn');
+    if (playBtn) {
+      const playIcon = playBtn.querySelector('.mfb-play-icon');
+      const pauseIcon = playBtn.querySelector('.mfb-pause-icon');
+      if (playIcon) playIcon.hidden = Boolean(studioState.isPlaying);
+      if (pauseIcon) pauseIcon.hidden = !studioState.isPlaying;
+      playBtn.classList.toggle('is-playing', Boolean(studioState.isPlaying));
+    }
+    const speedBtn = document.getElementById('minimal-speed-btn');
+    if (speedBtn) {
+      const spd = Number(studioState.speed || 1);
+      speedBtn.textContent = `${spd.toFixed(2).replace(/\.00$/, '.00').replace(/(\.\d)0$/, '$10')}x`;
+    }
+    const transBadge = document.getElementById('minimal-trans-badge');
+    const transBtn = document.getElementById('minimal-translate-btn');
+    if (transBadge) {
+      const code = studioState.translationLang && studioState.translationLang !== 'none'
+        ? studioState.translationLang.split('-')[0].toUpperCase()
+        : 'OFF';
+      transBadge.textContent = studioState.showTranslations ? code : `${code} · Off`;
+    }
+    if (transBtn) {
+      transBtn.classList.toggle('is-active', Boolean(studioState.showTranslations && studioState.translationLang !== 'none'));
+    }
   }
 
   function switchStudioMode(modeName, opts = {}) {
-    let target = modeName;
-    let forcedReadView = opts.readView || null;
-    let forcedInsightsSub = opts.sub || opts.insightsSub || null;
-    if (target === 'sentences' || target === 'transcript') target = 'shadow';
-    if (target === 'chunks' || target === 'paragraphs') {
-      target = 'read';
-      forcedReadView = forcedReadView || 'paragraphs';
-    }
-    if (target === 'ideas' || target === 'speakers' || target === 'raw') {
-      forcedReadView = target;
-      target = 'read';
-    }
-    if (target === 'extract') {
-      target = 'insights';
-      forcedInsightsSub = forcedInsightsSub || 'lexicon';
-    }
-    if (target === 'coach') {
-      target = 'insights';
-      forcedInsightsSub = forcedInsightsSub || 'prosody';
-    }
-    if (!STUDIO_MODES.includes(target)) target = 'shadow';
+    const resolved = MC
+      ? MC.resolveMode(modeName, opts)
+      : { mode: STUDIO_MODES.includes(modeName) ? modeName : 'shadow', surface: 'drill', outline: 'paragraphs', openGuide: false, openNotes: false };
+    const target = resolved.mode;
+    const isLegacy = Boolean(opts.fromLegacy || resolved.isLegacy);
+    const targetSurface =
+      target === 'shadow'
+        ? normalizeShadowSurface(
+            opts.surface || (isLegacy ? resolved.surface : studioState.shadowSurface),
+          )
+        : null;
+    const targetOutline = normalizeShadowOutline(
+      opts.outline || opts.readView || (isLegacy ? resolved.outline : studioState.readView),
+    );
 
     const prevMode = studioState.mode || 'shadow';
+    const nextSurface = target === 'shadow' ? targetSurface : null;
     const plan = MC
       ? MC.computeTransitionPlan(prevMode, target, {
           activeSentence: studioState.activeSentence,
-          dictationIndex: studioState.dictationIndex,
           isPlaying: studioState.isPlaying,
           activeRange: studioState.activeRange,
+          nextSurface,
         })
       : {
           cancelShadowPause: prevMode === 'shadow' && target !== 'shadow',
-          syncDictationToActive: target === 'listen',
           pauseIfPlayingMismatch: false,
           resetUserScrolledAway: target === 'shadow' && prevMode !== 'shadow',
-          scrollActiveIfAutoFollow: prevMode !== target && (target === 'shadow' || target === 'read'),
+          scrollActiveIfAutoFollow: target === 'shadow',
         };
 
     if (plan.cancelShadowPause) {
       cancelShadowPause();
-    }
-    if (plan.syncDictationToActive && studioState.activeSentence?.index) {
-      studioState.dictationIndex = Number(studioState.activeSentence.index) || 1;
     }
     if (plan.pauseIfPlayingMismatch && studioState.isPlaying) {
       pauseCurrentPlayback();
     }
 
     studioState.mode = target;
+    if (target === 'shadow') {
+      studioState.shadowSurface = targetSurface;
+      studioState.readView = targetOutline;
+      persistWorkspacePref('flaptap_shadow_surface', studioState.shadowSurface);
+      persistWorkspacePref('flaptap_shadow_outline', studioState.readView);
+      if (!opts.skipLayoutSync && window.innerWidth > 768) {
+        if (targetSurface === 'minimal') {
+          window.FlaptapStudioLayouts?.setLayout?.('minimal', { silent: true });
+        } else if (window.FlaptapStudioLayouts?.getState?.()?.layout === 'minimal') {
+          window.FlaptapStudioLayouts?.setLayout?.('theater', { silent: true });
+        }
+      }
+    } else {
+      closeMinimalSentencePopover();
+      document.documentElement.setAttribute('data-studio-minimal', '0');
+      if (!opts.skipLayoutSync && window.innerWidth > 768 && window.FlaptapStudioLayouts?.getState?.()?.layout === 'minimal') {
+        window.FlaptapStudioLayouts?.setLayout?.('theater', { silent: true });
+      }
+    }
     closeWordLookupPopover();
     closeAllControlPopovers();
     closeStudioToolsPopover();
@@ -2069,20 +2713,14 @@
     STUDIO_MODES.forEach((m) => {
       const panel = document.getElementById(`mode-panel-${m}`);
       if (panel) {
-        panel.style.display = m === target ? '' : 'none';
+        const show = m === target;
+        panel.hidden = !show;
+        panel.style.display = show ? '' : 'none';
       }
     });
 
-    const sentList = document.getElementById('subview-sentences-list');
-    if (sentList) sentList.style.display = target === 'shadow' ? '' : 'none';
-
-    if (target === 'read') {
-      switchReadView(forcedReadView || studioState.readView || 'paragraphs', { skipUrlSync: true });
-    } else {
-      const chunkList = document.getElementById('subview-chunks-list');
-      if (chunkList) chunkList.style.display = 'none';
-      ensureActiveViewRendered();
-    }
+    syncShadowSurfaceChrome();
+    syncCanvasHeaderCollapseDom();
 
     const searchInput = document.getElementById('studio-search-input');
     if (searchInput && MC && modeState) {
@@ -2093,10 +2731,10 @@
       studioState.searchQuery = restoredQuery;
     }
 
-    if (target === 'listen') {
-      renderDictationCard();
-    } else if (target === 'insights') {
-      window.FlaptapStudioExtract?.onActivate?.();
+    if (target === 'shadow') {
+      ensureActiveViewRendered();
+    } else if (target === 'test') {
+      window.FlaptapStudioTestEngine?.render?.();
     }
 
     applyStudioModeChrome();
@@ -2120,25 +2758,19 @@
 
     requestAnimationFrame(syncStudioDeckStickyHeightVar);
 
-    if (!opts.skipUrlSync) {
-      try {
-        const url = new URL(window.location.href);
-        url.searchParams.set('mode', target);
-        url.searchParams.delete('sub');
-        if (target === 'read') {
-          url.searchParams.set('view', studioState.readView || 'paragraphs');
-        } else {
-          url.searchParams.delete('view');
-        }
-        window.history.replaceState({}, '', url.toString());
-      } catch {}
-    }
+    if (resolved.openGuide) openStudyGuideDrawer({ focus: false, skipUrlSync: true });
+    if (resolved.openNotes) openNotesDrawer({ focus: false, skipUrlSync: true });
+    if (!opts.skipUrlSync) syncWorkspaceUrl();
   }
 
   window.switchStudioMode = switchStudioMode;
-  window.switchReadView = switchReadView;
+  window.switchShadowSurface = switchShadowSurface;
+  window.switchShadowOutline = switchShadowOutline;
+  window.switchReadView = function (view) {
+    switchShadowOutline(view || studioState.readView || 'paragraphs');
+  };
   window.switchTranscriptMode = function (legacy) {
-    switchStudioMode(legacy === 'chunks' ? 'read' : 'shadow');
+    switchStudioMode(legacy === 'chunks' ? 'flow' : 'shadow', { surface: legacy === 'chunks' ? 'flow' : 'drill' });
   };
 
   /* ========================================================================
@@ -2192,14 +2824,8 @@
   function syncReviewStatusChrome() {
     const item = studioState.item;
     if (!item) return;
-    const TT = window.FlaptapStudioTranscriptTools;
 
-    const platEl = document.getElementById('studio-platform-badge');
-    const platLabel = TT?.formatPlatformLabel?.(item.platform || (item.videoId ? 'youtube' : '')) || '';
-    if (platEl) {
-      platEl.textContent = platLabel;
-      platEl.hidden = !platLabel;
-    }
+    syncSourceLinkChrome(item);
 
     const hasSentences = Array.isArray(item.sentences) && item.sentences.length > 0;
     const revStatus = item.reviewStatus || (item.transcriptData?.reviewed ? 'ready' : 'pending');
@@ -2384,6 +3010,60 @@
     }
   }
 
+  function renderSentenceStudyLayers(sentence) {
+    if (!studioState.showGuideInline || !studioState.item?.aiAnalysis) return '';
+
+    const idx = Number(sentence.index);
+    const guideEntries = shadowGuideEntriesForSentence(idx);
+    const total = guideEntries.length;
+    const done = guideEntries.filter((e) => {
+      const sec = COACH_SECTIONS[e.kind];
+      return sec ? getStudioCompletedSet(sec.subject).has(Number(e.index)) : false;
+    }).length;
+    const allDone = total > 0 && done === total;
+    const hasProg = done > 0 && done < total;
+    const isOpen = studioState.openSentenceGuide.has(idx);
+    const isDisabled = total === 0;
+
+    const countText = total === 0 ? '0' : done > 0 ? `${done}/${total}` : String(total);
+    const chipClasses = [
+      'sent-layer-chip',
+      'sent-guide-chip',
+      isOpen ? 'is-open' : '',
+      isDisabled ? 'is-empty' : '',
+      total > 0 && done === 0 ? 'has-items' : '',
+      hasProg ? 'has-progress' : '',
+      allDone ? 'is-all-done' : '',
+    ].filter(Boolean).join(' ');
+
+    const chipTitle = isDisabled
+      ? 'No study notes extracted on this line'
+      : allDone
+        ? `All ${total} study guide items completed`
+        : `${done} of ${total} study guide items completed — click to ${isOpen ? 'hide' : 'inspect'}`;
+
+    const guideChip = `<button type="button" class="${chipClasses}" data-sent-guide-toggle="${idx}" aria-expanded="${isOpen ? 'true' : 'false'}" ${isDisabled ? 'disabled aria-disabled="true"' : ''} title="${escapeHtml(chipTitle)}">
+        <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#book-open"></use></svg>
+        <span>Study Guide</span>
+        <span class="sent-layer-chip-count ltr-num">${countText}</span>
+        <span class="sent-guide-done-mark" aria-hidden="true"${allDone ? '' : ' hidden'}>${CHECK_ICON_SVG}</span>
+      </button>`;
+
+    const guideWell = !isDisabled
+      ? `<div class="sent-guide-well sent-coach-strip" data-sent-guide-strip="${idx}"${isOpen ? '' : ' hidden'}>
+          <div class="sent-guide-well-head">
+            <span class="sent-guide-well-kicker">Sentence Study Guide · <span class="ltr-num">${countText}</span></span>
+            <button type="button" class="sent-guide-open-drawer-link" data-open-guide-drawer="1" title="Open full Study Guide workbench">All Notes →</button>
+          </div>
+          <div class="sent-guide-well-list">
+            ${guideEntries.map((entry) => renderGuideEntryCard(entry)).join('')}
+          </div>
+        </div>`
+      : '';
+
+    return `<div class="sent-layer-row">${guideChip}</div>${guideWell}`;
+  }
+
   function renderShadowView() {
     const item = studioState.item;
     const sentContainer = document.getElementById('subview-sentences-list');
@@ -2485,6 +3165,7 @@
                   ${overlapBadgeHtml}
                 </div>
                 <div class="sent-actions-right">
+                  <div class="sent-speed-slot">${renderSentenceSpeedPill(s.index)}</div>
                   ${renderStudioCopyBtnHtml(s.text, 'sent-action-btn sent-icon-btn sent-copy-btn')}
                   <button
                     type="button"
@@ -2532,12 +3213,176 @@
                   data-trans-sent="${s.index}"
                 ></div>
               </div>
+
+              ${renderSentenceStudyLayers(s)}
             </article>
           `;
         })
         .join('');
     }
     syncTranslationUiState();
+    syncSentenceGuideChipStates();
+  }
+
+  function decorateFlowStudyLayers() {
+    const root = document.getElementById('subview-chunks-list');
+    if (!root) return;
+    root.querySelectorAll('.flow-study-layer').forEach((el) => el.remove());
+    if (studioState.mode !== 'shadow' || normalizeShadowSurface(studioState.shadowSurface) !== 'flow') return;
+    if (!studioState.showGuideInline || !studioState.item?.aiAnalysis) return;
+
+    root.querySelectorAll('.editorial-paragraph-block[data-paragraph-index]').forEach((block) => {
+      const indices = new Set();
+      block.querySelectorAll('.reader-flow-sent').forEach((sentEl) => {
+        const idx = Number(sentEl.getAttribute('data-read-sent') || sentEl.getAttribute('data-canon-index'));
+        if (Number.isFinite(idx) && idx > 0) indices.add(idx);
+      });
+      const ordered = Array.from(indices).sort((a, b) => a - b);
+      const guideEntries = ordered.flatMap((idx) => shadowGuideEntriesForSentence(idx));
+      if (guideEntries.length === 0) return;
+
+      const paraId = block.getAttribute('data-paragraph-index');
+      const total = guideEntries.length;
+      const done = guideEntries.filter((e) => {
+        const sec = COACH_SECTIONS[e.kind];
+        return sec ? getStudioCompletedSet(sec.subject).has(Number(e.index)) : false;
+      }).length;
+      const allDone = total > 0 && done === total;
+      const wrapper = document.createElement('div');
+      wrapper.className = 'flow-study-layer';
+      const countText = done > 0 ? `${done}/${total}` : String(total);
+
+      const chip = `<button type="button" class="sent-layer-chip sent-guide-chip${done === 0 ? ' has-items' : allDone ? ' is-all-done' : ' has-progress'}" data-flow-coach-toggle="${paraId}" aria-expanded="false" title="Inspect Study Guide items in this paragraph">
+          <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#book-open"></use></svg>
+          <span>Study Guide</span><span class="sent-layer-chip-count ltr-num">${countText}</span>
+        </button>`;
+
+      const well = `<div class="sent-guide-well sent-coach-strip" data-flow-coach-strip="${paraId}" hidden>
+          <div class="sent-guide-well-list">
+            ${guideEntries.map((entry) => renderGuideEntryCard(entry)).join('')}
+          </div>
+        </div>`;
+
+      wrapper.innerHTML = `<div class="sent-layer-row">${chip}</div>${well}`;
+      block.appendChild(wrapper);
+    });
+  }
+
+  function closeMinimalSentencePopover() {
+    const pop = document.getElementById('minimal-item-popover');
+    if (pop) {
+      pop.hidden = true;
+      pop.innerHTML = '';
+    }
+    studioState.minimalActiveSentence = null;
+  }
+
+  function openMinimalSentencePopover(sentenceIndex, anchorEl) {
+    const pop = document.getElementById('minimal-item-popover');
+    const item = studioState.item;
+    if (!pop || !item) return;
+    const idx = Number(sentenceIndex);
+    const sent = (item.sentences || []).find((s) => Number(s.index) === idx);
+    if (!sent) return;
+
+    studioState.minimalActiveSentence = idx;
+    const sentDone = getStudioCompletedSet('sentences').has(idx);
+    const guideEntries = shadowGuideEntriesForSentence(idx);
+    const langCode = studioState.translationLang || 'ar';
+    const langMap = getLangTranslationMap(langCode);
+    const hasTrans = Boolean(langMap[idx] && String(langMap[idx]).trim());
+    const transHtml = hasTrans
+      ? `<p class="min-pop-trans" dir="${studioState.translationRtl ? 'rtl' : 'ltr'}">${langMap[idx]}</p>`
+      : '';
+
+    pop.innerHTML = `
+      <div class="min-pop-head">
+        <span class="min-pop-num ltr-num">#${String(idx).padStart(2, '0')} · ${escapeHtml(sent.timeRange || '')}</span>
+        <button type="button" class="studio-drawer-close" data-min-pop-close="1" aria-label="Close">×</button>
+      </div>
+      <p class="min-pop-quote">${escapeHtml(sent.text || '')}</p>
+      ${transHtml}
+      <div class="min-pop-actions">
+        <button type="button" class="btn-vox btn-xs" data-min-pop-play="${idx}">Play</button>
+        <button type="button" class="btn-secondary btn-xs" data-min-pop-loop="${idx}">Loop</button>
+        <button type="button" class="btn-secondary btn-xs${sentDone ? ' is-done' : ''}" data-studio-check-subject="sentences" data-studio-check-index="${idx}">${sentDone ? 'Completed ✓' : 'Mark Done'}</button>
+        ${langCode !== 'none' ? `<button type="button" class="btn-secondary btn-xs" data-min-pop-trans="${idx}">${hasTrans ? 'Translated ✓' : 'Translate'}</button>` : ''}
+        <button type="button" class="btn-secondary btn-xs" data-min-pop-note="${idx}">+ Note</button>
+      </div>
+      ${
+        guideEntries.length > 0
+          ? `<div class="min-pop-guide">
+              <div class="min-pop-guide-label">Study Guide (${guideEntries.length})</div>
+              ${guideEntries.map((entry) => renderGuideEntryCard(entry)).join('')}
+            </div>`
+          : ''
+      }
+    `;
+
+    pop.hidden = false;
+    if (anchorEl) {
+      const rect = anchorEl.getBoundingClientRect();
+      const width = Math.min(440, window.innerWidth - 24);
+      const left = Math.max(12, Math.min(rect.left, window.innerWidth - width - 12));
+      const top = Math.min(rect.bottom + 8, Math.max(12, window.innerHeight - 280));
+      pop.style.width = `${width}px`;
+      pop.style.left = `${Math.round(left)}px`;
+      pop.style.top = `${Math.round(top)}px`;
+      pop.style.right = 'auto';
+    }
+  }
+
+  function renderMinimalParagraphsView() {
+    const root = document.getElementById('minimal-paragraphs-root');
+    const item = studioState.item;
+    if (!root || !item) return;
+
+    const sentences = Array.isArray(item.sentences) ? item.sentences : [];
+    if (sentences.length === 0) {
+      root.innerHTML = '<p class="minimal-empty-msg">No transcript lines loaded yet.</p>';
+      return;
+    }
+
+    const paragraphs = getCanonicalReadParagraphs(item, studioState.speakerFilter || 'all');
+    const sentDoneSet = getStudioCompletedSet('sentences');
+    const activeIdx = Number(studioState.activeSentence?.index || 0);
+    const langCode = studioState.translationLang || 'ar';
+    const langMap = getLangTranslationMap(langCode);
+    const showTrans = Boolean(studioState.showTranslations && langCode !== 'none');
+    const analysis = item.aiAnalysis;
+
+    const renderSpan = (s) => {
+      const idx = Number(s.index);
+      const isDone = sentDoneSet.has(idx);
+      const isActive = idx === activeIdx;
+      const baseHtml = s.highlightedHtml || escapeHtml(s.text || '');
+      const interactiveHtml = decorateClickableWords(baseHtml, idx, s);
+      const guideCount = analysis ? shadowGuideEntriesForSentence(idx).length : 0;
+      const transText = langMap[idx];
+      const hasTrans = Boolean(showTrans && transText && String(transText).trim());
+
+      return `<span class="minimal-sent-span read-sentence${isActive ? ' is-active-line active-reading' : ''}${isDone ? ' is-item-completed' : ''}" data-read-sent="${idx}" data-sentence-index="${idx}">${interactiveHtml}<button type="button" class="minimal-sent-cog" data-min-sent-menu="${idx}" title="Line #${idx} actions${guideCount ? ` · ${guideCount} study items` : ''}" aria-label="Line ${idx} options">${guideCount > 0 ? `<span class="ltr-num">${guideCount}</span>` : '···'}</button></span>${hasTrans ? `<span class="minimal-sent-trans" data-trans-box="${idx}" dir="${studioState.translationRtl ? 'rtl' : 'ltr'}">${transText}</span> ` : ' '}`;
+    };
+
+    if (paragraphs.length > 0) {
+      const sentByIdx = new Map(sentences.map((s) => [Number(s.index), s]));
+      root.innerHTML = paragraphs
+        .map((p, pIdx) => {
+          const pIndices = Array.isArray(p.sentenceIndices)
+            ? p.sentenceIndices
+            : Array.isArray(p.sentences)
+              ? p.sentences.map((x) => Number(x.index))
+              : [];
+          const pSents = pIndices.map((idx) => sentByIdx.get(Number(idx))).filter(Boolean);
+          if (pSents.length === 0) return '';
+          return `<p class="minimal-para-block" data-minimal-para="${Number(p.index) || pIdx + 1}">${pSents.map(renderSpan).join('')}</p>`;
+        })
+        .filter(Boolean)
+        .join('');
+    } else {
+      root.innerHTML = `<p class="minimal-para-block">${sentences.map(renderSpan).join('')}</p>`;
+    }
+    syncMinimalCommandBarDom();
   }
 
   function renderReadParagraphsView() {
@@ -2567,6 +3412,7 @@
         },
       );
       window.FlaptapStudioReaderFlow.syncReaderToolbar(item);
+      decorateFlowStudyLayers();
       return;
     }
 
@@ -2621,6 +3467,7 @@
       })
       .filter(Boolean)
       .join('');
+    decorateFlowStudyLayers();
   }
 
   function renderReadIdeasView() {
@@ -2669,33 +3516,39 @@
     if (!item) return;
     if (MC && modeState) MC.markAllViewsDirty(modeState);
     const sentences = Array.isArray(item.sentences) ? item.sentences : [];
-    const paragraphs = getCanonicalReadParagraphs(item);
     const sentBadge = document.getElementById('badge-sentences-count');
-    const paraBadge = document.getElementById('badge-paragraphs-count');
     if (sentBadge) sentBadge.textContent = String(sentences.length);
-    if (paraBadge) paraBadge.textContent = String(paragraphs.length);
     window.FlaptapStudioReaderFlow?.syncReaderToolbar(item);
     renderSpeakerBar();
     syncReviewStatusChrome();
   }
 
+  function getActiveShadowViewKey() {
+    const mode = studioState.mode || 'shadow';
+    if (mode !== 'shadow') return mode;
+    const surface = normalizeShadowSurface(studioState.shadowSurface);
+    if (surface === 'drill') return 'shadow:drill';
+    if (surface === 'minimal') return 'shadow:minimal';
+    return `shadow:flow:${normalizeShadowOutline(studioState.readView)}`;
+  }
+
   function ensureActiveViewRendered() {
     const item = studioState.item;
     if (!item) return;
-    const mode = studioState.mode || 'shadow';
-    const readView = studioState.readView || 'paragraphs';
-    const key = MC ? MC.getViewKey(mode, readView) : mode === 'read' ? `read:${readView}` : mode;
+    const key = MC ? getActiveShadowViewKey() : getActiveShadowViewKey();
 
     if (!MC || !modeState || MC.isViewDirty(modeState, key)) {
-      if (key === 'shadow') {
+      if (key === 'shadow:drill') {
         renderShadowView();
-      } else if (key === 'read:paragraphs') {
+      } else if (key === 'shadow:minimal') {
+        renderMinimalParagraphsView();
+      } else if (key === 'shadow:flow:paragraphs') {
         renderReadParagraphsView();
-      } else if (key === 'read:ideas') {
+      } else if (key === 'shadow:flow:ideas') {
         renderReadIdeasView();
-      } else if (key === 'read:speakers') {
+      } else if (key === 'shadow:flow:speakers') {
         renderReadSpeakersView();
-      } else if (key === 'read:raw') {
+      } else if (key === 'shadow:flow:raw') {
         renderReadRawView();
       }
       if (MC && modeState) MC.markViewClean(modeState, key);
@@ -2719,7 +3572,7 @@
      ======================================================================== */
 
   const videoZoom = {
-    scale: 1.0,           // 1.00 to 5.00
+    scale: 1.0,           // 1.00 to 10.00 (100% to 1000%)
     panX: 0,
     panY: 0,
     isDragging: false,
@@ -2860,7 +3713,7 @@
     const width = viewport.clientWidth || 800;
     const height = viewport.clientHeight || 450;
 
-    videoZoom.scale = Math.min(5.0, Math.max(1.0, Number(videoZoom.scale) || 1.0));
+    videoZoom.scale = Math.min(10.0, Math.max(1.0, Number(videoZoom.scale) || 1.0));
 
     if (videoZoom.scale <= 1.001) {
       videoZoom.scale = 1.0;
@@ -2891,7 +3744,7 @@
     const width = viewport.clientWidth || 800;
     const height = viewport.clientHeight || 450;
 
-    targetScale = Math.min(5.0, Math.max(1.0, targetScale));
+    targetScale = Math.min(10.0, Math.max(1.0, targetScale));
 
     if (targetScale <= 1.001) {
       videoZoom.scale = 1.0;
@@ -2915,7 +3768,7 @@
     const viewport = document.getElementById('video-zoom-viewport');
     const width = viewport ? (viewport.clientWidth || 800) : 800;
     const height = viewport ? (viewport.clientHeight || 450) : 450;
-    const target = Math.min(5.0, Math.max(1.0, videoZoom.scale + delta));
+    const target = Math.min(10.0, Math.max(1.0, videoZoom.scale + delta));
     zoomToFocalPoint(target, width / 2, height / 2, animate);
   }
 
@@ -3038,22 +3891,33 @@
     const inBtn = document.getElementById('video-zoom-in-btn');
     const surface = document.getElementById('video-zoom-surface');
     const mouthQuickBtn = document.getElementById('video-zoom-mouth-quick-btn');
+    const popoverOutBtn = document.getElementById('zoom-popover-out-btn');
+    const popoverInBtn = document.getElementById('zoom-popover-in-btn');
+    const popoverResetBtn = document.getElementById('zoom-popover-reset-btn');
 
     if (valText) valText.textContent = `${percent}%`;
     if (popoverVal) popoverVal.textContent = `${percent}%`;
-    if (slider && !slider.matches(':active')) {
-      slider.value = percent;
+
+    if (slider) {
+      const fillPercent = ((percent - 100) / 900) * 100;
+      slider.style.setProperty('--zoom-fill', `${Math.min(100, Math.max(0, fillPercent)).toFixed(2)}%`);
+      if (!slider.matches(':active')) {
+        slider.value = String(percent);
+      }
+      slider.setAttribute('aria-valuetext', `${percent} percent`);
     }
 
-    if (outBtn) {
-      outBtn.disabled = videoZoom.scale <= 1.001;
-    }
-    if (inBtn) {
-      inBtn.disabled = videoZoom.scale >= 4.999;
-    }
+    const atMinZoom = videoZoom.scale <= 1.001;
+    const atMaxZoom = videoZoom.scale >= 9.999;
+
+    if (outBtn) outBtn.disabled = atMinZoom;
+    if (inBtn) inBtn.disabled = atMaxZoom;
+    if (popoverOutBtn) popoverOutBtn.disabled = atMinZoom;
+    if (popoverInBtn) popoverInBtn.disabled = atMaxZoom;
+    if (popoverResetBtn) popoverResetBtn.disabled = atMinZoom;
 
     if (resetBtn) {
-      resetBtn.hidden = videoZoom.scale <= 1.001;
+      resetBtn.hidden = atMinZoom;
     }
 
     const levelPill = document.getElementById('video-zoom-level-pill');
@@ -3079,7 +3943,9 @@
 
     document.querySelectorAll('.zoom-preset-chip').forEach((chip) => {
       const chipZoom = Number(chip.getAttribute('data-zoom')) || 100;
-      chip.classList.toggle('active', Math.abs(chipZoom - percent) < 4);
+      const isActive = Math.abs(chipZoom - percent) <= 3;
+      chip.classList.toggle('active', isActive);
+      chip.setAttribute('aria-pressed', isActive ? 'true' : 'false');
     });
 
     updateRadar();
@@ -3364,6 +4230,23 @@
     document.getElementById('video-zoom-passthrough-btn')?.addEventListener('click', (e) => {
       e.stopPropagation();
       setZoomPassthrough(!videoZoom.passthrough);
+      resetIdleTimer();
+    });
+
+    const bindZoomStep = (id, delta) => {
+      document.getElementById(id)?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setZoomPassthrough(false);
+        zoomByStep(delta, true);
+        resetIdleTimer();
+      });
+    };
+    bindZoomStep('zoom-popover-in-btn', 0.25);
+    bindZoomStep('zoom-popover-out-btn', -0.25);
+
+    document.getElementById('zoom-popover-reset-btn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      resetZoom(true);
       resetIdleTimer();
     });
 
@@ -3815,16 +4698,23 @@
     document.querySelectorAll(`.read-sentence[data-read-sent="${index}"]`).forEach((el) => {
       el.classList.add('active-reading');
     });
+    document.querySelectorAll('.minimal-sent-span.is-active-line').forEach((el) => {
+      el.classList.remove('is-active-line');
+    });
+    document.querySelectorAll(`.minimal-sent-span[data-sentence-index="${index}"]`).forEach((el) => {
+      el.classList.add('is-active-line');
+    });
 
     const targetSentence = (studioState.item?.sentences || []).find((s) => s.index === index);
     const activeBadge = document.getElementById('active-sentence-time-badge');
     if (activeBadge && targetSentence) {
       activeBadge.textContent = targetSentence.timeRange || '—';
     }
+    const numStr = `#${String(index || 1).padStart(2, '0')}`;
     const jumpNum = document.getElementById('canvas-active-jump-num');
-    if (jumpNum) {
-      jumpNum.textContent = `#${String(index || 1).padStart(2, '0')}`;
-    }
+    if (jumpNum) jumpNum.textContent = numStr;
+    const miniJumpNum = document.getElementById('canvas-mini-jump-num');
+    if (miniJumpNum) miniJumpNum.textContent = numStr;
     syncDeckLiveSubtitle();
   }
 
@@ -3895,8 +4785,10 @@
   };
 
   function getKaraokeScopeSelector() {
-    if (studioState.mode === 'shadow') return '#subview-sentences-list';
-    if (studioState.mode !== 'read') return null;
+    if (studioState.mode !== 'shadow') return null;
+    const surface = normalizeShadowSurface(studioState.shadowSurface);
+    if (surface === 'drill') return '#subview-sentences-list';
+    if (surface === 'minimal') return '#minimal-paragraphs-root';
     if (studioState.readView === 'ideas') return '#subview-ideas-list';
     if (studioState.readView === 'speakers') return '#subview-speakers-list';
     if (studioState.readView === 'raw') return '#subview-raw-list';
@@ -3996,9 +4888,9 @@
       playbackClock.lastRawSec = raw;
       playbackClock.lastChangePerf = nowPerf;
       playbackClock.estimateSec = Math.max(playbackClock.estimateSec, raw);
-    } else if (nowPerf - playbackClock.lastChangePerf > 60) {
+    } else {
       const dtSec = Math.min(0.06, Math.max(0, (nowPerf - playbackClock.lastTickPerf) / 1000));
-      playbackClock.estimateSec = Math.min(raw + 0.22, playbackClock.estimateSec + dtSec * speed);
+      playbackClock.estimateSec = Math.min(raw + 0.28 * speed, playbackClock.estimateSec + dtSec * speed);
     }
     playbackClock.lastTickPerf = nowPerf;
     return Math.max(raw, playbackClock.estimateSec);
@@ -4172,6 +5064,7 @@
     if (matchedSent) {
       studioState.activeSentence = matchedSent;
       updateActiveSentenceDom(matchedSent.index);
+      syncSpeedToActiveSentence(matchedSent.index);
     }
     studioState.hasStartedPlaybackOnce = true;
     studioState.endedNaturally = false;
@@ -4256,6 +5149,7 @@
     if (match) {
       studioState.activeSentence = match;
       updateActiveSentenceDom(match.index);
+      syncSpeedToActiveSentence(match.index);
     }
     const clipLabel = document.getElementById('studio-active-clip-label');
     if (clipLabel) clipLabel.textContent = label || 'Continuous';
@@ -4281,6 +5175,8 @@
     const sentences = studioState.item?.sentences || [];
     const sentence = sentences.find((s) => Number(s.index) === targetIdx);
     if (!sentence) return;
+
+    syncSpeedToActiveSentence(sentence.index);
 
     const wasDifferentSentence = studioState.activeSentence?.index !== sentence.index;
     const shouldInheritLoop =
@@ -4428,6 +5324,7 @@
     studioState.awaitingOnsetUnmute = false;
     studioState.isPlaying = true;
     updateActiveSentenceDom(sentence.index);
+    syncSpeedToActiveSentence(sentence.index);
     syncPlaybackButtonsDom();
     try {
       if (typeof player.setPlaybackRate === 'function') player.setPlaybackRate(studioState.speed);
@@ -4624,15 +5521,21 @@
 
   function toggleAllTranslationsVisibility() {
     if (studioState.translationLang === 'none') {
-      studioState.translationLang = studioState.defaultLanguage || 'ar';
-      try {
-        localStorage.setItem('flaptap_trans_lang', studioState.translationLang);
-      } catch {}
+      const nextTag = window.FlaptapTranslationPrefs
+        ? window.FlaptapTranslationPrefs.resolve('studio_shadow').tag
+        : studioState.defaultLanguage || 'ar-eg';
+      studioState.translationLang = nextTag === 'none' ? 'ar-eg' : nextTag;
+      if (window.FlaptapTranslationPrefs) {
+        window.FlaptapTranslationPrefs.setLocalTag('studio_shadow', studioState.translationLang);
+      }
       studioState.showTranslations = true;
     } else {
       studioState.showTranslations = !studioState.showTranslations;
     }
+    studioState.showTranslations = Boolean(studioState.showTranslations);
+    persistWorkspacePref(SHOW_TRANSLATIONS_KEY, studioState.showTranslations ? '1' : '0');
     syncTranslationUiState();
+    syncMinimalCommandBarDom();
     showToast(studioState.showTranslations ? 'Translations shown' : 'Translations hidden');
   }
 
@@ -4641,7 +5544,11 @@
     if (!sentences.length) return;
     const currIdx = getActiveShortcutSentenceIndex();
 
-    if (studioState.mode === 'read') {
+    if (
+      studioState.mode === 'shadow' &&
+      normalizeShadowSurface(studioState.shadowSurface) === 'flow' &&
+      normalizeShadowOutline(studioState.readView) === 'paragraphs'
+    ) {
       const paragraphs = getCanonicalReadParagraphs(studioState.item);
       const activeSentObj = sentences.find((s) => Number(s.index) === currIdx) || null;
       const paraPos = paragraphs.findIndex((p) => {
@@ -4847,12 +5754,16 @@
     const sIdx = Number(idx);
     if (!Number.isFinite(sIdx) || sIdx <= 0) return;
 
-    let langCode = studioState.translationLang || 'ar';
+    let langCode = studioState.translationLang || 'ar-eg';
     if (langCode === 'none') {
-      langCode = 'ar';
-      studioState.translationLang = 'ar';
-      const select = document.getElementById('trans-lang-select');
-      if (select) select.value = 'ar';
+      langCode = window.FlaptapTranslationPrefs
+        ? window.FlaptapTranslationPrefs.getGlobalTag()
+        : 'ar-eg';
+      studioState.translationLang = langCode;
+      if (window.FlaptapTranslationPrefs) {
+        window.FlaptapTranslationPrefs.setLocalTag('studio_shadow', langCode);
+        syncTranslationLanguageOptions(studioState.defaultLanguage);
+      }
     }
 
     const langMap = getLangTranslationMap(langCode);
@@ -4962,14 +5873,15 @@
 
     const sentences = studioState.item?.sentences || [];
     const effectiveFlow = MC
-      ? MC.resolveEffectiveFlow(studioState.mode, studioState.endAction)
+      ? MC.resolveEffectiveFlow(studioState.mode, studioState.endAction, studioState.shadowSurface)
       : studioState.endAction;
 
     // 1.5 Active Word or Section Range Boundary Enforcement (Paragraph, Idea, Speaker Turn, Raw Cue, Word Clip)
-    notifyPlaybackTickListeners(current);
+    const boundarySec = getSmoothedPlaybackTimeSec(current);
+    notifyPlaybackTickListeners(boundarySec);
     const activeRange = studioState.activeRange;
     if (activeRange) {
-      if (current >= activeRange.endSec) {
+      if (boundarySec >= activeRange.endSec) {
         if ((activeRange.mode === 'word' && effectiveFlow === 'word') || activeRange.loop) {
           studioState.pendingSeek = {
             targetSec: activeRange.startSec,
@@ -5003,7 +5915,7 @@
       const nextSentence = sentences.find((s) => s.index === active.index + 1);
       const endCutoff = getSentenceEndCutoff(active);
 
-      if (current >= endCutoff) {
+      if (boundarySec >= endCutoff) {
         if (effectiveFlow === 'shadow') {
           if (typeof player.pauseVideo === 'function') player.pauseVideo();
           if (studioState.playbackTicker) {
@@ -5015,7 +5927,7 @@
           syncPlaybackButtonsDom();
           const durSec = Math.max(0.8, active.endSec - active.startSec);
           startShadowPause(durSec, () => {
-            if (MC ? MC.resolveEffectiveFlow(studioState.mode, studioState.endAction) === 'shadow' : studioState.endAction === 'shadow') {
+            if (MC ? MC.resolveEffectiveFlow(studioState.mode, studioState.endAction, studioState.shadowSurface) === 'shadow' : studioState.endAction === 'shadow') {
               playSentence(active.index, { forceMode: 'once' });
             }
           });
@@ -5069,6 +5981,7 @@
           studioState.activeSentence = nextSentence;
           studioState.activeSentenceStep = 'playing-once';
           updateActiveSentenceDom(nextSentence.index);
+          syncSpeedToActiveSentence(nextSentence.index);
           syncPlaybackButtonsDom();
           scrollSentenceIntoView(nextSentence.index, false);
         } else {
@@ -5115,6 +6028,7 @@
           }
           studioState.activeSentence = match;
           updateActiveSentenceDom(match.index);
+          syncSpeedToActiveSentence(match.index);
           syncPlaybackButtonsDom();
           scrollSentenceIntoView(match.index, false);
         }
@@ -5248,56 +6162,60 @@
   }
 
   function getActiveScrollTargetElement(index) {
-    if (studioState.mode === 'shadow') {
+    if (studioState.mode !== 'shadow') return null;
+    const surface = normalizeShadowSurface(studioState.shadowSurface);
+    if (surface === 'drill') {
       return document.getElementById(`sent-card-${index}`);
     }
-    if (studioState.mode === 'read') {
-      const readView = studioState.readView || 'paragraphs';
-      if (readView === 'ideas') {
-        const row = document.querySelector(`#subview-ideas-list .studio-idea-sent-row[data-sentence-index="${index}"]`);
-        return row?.closest('.studio-idea-card') || row || null;
-      }
-      if (readView === 'speakers') {
-        const cards = Array.from(document.querySelectorAll('#subview-speakers-list .studio-turn-card[data-turn-sents]'));
-        const match = cards.find((c) => (c.getAttribute('data-turn-sents') || '').split(',').map(Number).includes(Number(index)));
-        return match || cards[0] || null;
-      }
-      if (readView === 'raw') {
-        return (
-          document.querySelector(`#subview-raw-list .read-sentence[data-read-sent="${index}"]`) ||
-          document.querySelector(`#subview-raw-list .read-sentence[data-canon-index="${index}"]`) ||
-          null
-        );
-      }
-      const readSent = document.querySelector(`#subview-chunks-list .read-sentence[data-read-sent="${index}"]`);
-      if (readSent) return readSent;
-      const paraDoneSet = getStudioCompletedSet('paragraphs');
-      const paragraphs = getCanonicalReadParagraphs(studioState.item);
-      const firstParaIdx = paragraphs.findIndex((p, idx) => !paraDoneSet.has(Number(p.index) || idx + 1)) + 1;
-      return firstParaIdx > 0
-        ? document.querySelector(`.editorial-paragraph-block[data-paragraph-index="${firstParaIdx}"]`)
-        : null;
-    }
-    if (studioState.mode === 'insights') {
+    if (surface === 'minimal') {
       return (
-        document.querySelector('#mode-panel-extract .stx-card.is-sync-active') ||
-        document.querySelector('#mode-panel-extract .stx-thought') ||
-        document.querySelector('#mode-panel-extract .stx-card') ||
+        document.querySelector(`#minimal-paragraphs-root .minimal-sent-span[data-sentence-index="${index}"]`) ||
+        document.querySelector(`#minimal-paragraphs-root .read-sentence[data-read-sent="${index}"]`) ||
         null
       );
     }
-    return null;
+    const readView = normalizeShadowOutline(studioState.readView);
+    if (readView === 'ideas') {
+      const row = document.querySelector(`#subview-ideas-list .studio-idea-sent-row[data-sentence-index="${index}"]`);
+      return row?.closest('.studio-idea-card') || row || null;
+    }
+    if (readView === 'speakers') {
+      const cards = Array.from(document.querySelectorAll('#subview-speakers-list .studio-turn-card[data-turn-sents]'));
+      const match = cards.find((c) => (c.getAttribute('data-turn-sents') || '').split(',').map(Number).includes(Number(index)));
+      return match || cards[0] || null;
+    }
+    if (readView === 'raw') {
+      return (
+        document.querySelector(`#subview-raw-list .read-sentence[data-read-sent="${index}"]`) ||
+        document.querySelector(`#subview-raw-list .read-sentence[data-canon-index="${index}"]`) ||
+        null
+      );
+    }
+    const readSent = document.querySelector(`#subview-chunks-list .read-sentence[data-read-sent="${index}"]`);
+    if (readSent) return readSent;
+    const paraDoneSet = getStudioCompletedSet('paragraphs');
+    const paragraphs = getCanonicalReadParagraphs(studioState.item);
+    const firstParaIdx = paragraphs.findIndex((p, idx) => !paraDoneSet.has(Number(p.index) || idx + 1)) + 1;
+    return firstParaIdx > 0
+      ? document.querySelector(`.editorial-paragraph-block[data-paragraph-index="${firstParaIdx}"]`)
+      : null;
   }
 
   function scrollSentenceIntoView(index, force, behavior = 'smooth') {
     if (!studioState.autoFollow && !force) return;
     if (studioState.userScrolledAway && !force) return;
+    if (studioState.mode !== 'shadow') return;
 
-    if (studioState.mode === 'listen') {
-      studioState.dictationIndex = index;
-      renderDictationCard();
+    const sentences = studioState.item?.sentences || [];
+    const isFirstSentence =
+      Number(index) === Number(sentences[0]?.index) &&
+      normalizeShadowSurface(studioState.shadowSurface) === 'drill';
+    if (isFirstSentence) {
+      const canvas = document.querySelector('.studio-canvas');
+      canvas?.scrollTo({ top: 0, behavior });
       return;
     }
+
     const targetEl = getActiveScrollTargetElement(index);
     if (targetEl) {
       scrollElementIntoViewSafe(targetEl, behavior);
@@ -5312,8 +6230,8 @@
       studioState.item?.sentences?.[0]?.index ||
       1;
 
-    if (options.ensureReadableMode && studioState.mode !== 'shadow' && studioState.mode !== 'read') {
-      switchStudioMode('shadow');
+    if (options.ensureReadableMode && studioState.mode !== 'shadow') {
+      switchStudioMode('shadow', { surface: studioState.shadowSurface, outline: studioState.readView });
     }
     if (options.resetFilter && studioState.completionFilter !== 'all') {
       setCompletionFilter('all');
@@ -5369,7 +6287,98 @@
      SPEED CONTROL (0.05x Precision + Stepper Buttons)
      ======================================================================== */
 
-  function setStudioSpeed(rawVal) {
+  const SENTENCE_SPEED_OPTIONS = [0.25, 0.5, 0.75, 1.0];
+
+  function getSentenceSpeedOverride(index) {
+    const raw = studioState.sentenceSpeeds?.[index];
+    const num = Number(raw);
+    return Number.isFinite(num) ? num : null;
+  }
+
+  function getSelectedSentenceSpeed() {
+    const entries = Object.entries(studioState.sentenceSpeeds || {});
+    if (!entries.length) return null;
+    const [key, raw] = entries[entries.length - 1];
+    const index = Number(key);
+    const speed = Number(raw);
+    if (!Number.isFinite(index) || !Number.isFinite(speed)) return null;
+    return { index, speed };
+  }
+
+  function getSentenceEffectiveSpeed(index) {
+    const override = getSentenceSpeedOverride(index);
+    if (override !== null) return override;
+    const base = Number(studioState.baseSpeed);
+    return Number.isFinite(base) ? base : 1.0;
+  }
+
+  // Keep the visible speed controller honest whenever the active sentence
+  // changes through playback, seeking, or continuous flow.
+  function syncSpeedToActiveSentence(index) {
+    const idx = Number(index);
+    if (!Number.isFinite(idx)) return;
+    const target = getSentenceEffectiveSpeed(idx);
+    if (Math.abs(target - (Number(studioState.speed) || 1.0)) > 0.001) {
+      setStudioSpeed(target, { keepBase: true });
+    }
+  }
+
+  function formatCompactSpeedLabel(value) {
+    if (Math.abs(value - 1) < 0.001) return '1x';
+    if (Math.abs(value - 0.5) < 0.001) return '.5x';
+    return `${Number(value).toFixed(2).replace(/0$/, '')}x`;
+  }
+
+  function renderSentenceSpeedPill(index) {
+    const selected = getSentenceSpeedOverride(index);
+    const activeVal = selected !== null ? selected : 1.0;
+    const isSlow = selected !== null && selected < 0.99;
+    const isCustom = selected !== null && Math.abs(selected - 1) > 0.001;
+    const label = formatCompactSpeedLabel(activeVal);
+    return `<button type="button" class="sent-action-btn sent-speed-cycle-btn ltr-num${isCustom ? ' is-custom' : ''}${isSlow ? ' is-slow' : ''}" data-sent-speed-cycle="${index}" title="Line speed (${label}) — click to cycle 1x / 0.75x / 0.5x" aria-label="Line speed ${label}">${label}</button>`;
+  }
+
+  function syncSentenceSpeedPills() {
+    document.querySelectorAll('#subview-sentences-list .sentence-driller-card[data-sentence-index]').forEach((card) => {
+      const idx = Number(card.dataset.sentenceIndex);
+      const selected = getSentenceSpeedOverride(idx);
+      const btn = card.querySelector('.sent-speed-cycle-btn[data-sent-speed-cycle]');
+      if (!btn) return;
+      const activeVal = selected !== null ? selected : 1.0;
+      const isSlow = selected !== null && selected < 0.99;
+      const isCustom = selected !== null && Math.abs(selected - 1) > 0.001;
+      const label = formatCompactSpeedLabel(activeVal);
+      btn.textContent = label;
+      btn.classList.toggle('is-custom', isCustom);
+      btn.classList.toggle('is-slow', isSlow);
+      btn.title = `Line speed (${label}) — click to cycle 1x / 0.75x / 0.5x`;
+      btn.setAttribute('aria-label', `Line speed ${label}`);
+    });
+  }
+
+  function cycleSentenceSpeed(index) {
+    const cycle = [1.0, 0.75, 0.5];
+    const curr = getSentenceSpeedOverride(index);
+    const curPos = curr === null ? 0 : cycle.findIndex((v) => Math.abs(v - curr) < 0.01);
+    const next = cycle[(curPos + 1) % cycle.length];
+    setSentenceSpeed(index, next);
+  }
+
+  function setSentenceSpeed(index, speed) {
+    const idx = Number(index);
+    const value = Math.round((Number(speed) || 1.0) * 20) / 20;
+    if (!Number.isFinite(idx) || value < 0.25 || value > 2.0) return;
+
+    studioState.sentenceSpeeds = { [idx]: value };
+    // Mirror the choice into the global speed controller and live playback.
+    setStudioSpeed(value);
+    syncSentenceSpeedPills();
+
+    const label = value === 1 ? '1x' : `${value.toFixed(2)}x`;
+    showToast(`Sentence ${String(idx).padStart(2, '0')} speed: ${label}`);
+  }
+
+  function setStudioSpeed(rawVal, opts = {}) {
     let num = Number(rawVal);
     if (!Number.isFinite(num)) num = 1.0;
     num = Math.max(0.25, Math.min(2.0, num));
@@ -5378,6 +6387,18 @@
     const speed = Math.round(num * 20) / 20;
 
     studioState.speed = speed;
+    if (opts.keepBase) {
+      if (!Number.isFinite(Number(studioState.baseSpeed))) studioState.baseSpeed = speed;
+    } else {
+      studioState.baseSpeed = speed;
+      // The controller and the single selected sentence stay in lockstep:
+      // update the selected pill, or select the active sentence if none yet.
+      const selected = getSelectedSentenceSpeed();
+      const targetIdx = selected ? selected.index : Number(studioState.activeSentence?.index);
+      if (Number.isFinite(targetIdx)) {
+        studioState.sentenceSpeeds = { [targetIdx]: speed };
+      }
+    }
 
     const badge = document.getElementById('current-speed-badge');
     if (badge) {
@@ -5444,6 +6465,9 @@
         studioState.ytPlayer.setPlaybackRate(speed);
       } catch {}
     }
+
+    syncSentenceSpeedPills();
+    syncMinimalCommandBarDom();
   }
 
   function stepSpeed(delta) {
@@ -5524,7 +6548,10 @@
       try {
         const data = await apiFetch('/api/languages', { method: 'GET' });
         studioState.languages = Array.isArray(data.languages) ? data.languages : [];
-        studioState.defaultLanguage = data.defaultLanguage || 'ar';
+        studioState.defaultLanguage = data.defaultTag || data.defaultLanguage || 'ar-eg';
+        if (window.FlaptapTranslationPrefs && studioState.languages.length > 0) {
+          window.FlaptapTranslationPrefs.setCatalog(studioState.languages);
+        }
         syncTranslationLanguageOptions(studioState.defaultLanguage);
       } catch {
       } finally {
@@ -5541,7 +6568,29 @@
    */
   function syncTranslationLanguageOptions(defaultLanguage) {
     const select = document.getElementById('trans-lang-select');
-    if (!select || studioState.languages.length === 0) return;
+    const dialectSelect = document.getElementById('trans-dialect-select');
+    const resetBtn = document.getElementById('trans-scope-reset-btn');
+    if (!select) return;
+
+    const tp = window.FlaptapTranslationPrefs;
+    if (tp) {
+      const currentTag = studioState.translationLang || tp.resolve('studio_shadow').tag || defaultLanguage || 'ar-eg';
+      const resolved = tp.populateDualSelects({
+        langSelect: select,
+        dialectSelect,
+        resetBtn,
+        featureId: 'studio_shadow',
+        currentTag,
+        includeOffOption: true,
+        offLabel: t('transLangNone'),
+      });
+      studioState.translationLang = resolved.tag;
+      studioState.translationRtl = Boolean(resolved.rtl);
+      syncTranslationUiState();
+      return;
+    }
+
+    if (studioState.languages.length === 0) return;
 
     const optionsHtml = [
       `<option value="none">${escapeHtml(t('transLangNone'))}</option>`,
@@ -5571,9 +6620,23 @@
   }
 
   function syncTranslationUiState() {
-    const langCode = studioState.translationLang || 'ar';
+    const langCode = studioState.translationLang || 'ar-eg';
+    const tp = window.FlaptapTranslationPrefs;
+    const parsedLang = tp ? tp.parseTag(langCode) : null;
     const select = document.getElementById('trans-lang-select');
-    if (select && select.options.length > 0 && select.value !== langCode) {
+    const dialectSelect = document.getElementById('trans-dialect-select');
+    const resetBtn = document.getElementById('trans-scope-reset-btn');
+    if (tp && select) {
+      tp.populateDualSelects({
+        langSelect: select,
+        dialectSelect,
+        resetBtn,
+        featureId: 'studio_shadow',
+        currentTag: langCode,
+        includeOffOption: true,
+        offLabel: t('transLangNone'),
+      });
+    } else if (select && select.options.length > 0 && select.value !== langCode) {
       if ([...select.options].some((o) => o.value === langCode)) {
         select.value = langCode;
       }
@@ -5590,16 +6653,26 @@
       visToggle.checked = Boolean(studioState.showTranslations);
     }
 
-    const transTrigger = document.getElementById('trans-trigger-btn');
+    const transTrigger = document.getElementById('studio-translate-btn') || document.getElementById('trans-trigger-btn');
+    const studioLangBadge = document.getElementById('studio-translate-lang-badge');
     const transBadge = document.getElementById('scb-trans-lang-badge');
-    if (transBadge) {
-      transBadge.textContent = langCode === 'none' ? 'OFF' : langCode.toUpperCase();
-    }
+    const shortLangBadge = langCode === 'none' ? 'OFF' : (parsedLang ? parsedLang.code.toUpperCase() : langCode.split('-')[0].toUpperCase());
+    if (transBadge) transBadge.textContent = shortLangBadge;
+    if (studioLangBadge) studioLangBadge.textContent = shortLangBadge;
     if (transTrigger) {
       const isAllLoading = langCode !== 'none' && Boolean(studioState.translatingAllByLang[langCode]);
       transTrigger.classList.toggle('is-active', langCode !== 'none' && Boolean(studioState.showTranslations));
       transTrigger.classList.toggle('is-translating', isAllLoading);
     }
+    const transGuideBtn = document.getElementById('trans-guide-btn');
+    if (transGuideBtn) {
+      const hasGuide = getStudyGuideTotalCount(studioState.item) > 0;
+      transGuideBtn.disabled = langCode === 'none' || !hasGuide || Boolean(studioState.coachGlossInFlightLang);
+      transGuideBtn.title = !hasGuide
+        ? 'Extract Study Guide first to translate guide notes'
+        : `Translate Study Guide (${shortLangBadge})`;
+    }
+    syncMinimalCommandBarDom();
 
     if (langCode === 'none') {
       if (allBtn) {
@@ -5629,10 +6702,11 @@
       return;
     }
 
-    const langMeta = studioState.languages.find((l) => l.code === langCode);
-    const rtl = Boolean(langMeta ? langMeta.rtl : RTL_LANGUAGE_CODES.has(langCode));
+    const baseLangCode = langCode.split(/[-_:]/)[0];
+    const langMeta = studioState.languages.find((l) => l.code === baseLangCode);
+    const rtl = Boolean(langMeta ? langMeta.rtl : RTL_LANGUAGE_CODES.has(baseLangCode));
     studioState.translationRtl = rtl;
-    const langName = langMeta ? langMeta.name : langCode.toUpperCase();
+    const langName = parsedLang ? parsedLang.displayLabel : langMeta ? langMeta.name : langCode.toUpperCase();
 
     const sentences = studioState.item?.sentences || [];
     const totalSentences = sentences.length;
@@ -6006,6 +7080,100 @@
      MODE 4: DYNAMIC AI COACH (OpenCode Go — Zero Static Regexes!)
      ======================================================================== */
 
+  const STUDIO_AI_SELECTION_KEY = 'flaptap_aisel_media_hub_studio';
+  const STUDIO_AI_MODEL_LABELS = {
+    'gemini-4-argon': 'Gemini 4 Argon',
+    'gpt-5.6-luna': 'GPT-5.6 Luna',
+    'gpt-6-luna': 'GPT-6 Luna',
+    'claude-haiku-5-5': 'Claude Haiku 5.5',
+    'deepseek-v4-pro': 'DeepSeek V4 Pro',
+    'qwen3.8-max': 'Qwen3.8 Max',
+    'kimi-k3.1-pro': 'Kimi K3.1 Pro',
+    'grok-4.7': 'Grok 4.7',
+  };
+
+  function readStudioAiSelection() {
+    try {
+      const raw = localStorage.getItem(STUDIO_AI_SELECTION_KEY);
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return {
+        ...(parsed.keyId ? { keyId: String(parsed.keyId) } : {}),
+        ...(parsed.model ? { model: String(parsed.model) } : {}),
+        ...(parsed.variant ? { variant: String(parsed.variant) } : {}),
+      };
+    } catch {
+      return {};
+    }
+  }
+
+  function getStudioAiSelectionLabel() {
+    const live = studioAiSelector?.getSelection?.();
+    const selection = live?.model ? live : readStudioAiSelection();
+    if (!selection.model) return 'Gemini 4 Argon · High';
+    const model =
+      selection.modelName ||
+      STUDIO_AI_MODEL_LABELS[selection.model] ||
+      selection.model.replace(/[-_]/g, ' ');
+    const variant = String(
+      selection.variantLabel || selection.variant || 'standard',
+    ).replace(/[-_]/g, ' ');
+    return `${model} · ${variant}`;
+  }
+
+  function syncStudioAiLabel() {
+    const label = document.getElementById('shadow-ai-model-label');
+    if (label) label.textContent = getStudioAiSelectionLabel();
+  }
+
+  let studioAiSelector = null;
+
+  async function openStudioAiDialog() {
+    const dialog = document.getElementById('shadow-ai-dialog');
+    const backdrop = document.getElementById('shadow-ai-backdrop');
+    if (!dialog) return;
+
+    closeLayersPopover();
+    dialog.hidden = false;
+    if (backdrop) backdrop.hidden = false;
+
+    if (!studioAiSelector && window.FlaptapAiSelector?.create) {
+      try {
+        studioAiSelector = window.FlaptapAiSelector.create({
+          container: document.getElementById('shadow-ai-mount'),
+          idPrefix: 'shadow-ai',
+          persistenceKey: 'media_hub_studio',
+          title: 'Studio AI model',
+          compact: true,
+          showRunButton: false,
+          hideMetaChips: false,
+          preferredModels: ['gemini-4-argon', 'gpt-5.6-luna', 'gpt-6-luna'],
+          preferredVariants: ['high', 'medium'],
+          recommendedModel: 'gemini-4-argon',
+          fetcher: (url, options) => apiFetch(url, options),
+          onChange: () => syncStudioAiLabel(),
+        });
+        await studioAiSelector.init();
+      } catch {
+        studioAiSelector = null;
+      }
+    }
+
+    syncStudioAiLabel();
+    requestAnimationFrame(() => {
+      dialog.querySelector('button, select, input')?.focus?.();
+    });
+  }
+
+  function closeStudioAiDialog() {
+    const dialog = document.getElementById('shadow-ai-dialog');
+    const backdrop = document.getElementById('shadow-ai-backdrop');
+    if (dialog) dialog.hidden = true;
+    if (backdrop) backdrop.hidden = true;
+    syncStudioAiLabel();
+    document.getElementById('shadow-ai-model-btn')?.focus?.();
+  }
+
   async function triggerDynamicCoachAnalysis(force) {
     if (!studioState.item || studioState.analysisInFlight) return;
 
@@ -6023,12 +7191,14 @@
         body: JSON.stringify({
           historyId: studioState.item.id,
           force: Boolean(force),
+          ...readStudioAiSelection(),
         }),
       });
 
       if (res.analysis) {
         studioState.item.aiAnalysis = res.analysis;
         studioState.item.analysisStatus = 'ready';
+        studioState.coachGlosses = null;
         if (Array.isArray(res.sentences) && res.sentences.length > 0) {
           const oldSentences = studioState.item.sentences || [];
           studioState.item.sentences = res.sentences.map((s, idx) => ({
@@ -6041,13 +7211,18 @@
         renderCoachAnalysis(res.analysis);
         syncReviewStatusChrome();
         applyStudioModeChrome();
+        hydrateCoachGlossesFromCacheOnly(res.analysis);
+        renderStudyGuideDrawer();
+        rerenderShadowSentenceLayers();
       }
     } catch (error) {
-      window.FlaptapStudioExtract?.setProsodyState?.({ loading: false, error: error?.message || 'Prosody analysis failed.' });
-      showToast(error?.message || 'Prosody analysis failed.');
+      window.FlaptapStudioExtract?.setProsodyState?.({ loading: false, error: error?.message || 'Study Guide extraction failed.' });
+      showToast(error?.message || 'Study Guide extraction failed.');
     } finally {
       studioState.analysisInFlight = false;
+      studioState.coachGenerating = false;
       window.FlaptapStudioExtract?.setProsodyState?.({ loading: false });
+      syncStudyGuideBadgeUi();
     }
   }
 
@@ -6063,6 +7238,12 @@
       subject: 'coachExpressions',
       gridId: 'coach-expressions-grid',
       countId: 'coach-expressions-count',
+    },
+    grammar: {
+      kind: 'grammar',
+      subject: 'coachGrammar',
+      gridId: 'coach-grammar-grid',
+      countId: 'coach-grammar-count',
     },
     vocabulary: {
       kind: 'vocabulary',
@@ -6082,19 +7263,24 @@
     return decorateClickableWords(safeHtml, Number(sentenceIndex) || 1);
   }
 
-  function renderCoachClipButtonHtml(sentenceIndex) {
+  function renderCoachClipButtonHtml(sentenceIndex, range = {}) {
     const idx = Number(sentenceIndex) || 1;
     const num = String(idx).padStart(2, '0');
-    const label = t('playBtn');
+    const hasRange =
+      Number.isFinite(Number(range.startSec)) &&
+      Number.isFinite(Number(range.endSec)) &&
+      Number(range.endSec) > Number(range.startSec);
+    const label = hasRange ? 'Play phrase' : `${t('playBtn')} #${num}`;
     return `
       <button
         type="button"
         class="coach-clip-btn icon-action icon-action--sm"
         data-coach-play="${idx}"
+        ${hasRange ? `data-coach-start="${Number(range.startSec).toFixed(3)}" data-coach-end="${Number(range.endSec).toFixed(3)}" data-coach-key="${escapeHtml(range.rangeKey || '')}" data-coach-label="${escapeHtml(range.playLabel || '')}"` : ''}
         data-play-state="idle"
         aria-pressed="false"
-        aria-label="${escapeHtml(label)} #${num}"
-        title="${escapeHtml(label)} #${num}"
+        aria-label="${escapeHtml(label)}"
+        title="${escapeHtml(label)}"
       >
         <span class="coach-clip-icon" aria-hidden="true">${PLAY_ICON_SVG}</span>
         <span class="coach-clip-label visually-hidden">${escapeHtml(label)}</span>
@@ -6137,12 +7323,29 @@
     saveKind = null,
     isSaved = false,
     isDone = false,
+    startSec,
+    endSec,
+    rangeKey = '',
+    playLabel = '',
   }) {
     const kind = section.kind;
     const subject = section.subject;
     const idx = Number(sentenceIndex) || 1;
     const num = String(idx).padStart(2, '0');
     const phraseHtml = renderCoachInteractiveText(phraseText, idx);
+    const hasRange =
+      Number.isFinite(Number(startSec)) &&
+      Number.isFinite(Number(endSec)) &&
+      Number(endSec) > Number(startSec);
+    const rangeAttrs = hasRange
+      ? ` data-coach-start="${Number(startSec).toFixed(3)}" data-coach-end="${Number(endSec).toFixed(3)}" data-coach-key="${escapeHtml(rangeKey)}" data-coach-label="${escapeHtml(playLabel || phraseText)}"`
+      : '';
+    const glossText =
+      glossKey && studioState.coachGlosses?.entries?.[glossKey]
+        ? String(studioState.coachGlosses.entries[glossKey]).trim()
+        : '';
+    const glossLang = studioState.coachGlosses?.language || studioState.translationLang || 'ar';
+    const glossDir = studioState.coachGlosses?.rtl ?? studioState.translationRtl ? 'rtl' : 'ltr';
     return `
       <article
         class="coach-item-card coach-item-card--${kind}${isDone ? ' is-item-completed' : ''}"
@@ -6166,7 +7369,7 @@
                   title="${escapeHtml(t('coachHearPhrase'))}"
                 >${SPEAKER_ICON_SVG}</button>
               </div>
-              ${glossKey ? `<p class="coach-gloss" dir="auto" lang="ar" data-coach-gloss="${escapeHtml(glossKey)}" hidden></p>` : ''}
+              ${glossKey ? `<p class="coach-gloss" dir="${glossDir}" lang="${escapeHtml(glossLang)}" data-coach-gloss="${escapeHtml(glossKey)}"${glossText ? '' : ' hidden'}>${escapeHtml(glossText)}</p>` : ''}
             </div>
             ${tag ? `<span class="coach-tag${tagClass}" title="${escapeHtml(tag)}">${escapeHtml(tag)}</span>` : ''}
           </div>
@@ -6174,16 +7377,17 @@
           ${bodyHtml}
           <div class="coach-item-actions">
             <div class="coach-action-group">
-              ${renderCoachClipButtonHtml(idx)}
+              ${renderCoachClipButtonHtml(idx, { startSec, endSec, rangeKey, playLabel })}
               <button
                 type="button"
                 class="coach-loop-btn icon-action icon-action--sm"
                 data-coach-loop="${idx}"
-                data-coach-loop-key="${escapeHtml(`coach-${kind}-${idx}-${index}`)}"
+                data-coach-loop-key="${escapeHtml(rangeKey || `coach-${kind}-${idx}-${index}`)}"
                 data-coach-loop-label="${escapeHtml(phraseText)}"
+                ${rangeAttrs}
                 aria-pressed="false"
-                aria-label="Loop sentence #${num}"
-                title="Loop sentence #${num} for shadowing"
+                aria-label="${hasRange ? 'Loop phrase' : `Loop sentence #${num}`}"
+                title="${hasRange ? 'Loop this phrase' : `Loop sentence #${num} for shadowing`}"
               >${LOOP_ICON_SVG}</button>
               ${renderStudioCopyBtnHtml(phraseText, 'coach-copy-btn icon-action icon-action--sm')}
               ${renderCoachSaveButtonHtml({ saveKind, index, isSaved })}
@@ -6202,7 +7406,7 @@
    */
   let coachGlossInFlight = null;
 
-  function coachGlossStamp(analysis) {
+  function coachGlossStamp(analysis, languageTag) {
     if (!analysis || !studioState.item?.id) return '';
     return [
       studioState.item.id,
@@ -6210,69 +7414,144 @@
       analysis.aiModel || '',
       analysis.connectedSpeech?.length || 0,
       analysis.expressions?.length || 0,
+      analysis.grammarPatterns?.length || 0,
       analysis.vocabulary?.length || 0,
+      languageTag || '',
     ].join('|');
   }
 
-  function applyCoachGlosses(entries) {
-    const map = entries || {};
+  function applyCoachGlosses(bundle) {
+    const map = bundle?.entries || {};
+    const language = bundle?.language || studioState.translationLang || 'ar';
+    const dir = bundle?.rtl ? 'rtl' : 'ltr';
     document.querySelectorAll('[data-coach-gloss]').forEach((el) => {
       const key = el.getAttribute('data-coach-gloss');
       const text = typeof map[key] === 'string' ? map[key].trim() : '';
-      if (!text) return;
+      el.setAttribute('lang', language);
+      el.setAttribute('dir', dir);
+      if (!text) {
+        el.textContent = '';
+        el.hidden = true;
+        return;
+      }
       el.textContent = text;
       el.hidden = false;
     });
   }
 
-  async function hydrateCoachGlosses(analysis) {
-    const stamp = coachGlossStamp(analysis);
-    if (!stamp) return;
+  function resolveStudioGlossLanguage() {
+    const langCode = studioState.translationLang || 'ar';
+    if (langCode === 'none') return null;
+    if (window.FlaptapTranslationPrefs?.parseTag) {
+      const parsed = window.FlaptapTranslationPrefs.parseTag(langCode);
+      if (!parsed?.tag || parsed.code === 'en') return null;
+      return { tag: parsed.tag, dialect: parsed.dialect || '', rtl: Boolean(parsed.rtl) };
+    }
+    return {
+      tag: langCode,
+      dialect: langCode.split(/[-_:]/)[1] || '',
+      rtl: Boolean(studioState.translationRtl),
+    };
+  }
 
+  function hydrateCoachGlossesFromCacheOnly(analysis = studioState.item?.aiAnalysis) {
+    if (!analysis || !studioState.item?.id) return false;
+    const language = resolveStudioGlossLanguage();
+    if (!language) {
+      studioState.coachGlosses = null;
+      applyCoachGlosses({ language: 'none', rtl: false, entries: {} });
+      return false;
+    }
+    const stamp = coachGlossStamp(analysis, language.tag);
     if (studioState.coachGlosses?.stamp === stamp) {
-      applyCoachGlosses(studioState.coachGlosses.entries);
+      applyCoachGlosses(studioState.coachGlosses);
+      return true;
+    }
+    const cache = analysis.glossesCache && typeof analysis.glossesCache === 'object' ? analysis.glossesCache : null;
+    const cachedBucket = cache ? (cache[language.tag] || cache[language.tag.split(/[-_:]/)[0]]) : null;
+    if (cachedBucket && cachedBucket.entries && Object.keys(cachedBucket.entries).length > 0) {
+      const bundle = {
+        stamp,
+        language: language.tag,
+        rtl: Boolean(cachedBucket.rtl ?? language.rtl),
+        entries: cachedBucket.entries,
+      };
+      studioState.coachGlosses = bundle;
+      applyCoachGlosses(bundle);
+      return true;
+    }
+    return false;
+  }
+
+  async function hydrateCoachGlosses(analysis, opts = {}) {
+    if (!analysis || !studioState.item?.id) return;
+    const language = resolveStudioGlossLanguage();
+    if (!language) {
+      showToast('Select a target translation language first.');
       return;
     }
+    if (!opts.force && hydrateCoachGlossesFromCacheOnly(analysis)) {
+      if (opts.explicit) showToast('Study Guide translation loaded from cache.');
+      return;
+    }
+    // Strict Zero-AI-on-Open contract: never fire a network AI call unless explicitly requested by user action.
+    if (!opts.explicit) return;
 
-    if (coachGlossInFlight?.stamp === stamp) return;
+    const stamp = coachGlossStamp(analysis, language.tag);
+    if (!stamp) return;
+    if (coachGlossInFlight?.stamp === stamp) return coachGlossInFlight.promise;
+
+    studioState.coachGlossInFlightLang = language.tag;
+    syncTranslationUiState();
 
     const promise = apiFetch('/api/tracks/media-hub/coach-glosses', {
       method: 'POST',
-      body: JSON.stringify({ historyId: studioState.item.id }),
+      body: JSON.stringify({
+        historyId: studioState.item.id,
+        language: language.tag,
+        dialect: language.dialect || undefined,
+        force: Boolean(opts.force),
+        ...readStudioAiSelection(),
+      }),
     })
       .then((res) => {
-        const entries = res?.glosses && typeof res.glosses === 'object' ? res.glosses : {};
-        studioState.coachGlosses = { stamp, entries };
-        applyCoachGlosses(entries);
+        const bundle = {
+          stamp,
+          language: res?.language || language.tag,
+          rtl: Boolean(res?.rtl ?? language.rtl),
+          entries: res?.glosses && typeof res.glosses === 'object' ? res.glosses : {},
+        };
+        studioState.coachGlosses = bundle;
+        if (!analysis.glossesCache) analysis.glossesCache = {};
+        analysis.glossesCache[language.tag] = { rtl: bundle.rtl, entries: bundle.entries };
+        applyCoachGlosses(bundle);
+        showToast('Study Guide translated and cached.');
       })
-      .catch(() => {
-        // English cards stay complete; Arabic simply stays hidden.
+      .catch((err) => {
+        showToast(err?.message || 'Could not translate Study Guide.');
       })
       .finally(() => {
         if (coachGlossInFlight?.stamp === stamp) coachGlossInFlight = null;
+        studioState.coachGlossInFlightLang = null;
+        syncTranslationUiState();
       });
 
     coachGlossInFlight = { stamp, promise };
     return promise;
   }
 
-  let studioExtractBadgeCount = 0;
+  function scheduleCoachGlossHydration(analysis) {
+    if (!analysis) return;
+    hydrateCoachGlossesFromCacheOnly(analysis);
+  }
 
   function syncInsightsCombinedBadge() {
-    const analysis = studioState.item?.aiAnalysis;
-    const coachTotal =
-      (analysis?.connectedSpeech?.length || 0) +
-      (analysis?.expressions?.length || 0) +
-      (analysis?.vocabulary?.length || 0);
-    const combinedEl = document.getElementById('badge-insights-count');
-    if (!combinedEl) return;
-    const displayCount = studioExtractBadgeCount > 0 ? studioExtractBadgeCount : coachTotal;
-    combinedEl.textContent = String(displayCount);
-    combinedEl.hidden = displayCount <= 0;
+    syncStudyGuideBadgeUi();
   }
 
   function syncCoachBadgeFromAnalysis(_analysis) {
-    syncInsightsCombinedBadge();
+    syncStudyGuideBadgeUi();
+    syncSentenceGuideChipStates();
   }
 
   function renderCoachAnalysis(analysis) {
@@ -6289,7 +7568,7 @@
 
     syncCoachBadgeFromAnalysis(analysis);
     refreshAllStudioProgressBars();
-    window.FlaptapStudioExtract?.onCoachAnalysisUpdated?.(analysis);
+    window.FlaptapStudioTestEngine?.onItemChanged?.();
   }
 
   /* ========================================================================
@@ -6361,10 +7640,17 @@
         word: term,
         sentenceIndex: contextSentence?.index || resolvedSentenceIndex,
         lookupScope: scope,
-        language:
-          studioState.translationLang && studioState.translationLang !== 'none'
+        language: (() => {
+          const tp = window.FlaptapTranslationPrefs;
+          if (tp) {
+            const featureKey = 'studio_shadow';
+            const resolved = tp.resolve(featureKey);
+            if (resolved.code !== 'none') return resolved.tag;
+          }
+          return studioState.translationLang && studioState.translationLang !== 'none'
             ? studioState.translationLang
-            : 'ar',
+            : 'ar-eg';
+        })(),
       },
       fetcher: apiFetch,
       canPlay: true,
@@ -6885,6 +8171,7 @@
   function applyUpdatedTranscriptItem(nextItem) {
     if (!nextItem) return;
     studioState.item = nextItem;
+    studioState.sentenceSpeeds = {};
     studioState.translationsByLang = {};
     if (nextItem.translationsCache && typeof nextItem.translationsCache === 'object') {
       for (const [lang, map] of Object.entries(nextItem.translationsCache)) {
@@ -6895,8 +8182,7 @@
     studioState.translatingSentencesByLang = {};
 
     document.title = `${nextItem.title || 'Lesson'} — Flaptap Studio`;
-    const titleEl = document.getElementById('studio-title');
-    if (titleEl) titleEl.textContent = nextItem.title || 'English Lesson';
+    setStudioTitleText(nextItem.title);
     const creatorEl = document.getElementById('studio-creator');
     if (creatorEl) creatorEl.textContent = nextItem.creator || 'Speaker';
     const wpmEl = document.getElementById('studio-wpm');
@@ -6909,7 +8195,6 @@
     const prevIdx = Number(studioState.activeSentence?.index || 1);
     const nextActive = sentences.find((s) => Number(s.index) === prevIdx) || sentences[0] || null;
     studioState.activeSentence = nextActive;
-    studioState.dictationIndex = nextActive ? Number(nextActive.index) || 1 : 1;
 
     syncStudioPacingUi(nextItem);
     renderSentencesAndParagraphs();
@@ -6920,9 +8205,7 @@
     } else {
       syncDeckLiveSubtitle();
     }
-    if (studioState.mode === 'listen') {
-      renderDictationCard();
-    }
+    window.FlaptapStudioTestEngine?.onItemChanged?.();
     syncEnhancementsPopoverUi();
   }
 
@@ -7104,6 +8387,7 @@
       } catch {}
 
       studioState.item = nextItem;
+      studioState.sentenceSpeeds = {};
 
       // Refresh translation map cleanly so zero stale sentence-index translations linger
       studioState.translationsByLang = {};
@@ -7137,7 +8421,6 @@
 
       studioState.activeSentence = matched || null;
       studioState.loopSentenceIndex = wasLooping && matched ? matched.index : null;
-      studioState.dictationIndex = matched ? Number(matched.index) || 1 : 1;
 
       syncStudioPacingUi(nextItem);
 
@@ -7150,11 +8433,7 @@
       renderSentencesAndParagraphs();
 
       if (nextItem.aiAnalysis) {
-        if (studioState.mode === 'insights') {
-          renderCoachAnalysis(nextItem.aiAnalysis);
-        } else {
-          syncCoachBadgeFromAnalysis(nextItem.aiAnalysis);
-        }
+        syncCoachBadgeFromAnalysis(nextItem.aiAnalysis);
       }
 
       if (matched) {
@@ -7163,10 +8442,7 @@
         syncDeckLiveSubtitle();
       }
       syncPlaybackButtonsDom();
-
-      if (studioState.mode === 'listen') {
-        renderDictationCard();
-      }
+      window.FlaptapStudioTestEngine?.onItemChanged?.();
 
       if (matched) {
         requestAnimationFrame(() => {
@@ -7315,35 +8591,14 @@
     const clearBtn = document.getElementById('studio-search-clear');
 
     const hits = [];
-    if (studioState.mode === 'insights' && studioState.insightsSubView === 'prosody') {
-      const coachBox = document.getElementById('coach-content-box');
-      const cards = coachBox ? Array.from(coachBox.querySelectorAll('.coach-item-card')) : [];
-      for (const card of cards) {
-        card.classList.remove('is-search-current');
-        const isHit = Boolean(q && !card.hidden && (card.textContent || '').toLowerCase().includes(q));
-        card.classList.toggle('is-search-hit', isHit);
-        if (isHit) hits.push(card);
-      }
-    } else {
-      const scopeSelector =
-        studioState.mode === 'shadow'
-          ? '#subview-sentences-list'
-          : studioState.readView === 'ideas'
-            ? '#subview-ideas-list'
-            : studioState.readView === 'speakers'
-              ? '#subview-speakers-list'
-              : studioState.readView === 'raw'
-                ? '#subview-raw-list'
-                : '#subview-chunks-list';
-
-      const root = document.querySelector(scopeSelector);
-      const words = root ? Array.from(root.querySelectorAll('.studio-word')) : [];
-      for (const el of words) {
-        el.classList.remove('is-search-current');
-        const isHit = Boolean(q && (el.textContent || '').toLowerCase().includes(q));
-        el.classList.toggle('is-search-hit', isHit);
-        if (isHit) hits.push(el);
-      }
+    const scopeSelector = getKaraokeScopeSelector();
+    const root = scopeSelector ? document.querySelector(scopeSelector) : null;
+    const words = root ? Array.from(root.querySelectorAll('.studio-word')) : [];
+    for (const el of words) {
+      el.classList.remove('is-search-current');
+      const isHit = Boolean(q && (el.textContent || '').toLowerCase().includes(q));
+      el.classList.toggle('is-search-hit', isHit);
+      if (isHit) hits.push(el);
     }
 
     studioState.searchMatches = hits;
@@ -7382,6 +8637,79 @@
     }
     const countEl = document.getElementById('studio-search-count');
     if (countEl) countEl.textContent = `${studioState.searchMatchIdx + 1}/${hits.length}`;
+  }
+
+  function setStudioTitleText(text) {
+    const value = text || 'English Lesson';
+    const link = document.getElementById('studio-title-link');
+    if (link) {
+      link.textContent = value;
+      return;
+    }
+    const titleEl = document.getElementById('studio-title');
+    if (titleEl) titleEl.textContent = value;
+  }
+
+  /**
+   * Turns the lesson title and the platform pill into real links back to the
+   * original provider (YouTube, TikTok, Spotify, …). Uploaded media with no
+   * canonical URL stays as plain, non-clickable chrome.
+   */
+  function syncSourceLinkChrome(item) {
+    if (!item) return;
+    const SP = window.FlaptapSourceProviders;
+    const source = SP?.resolveSource?.(item) || null;
+
+    const titleLink = document.getElementById('studio-title-link');
+    if (titleLink) {
+      if (source) {
+        titleLink.href = source.url;
+        titleLink.target = '_blank';
+        titleLink.rel = 'noopener noreferrer';
+        titleLink.title = `Open on ${source.label}`;
+        titleLink.classList.add('is-linked');
+      } else {
+        titleLink.removeAttribute('href');
+        titleLink.removeAttribute('target');
+        titleLink.removeAttribute('title');
+        titleLink.classList.remove('is-linked');
+      }
+    }
+
+    const iconLink = document.getElementById('studio-source-icon-link');
+    const iconSlot = document.getElementById('studio-source-icon-slot');
+    if (iconLink && iconSlot) {
+      if (source) {
+        iconSlot.innerHTML = SP.iconSvg(source.iconKey, 14);
+        iconLink.href = source.url;
+        iconLink.hidden = false;
+        iconLink.title = `Open on ${source.label}`;
+        iconLink.setAttribute('aria-label', `Open original source on ${source.label}`);
+      } else {
+        iconLink.hidden = true;
+        iconLink.removeAttribute('href');
+        iconSlot.innerHTML = '';
+      }
+    }
+
+    const chip = document.getElementById('studio-platform-badge');
+    const chipLabel = document.getElementById('studio-platform-label');
+    const platformLabel = String(item.platform || '').trim() || source?.label || '';
+    if (chip && chipLabel) {
+      chipLabel.textContent = platformLabel || 'Source';
+      chip.hidden = !platformLabel;
+      if (source) {
+        chip.href = source.url;
+        chip.classList.add('is-linked');
+        chip.title = `Open on ${source.label}`;
+        chip.setAttribute('aria-label', `Open original source on ${source.label}`);
+      } else {
+        chip.removeAttribute('href');
+        chip.classList.remove('is-linked');
+        chip.title = platformLabel;
+        chip.removeAttribute('aria-label');
+      }
+    }
   }
 
   function openInlineTitleEditor() {
@@ -7424,8 +8752,7 @@
       });
       const updatedTitle = res?.data?.title || nextTitle;
       item.title = updatedTitle;
-      const titleEl = document.getElementById('studio-title');
-      if (titleEl) titleEl.textContent = updatedTitle;
+      setStudioTitleText(updatedTitle);
       document.title = `${updatedTitle} — Flaptap Studio`;
       closeInlineTitleEditor();
       showToast('Lesson title updated');
@@ -7464,7 +8791,9 @@
     const sel = document.getElementById('studio-export-view-select');
     const chosen = sel ? sel.value : 'active';
     if (chosen && chosen !== 'active') return chosen;
-    if (studioState.mode === 'read') return studioState.readView || 'paragraphs';
+    if (studioState.mode === 'shadow' && normalizeShadowSurface(studioState.shadowSurface) === 'flow') {
+      return normalizeShadowOutline(studioState.readView);
+    }
     return 'sentences';
   }
 
@@ -7542,6 +8871,11 @@
 
   function hydrateStudioItem(item) {
     studioState.item = item;
+    studioState.coachGlosses = null;
+    studioState.sentenceSpeeds = {};
+    studioState.openSentenceGuide.clear();
+    studioState.minimalActiveSentence = null;
+    closeMinimalSentencePopover();
     studioState.translationsByLang = {};
     if (item.translationsCache && typeof item.translationsCache === 'object') {
       for (const [lang, map] of Object.entries(item.translationsCache)) {
@@ -7552,7 +8886,7 @@
     studioState.translatingSentencesByLang = {};
 
     document.title = `${item.title || 'Lesson'} — Flaptap Studio`;
-    document.getElementById('studio-title').textContent = item.title || 'English Lesson';
+    setStudioTitleText(item.title);
     document.getElementById('studio-creator').textContent = item.creator || 'Speaker';
     document.getElementById('studio-wpm').textContent = `${Number(item.pacingWpm || 145)} WPM`;
     document.getElementById('studio-sentence-total').textContent = `${(item.sentences || []).length} ${t('sentencesUnit')}`;
@@ -7560,8 +8894,10 @@
 
     if (item.cefrLevel || item.aiAnalysis?.overview?.cefrLevel) {
       const cefrEl = document.getElementById('studio-cefr-badge');
-      cefrEl.textContent = item.cefrLevel || item.aiAnalysis.overview.cefrLevel;
-      cefrEl.hidden = false;
+      if (cefrEl) {
+        cefrEl.textContent = item.cefrLevel || item.aiAnalysis.overview.cefrLevel;
+        cefrEl.hidden = false;
+      }
     }
 
     const notesArea = document.getElementById('study-notes-textarea');
@@ -7569,16 +8905,14 @@
     if (notesArea) {
       notesArea.value = item.studyNotes || localNote || '';
     }
+    syncNotesIndicatorDot();
 
     const params = new URLSearchParams(window.location.search);
     const jumpTime = Number(params.get('t'));
     const sentences = Array.isArray(item.sentences) ? item.sentences : [];
     const sentDoneSet = getStudioCompletedSet('sentences');
-    const listenDoneSet = getStudioCompletedSet('listen');
     const firstUncompletedSentence =
       sentences.find((s) => !sentDoneSet.has(Number(s.index))) || sentences[0] || null;
-    const firstUncompletedListen =
-      sentences.find((s) => !listenDoneSet.has(Number(s.index))) || sentences[0] || null;
 
     let targetSentence = null;
     if (Number.isFinite(jumpTime) && jumpTime > 0 && sentences.length > 0) {
@@ -7595,6 +8929,9 @@
     }
 
     renderSentencesAndParagraphs();
+    hydrateCoachGlossesFromCacheOnly(item.aiAnalysis);
+    syncStudyGuideBadgeUi();
+    syncCanvasHeaderCollapseDom();
     window.FlaptapStudioReaderFlow?.hydrate(item);
     window.FlaptapStudioReaderAi?.hydrate(item);
     syncStudioPacingUi(item);
@@ -7611,26 +8948,16 @@
     syncDeckLiveSubtitle();
     requestAnimationFrame(syncStudioDeckStickyHeightVar);
 
-    window.FlaptapStudioExtract?.onLessonLoaded?.(item);
-
-    if (studioState.mode === 'insights') {
-      window.FlaptapStudioExtract?.onActivate?.();
-    } else if (item.aiAnalysis) {
+    if (item.aiAnalysis) {
       syncCoachBadgeFromAnalysis(item.aiAnalysis);
     }
+    window.FlaptapStudioTestEngine?.onItemChanged?.();
 
     clearRetryCountdown();
     const overlay = document.getElementById('loader-overlay');
     if (overlay) {
       overlay.classList.remove('loader-error');
       overlay.hidden = true;
-    }
-
-    if (firstUncompletedListen) {
-      studioState.dictationIndex = Number(firstUncompletedListen.index) || 1;
-      if (studioState.mode === 'listen') {
-        renderDictationCard();
-      }
     }
 
     if (initialTarget && (targetSentence || studioState.autoFollow)) {
@@ -7669,10 +8996,25 @@
     const forceExtract = params.get('force') === '1';
     const wantsAutoReview = params.get('autoreview') === '1';
     const initialMode = params.get('mode') || 'shadow';
-    const initialView = params.get('view') || null;
-    const initialSub = params.get('sub') || null;
+    const initialSurface = params.get('surface');
+    const initialOutline = params.get('outline') || params.get('view');
+    const initialPanel = params.get('panel');
 
-    switchStudioMode(initialMode, { readView: initialView, sub: initialSub, skipUrlSync: true });
+    switchStudioMode(initialMode, {
+      surface: initialSurface,
+      outline: initialOutline,
+      readView: initialOutline,
+      skipUrlSync: true,
+    });
+
+    if (params.get('view') || params.get('sub') || !STUDIO_MODES.includes(initialMode)) {
+      syncWorkspaceUrl();
+    }
+    if (initialPanel === 'guide' || initialPanel === 'lexicon') {
+      openStudyGuideDrawer({ focus: false });
+    } else if (initialPanel === 'notes') {
+      openNotesDrawer({ focus: false });
+    }
 
     const maybeAutoReview = (loadedItem) => {
       if (!wantsAutoReview || !loadedItem) return;
@@ -7735,8 +9077,11 @@
         nextUrl.searchParams.delete('pacing');
         nextUrl.searchParams.set('id', item.id);
         nextUrl.searchParams.set('mode', studioState.mode);
-        if (studioState.mode === 'read') {
-          nextUrl.searchParams.set('view', studioState.readView || 'paragraphs');
+        if (studioState.mode === 'shadow') {
+          nextUrl.searchParams.set('surface', studioState.shadowSurface);
+          if (studioState.shadowSurface === 'flow') {
+            nextUrl.searchParams.set('outline', studioState.readView || 'paragraphs');
+          }
         }
         window.history.replaceState({}, '', nextUrl.toString());
 
@@ -7794,8 +9139,11 @@
         nextUrl.searchParams.delete('pacing');
         nextUrl.searchParams.set('id', item.id);
         nextUrl.searchParams.set('mode', studioState.mode);
-        if (studioState.mode === 'read') {
-          nextUrl.searchParams.set('view', studioState.readView || 'paragraphs');
+        if (studioState.mode === 'shadow') {
+          nextUrl.searchParams.set('surface', studioState.shadowSurface);
+          if (studioState.shadowSurface === 'flow') {
+            nextUrl.searchParams.set('outline', studioState.readView || 'paragraphs');
+          }
         }
         window.history.replaceState({}, '', nextUrl.toString());
 
@@ -7843,6 +9191,333 @@
 
     document.querySelectorAll('.mode-tab-btn[data-mode]').forEach((btn) => {
       btn.addEventListener('click', () => switchStudioMode(btn.dataset.mode));
+    });
+
+    // Unified Shadow workspace: surface, outline, layers, and lexicon drawer.
+    document.querySelectorAll('[data-shadow-format]').forEach((btn) => {
+      btn.addEventListener('click', () => switchShadowSurface(btn.getAttribute('data-shadow-format')));
+    });
+
+    document.getElementById('shadow-outline-select')?.addEventListener('change', (e) => {
+      switchShadowOutline(e.target.value);
+      e.target.blur?.();
+    });
+
+    // Collapsible 2-row Canvas Header
+    document.getElementById('canvas-header-collapse-btn')?.addEventListener('click', () => {
+      setCanvasHeaderCollapsed(true);
+    });
+    document.getElementById('canvas-header-expand-btn')?.addEventListener('click', () => {
+      setCanvasHeaderCollapsed(false);
+    });
+    document.getElementById('canvas-mini-jump-btn')?.addEventListener('click', () => {
+      jumpToActiveItem({ ensureReadableMode: true, resetFilter: true });
+    });
+
+    // Contextual Notes Drawer
+    document.getElementById('studio-notes-btn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (studioState.notesDrawerOpen) closeNotesDrawer();
+      else openNotesDrawer();
+    });
+    document.getElementById('studio-notes-close')?.addEventListener('click', () => closeNotesDrawer());
+    document.getElementById('studio-notes-backdrop')?.addEventListener('click', () => closeNotesDrawer());
+
+    // Contextual Study Guide Drawer (replaces Layers / Coach Brief / Lexicon Drawer)
+    document.getElementById('studio-guide-btn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (studioState.guideDrawerOpen) closeStudyGuideDrawer();
+      else openStudyGuideDrawer();
+    });
+    document.getElementById('studio-guide-close')?.addEventListener('click', () => closeStudyGuideDrawer());
+    document.getElementById('studio-guide-backdrop')?.addEventListener('click', () => closeStudyGuideDrawer());
+
+    const handleCoachMediaOrActionClick = (e, scopeRootSelector) => {
+      const checkBtn = e.target.closest('[data-studio-check-subject]');
+      if (checkBtn) {
+        e.stopPropagation();
+        toggleStudioItemCompletion(
+          checkBtn.getAttribute('data-studio-check-subject'),
+          Number(checkBtn.getAttribute('data-studio-check-index')),
+        );
+        return true;
+      }
+
+      const playClip = e.target.closest('[data-coach-play]');
+      if (playClip) {
+        const idx = Number(playClip.dataset.coachPlay) || 1;
+        const startSec = Number(playClip.dataset.coachStart);
+        const endSec = Number(playClip.dataset.coachEnd);
+        const rangeKey = playClip.dataset.coachKey || `coach-play-${idx}`;
+        const label = playClip.dataset.coachLabel || `Line #${idx}`;
+        const hasRange = Number.isFinite(startSec) && Number.isFinite(endSec) && endSec > startSec;
+        if (studioState.isPlaying && studioState.activeRange?.rangeKey === rangeKey) {
+          pauseCurrentPlayback();
+        } else if (hasRange) {
+          playRange(startSec, endSec, { forceMode: 'once', label, rangeKey, sentIndex: idx });
+        } else if (studioState.isPlaying && studioState.activeSentence?.index === idx && !studioState.activeRange?.loop) {
+          pauseCurrentPlayback();
+        } else {
+          playSentence(idx, { forceMode: 'once' });
+        }
+        return true;
+      }
+
+      const loopClip = e.target.closest('[data-coach-loop]');
+      if (loopClip) {
+        const idx = Number(loopClip.dataset.coachLoop) || 1;
+        const loopKey = loopClip.dataset.coachLoopKey || `coach-loop-${idx}`;
+        const label = loopClip.dataset.coachLoopLabel || `Line #${idx}`;
+        const sent = (studioState.item?.sentences || []).find((s) => Number(s.index) === idx);
+        const exactStart = Number(loopClip.dataset.coachStart);
+        const exactEnd = Number(loopClip.dataset.coachEnd);
+        const hasExactRange = Number.isFinite(exactStart) && Number.isFinite(exactEnd) && exactEnd > exactStart;
+        if (studioState.isPlaying && studioState.activeRange?.rangeKey === loopKey) {
+          pauseCurrentPlayback();
+          loopClip.classList.remove('active');
+          loopClip.setAttribute('aria-pressed', 'false');
+        } else {
+          document.querySelectorAll(`${scopeRootSelector} [data-coach-loop]`).forEach((b) => {
+            b.classList.remove('active');
+            b.setAttribute('aria-pressed', 'false');
+          });
+          loopClip.classList.add('active');
+          loopClip.setAttribute('aria-pressed', 'true');
+          if (hasExactRange) {
+            playRange(exactStart, exactEnd, { loop: true, label, rangeKey: loopKey, sentIndex: idx });
+          } else if (sent && typeof sent.startSec === 'number' && typeof sent.endSec === 'number') {
+            playRange(sent.startSec, sent.endSec, { loop: true, label, rangeKey: loopKey, sentIndex: idx });
+          } else {
+            playSentence(idx, { forceMode: 'loop' });
+          }
+        }
+        return true;
+      }
+
+      const saveExpr = e.target.closest('[data-save-expr]');
+      if (saveExpr && studioState.item?.aiAnalysis) {
+        const entry = studioState.item.aiAnalysis.expressions?.[Number(saveExpr.dataset.saveExpr)];
+        if (entry) saveWordToVault(entry);
+        return true;
+      }
+
+      const saveVocab = e.target.closest('[data-save-vocab]');
+      if (saveVocab && studioState.item?.aiAnalysis) {
+        const idx = Number(saveVocab.dataset.saveVocab);
+        const card = saveVocab.closest('[data-coach-kind]');
+        const kind = card?.getAttribute('data-coach-kind');
+        const entry = kind === 'grammar'
+          ? studioState.item.aiAnalysis.grammarPatterns?.[idx]
+          : studioState.item.aiAnalysis.vocabulary?.[idx];
+        if (entry) saveWordToVault(entry);
+        return true;
+      }
+
+      const sayBtn = e.target.closest('[data-coach-say]');
+      if (sayBtn && window.FlaptapWordLookup) {
+        const spoken = window.FlaptapWordLookup.speakText(sayBtn.dataset.coachSay, { rate: 0.9 });
+        if (!spoken) showToast('Speech playback not supported here.');
+        return true;
+      }
+      return false;
+    };
+
+    const guideDrawerBody = document.getElementById('studio-guide-drawer-body');
+    guideDrawerBody?.addEventListener('click', (e) => {
+      if (e.target.closest('#guide-extract-btn') || e.target.closest('#guide-reextract-btn')) {
+        const isReextract = Boolean(e.target.closest('#guide-reextract-btn'));
+        studioState.coachGenerating = true;
+        renderStudyGuideDrawer();
+        void triggerDynamicCoachAnalysis(isReextract);
+        return;
+      }
+      if (e.target.closest('#guide-ai-model-btn')) {
+        void openStudioAiDialog();
+        return;
+      }
+      if (e.target.closest('#guide-translate-all-btn')) {
+        void hydrateCoachGlosses(studioState.item?.aiAnalysis, { explicit: true, force: false });
+        return;
+      }
+      const kindBtn = e.target.closest('[data-guide-kind]');
+      if (kindBtn) {
+        studioState.guideFilters.kind = kindBtn.getAttribute('data-guide-kind') || 'all';
+        renderStudyGuideDrawer();
+        return;
+      }
+      const statusBtn = e.target.closest('[data-guide-status]');
+      if (statusBtn) {
+        studioState.guideFilters.status = statusBtn.getAttribute('data-guide-status') || 'all';
+        renderStudyGuideDrawer();
+        return;
+      }
+      const jumpBtn = e.target.closest('[data-guide-jump-sent]');
+      if (jumpBtn) {
+        const sentIdx = Number(jumpBtn.getAttribute('data-guide-jump-sent')) || 1;
+        closeStudyGuideDrawer();
+        if (studioState.mode !== 'shadow') switchStudioMode('shadow');
+        jumpToActiveItem({ index: sentIdx, ensureReadableMode: true, resetFilter: true });
+        playSentence(sentIdx, { forceMode: 'once' });
+        return;
+      }
+      handleCoachMediaOrActionClick(e, '#studio-guide-drawer-body');
+    });
+
+    guideDrawerBody?.addEventListener('input', (e) => {
+      if (e.target?.id === 'guide-filter-query') {
+        studioState.guideFilters.query = e.target.value || '';
+        const listEl = guideDrawerBody.querySelector('.guide-drawer-list');
+        if (listEl) {
+          const caret = e.target.selectionStart;
+          renderStudyGuideDrawer();
+          const reInput = document.getElementById('guide-filter-query');
+          if (reInput) {
+            reInput.focus();
+            if (typeof caret === 'number') {
+              try { reInput.setSelectionRange(caret, caret); } catch {}
+            }
+          }
+        }
+      }
+    });
+
+    guideDrawerBody?.addEventListener('change', (e) => {
+      if (e.target?.id === 'guide-cefr-select') {
+        studioState.guideFilters.cefr = e.target.value || 'all';
+        renderStudyGuideDrawer();
+        return;
+      }
+      if (e.target?.id === 'guide-inline-toggle-chk') {
+        studioState.showGuideInline = Boolean(e.target.checked);
+        persistWorkspacePref(SHOW_GUIDE_INLINE_KEY, studioState.showGuideInline ? '1' : '0');
+        rerenderShadowSentenceLayers();
+      }
+    });
+
+    // Minimal Floating Command Pill & Paragraph Surface Events
+    document.getElementById('minimal-exit-btn')?.addEventListener('click', () => {
+      toggleMinimalMode(false);
+    });
+    document.getElementById('minimal-play-btn')?.addEventListener('click', () => {
+      const idx = studioState.activeSentence?.index || studioState.item?.sentences?.[0]?.index || 1;
+      handleSentencePlayButtonClick(idx);
+    });
+    document.getElementById('minimal-speed-btn')?.addEventListener('click', () => {
+      cycleQuickSpeed();
+      syncMinimalCommandBarDom();
+    });
+    document.getElementById('minimal-guide-btn')?.addEventListener('click', () => {
+      openStudyGuideDrawer();
+    });
+    document.getElementById('minimal-notes-btn')?.addEventListener('click', () => {
+      openNotesDrawer();
+    });
+    document.getElementById('minimal-test-btn')?.addEventListener('click', () => {
+      switchStudioMode('test');
+    });
+
+    document.getElementById('minimal-paragraphs-root')?.addEventListener('click', (e) => {
+      const menuBtn = e.target.closest('[data-min-sent-menu]');
+      if (menuBtn) {
+        e.stopPropagation();
+        const idx = Number(menuBtn.getAttribute('data-min-sent-menu'));
+        openMinimalSentencePopover(idx, menuBtn);
+        return;
+      }
+      if (e.target.closest('.clickable-word')) return;
+      const span = e.target.closest('.minimal-sent-span[data-sentence-index]');
+      if (span) {
+        const idx = Number(span.getAttribute('data-sentence-index'));
+        if (Number.isFinite(idx)) playSentence(idx, { forceMode: 'once' });
+      }
+    });
+
+    document.getElementById('minimal-item-popover')?.addEventListener('click', (e) => {
+      if (e.target.closest('[data-min-pop-close]')) {
+        closeMinimalSentencePopover();
+        return;
+      }
+      const playBtn = e.target.closest('[data-min-pop-play]');
+      if (playBtn) {
+        playSentence(Number(playBtn.getAttribute('data-min-pop-play')), { forceMode: 'once' });
+        return;
+      }
+      const loopBtn = e.target.closest('[data-min-pop-loop]');
+      if (loopBtn) {
+        playSentence(Number(loopBtn.getAttribute('data-min-pop-loop')), { forceMode: 'loop' });
+        return;
+      }
+      const transBtn = e.target.closest('[data-min-pop-trans]');
+      if (transBtn) {
+        const idx = Number(transBtn.getAttribute('data-min-pop-trans'));
+        void handleSentenceTranslateButtonClick(idx);
+        return;
+      }
+      const noteBtn = e.target.closest('[data-min-pop-note]');
+      if (noteBtn) {
+        const idx = Number(noteBtn.getAttribute('data-min-pop-note'));
+        const sent = (studioState.item?.sentences || []).find((s) => Number(s.index) === idx);
+        closeMinimalSentencePopover();
+        openNotesDrawer();
+        if (sent) {
+          const sec = Math.max(0, Math.floor(Number(sent.startSec) || 0));
+          const m = Math.floor(sec / 60);
+          const s = sec % 60;
+          const ta = document.getElementById('study-notes-textarea');
+          if (ta) {
+            ta.value = `${ta.value ? `${ta.value.trimEnd()}\n` : ''}[${m}:${String(s).padStart(2, '0')}] "${sent.text}"\n`;
+            ta.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+        }
+        return;
+      }
+      handleCoachMediaOrActionClick(e, '#minimal-item-popover');
+    });
+
+    document.getElementById('shadow-ai-model-btn')?.addEventListener('click', () => {
+      void openStudioAiDialog();
+    });
+    document.getElementById('shadow-ai-close')?.addEventListener('click', () => closeStudioAiDialog());
+    document.getElementById('shadow-ai-backdrop')?.addEventListener('click', () => closeStudioAiDialog());
+    document.getElementById('shadow-ai-keys-btn')?.addEventListener('click', () => {
+      closeStudioAiDialog();
+      if (window.FlaptapAiSelector?.openKeysManager) {
+        window.FlaptapAiSelector.openKeysManager((url, options) => apiFetch(url, options));
+      }
+    });
+    syncStudioAiLabel();
+
+    document.addEventListener('click', (e) => {
+      const minPop = document.getElementById('minimal-item-popover');
+      if (minPop && !minPop.hidden && !minPop.contains(e.target) && !e.target.closest('[data-min-sent-menu]')) {
+        closeMinimalSentencePopover();
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      const aiDialog = document.getElementById('shadow-ai-dialog');
+      if (aiDialog && !aiDialog.hidden && e.key === 'Escape') {
+        e.preventDefault();
+        closeStudioAiDialog();
+        return;
+      }
+      if (e.key !== 'Escape') return;
+      const minPop = document.getElementById('minimal-item-popover');
+      if (minPop && !minPop.hidden) {
+        closeMinimalSentencePopover();
+        return;
+      }
+      const guideDrawer = document.getElementById('studio-guide-drawer');
+      if (guideDrawer && !guideDrawer.hidden) {
+        closeStudyGuideDrawer();
+        document.getElementById('studio-guide-btn')?.focus?.();
+        return;
+      }
+      const notesDrawer = document.getElementById('studio-notes-drawer');
+      if (notesDrawer && !notesDrawer.hidden) {
+        closeNotesDrawer();
+        document.getElementById('studio-notes-btn')?.focus?.();
+      }
     });
 
     document.querySelectorAll('[data-studio-comp-filter]').forEach((btn) => {
@@ -8070,7 +9745,21 @@
         return;
       }
 
-      if (e.target.closest('.clickable-word, .sent-english-line, .sentence-translation-box')) {
+      const speedCycleBtn = e.target.closest('[data-sent-speed-cycle]');
+      if (speedCycleBtn) {
+        e.stopPropagation();
+        const idx = Number(speedCycleBtn.getAttribute('data-sent-speed-cycle'));
+        if (Number.isFinite(idx)) {
+          cycleSentenceSpeed(idx);
+        }
+        return;
+      }
+
+      if (
+        e.target.closest(
+          '.clickable-word, .sent-english-line, .sentence-translation-box, .sent-speed-slot, .sent-layer-row, .sent-guide-well, .sent-coach-strip',
+        )
+      ) {
         return;
       }
 
@@ -8254,13 +9943,6 @@
       });
     });
 
-    // Read Sub-View Switcher (Paragraphs | Ideas | Speakers | Raw Original)
-    document.querySelectorAll('[data-read-view]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        switchReadView(btn.getAttribute('data-read-view') || 'paragraphs');
-      });
-    });
-
     // Word Click Mode & Word Cushion Controls
     setWordClickMode(studioState.wordClickMode);
     setWordCushion(studioState.wordCushion);
@@ -8320,7 +10002,11 @@
     document.getElementById('studio-copy-view-btn')?.addEventListener('click', async () => {
       const TT = window.FlaptapStudioTranscriptTools;
       if (!TT || !studioState.item) return;
-      const text = TT.buildActiveViewPlainText(studioState.item, studioState.mode, studioState.readView);
+      const outline =
+        studioState.mode === 'shadow' && normalizeShadowSurface(studioState.shadowSurface) === 'flow'
+          ? normalizeShadowOutline(studioState.readView)
+          : 'drill';
+      const text = TT.buildActiveViewPlainText(studioState.item, studioState.mode, outline);
       if (!text) return;
       try {
         await navigator.clipboard.writeText(text);
@@ -8487,8 +10173,8 @@
       const view = resolveExportViewKey();
       const text = TT.buildActiveViewPlainText(
         studioState.item,
-        view === 'sentences' ? 'shadow' : 'read',
-        view === 'sentences' ? 'paragraphs' : view,
+        'shadow',
+        view === 'sentences' ? 'drill' : view,
       );
       try {
         await navigator.clipboard.writeText(text);
@@ -8600,160 +10286,81 @@
 
     // Outside click dismissal handled centrally by FlaptapWordLookup
 
-    // Translation Console in Side Deck
-    document.getElementById('trans-lang-select')?.addEventListener('change', (e) => {
-      studioState.translationLang = e.target.value || 'none';
-      localStorage.setItem('flaptap_trans_lang', studioState.translationLang);
-      syncTranslationUiState();
-      e.target.blur?.();
-    });
+    // Translation Console in Side Deck (local override for studio_shadow, never mutating global)
+    if (window.FlaptapTranslationPrefs) {
+      window.FlaptapTranslationPrefs.bindDualSelects({
+        langSelect: document.getElementById('trans-lang-select'),
+        dialectSelect: document.getElementById('trans-dialect-select'),
+        resetBtn: document.getElementById('trans-scope-reset-btn'),
+        featureId: 'studio_shadow',
+        includeOffOption: true,
+        offLabel: t('transLangNone'),
+        onChange: (resolved) => {
+          studioState.translationLang = resolved.tag;
+          studioState.translationRtl = Boolean(resolved.rtl);
+          studioState.coachGlosses = null;
+          hydrateCoachGlossesFromCacheOnly(studioState.item?.aiAnalysis);
+          syncTranslationUiState();
+        },
+      });
+    } else {
+      document.getElementById('trans-lang-select')?.addEventListener('change', (e) => {
+        studioState.translationLang = e.target.value || 'none';
+        localStorage.setItem('flaptap_trans_lang', studioState.translationLang);
+        studioState.coachGlosses = null;
+        hydrateCoachGlossesFromCacheOnly(studioState.item?.aiAnalysis);
+        syncTranslationUiState();
+        e.target.blur?.();
+      });
+    }
 
     document.getElementById('trans-all-btn')?.addEventListener('click', (e) => {
       if (e.currentTarget?.disabled) return;
       translateAllSentences();
     });
 
+    document.getElementById('trans-guide-btn')?.addEventListener('click', (e) => {
+      if (e.currentTarget?.disabled) return;
+      void hydrateCoachGlosses(studioState.item?.aiAnalysis, { explicit: true, force: false });
+    });
+
     document.getElementById('side-trans-visibility-toggle')?.addEventListener('change', (e) => {
-      studioState.showTranslations = Boolean(e.target.checked);
-      syncTranslationUiState();
+      updateTranslationsVisibility(Boolean(e.target.checked));
     });
 
-    // Listen Mode (Cloze Dictation)
-    document.getElementById('dict-prev-btn')?.addEventListener('click', () => {
-      if (studioState.dictationIndex > 1) {
-        studioState.dictationIndex--;
-        renderDictationCard();
-        playSentence(studioState.dictationIndex);
-      }
-    });
-
-    document.getElementById('dict-next-btn')?.addEventListener('click', () => {
-      const max = (studioState.item?.sentences || []).length;
-      if (studioState.dictationIndex < max) {
-        studioState.dictationIndex++;
-        renderDictationCard();
-        playSentence(studioState.dictationIndex);
-      }
-    });
-
-    document.querySelectorAll('[data-dict-level]').forEach((pill) => {
-      pill.addEventListener('click', () => {
-        studioState.dictationLevel = pill.dataset.dictLevel;
-        renderDictationCard();
-      });
-    });
-
-    document.getElementById('dict-play-btn')?.addEventListener('click', () => {
-      if (studioState.isPlaying && studioState.activeSentence?.index === studioState.dictationIndex) {
-        pauseCurrentPlayback();
-      } else {
-        playSentence(studioState.dictationIndex);
-      }
-    });
-
-    document.getElementById('dict-check-btn')?.addEventListener('click', () => {
-      checkDictationAnswers(false);
-    });
-
-    document.getElementById('dict-reveal-btn')?.addEventListener('click', () => {
-      checkDictationAnswers(true);
-    });
-
-    document.getElementById('dict-check-complete-btn')?.addEventListener('click', () => {
-      toggleStudioItemCompletion('listen', studioState.dictationIndex);
-    });
-
-    document.getElementById('dictation-sentence-area')?.addEventListener('keydown', (e) => {
-      if (e.code === 'Enter' || e.key === 'Enter') {
-        if (e.metaKey || e.ctrlKey || e.altKey) return;
-        e.preventDefault();
-        if (e.shiftKey) {
-          replayActiveSentenceFromStart(studioState.dictationIndex, { showFlash: true });
-        } else {
-          checkDictationAnswers(false);
-        }
-      }
-    });
-
-    // Coach Mode Actions
-    document.getElementById('coach-retry-btn')?.addEventListener('click', () => {
-      triggerDynamicCoachAnalysis(true);
-    });
-
-    document.getElementById('coach-refresh-btn')?.addEventListener('click', () => {
-      triggerDynamicCoachAnalysis(true);
-    });
-
-    document.getElementById('mode-panel-coach')?.addEventListener('click', (e) => {
-      const checkBtn = e.target.closest('[data-studio-check-subject]');
-      if (checkBtn) {
-        e.stopPropagation();
-        toggleStudioItemCompletion(
-          checkBtn.getAttribute('data-studio-check-subject'),
-          Number(checkBtn.getAttribute('data-studio-check-index')),
-        );
+    document.getElementById('mode-panel-shadow')?.addEventListener('click', (e) => {
+      const guideToggle = e.target.closest('[data-sent-guide-toggle]');
+      if (guideToggle) {
+        const idx = Number(guideToggle.getAttribute('data-sent-guide-toggle'));
+        const strip = document.querySelector(`[data-sent-guide-strip="${idx}"]`);
+        const open = !studioState.openSentenceGuide.has(idx);
+        if (open) studioState.openSentenceGuide.add(idx);
+        else studioState.openSentenceGuide.delete(idx);
+        guideToggle.classList.toggle('is-open', open);
+        guideToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (strip) strip.hidden = !open;
         return;
       }
 
-      const playClip = e.target.closest('[data-coach-play]');
-      if (playClip) {
-        const idx = Number(playClip.dataset.coachPlay) || 1;
-        if (studioState.isPlaying && studioState.activeSentence?.index === idx && !studioState.activeRange?.loop) {
-          pauseCurrentPlayback();
-        } else {
-          playSentence(idx, { forceMode: 'once' });
-        }
+      if (e.target.closest('[data-open-guide-drawer]')) {
+        openStudyGuideDrawer();
         return;
       }
 
-      const loopClip = e.target.closest('[data-coach-loop]');
-      if (loopClip) {
-        const idx = Number(loopClip.dataset.coachLoop) || 1;
-        const loopKey = loopClip.dataset.coachLoopKey || `coach-loop-${idx}`;
-        const label = loopClip.dataset.coachLoopLabel || `Line #${idx}`;
-        const sent = (studioState.item?.sentences || []).find((s) => Number(s.index) === idx);
-        if (studioState.isPlaying && studioState.activeRange?.rangeKey === loopKey) {
-          pauseCurrentPlayback();
-          loopClip.classList.remove('active');
-          loopClip.setAttribute('aria-pressed', 'false');
-        } else if (sent && typeof sent.startSec === 'number' && typeof sent.endSec === 'number') {
-          document.querySelectorAll('#mode-panel-coach [data-coach-loop]').forEach((b) => {
-            b.classList.remove('active');
-            b.setAttribute('aria-pressed', 'false');
-          });
-          loopClip.classList.add('active');
-          loopClip.setAttribute('aria-pressed', 'true');
-          playRange(sent.startSec, sent.endSec, { loop: true, label, rangeKey: loopKey, sentIndex: idx });
-        } else {
-          playSentence(idx, { forceMode: 'loop' });
-        }
+      const flowCoachToggle = e.target.closest('[data-flow-coach-toggle]');
+      if (flowCoachToggle) {
+        const paraId = flowCoachToggle.getAttribute('data-flow-coach-toggle');
+        const strip = document.querySelector(`[data-flow-coach-strip="${CSS.escape(paraId)}"]`);
+        const open = strip ? strip.hidden : false;
+        if (strip) strip.hidden = !open;
+        flowCoachToggle.classList.toggle('is-open', open);
+        flowCoachToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
         return;
       }
 
-      const saveExpr = e.target.closest('[data-save-expr]');
-      if (saveExpr && studioState.item?.aiAnalysis) {
-        const entry = studioState.item.aiAnalysis.expressions[Number(saveExpr.dataset.saveExpr)];
-        if (entry) saveWordToVault(entry);
+      if (handleCoachMediaOrActionClick(e, '#mode-panel-shadow')) {
         return;
       }
-
-      const saveVocab = e.target.closest('[data-save-vocab]');
-      if (saveVocab && studioState.item?.aiAnalysis) {
-        const entry = studioState.item.aiAnalysis.vocabulary[Number(saveVocab.dataset.saveVocab)];
-        if (entry) saveWordToVault(entry);
-        return;
-      }
-
-      const sayBtn = e.target.closest('[data-coach-say]');
-      if (sayBtn && window.FlaptapWordLookup) {
-        const spoken = window.FlaptapWordLookup.speakText(sayBtn.dataset.coachSay, { rate: 0.9 });
-        if (spoken) {
-          sayBtn.classList.add('is-speaking');
-          window.setTimeout(() => sayBtn.classList.remove('is-speaking'), 900);
-        }
-        return;
-      }
-
     });
 
     // Select text in every Studio learning mode for Play (ms-exact), Ask AI, Translate, Bookmark, Copy.
@@ -8916,24 +10523,10 @@
       document.getElementById('subview-raw-list'),
       '.read-sentence[data-canon-index], .studio-raw-row[data-raw-index]',
     );
-
-    // Select any text inside Coach for an instant contextual lookup.
-    const coachPanel = document.getElementById('mode-panel-coach');
-    if (coachPanel && window.FlaptapWordLookup?.bindSelectionLookup) {
-      window.FlaptapWordLookup.bindSelectionLookup(coachPanel, {
-        onSelect: (text, meta) => {
-          const node = meta?.range?.startContainer;
-          const element = node?.nodeType === 1 ? node : node?.parentElement;
-          const card = element?.closest('[data-coach-sentence]');
-          const sentenceIndex =
-            Number(card?.dataset.coachSentence) ||
-            studioState.activeSentence?.index ||
-            studioState.item?.sentences?.[0]?.index ||
-            1;
-          openWordLookup(text, sentenceIndex, meta?.sourceEl || null);
-        },
-      });
-    }
+    bindStudioSelectionLookup(
+      document.getElementById('minimal-paragraphs-root'),
+      '.minimal-sent-span[data-sentence-index]',
+    );
 
     const insertIntoStudyNotes = (snippet) => {
       const ta = document.getElementById('study-notes-textarea');
@@ -8970,6 +10563,7 @@
       if (!studioState.item) return;
       const val = e.target.value;
       localStorage.setItem(`notes_${studioState.item.id}`, val);
+      syncNotesIndicatorDot();
       const indicator = document.getElementById('notes-save-indicator');
       if (indicator) indicator.textContent = t('savingStatus');
 
@@ -8995,7 +10589,13 @@
       if (!btn) return;
       const mode = btn.getAttribute('data-sp-jump-mode');
       closeAllControlPopovers();
-      if (mode) switchStudioMode(mode);
+      if (mode === 'guide') {
+        openStudyGuideDrawer();
+      } else if (mode === 'paragraphs') {
+        switchStudioMode('shadow', { surface: 'flow', outline: 'paragraphs' });
+      } else if (mode) {
+        switchStudioMode(mode);
+      }
     });
 
     document.getElementById('sp-reset-progress-btn')?.addEventListener('click', async (e) => {
@@ -9039,9 +10639,10 @@
             } catch {}
             const notesArea = document.getElementById('study-notes-textarea');
             if (notesArea) notesArea.value = '';
+            syncNotesIndicatorDot();
           }
           renderSentencesAndParagraphs();
-          renderDictationCard();
+          window.FlaptapStudioTestEngine?.onItemChanged?.();
           if (studioState.item.aiAnalysis) {
             renderCoachAnalysis(studioState.item.aiAnalysis);
           }
@@ -9150,12 +10751,6 @@
         },
       });
       btn.disabled = false;
-    });
-
-    // Open in-Studio Deep Lexical Extract workbench
-    document.getElementById('studio-extract-phrases-btn')?.addEventListener('click', () => {
-      if (!studioState.item?.id) return;
-      switchStudioMode('extract');
     });
 
     // Export Markdown Study Sheet
@@ -9269,11 +10864,27 @@
       const code = e.code || '';
       const key = e.key || '';
 
-      // 1. Escape: close AI drawer or popovers first, otherwise exit focused text input/select
+      // 1. Escape: close popovers/drawers/minimal mode first, otherwise exit focused text input/select
       if (code === 'Escape' || key === 'Escape') {
         if (window.FlaptapStudioReaderAi?.isOpen?.()) {
           e.preventDefault();
           window.FlaptapStudioReaderAi.close();
+          return;
+        }
+        const minPop = document.getElementById('minimal-item-popover');
+        if (minPop && !minPop.hidden) {
+          e.preventDefault();
+          closeMinimalSentencePopover();
+          return;
+        }
+        if (studioState.guideDrawerOpen) {
+          e.preventDefault();
+          closeStudyGuideDrawer();
+          return;
+        }
+        if (studioState.notesDrawerOpen) {
+          e.preventDefault();
+          closeNotesDrawer();
           return;
         }
         const hasOpenCtrlPopover = SCB_POPOVER_PAIRS.some(({ popoverId }) => {
@@ -9294,6 +10905,11 @@
         if (isTextEntryElement(e.target)) {
           e.preventDefault();
           e.target.blur?.();
+          return;
+        }
+        if (studioState.mode === 'shadow' && studioState.shadowSurface === 'minimal') {
+          e.preventDefault();
+          toggleMinimalMode(false);
         }
         return;
       }
@@ -9599,14 +11215,33 @@
         return;
       }
 
-      // 10. Instant Learning Mode Switching (1–5)
+      if (code === 'KeyN' && !shift) {
+        e.preventDefault();
+        if (e.repeat) return;
+        if (studioState.notesDrawerOpen) closeNotesDrawer();
+        else openNotesDrawer();
+        return;
+      }
+
+      if (code === 'KeyX' && !shift) {
+        e.preventDefault();
+        if (e.repeat) return;
+        setCanvasHeaderCollapsed(!studioState.headerCollapsed);
+        return;
+      }
+
+      if (code === 'KeyM' && shift) {
+        e.preventDefault();
+        if (e.repeat) return;
+        toggleMinimalMode();
+        return;
+      }
+
+      // 10. Instant Learning Mode Switching (1–2)
       if (!shift) {
         const modeMap = {
           Digit1: 'shadow',
-          Digit2: 'read',
-          Digit3: 'listen',
-          Digit4: 'insights',
-          Digit5: 'notes',
+          Digit2: 'test',
         };
         if (modeMap[code]) {
           e.preventDefault();
@@ -9633,12 +11268,41 @@
       playRange: (startSec, endSec, opts = {}) => playRange(startSec, endSec, opts),
       playSentence: (sentenceIndex, opts = {}) => playSentence(sentenceIndex, opts),
       pausePlayback: () => pauseCurrentPlayback(),
+      toggleRecording: () => toggleVoiceRecording(),
+      playRecording: () => playUserRecording(),
+      hasRecording: () => Boolean(studioState.recordedAudioUrl),
       switchMode: (mode, opts = {}) => switchStudioMode(mode, opts),
-      switchInsightsSubView: (sub, opts = {}) => switchInsightsSubView(sub, opts),
+      switchSurface: (surface, opts = {}) => switchShadowSurface(surface, opts),
+      switchOutline: (outline, opts = {}) => switchShadowOutline(outline, opts),
+      toggleMinimalMode: (forceState) => toggleMinimalMode(forceState),
+      openStudyGuide: (opts = {}) => openStudyGuideDrawer(opts),
+      closeStudyGuide: () => closeStudyGuideDrawer(),
+      openNotes: (opts = {}) => openNotesDrawer(opts),
+      closeNotes: () => closeNotesDrawer(),
+      openLexicon: (opts = {}) => openStudyGuideDrawer(opts),
+      closeLexicon: () => closeStudyGuideDrawer(),
+      getShadowSurface: () => studioState.shadowSurface,
       getCoachAnalysis: () => studioState.item?.aiAnalysis || null,
+      getStudyGuideStats: () => getStudyGuideProgressStats(studioState.item),
       triggerProsodyAnalysis: (force = false) => triggerDynamicCoachAnalysis(force),
       getCoachCompletedSet: (subject) => Array.from(getStudioCompletedSet(subject)),
       toggleCoachCompletion: (subject, idx) => toggleStudioItemCompletion(subject, idx),
+      getTestProgress: () => studioState.item?.testProgress || studioState.item?.completionProgress?.testProgress || { completedIds: [], scoresBySkill: {} },
+      saveTestProgress: async (payload = {}) => {
+        const item = studioState.item;
+        if (!item?.id) return null;
+        const res = await apiFetch(`/api/history/${encodeURIComponent(item.id)}/test-progress`, {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        });
+        if (res?.testProgress) {
+          item.testProgress = res.testProgress;
+        }
+        syncStudioTopProgressDom();
+        return res?.testProgress || item.testProgress;
+      },
+      getAiModelSelection: () => readStudioAiSelection(),
+      openAiDialog: () => openStudioAiDialog(),
       jumpToShadowSentence: (sentenceIndex) => {
         const targetIdx = Number(sentenceIndex) || 1;
         switchStudioMode('shadow');
@@ -9658,6 +11322,97 @@
       saveVocabulary: (entry) => saveWordToVault(entry),
       isTermSaved: (term) => studioState.savedTerms.has(normalizeTermKey(term)),
       loadSavedVocabularyTerms: () => loadSavedVocabularyTerms(),
+      getTranslationLanguage: (featureId = 'studio_insights') => {
+        if (window.FlaptapTranslationPrefs) {
+          const resolved = window.FlaptapTranslationPrefs.resolve(featureId);
+          return resolved.code !== 'none' ? resolved.tag : window.FlaptapTranslationPrefs.getGlobalTag();
+        }
+        return studioState.translationLang && studioState.translationLang !== 'none'
+          ? studioState.translationLang
+          : studioState.defaultLanguage || 'ar-eg';
+      },
+      getSentenceTranslation: (sentenceIndex, langCode) => {
+        const lang =
+          langCode ||
+          (window.FlaptapTranslationPrefs
+            ? window.FlaptapTranslationPrefs.resolve('studio_insights').tag
+            : studioState.translationLang && studioState.translationLang !== 'none'
+              ? studioState.translationLang
+              : studioState.defaultLanguage || 'ar-eg');
+        if (!lang || lang === 'none') return '';
+        const map = getLangTranslationMap(lang);
+        if (map[Number(sentenceIndex)]) return map[Number(sentenceIndex)];
+        const base = String(lang).split(/[-_:]/)[0];
+        if (lang === 'ar-eg' && !map[Number(sentenceIndex)]) {
+          const legacy = getLangTranslationMap(base);
+          if (legacy[Number(sentenceIndex)]) return legacy[Number(sentenceIndex)];
+        }
+        return '';
+      },
+      translateSentenceIndices: async (sentenceIndices, langCode) => {
+        if (!studioState.item?.id) return { translations: {}, rtl: false, language: '' };
+        const rawLang =
+          langCode ||
+          (window.FlaptapTranslationPrefs
+            ? window.FlaptapTranslationPrefs.resolve('studio_insights').tag
+            : studioState.translationLang && studioState.translationLang !== 'none'
+              ? studioState.translationLang
+              : studioState.defaultLanguage || 'ar-eg');
+        const parsed = window.FlaptapTranslationPrefs
+          ? window.FlaptapTranslationPrefs.parseTag(rawLang)
+          : { tag: rawLang, code: String(rawLang).split(/[-_:]/)[0], dialect: '' };
+        const lang = parsed.tag;
+        if (!lang || lang === 'none' || parsed.code === 'en') {
+          return { translations: {}, rtl: false, language: lang || 'en' };
+        }
+
+        const cleanIndices = Array.from(
+          new Set((sentenceIndices || []).map(Number).filter((n) => Number.isFinite(n) && n > 0)),
+        ).sort((a, b) => a - b);
+
+        const langMap = getLangTranslationMap(lang);
+        if (!studioState.translatingSentencesByLang[lang]) {
+          studioState.translatingSentencesByLang[lang] = new Set();
+        }
+        const inFlight = studioState.translatingSentencesByLang[lang];
+        const missing = cleanIndices.filter((idx) => !langMap[idx] && !inFlight.has(idx));
+
+        if (missing.length === 0) {
+          return {
+            translations: langMap,
+            rtl: Boolean(parsed.rtl ?? studioState.translationRtl),
+            language: lang,
+          };
+        }
+
+        missing.forEach((idx) => inFlight.add(idx));
+        try {
+          const res = await apiFetch('/api/tracks/media-hub/translate-sentences', {
+            method: 'POST',
+            body: JSON.stringify({
+              historyId: studioState.item.id,
+              language: lang,
+              dialect: parsed.dialect || undefined,
+              force: false,
+              sentenceIndices: missing,
+            }),
+          });
+          const canonical = res.language || lang;
+          studioState.translationRtl = Boolean(res.rtl);
+          mergeTranslationsIntoStudioState(canonical, res.translations || {});
+          if (canonical !== lang) {
+            mergeTranslationsIntoStudioState(lang, res.translations || {});
+          }
+          syncTranslationUiState();
+          return {
+            translations: getLangTranslationMap(canonical),
+            rtl: Boolean(res.rtl),
+            language: canonical,
+          };
+        } finally {
+          missing.forEach((idx) => inFlight.delete(idx));
+        }
+      },
       onPlaybackTick: (fn) => {
         if (typeof fn !== 'function') return () => {};
         playbackTickListeners.add(fn);
@@ -9665,7 +11420,10 @@
       },
       setExtractBadge: (count) => {
         studioExtractBadgeCount = Number(count) || 0;
-        syncInsightsCombinedBadge();
+        syncStudyGuideBadgeUi();
+      },
+      onExtractionItemsChanged: () => {
+        syncStudyGuideBadgeUi();
       },
     };
 
@@ -9702,6 +11460,16 @@
         uiLang: studioState.uiLang,
         onChange: (meta) => {
           studioState.layout = meta?.id || studioState.layout;
+          if (meta?.id === 'minimal' && studioState.shadowSurface !== 'minimal') {
+            switchShadowSurface('minimal', { skipLayoutSync: true });
+          } else if (
+            meta?.id &&
+            meta.id !== 'minimal' &&
+            meta.id !== 'reader-only' &&
+            studioState.shadowSurface === 'minimal'
+          ) {
+            switchShadowSurface('drill', { skipLayoutSync: true });
+          }
           window.FlaptapStudioLayouts?.syncFloatingVideoUi?.();
           requestAnimationFrame(() => {
             syncStudioDeckStickyHeightVar();

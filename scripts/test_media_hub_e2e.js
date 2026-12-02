@@ -12,7 +12,7 @@
  *     AI Review Model toggle, Platform & Status filters)
  *  7. Puppeteer UI on `/studio?id=...`:
  *     - Millisecond word playback (`Word` mode click + `#studio-define-word-btn`)
- *     - 4 Read sub-views (`Paragraphs`, `Ideas`, `Speakers`, `Raw Original`) + hard refresh `?mode=read&view=raw`
+ *     - 4 Flow outlines (`Paragraphs`, `Ideas`, `Speakers`, `Verbatim`) + hard refresh `?surface=flow&outline=raw`
  *     - Inline title rename in topbar + persistence after reload
  *     - Live in-transcript search highlighting + counter
  *     - Unified Export Popover (Full Study Sheet `.md` + all 7 formats + Copy)
@@ -517,6 +517,19 @@ async function run() {
     browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox'] });
     const page = await browser.newPage();
     const consoleErrors = [];
+    const aiPosts = [];
+    page.on('request', (req) => {
+      const url = req.url();
+      if (
+        req.method() === 'POST' &&
+        (/\/api\/tracks\/media-hub\/analyze/.test(url) ||
+          /coach-glosses/.test(url) ||
+          /extract\/stream/.test(url) ||
+          /translate-sentences/.test(url))
+      ) {
+        aiPosts.push(url.replace(BASE, ''));
+      }
+    });
     page.on('pageerror', (e) => consoleErrors.push(e.message));
     await page.setViewport({ width: 1440, height: 900 });
 
@@ -528,17 +541,18 @@ async function run() {
       ),
     );
     assert.deepStrictEqual(sidebarNavs, [
-      'lessons',
+      'media-hub',
       'dialogue',
       'pronunciation',
       'think-aloud',
       'american-extractor',
       'learning-library',
+      'ai-chat',
       'vocabulary',
       'history',
     ]);
     assert.strictEqual(await page.$('#section-transcript-lab'), null, 'Obsolete #section-transcript-lab still exists!');
-    ok('Sidebar consolidated cleanly to 8 links with zero Transcripts leftovers');
+    ok('Sidebar consolidated cleanly to 9 links with zero Transcripts leftovers');
 
     // Sign in via localStorage token & reload Home
     await page.evaluate((tok) => localStorage.setItem('flaptap_auth_token', tok), tokenA);
@@ -559,10 +573,10 @@ async function run() {
 
     // Test Shadowing Home pre-start pacing control (#lessons-pacing-group)
     await page.click('#lessons-pacing-group [data-pacing="normal"]');
-    const savedPacingNormal = await page.evaluate(() => localStorage.getItem('flaptap_shadowing_pacing'));
+    const savedPacingNormal = await page.evaluate(() => localStorage.getItem('flaptap_media_hub_pacing') || localStorage.getItem('flaptap_shadowing_pacing'));
     assert.strictEqual(savedPacingNormal, 'normal', 'Home pacing pill did not persist normal preference');
     await page.click('#lessons-pacing-group [data-pacing="short"]');
-    const savedPacingShort = await page.evaluate(() => localStorage.getItem('flaptap_shadowing_pacing'));
+    const savedPacingShort = await page.evaluate(() => localStorage.getItem('flaptap_media_hub_pacing') || localStorage.getItem('flaptap_shadowing_pacing'));
     assert.strictEqual(savedPacingShort, 'short', 'Home pacing pill did not restore short preference');
 
     await page.waitForSelector('.history-card[data-lesson-id="lesson_e2e_consolidated"]', { timeout: 8000 });
@@ -628,65 +642,120 @@ async function run() {
     assert.strictEqual(initialLazyAudit.audioHasControls, false, 'Audio-only track should not render duplicate native <audio controls>');
     ok('Lazy rendering & streamlined toolbar verified on initial Studio load');
 
-    // Test Per-Mode Completion Filter Isolation (Shadow Completed does NOT bleed into Read)
+    // AI cost gate: opening the workspace, Study Guide drawer, Notes drawer & collapsible header must never call an AI endpoint
+    assert.deepStrictEqual(aiPosts, [], `Studio made AI calls on open: ${aiPosts.join(', ')}`);
+    await page.click('#studio-guide-btn');
+    await page.waitForSelector('#studio-guide-drawer', { visible: true, timeout: 8000 });
+    await new Promise((r) => setTimeout(r, 300));
+    const guideGate = await page.evaluate(() => ({
+      extractBtnVisible: Boolean(document.getElementById('guide-extract-btn')),
+      drawerOpen: !document.getElementById('studio-guide-drawer')?.hidden,
+    }));
+    assert.ok(guideGate.drawerOpen && guideGate.extractBtnVisible, 'Study Guide drawer must ask for explicit extraction when empty');
+    assert.deepStrictEqual(aiPosts, [], `Study Guide drawer called AI without approval: ${aiPosts.join(', ')}`);
+    await page.click('#studio-guide-close');
+
+    // Contextual Notes drawer + Collapsible Header toggle
+    await page.click('#studio-notes-btn');
+    await page.waitForSelector('#studio-notes-drawer', { visible: true, timeout: 5000 });
+    await page.click('#studio-notes-close');
+    await page.click('#canvas-header-collapse-btn');
+    const miniHeaderShown = await page.evaluate(() => ({
+      miniVisible: !document.getElementById('canvas-header-mini-bar')?.hidden,
+      fullHidden: Boolean(document.getElementById('canvas-header-full')?.hidden),
+    }));
+    assert.ok(miniHeaderShown.miniVisible && miniHeaderShown.fullHidden, 'Collapsible header did not collapse to mini bar');
+    await page.click('#canvas-header-expand-btn');
+    ok('Zero-AI-on-open gate, Study Guide drawer, Notes drawer & collapsible header verified');
+
+    // Legacy /studio?mode=read&view=raw deep links fold into the unified Shadow Flow surface
+    await page.goto(`${BASE}/studio?id=${seeded.id}&mode=read&view=raw`, { waitUntil: 'networkidle0' });
+    await page.waitForSelector('[data-read-panel="raw"]:not([hidden])', { timeout: 10000 });
+    const legacyFold = await page.evaluate(() => ({
+      surface: document.querySelector('.studio-canvas')?.dataset.shadowSurface,
+      outline: document.getElementById('shadow-outline-select')?.value,
+      surfaces: document.querySelectorAll('.mode-tab-btn').length,
+      url: window.location.href,
+    }));
+    assert.strictEqual(legacyFold.surface, 'flow', 'Legacy Read deep link did not fold into Flow');
+    assert.strictEqual(legacyFold.outline, 'raw', 'Legacy Read outline did not survive the fold');
+    assert.strictEqual(legacyFold.surfaces, 2, 'Studio must expose exactly two primary tabs (Shadow, Test)');
+    assert.ok(legacyFold.url.includes('surface=flow') && legacyFold.url.includes('outline=raw'), `Legacy URL was not canonicalized: ${legacyFold.url}`);
+
+    // Minimal Paragraph Mode switches into distraction-free prose and restores cleanly
+    await page.click('[data-shadow-format="minimal"]');
+    await page.waitForSelector('#minimal-paragraphs-root .minimal-para-block', { timeout: 5000 });
+    const minimalCheck = await page.evaluate(() => ({
+      attr: document.documentElement.getAttribute('data-studio-minimal'),
+      paraCount: document.querySelectorAll('#minimal-paragraphs-root .minimal-para-block').length,
+      floatingBar: !document.getElementById('minimal-floating-bar')?.hidden,
+    }));
+    assert.strictEqual(minimalCheck.attr, '1', 'Minimal mode did not set data-studio-minimal="1"');
+    assert.ok(minimalCheck.paraCount >= 1 && minimalCheck.floatingBar, 'Minimal mode failed to render paragraphs & floating bar');
+    await page.click('#minimal-exit-btn');
+    await page.click('[data-shadow-format="drill"]');
+    ok('Legacy Read deep links & Minimal Paragraph Mode verified');
+
+    // Test per-surface completion filter isolation (Drill completed must not bleed into Flow)
     await page.click('.sentence-driller-card[data-sentence-index="1"] [data-studio-check-subject="sentences"]');
     await page.click('[data-studio-comp-filter="completed"]');
     const shadowCompletedCount = await page.$$eval('.sentence-driller-card:not([hidden])', (els) => els.length);
-    assert.strictEqual(shadowCompletedCount, 1, `Expected 1 visible completed sentence in Shadow, got ${shadowCompletedCount}`);
+    assert.strictEqual(shadowCompletedCount, 1, `Expected 1 visible completed sentence in Drill, got ${shadowCompletedCount}`);
 
-    await page.click('.mode-tab-btn[data-mode="read"]');
+    await page.click('[data-shadow-format="flow"]');
+    await page.select('#shadow-outline-select', 'paragraphs');
     await page.waitForSelector('#subview-chunks-list .editorial-paragraph-block', { timeout: 5000 });
-    const readFilterIsolation = await page.evaluate(() => ({
-      readVisibleParas: document.querySelectorAll('#subview-chunks-list .editorial-paragraph-block:not([hidden])').length,
-      readFilterActive: document.querySelector('[data-studio-comp-filter].active')?.getAttribute('data-studio-comp-filter'),
-      pacingHiddenInRead: Boolean(document.getElementById('studio-pacing-group')?.hidden),
-      badgeParaCount: Number(document.getElementById('badge-paragraphs-count')?.textContent || 0),
-      barParaTotal: Number(document.querySelector('#studio-read-progress-bar [data-sp-total]')?.textContent || 0),
+    const flowFilterIsolation = await page.evaluate(() => ({
+      visibleParas: document.querySelectorAll('#subview-chunks-list .editorial-paragraph-block:not([hidden])').length,
+      filterActive: document.querySelector('[data-studio-comp-filter].active')?.getAttribute('data-studio-comp-filter'),
+      pacingHidden: Boolean(document.getElementById('studio-pacing-group')?.hidden),
+      outlineVisible: !document.getElementById('shadow-outline-wrap')?.hidden,
       domParaCount: document.querySelectorAll('#subview-chunks-list .editorial-paragraph-block').length,
     }));
-    assert.ok(readFilterIsolation.readVisibleParas > 0, 'Shadow Completed filter bled into Read mode and hid paragraphs');
-    assert.strictEqual(readFilterIsolation.readFilterActive, 'all', 'Read mode filter should remain "all" independently');
-    assert.strictEqual(readFilterIsolation.pacingHiddenInRead, true, 'Short|Normal pacing toggle must be hidden in Read mode');
-    assert.strictEqual(readFilterIsolation.badgeParaCount, readFilterIsolation.domParaCount, 'Read tab badge must match rendered paragraph count');
-    assert.strictEqual(readFilterIsolation.barParaTotal, readFilterIsolation.domParaCount, 'Read progress bar total must match rendered paragraph count');
+    assert.ok(flowFilterIsolation.visibleParas > 0, 'Drill Completed filter bled into Flow and hid paragraphs');
+    assert.strictEqual(flowFilterIsolation.filterActive, 'all', 'Flow must keep its own completion filter');
+    assert.strictEqual(flowFilterIsolation.pacingHidden, true, 'Short|Normal pacing toggle must be hidden in Flow');
+    assert.strictEqual(flowFilterIsolation.outlineVisible, true, 'Flow must expose the outline selector');
+    assert.ok(flowFilterIsolation.domParaCount >= flowFilterIsolation.visibleParas);
 
-    // Reset Shadow completion & filter back to clean baseline for downstream bookmark/completion assertions
-    await page.click('.mode-tab-btn[data-mode="shadow"]');
+    // Reset Drill completion & filter back to a clean baseline for downstream bookmark/completion assertions
+    await page.click('[data-shadow-format="drill"]');
     const shadowFilterRestored = await page.$eval('[data-studio-comp-filter].active', (el) => el.getAttribute('data-studio-comp-filter'));
-    assert.strictEqual(shadowFilterRestored, 'completed', 'Shadow mode should remember its own filter state');
+    assert.strictEqual(shadowFilterRestored, 'completed', 'Drill should remember its own filter state');
     await page.click('[data-studio-comp-filter="all"]');
     await page.click('.sentence-driller-card[data-sentence-index="1"] [data-studio-check-subject="sentences"]');
-    ok('Per-mode filter isolation & paragraph count parity verified');
+    ok('Per-surface filter isolation & shadow workspace layout verified');
 
-    // Test all 4 Read sub-views + Hard Refresh persistence on ?mode=read&view=raw
-    await page.click('.mode-tab-btn[data-mode="read"]');
+    // Test all 4 Flow outlines + hard refresh persistence on surface=flow&outline=raw
+    await page.click('[data-shadow-format="flow"]');
     for (const viewId of ['paragraphs', 'ideas', 'speakers', 'raw']) {
-      await page.click(`[data-read-view="${viewId}"]`);
+      await page.select('#shadow-outline-select', viewId);
+      await new Promise((r) => setTimeout(r, 150));
       const subAudit = await page.evaluate((vid) => ({
         visible: !document.querySelector(`[data-read-panel="${vid}"]`)?.hidden,
         progressDockHidden: Boolean(document.getElementById('canvas-progress-dock')?.hidden),
         repairsHidden: Boolean(document.getElementById('studio-toggle-repairs')?.hidden),
       }), viewId);
-      assert.ok(subAudit.visible, `Read sub-view "${viewId}" failed to become visible`);
+      assert.ok(subAudit.visible, `Flow outline "${viewId}" failed to become visible`);
       if (viewId !== 'paragraphs') {
-        assert.strictEqual(subAudit.progressDockHidden, true, `Progress dock must be hidden in Read -> ${viewId}`);
+        assert.strictEqual(subAudit.progressDockHidden, true, `Progress dock must be hidden in Flow -> ${viewId}`);
       }
       if (viewId === 'raw') {
-        assert.strictEqual(subAudit.repairsHidden, true, 'Repairs toggle must be hidden in Read -> Raw Original');
+        assert.strictEqual(subAudit.repairsHidden, true, 'Repairs toggle must be hidden in Flow -> Verbatim');
       }
     }
-    assert.ok(page.url().includes('mode=read') && page.url().includes('view=raw'), `URL did not persist view=raw: ${page.url()}`);
+    assert.ok(page.url().includes('surface=flow') && page.url().includes('outline=raw'), `URL did not persist outline=raw: ${page.url()}`);
 
     await page.reload({ waitUntil: 'networkidle0' });
     await page.waitForSelector('.studio-raw-banner', { timeout: 10000 });
     const rawVisibleAfterReload = await page.$eval('[data-read-panel="raw"]', (el) => !el.hidden);
     const titleAfterReload = await page.$eval('#studio-title', (el) => el.textContent);
-    assert.ok(rawVisibleAfterReload, 'Hard refresh did not preserve Read -> Raw Original view');
+    assert.ok(rawVisibleAfterReload, 'Hard refresh did not preserve Flow -> Verbatim');
     assert.strictEqual(titleAfterReload, 'Renamed Consolidated Studio', 'Inline renamed title did not persist after reload');
-    ok('All 4 Read sub-views (Paragraphs/Ideas/Speakers/Raw) & hard refresh state verified');
+    ok('All 4 Flow outlines (Paragraphs/Ideas/Speakers/Verbatim) & hard refresh verified');
 
     // Test Reading Bookmark SQLite Persistence, Zero Inline Gap, Multi-Action Selection Menu & Ask AI Drawer
-    await page.click('[data-read-view="paragraphs"]');
+    await page.select('#shadow-outline-select', 'paragraphs');
     await page.waitForSelector('#subview-chunks-list .reader-flow-sent', { timeout: 5000 });
     const bmBtnGapCheck = await page.evaluate(() => {
       const sents = Array.from(document.querySelectorAll('#subview-chunks-list .reader-flow-sent'));
@@ -716,7 +785,7 @@ async function run() {
     ok('Reading bookmark persists in SQLite across reload without inline text gap or false completion');
 
     // Select multi-word span inside continuous transcript -> verify Play + Ask AI + Translate + Bookmark + Copy
-    await page.click('[data-read-view="paragraphs"]');
+    await page.select('#shadow-outline-select', 'paragraphs');
     await page.evaluate(() => {
       const words = Array.from(document.querySelectorAll('#subview-chunks-list .studio-word'));
       if (words.length >= 2) {
@@ -735,15 +804,16 @@ async function run() {
     );
     assert.ok(selBtns.includes('play-selection') && selBtns.includes('ask-ai') && selBtns.includes('translate'), `Missing expected selection actions: ${selBtns.join(', ')}`);
     await page.click('#selection-action-menu [data-selection-action="ask-ai"]');
-    await page.waitForSelector('#studio-ask-drawer', { visible: true, timeout: 5000 });
-    const quoteVisible = await page.$eval('#studio-ask-quote-card', (el) => !el.hidden && (el.textContent || '').trim().length > 0);
-    const hasMicBtn = Boolean(await page.$('#studio-ask-mic-btn'));
+    await page.waitForSelector('#ft-ai-drawer', { visible: true, timeout: 5000 });
+    const quoteVisible = await page.$eval('#ft-ai-quote-card', (el) => !el.hidden && (el.textContent || '').trim().length > 0);
+    const hasMicBtn = Boolean(await page.$('#ft-ai-mic-btn'));
     assert.ok(quoteVisible && hasMicBtn, 'Ask AI drawer missing attached quote card or voice mic button');
-    await page.click('#studio-ask-close-btn');
-    await page.waitForFunction(() => document.getElementById('studio-ask-drawer')?.hidden === true, { timeout: 3000 });
+    await page.click('#ft-ai-close-btn');
+    await page.waitForFunction(() => document.getElementById('ft-ai-drawer')?.hidden === true, { timeout: 3000 });
     ok('Multi-action selection menu (Play / Ask AI / Translate) & Context-Aware AI Companion drawer verified');
 
     // Verify Listen mode non-spoiling & sentence sync + Range Play button state toggle
+    await new Promise((r) => setTimeout(r, 300));
     await page.evaluate(() => {
       window.studioState.ytPlayer = {
         getCurrentTime: () => 0.2,
@@ -758,6 +828,10 @@ async function run() {
       };
     });
     await page.click('#subview-chunks-list .paragraph-play-btn');
+    await page.waitForFunction(
+      () => document.querySelector('#subview-chunks-list .paragraph-play-btn')?.classList.contains('is-playing'),
+      { timeout: 5000 },
+    );
     const rangePlayActive = await page.$eval('#subview-chunks-list .paragraph-play-btn', (el) => ({
       isPlaying: el.classList.contains('is-playing'),
       text: el.textContent?.trim(),
@@ -770,21 +844,27 @@ async function run() {
     }));
     assert.ok(!rangePlayIdle.isPlaying && rangePlayIdle.text === 'Play', `Range Play button did not pause cleanly: ${JSON.stringify(rangePlayIdle)}`);
 
-    await page.evaluate(() => {
-      window.studioState.activeSentence = window.studioState.item.sentences[1];
-    });
-    await page.click('.mode-tab-btn[data-mode="listen"]');
-    const listenAudit = await page.evaluate(() => ({
-      dictIdx: window.studioState.dictationIndex,
-      liveSubHidden: Boolean(document.getElementById('deck-live-subtitle')?.hidden),
-      ttsQuote: document.getElementById('tts-active-quote')?.textContent || '',
+    await page.click('.mode-tab-btn[data-mode="test"]');
+    await page.waitForSelector('#mode-panel-test .test-skill-pill', { visible: true, timeout: 5000 });
+    const testHubAudit = await page.evaluate(() => ({
+      skillCount: document.querySelectorAll('#mode-panel-test .test-skill-pill').length,
       compFilterHidden: Boolean(document.querySelector('.studio-comp-filter')?.hidden),
+      hasQuestion: Boolean(document.querySelector('#mode-panel-test .test-question-card')),
     }));
-    assert.strictEqual(listenAudit.dictIdx, 2, 'Listen mode must sync dictationIndex to active sentence #2');
-    assert.strictEqual(listenAudit.liveSubHidden, true, 'Listen mode must hide #deck-live-subtitle to avoid spoiling answers');
-    assert.ok(!listenAudit.ttsQuote.includes('Every word plays fast'), 'Listen mode must mask #tts-active-quote');
-    assert.strictEqual(listenAudit.compFilterHidden, true, 'Listen mode must hide completion filter pills');
-    ok('Listen mode non-spoiling, active sentence sync & Range Play toggle verified');
+    assert.strictEqual(testHubAudit.skillCount, 9, `Testing Hub must expose all 9 skill views, got ${testHubAudit.skillCount}`);
+    assert.strictEqual(testHubAudit.compFilterHidden, true, 'Testing Hub must hide shadow completion filter pills');
+    assert.ok(testHubAudit.hasQuestion, 'Testing Hub did not render an immediate 0ms exercise');
+    await page.click('#mode-panel-test [data-test-skill="vocabulary"]');
+    const vocabOpt = await page.$('#mode-panel-test [data-test-mcq-qid]');
+    assert.ok(vocabOpt, 'Vocabulary quiz option missing');
+    await vocabOpt.click();
+    await new Promise((r) => setTimeout(r, 350));
+    const afterTestProg = await page.evaluate(() => ({
+      completedIds: window.FlaptapStudioBridge?.getTestProgress?.()?.completedIds || [],
+      isLessonCompleted: Boolean(window.studioState?.item?.isCompleted),
+    }));
+    assert.strictEqual(afterTestProg.isLessonCompleted, false, 'Answering a Testing Hub question must not mark Shadowing lesson complete');
+    ok('Testing Hub 9 skills, 0ms local questions & Range Play toggle verified');
 
     // Audio-Only Focus mode toggle (Hide Video -> Show Video) without remounting media deck (visible on video lessons)
     const hasVideoToggle = await page.$eval('#studio-video-toggle-btn', (el) => !el.hidden);
@@ -811,6 +891,7 @@ async function run() {
 
     // Test Flow Mode cycling includes shadow & word
     await page.click('.mode-tab-btn[data-mode="shadow"]');
+    await page.click('[data-shadow-format="drill"]');
     const seenFlowStates = new Set();
     for (let i = 0; i < 6; i++) {
       seenFlowStates.add(await page.$eval('#studio-flow-btn', (el) => el.dataset.flowState));
@@ -820,7 +901,7 @@ async function run() {
     ok('Sentence Flow cycles cleanly through Loop, Auto-Pause, Shadow Pause, Word Loop & Continuous');
 
     // Test Live Studio Pacing Switcher (Short -> Normal -> Short) without remounting media deck
-    await page.goto(`${BASE}/studio?id=${pacingLesson.id}`, { waitUntil: 'networkidle0' });
+    await page.goto(`${BASE}/studio?id=${pacingLesson.id}&surface=drill`, { waitUntil: 'networkidle0' });
     await page.waitForSelector('#studio-pacing-group .studio-tool-pill[data-pacing="short"].active', { timeout: 10000 });
     const initialShortCards = await page.$$eval('.sentence-driller-card', (els) => els.length);
     assert.ok(initialShortCards >= 4, `Expected >=4 short cards in Studio, got ${initialShortCards}`);
@@ -873,10 +954,15 @@ async function run() {
     await page.waitForSelector('#studio-layout-popover', { visible: true });
     const desktopLayoutCount = await page.$$eval('#studio-layout-popover [data-studio-layout-option]', (els) => els.length);
     const previewStagesCount = await page.$$eval('#studio-layout-popover .slp-stage', (els) => els.length);
-    assert.strictEqual(desktopLayoutCount, 6, `Expected 6 desktop layouts in picker, got ${desktopLayoutCount}`);
-    assert.strictEqual(previewStagesCount, 6, `Expected 6 animated wireframe previews, got ${previewStagesCount}`);
+    assert.strictEqual(desktopLayoutCount, 3, `Expected 3 desktop layouts in picker, got ${desktopLayoutCount}`);
+    assert.strictEqual(previewStagesCount, 3, `Expected 3 wireframe previews, got ${previewStagesCount}`);
 
-    for (const layoutId of ['split-right', 'transcript', 'cinema-stack', 'cockpit', 'zen', 'theater']) {
+    for (const layoutId of ['split-right', 'theater']) {
+      const pickerHidden = await page.$eval('#studio-layout-popover', (el) => Boolean(el.hidden));
+      if (pickerHidden) {
+        await page.click('#studio-layout-btn');
+        await page.waitForSelector('#studio-layout-popover', { visible: true });
+      }
       await page.click(`#studio-layout-popover [data-studio-layout-option="${layoutId}"]`);
       await new Promise((r) => setTimeout(r, 120));
       const check = await page.evaluate(() => {
@@ -915,18 +1001,27 @@ async function run() {
       );
     }
 
-    // Verify Cockpit persistence across reload & Shift+Y cycle
-    await page.click('#studio-layout-popover [data-studio-layout-option="cockpit"]');
+    // Verify Mirror persistence across reload & Shift+Y cycle
+    if (await page.$eval('#studio-layout-popover', (el) => Boolean(el.hidden))) {
+      await page.click('#studio-layout-btn');
+      await page.waitForSelector('#studio-layout-popover', { visible: true });
+    }
+    await page.click('#studio-layout-popover [data-studio-layout-option="split-right"]');
     await page.reload({ waitUntil: 'networkidle0' });
     await page.waitForSelector('.sentence-driller-card', { timeout: 10000 });
     const persistedLayout = await page.$eval('#studio-main-content', (el) => el.getAttribute('data-layout'));
-    assert.strictEqual(persistedLayout, 'cockpit', 'Selected layout did not persist across reload');
+    assert.strictEqual(persistedLayout, 'split-right', 'Selected layout did not persist across reload');
 
     await page.keyboard.down('Shift');
     await page.keyboard.press('KeyY');
     await page.keyboard.up('Shift');
+    const cycledToMinimal = await page.$eval('#studio-main-content', (el) => el.getAttribute('data-layout'));
+    assert.strictEqual(cycledToMinimal, 'minimal', 'Shift+Y did not cycle split-right -> minimal');
+    await page.keyboard.down('Shift');
+    await page.keyboard.press('KeyY');
+    await page.keyboard.up('Shift');
     const cycledLayout = await page.$eval('#studio-main-content', (el) => el.getAttribute('data-layout'));
-    assert.strictEqual(cycledLayout, 'zen', 'Shift+Y did not cycle cockpit -> zen');
+    assert.strictEqual(cycledLayout, 'theater', 'Shift+Y did not cycle minimal -> theater');
 
     // Reset back to default theater and verify single-row control bar
     await page.evaluate(() => window.setStudioLayout('theater', { animate: false }));
@@ -944,7 +1039,7 @@ async function run() {
       };
     });
     assert.ok(theaterBar.barHeight <= 44 && theaterBar.barOverflow <= 2, `Theater control bar broke single row: ${JSON.stringify(theaterBar)}`);
-    ok('All 6 desktop layouts, zero-remount morphing, reload persistence & Shift+Y cycle verified');
+    ok('Both desktop layouts, zero-remount morphing, reload persistence & Shift+Y cycle verified');
 
     // Test Tablet 768x1024 & Mobile 390px/360px zero overflow, spacious canvas & single-row control bar
     await page.setViewport({ width: 768, height: 1024 });
@@ -1010,6 +1105,10 @@ async function run() {
     const mobileOptCount = await page.$$eval('#studio-layout-popover [data-studio-layout-option]', (els) => els.length);
     assert.strictEqual(mobileOptCount, 4, `Expected 4 mobile layouts in sheet, got ${mobileOptCount}`);
     for (const mLayout of ['mini', 'scroll-dock', 'zen', 'docked']) {
+      if (await page.$eval('#studio-layout-popover', (el) => Boolean(el.hidden))) {
+        await page.click('#studio-layout-btn');
+        await page.waitForSelector('#studio-layout-popover', { visible: true });
+      }
       await page.click(`#studio-layout-popover [data-studio-layout-option="${mLayout}"]`);
       await new Promise((r) => setTimeout(r, 120));
       const mRes = await page.evaluate(() => ({
@@ -1018,6 +1117,10 @@ async function run() {
       }));
       assert.strictEqual(mRes.mobileLayout, mLayout);
       assert.ok(mRes.overflow <= 4, `Mobile ${mLayout} overflow: +${mRes.overflow}px`);
+    }
+    if (await page.$eval('#studio-layout-popover', (el) => Boolean(el.hidden))) {
+      await page.click('#studio-layout-btn');
+      await page.waitForSelector('#studio-layout-popover', { visible: true });
     }
     await page.click('#slp-close-btn');
     ok('Tablet 768px & Mobile 390px/360px layouts, readable title, spacious canvas & 4 mobile modes verified');

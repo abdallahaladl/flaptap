@@ -457,19 +457,42 @@ export class MediaHubService {
     force = false,
     scope?: RequestIdentityScope,
     sentenceIndices?: number[],
+    dialect?: string,
   ): Promise<TranslationResponse> {
     this.assertOwnedLesson(historyId, scope);
-    return this.translationService.translate(historyId, language, force, sentenceIndices);
+    return this.translationService.translate(historyId, language, force, sentenceIndices, dialect);
   }
 
-  analyzeLesson(historyId: string, force = false, scope?: RequestIdentityScope) {
+  analyzeLesson(
+    historyId: string,
+    force = false,
+    scope?: RequestIdentityScope,
+    ai: { keyId?: string; model?: string; variant?: string } = {},
+  ) {
     this.assertOwnedLesson(historyId, scope);
-    return this.analysisService.analyze(historyId, force);
+    return this.analysisService.analyze(historyId, force, {
+      userId: scope?.userId || null,
+      ...ai,
+    });
   }
 
-  coachGlosses(historyId: string, force = false, scope?: RequestIdentityScope) {
+  coachGlosses(
+    historyId: string,
+    force = false,
+    scope?: RequestIdentityScope,
+    options: {
+      language?: string;
+      dialect?: string;
+      keyId?: string;
+      model?: string;
+      variant?: string;
+    } = {},
+  ) {
     this.assertOwnedLesson(historyId, scope);
-    return this.coachGlossService.gloss(historyId, force);
+    return this.coachGlossService.gloss(historyId, force, {
+      userId: scope?.userId || null,
+      ...options,
+    });
   }
 
   defineWord(

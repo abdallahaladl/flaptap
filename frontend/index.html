@@ -474,7 +474,7 @@
               <button type="button" class="lessons-pacing-pill" data-pacing="normal" role="radio" aria-checked="false" title="Complete sentences up to ~20 words; longer run-ons break at their strongest clause boundary" data-i18n="pacingNormal">Normal</button>
             </div>
           </div>
-          <span class="lessons-instant-hint">Opens Studio instantly · Shadow, Read, Listen, Insights &amp; Notes</span>
+          <span class="lessons-instant-hint">Opens Studio instantly · Shadow, Listen &amp; Notes</span>
         </div>
 
         <div class="platform-chips-row" aria-label="Supported media platforms">
@@ -516,7 +516,7 @@
             <span class="capability-check-badge" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
             </span>
-            <span data-i18n="capModes">Five studio modes</span>
+            <span data-i18n="capModes">Three studio modes</span>
           </span>
           <span class="capability-item">
             <span class="capability-check-badge" aria-hidden="true">
@@ -1466,9 +1466,13 @@
               <div class="aex-options-grid aex-options-primary aex-options-primary--2">
                 <div class="aex-option">
                   <label class="aex-field-label" for="aex-language-select">Translate meanings to</label>
-                  <select id="aex-language-select" class="aex-select">
-                    <option value="ar">Arabic (العربية)</option>
-                  </select>
+                  <div class="tp-dual-row">
+                    <select id="aex-language-select" class="aex-select">
+                      <option value="ar">Arabic (العربية)</option>
+                    </select>
+                    <select id="aex-dialect-select" class="aex-select tp-dialect-select" aria-label="Dialect"></select>
+                    <button type="button" id="aex-lang-reset-btn" class="tp-reset-btn" hidden title="Use global default language">Global</button>
+                  </div>
                 </div>
                 <div class="aex-option">
                   <label class="aex-field-label" for="aex-level-select">Learner level (CEFR)</label>
@@ -1744,9 +1748,11 @@
                         <div class="aex-source-meta-card" id="aex-source-meta" role="dialog" aria-label="Source details" hidden></div>
                       </span>
                     </div>
-                    <div class="lexicon-lang-pill" title="Lookup translation language">
+                    <div class="lexicon-lang-pill tp-pill-group" title="Lookup translation language">
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m5 8 6 6"></path><path d="m4 14 6-6 2-3"></path><path d="M2 5h12"></path><path d="M7 2h1"></path><path d="m22 22-5-10-5 10"></path><path d="M14 18h6"></path></svg>
                       <select id="aex-note-lang-select" aria-label="Translation language"></select>
+                      <select id="aex-note-dialect-select" class="tp-dialect-inline" aria-label="Translation dialect"></select>
+                      <button type="button" id="aex-note-lang-reset-btn" class="tp-reset-btn tp-reset-btn--inline" hidden title="Use global default language">Global</button>
                     </div>
                     <button type="button" class="btn-secondary btn-sm" id="aex-copy-btn">
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
@@ -1986,9 +1992,13 @@
                 <div class="ll-options-grid ll-options-primary">
                   <div class="ll-option-group">
                     <label class="ll-option-label" for="ll-target-lang-select">Translate meanings &amp; sentences to</label>
-                    <select id="ll-target-lang-select" class="ll-select">
-                      <option value="ar">Arabic (العربية)</option>
-                    </select>
+                    <div class="tp-dual-row">
+                      <select id="ll-target-lang-select" class="ll-select">
+                        <option value="ar">Arabic (العربية)</option>
+                      </select>
+                      <select id="ll-target-dialect-select" class="ll-select tp-dialect-select" aria-label="Dialect"></select>
+                      <button type="button" id="ll-target-lang-reset-btn" class="tp-reset-btn" hidden title="Use global default language">Global</button>
+                    </div>
                   </div>
 
                   <div class="ll-option-group">
@@ -2120,9 +2130,11 @@
               </div>
 
               <div class="ll-library-head-actions" id="ll-library-head-actions">
-                <div class="lexicon-lang-pill" title="Translation language">
+                <div class="lexicon-lang-pill tp-pill-group" title="Translation language">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m5 8 6 6"></path><path d="m4 14 6-6 2-3"></path><path d="M2 5h12"></path><path d="M7 2h1"></path><path d="m22 22-5-10-5 10"></path><path d="M14 18h6"></path></svg>
                   <select id="ll-lib-lang-select" aria-label="Study translation language"></select>
+                  <select id="ll-lib-dialect-select" class="tp-dialect-inline" aria-label="Study translation dialect"></select>
+                  <button type="button" id="ll-lib-lang-reset-btn" class="tp-reset-btn tp-reset-btn--inline" hidden title="Use global default language">Global</button>
                 </div>
 
                 <button type="button" class="btn-secondary btn-sm ll-translate-batch-btn" id="ll-translate-missing-btn" hidden title="Translate untranslated example sentences on this page">
@@ -2495,7 +2507,10 @@
           </div>
           <div class="field-group">
             <label class="field-label" for="reg-native-lang" data-i18n="nativeLangLabel">Translation language</label>
-            <select class="field-input" id="reg-native-lang"></select>
+            <div class="tp-dual-row">
+              <select class="field-input" id="reg-native-lang"></select>
+              <select class="field-input tp-dialect-select" id="reg-native-dialect" aria-label="Dialect"></select>
+            </div>
           </div>
           <button type="submit" class="btn-vox" id="register-submit-btn" style="margin-top: 4px;" data-i18n="createAccount">Create account</button>
         </form>
@@ -2535,7 +2550,10 @@
             </div>
             <div class="field-group">
               <label class="field-label" for="pref-native-lang" data-i18n="nativeLangLabel">Default translation language</label>
-              <select class="field-input" id="pref-native-lang"></select>
+              <div class="tp-dual-row">
+                <select class="field-input" id="pref-native-lang"></select>
+                <select class="field-input tp-dialect-select" id="pref-native-dialect" aria-label="Default dialect"></select>
+              </div>
             </div>
             <div class="field-group">
               <label class="field-label" for="pref-goal" data-i18n="dailyGoalLabel">Daily practice goal (minutes)</label>
@@ -2670,6 +2688,7 @@
   <div id="workspace-toast" class="editorial-toast" role="status" aria-live="polite"></div>
 
   <script defer src="/shared-utils.js"></script>
+  <script defer src="/translation-prefs.js"></script>
   <script defer src="/phrase-utils.js"></script>
   <script defer src="/study-dock.js"></script>
   <script defer src="/pagination-ui.js"></script>

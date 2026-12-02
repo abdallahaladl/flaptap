@@ -15,6 +15,7 @@ import { MediaHubAnalysisService } from './modules/tracks/media-hub/media-hub.an
 import { MediaHubCoachGlossService } from './modules/tracks/media-hub/media-hub.coach-gloss.service';
 import { MediaHubReviewService } from './modules/tracks/media-hub/media-hub.review.service';
 import { MediaHubAskService } from './modules/tracks/media-hub/media-hub.ask.service';
+import { MediaHubTestService } from './modules/tracks/media-hub/media-hub.test.service';
 import { StreetTalkController, StreetTalkService } from './modules/tracks/street-talk/street-talk.service';
 import { PhoneticsController, PhoneticsService } from './modules/tracks/phonetics/phonetics.service';
 import { HistoryController } from './modules/history/history.controller';
@@ -60,6 +61,7 @@ import { AiChatModule } from './modules/ai-chat/ai-chat.module';
     MediaHubCoachGlossService,
     MediaHubReviewService,
     MediaHubAskService,
+    MediaHubTestService,
     MediaHubService,
     StreetTalkService,
     PhoneticsService,

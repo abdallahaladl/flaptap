@@ -533,6 +533,20 @@
     function populateLanguageSelect() {
       const select = el('aex-language-select');
       if (!select) return;
+      if (global.FlaptapTranslationPrefs) {
+        global.FlaptapTranslationPrefs.bindDualSelects({
+          langSelect: select,
+          dialectSelect: el('aex-dialect-select'),
+          resetBtn: el('aex-lang-reset-btn'),
+          featureId: 'phrase_miner',
+          onChange: (resolved) => {
+            store.state.preferredLanguage = resolved.tag;
+            syncAiSummary();
+          },
+        });
+        syncAiSummary();
+        return;
+      }
       const items = store.languages();
       const preferred = select.value || store.getPreferredLanguage();
       select.innerHTML = items
@@ -701,7 +715,12 @@
         text: String(el('aex-text-input')?.value || '').trim(),
         title: String(el('aex-text-title')?.value || '').trim(),
         lessonId: String(el('aex-lesson-select')?.value || '').trim(),
-        language: el('aex-language-select')?.value || store.getPreferredLanguage(),
+        language: global.FlaptapTranslationPrefs
+          ? global.FlaptapTranslationPrefs.composeTag(
+              el('aex-language-select')?.value || 'ar',
+              el('aex-dialect-select')?.value || '',
+            )
+          : el('aex-language-select')?.value || store.getPreferredLanguage(),
         categories: selectedCats.length > 0 ? selectedCats : undefined,
         force: Boolean(el('aex-force-fresh')?.checked),
       };
@@ -718,7 +737,17 @@
       if (el('aex-text-input')) el('aex-text-input').value = payload.text || '';
       if (el('aex-text-title')) el('aex-text-title').value = payload.title || '';
       if (el('aex-lesson-select') && payload.lessonId) el('aex-lesson-select').value = payload.lessonId;
-      if (el('aex-language-select') && payload.language) el('aex-language-select').value = payload.language;
+      if (payload.language && global.FlaptapTranslationPrefs) {
+        global.FlaptapTranslationPrefs.populateDualSelects({
+          langSelect: el('aex-language-select'),
+          dialectSelect: el('aex-dialect-select'),
+          resetBtn: el('aex-lang-reset-btn'),
+          featureId: 'phrase_miner',
+          currentTag: payload.language,
+        });
+      } else if (el('aex-language-select') && payload.language) {
+        el('aex-language-select').value = payload.language;
+      }
       if (el('aex-force-fresh')) el('aex-force-fresh').checked = Boolean(payload.force);
       for (const spec of store.OPTION_SPECS) {
         const s = el(spec.selectId);
@@ -1305,8 +1334,15 @@
         }
       });
 
-      el('aex-language-select')?.addEventListener('change', (e) => {
-        store.setPreferredLanguage(e.target.value);
+      if (!global.FlaptapTranslationPrefs) {
+        el('aex-language-select')?.addEventListener('change', (e) => {
+          store.setPreferredLanguage(e.target.value);
+        });
+      }
+      global.addEventListener('flaptap:translation-prefs-changed', (e) => {
+        if (e.detail?.featureId === 'global' || e.detail?.featureId === 'phrase_miner') {
+          populateLanguageSelect();
+        }
       });
 
       for (const spec of store.OPTION_SPECS) {

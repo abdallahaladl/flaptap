@@ -1,6 +1,7 @@
 'use strict';
 
 const assert = require('assert');
+const { spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -101,6 +102,52 @@ function run() {
     pushesLayout: true,
   });
   assert.strictEqual(Modes.getMode('bottom_dock').label, 'Bottom Console', 'Custom mode registration failed');
+
+  // 2c. Streaming Markdown Renderer must finish on every partial chunk.
+  // Regression: a chunk line that is only "-", "*", or "_" used to match the
+  // paragraph stop-condition via a misnumbered backreference and spin forever
+  // on the main thread while a reply streamed in.
+  const markdownPath = path.resolve(__dirname, '../frontend/ai-chat/markdown.js');
+  const markdownProbe = `
+    const fs = require('fs');
+    const vm = require('vm');
+    const src = fs.readFileSync(${JSON.stringify(markdownPath)}, 'utf8');
+    const sandbox = { window: {} };
+    vm.runInNewContext(src, sandbox);
+    const Md = sandbox.window.FlaptapAiChatMarkdown;
+    const fixture = [
+      '### المعنى الطبيعي',
+      '',
+      '> **As many of you may have noticed, I just published a video.**',
+      '',
+      '### لماذا صاغها هكذا؟',
+      '',
+      '- **may have noticed**',
+      '  احتمال أن يكون الشيء قد حدث بالفعل.',
+      '',
+      '| البديل | النبرة |',
+      '|---|---|',
+      '| **Some of you may have seen** | طبيعي |',
+      '',
+      String.fromCharCode(96).repeat(3) + 'text',
+      'partial fence',
+      String.fromCharCode(96).repeat(3),
+    ].join('\\n');
+    for (let i = 0; i <= fixture.length; i++) {
+      Md.render(fixture.slice(0, i), { enableTimestampPills: true });
+    }
+    console.log('rendered', fixture.length);
+  `;
+  const markdownRun = spawnSync(process.execPath, ['-e', markdownProbe], {
+    timeout: 8000,
+    encoding: 'utf8',
+  });
+  assert.strictEqual(
+    markdownRun.status,
+    0,
+    `Markdown renderer stalled on a partial streaming chunk: ${markdownRun.stderr || markdownRun.signal || markdownRun.status}`,
+  );
+  assert(markdownRun.stdout.includes('rendered'), 'Markdown probe did not complete');
 
   // 3. SQLite Repository CRUD, Edit/Truncate, Preferences & User Isolation
   const sqlite = new SqliteService();

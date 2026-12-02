@@ -70,7 +70,7 @@
 - **Apple Liquid Glass & Tactile Design Tokens:** All styles consume [`design-tokens.css`](file:///Users/abdallah/workspace/flaptap/frontend/design-tokens.css) and [`apple-components.css`](file:///Users/abdallah/workspace/flaptap/frontend/apple-components.css) (`#F5F5F7` / `#FFFFFF` Light Mode, `#000000` / `#1C1C1E` OLED Dark Mode, `#0071E3` / `#0A84FF` accent).
 - **Editorial Polish:** 1.5–1.75px stroke SVG icons everywhere — zero emojis, zero demo chips under inputs, zero purple AI gradients.
 - **Localization & Bidi:** English (`en`, LTR) default UI with full `ar` (RTL), `es`, `fr`, `de`, `tr` support. Timestamp and IPA spans enforce `direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums`.
-- **Studio Docking & Modes:** **Transcript** (`35%` video / `65%` canvas) and **Theater** (`65%` video / `35%` rail) docking, plus 5 client-side modes (`Shadow` | `Read` | `Listen` | `Insights` [`Lexicon` A1–C2 + `Prosody & Highlights`] | `Notes`) switching in `0ms` without remounting the player.
+- **Studio Docking & Modes:** **Theater** (`62%` video / `38%` canvas) and **Mirror** (`40%` canvas / `60%` video) are the two selectable desktop layouts; `reader-only` is reserved for the internal floating-video canvas. The 3 client-side modes (`Shadow` | `Listen` | `Notes`) switch in `0ms` without remounting the player. **Shadow is one unified transcript workspace**: `Drill` (sentence cards) and `Flow` (paragraphs / ideas / speakers / verbatim) are presentation surfaces, while `Translations`, `Coach` (prosody, connected speech, expressions) and `Lexicon` (A1–C2 words, idioms, structures, mounted in a drawer) are opt-in study layers. AI layers run strictly on explicit user action and hydrate from SQLite caches; no AI call fires on lesson open, surface switch, layer inspection, or drawer open.
 
 ### Sidebar Taxonomy, Naming & Brand Governance Law (Mandatory & Scalable)
 
@@ -109,7 +109,7 @@ Every AI agent modifying, renaming, or adding any workspace feature MUST follow 
 ### Studio Layout Invariants
 
 - **Independent Dual-Pane Desktop Scrolling (`> 768px`):** `.studio-body` locks to `100dvh` (`overflow: hidden`); `.studio-deck` and `.studio-canvas` scroll independently (`overflow-y: auto; overscroll-behavior: contain`) with `window.scrollY === 0`. Mobile (`<= 768px`) reverts to single-column document flow.
-- **Theater Mode Grid Symmetry:** Under `data-layout="theater"` / `data-layout="focus"`, `.deck-controls-stack` uses a balanced 2-column grid (`grid-template-columns: 1fr 1fr; gap: 12px`): Row 1 (`Master Transport` + `Playback Speed`), Row 2 (`Voice Comparison` + `Sentence Flow`), Row 3 (`.translation-deck-panel`, `1 / -1`), Row 4 (`.shortcuts-strip`, `1 / -1`).
+- **Desktop Mode Grid Symmetry:** Under `data-layout="theater"` / `data-layout="split-right"`, `.deck-controls-stack` uses a balanced 2-column grid (`grid-template-columns: 1fr 1fr; gap: 12px`): Row 1 (`Master Transport` + `Playback Speed`), Row 2 (`Voice Comparison` + `Sentence Flow`), Row 3 (`.translation-deck-panel`, `1 / -1`), Row 4 (`.shortcuts-strip`, `1 / -1`).
 
 ---
 

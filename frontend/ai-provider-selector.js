@@ -641,7 +641,9 @@
         .map((m) => {
           const ctxTag = m.contextLength ? ` · ${formatTokens(m.contextLength)}` : '';
           const thinkTag = m.reasoningSupported ? ' · Thinking' : '';
-          const recTag = m.default ? ' (Recommended)' : '';
+          const recommendedModel = String(config.recommendedModel || '').trim();
+          const recTag =
+            (recommendedModel ? m.id === recommendedModel : m.default) ? ' (Recommended)' : '';
           return `<option value="${escapeHtml(m.id)}">${escapeHtml(m.name || m.id)}${escapeHtml(recTag)}${escapeHtml(ctxTag)}${escapeHtml(thinkTag)}</option>`;
         })
         .join('');

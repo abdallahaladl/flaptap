@@ -964,7 +964,11 @@
           canSpeak: true,
           payload: {
             contextSentence: session?.coaching?.shadowableRecast || '',
-            language: session?.nativeLanguage || store.currentUser()?.nativeLanguage || 'ar',
+            language:
+              session?.nativeLanguage ||
+              global.FlaptapTranslationPrefs?.resolve('think_aloud')?.tag ||
+              store.currentUser()?.nativeLanguage ||
+              'ar-eg',
             lessonTitle: session?.promptTitle || 'Think Aloud Recast',
           },
         });
@@ -974,7 +978,11 @@
         local.wordLookupTeardown = global.FlaptapWordLookup.bindSelectionLookup(recastEl, {
           getContext: () => ({
             contextSentence: session?.coaching?.shadowableRecast || '',
-            language: session?.nativeLanguage || store.currentUser()?.nativeLanguage || 'ar',
+            language:
+              session?.nativeLanguage ||
+              global.FlaptapTranslationPrefs?.resolve('think_aloud')?.tag ||
+              store.currentUser()?.nativeLanguage ||
+              'ar-eg',
           }),
         });
       }
@@ -1046,7 +1054,10 @@
         promptBody: arena.prompt.promptBody,
         promptMeta: arena.prompt.promptMeta,
         inputMode: store.state.inputMode,
-        nativeLanguage: store.currentUser()?.nativeLanguage || 'ar',
+        nativeLanguage:
+          global.FlaptapTranslationPrefs?.resolve('think_aloud')?.tag ||
+          store.currentUser()?.nativeLanguage ||
+          'ar-eg',
         rounds: arena.rounds.map((r) => ({
           roundIndex: r.roundIndex,
           label: r.label,

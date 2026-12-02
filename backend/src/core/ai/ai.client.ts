@@ -152,7 +152,7 @@ export class AiClient {
     includeTemp: boolean,
     includeEffort: boolean,
   ): Record<string, any> {
-    const maxTokens = Math.max(64, Math.min(options.maxTokens ?? 2048, 8192));
+    const maxTokens = Math.max(64, Math.min(options.maxTokens ?? 2048, 16384));
     const payload: Record<string, any> = {
       model: modelId,
       messages: [

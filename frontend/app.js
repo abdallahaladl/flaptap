@@ -51,7 +51,7 @@
       bypassCacheLabel: 'Re-extract fresh',
       manageHistoryCacheBtn: 'History & Cache',
       capFullSentences: 'Complete sentences',
-      capModes: 'Five studio modes',
+      capModes: 'Three studio modes',
       capLanguages: '170+ languages',
       statLessons: 'Lessons in Library',
       statDrills: 'Lessons Completed',
@@ -996,7 +996,11 @@
       localStorage.setItem('flaptap_auth_token', state.authToken);
     }
     if (res.user?.nativeLanguage) {
-      localStorage.setItem('flaptap_trans_lang', res.user.nativeLanguage);
+      if (window.FlaptapTranslationPrefs) {
+        window.FlaptapTranslationPrefs.setGlobalTag(res.user.nativeLanguage);
+      } else {
+        localStorage.setItem('flaptap_trans_lang', res.user.nativeLanguage);
+      }
     }
 
     updateAccountHeader();
@@ -1032,7 +1036,11 @@
         state.vocabItems = [];
         state.usageOverview = null;
       } else if (state.user.nativeLanguage) {
-        localStorage.setItem('flaptap_trans_lang', state.user.nativeLanguage);
+        if (window.FlaptapTranslationPrefs) {
+          window.FlaptapTranslationPrefs.setGlobalTag(state.user.nativeLanguage);
+        } else {
+          localStorage.setItem('flaptap_trans_lang', state.user.nativeLanguage);
+        }
       }
       updateAccountHeader();
       updateStatsDisplay(data.stats);
@@ -1053,27 +1061,48 @@
 
   function applyLanguagesList(langs) {
     state.languages = Array.isArray(langs) ? langs : [];
-    const optionsHtml = state.languages
-      .map((l) => `<option value="${escapeHtml(l.code)}">${escapeHtml(l.name)} (${escapeHtml(l.native)})</option>`)
-      .join('');
-
-    const regSelect = document.getElementById('reg-native-lang');
-    const prefSelect = document.getElementById('pref-native-lang');
-    if (regSelect && optionsHtml) {
-      regSelect.innerHTML = optionsHtml;
-      regSelect.value = localStorage.getItem('flaptap_trans_lang') || 'ar';
+    const tp = window.FlaptapTranslationPrefs;
+    if (tp && state.languages.length > 0) {
+      tp.setCatalog(state.languages);
+      tp.bindDualSelects({
+        langSelect: document.getElementById('reg-native-lang'),
+        dialectSelect: document.getElementById('reg-native-dialect'),
+        isGlobal: true,
+      });
+      const prefTag = state.user?.nativeLanguage || tp.getGlobalTag();
+      tp.populateDualSelects({
+        langSelect: document.getElementById('pref-native-lang'),
+        dialectSelect: document.getElementById('pref-native-dialect'),
+        currentTag: prefTag,
+        isGlobal: true,
+      });
+      tp.bindDualSelects({
+        langSelect: document.getElementById('pref-native-lang'),
+        dialectSelect: document.getElementById('pref-native-dialect'),
+        isGlobal: true,
+      });
+    } else {
+      const optionsHtml = state.languages
+        .map((l) => `<option value="${escapeHtml(l.code)}">${escapeHtml(l.name)} (${escapeHtml(l.native)})</option>`)
+        .join('');
+      const regSelect = document.getElementById('reg-native-lang');
+      const prefSelect = document.getElementById('pref-native-lang');
+      if (regSelect && optionsHtml) {
+        regSelect.innerHTML = optionsHtml;
+        regSelect.value = localStorage.getItem('flaptap_trans_lang') || 'ar';
+      }
+      if (prefSelect && optionsHtml) {
+        prefSelect.innerHTML = optionsHtml;
+        prefSelect.value = state.user?.nativeLanguage || localStorage.getItem('flaptap_trans_lang') || 'ar';
+      }
     }
-    if (prefSelect && optionsHtml) {
-      prefSelect.innerHTML = optionsHtml;
-      prefSelect.value = state.user?.nativeLanguage || localStorage.getItem('flaptap_trans_lang') || 'ar';
-    }
-    if (optionsHtml) {
+    if (state.languages.length > 0) {
       window.dispatchEvent(new CustomEvent('flaptap:languages-loaded'));
     }
   }
 
   async function loadLanguagesCatalog() {
-    const CACHE_KEY = 'flaptap_languages_v1';
+    const CACHE_KEY = 'flaptap_languages_v2';
     let hasFreshCache = false;
     try {
       const cachedRaw = localStorage.getItem(CACHE_KEY);
@@ -1167,8 +1196,18 @@
       document.getElementById('profile-email').textContent = state.user.email;
       document.getElementById('pref-name').value = state.user.name;
       document.getElementById('pref-goal').value = String(state.user.dailyGoalMinutes || 15);
-      const prefLang = document.getElementById('pref-native-lang');
-      if (prefLang && state.user.nativeLanguage) prefLang.value = state.user.nativeLanguage;
+      const tp = window.FlaptapTranslationPrefs;
+      if (tp && state.user.nativeLanguage) {
+        tp.populateDualSelects({
+          langSelect: document.getElementById('pref-native-lang'),
+          dialectSelect: document.getElementById('pref-native-dialect'),
+          currentTag: state.user.nativeLanguage,
+          isGlobal: true,
+        });
+      } else {
+        const prefLang = document.getElementById('pref-native-lang');
+        if (prefLang && state.user.nativeLanguage) prefLang.value = state.user.nativeLanguage;
+      }
 
       const avatarFallback = document.getElementById('profile-avatar-fallback');
       if (avatarFallback) {
@@ -3518,7 +3557,10 @@
           const contextSentence =
             card?.querySelector('.vocab-context, .fc-context, .card-title')?.textContent?.trim() || text;
           const lang =
-            state.user?.nativeLanguage || localStorage.getItem('flaptap_trans_lang') || 'ar';
+            window.FlaptapTranslationPrefs?.resolve('vocabulary')?.tag ||
+            state.user?.nativeLanguage ||
+            localStorage.getItem('flaptap_trans_lang') ||
+            'ar-eg';
 
           window.FlaptapWordLookup.open({
             word: text,
@@ -4206,7 +4248,12 @@
               name: document.getElementById('reg-name').value,
               email: document.getElementById('reg-email').value,
               password: document.getElementById('reg-password').value,
-              nativeLanguage: document.getElementById('reg-native-lang').value || 'ar',
+              nativeLanguage: window.FlaptapTranslationPrefs
+                ? window.FlaptapTranslationPrefs.composeTag(
+                    document.getElementById('reg-native-lang')?.value || 'ar',
+                    document.getElementById('reg-native-dialect')?.value || '',
+                  )
+                : document.getElementById('reg-native-lang').value || 'ar-eg',
               uiLanguage: state.uiLang,
               guestToken: state.guestToken,
             }),
@@ -4228,13 +4275,24 @@
           method: 'PATCH',
           body: JSON.stringify({
             name: document.getElementById('pref-name').value,
-            nativeLanguage: document.getElementById('pref-native-lang').value,
+            nativeLanguage: window.FlaptapTranslationPrefs
+              ? window.FlaptapTranslationPrefs.composeTag(
+                  document.getElementById('pref-native-lang')?.value || 'ar',
+                  document.getElementById('pref-native-dialect')?.value || '',
+                )
+              : document.getElementById('pref-native-lang').value,
             dailyGoalMinutes: Number(document.getElementById('pref-goal').value) || 15,
             uiLanguage: state.uiLang,
           }),
         });
         state.user = res.user;
-        if (res.user?.nativeLanguage) localStorage.setItem('flaptap_trans_lang', res.user.nativeLanguage);
+        if (res.user?.nativeLanguage) {
+          if (window.FlaptapTranslationPrefs) {
+            window.FlaptapTranslationPrefs.setGlobalTag(res.user.nativeLanguage);
+          } else {
+            localStorage.setItem('flaptap_trans_lang', res.user.nativeLanguage);
+          }
+        }
         updateAccountHeader();
         updateStatsDisplay(res.stats);
         if (state.section === 'history') loadUsageAndHistory();

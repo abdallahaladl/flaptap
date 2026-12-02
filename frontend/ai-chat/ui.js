@@ -44,6 +44,9 @@
   let voiceCtrl = null;
   let scrollStickyLock = true;
   let streamRenderRaf = 0;
+  let lastStreamPaintAt = 0;
+  let lastPaintedContent = '';
+  let lastPaintedReasoning = '';
   let renamingThreadId = '';
   let personaPopoverOpen = false;
 
@@ -122,17 +125,20 @@
     root.id = 'ft-ai-root';
     root.className = 'ft-ai-root';
     root.innerHTML = `
-      <!-- Apple Liquid Glass Floating AI Launcher -->
-      <button type="button" id="ft-ai-fab" class="ft-ai-fab" aria-label="Open Flaptap AI Chat (Cmd+J)" aria-expanded="false" aria-controls="ft-ai-drawer">
+      <!-- Apple Liquid Glass Circular Floating AI Launcher -->
+      <button type="button" id="ft-ai-fab" class="ft-ai-fab" aria-label="Ask AI (Cmd+J)" aria-expanded="false" aria-controls="ft-ai-drawer">
         <span class="ft-ai-fab-tooltip" aria-hidden="true">
           <span class="ft-ai-fab-tooltip-dot"></span>
-          <span class="ft-ai-fab-ctx" id="ft-ai-fab-ctx">AI Mentor</span>
+          <span class="ft-ai-fab-title" id="ft-ai-fab-title">Ask AI</span>
           <kbd class="ft-ai-fab-kbd">⌘J</kbd>
         </span>
         <span class="ft-ai-fab-surface">
           <span class="ft-ai-fab-sheen" aria-hidden="true"></span>
           <span class="ft-ai-fab-orb" aria-hidden="true">
-            <svg class="ft-ai-fab-spark" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z"></path></svg>
+            <svg class="ft-ai-fab-spark" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M10.5 2.75L12.35 8.15L17.75 10L12.35 11.85L10.5 17.25L8.65 11.85L3.25 10L8.65 8.15L10.5 2.75Z"></path>
+              <path d="M18.25 14L19.05 16.45L21.5 17.25L19.05 18.05L18.25 20.5L17.45 18.05L15 17.25L17.45 16.45L18.25 14Z" opacity="0.88"></path>
+            </svg>
             <span class="ft-ai-fab-wave" aria-hidden="true">
               <span class="ft-ai-wave-bar"></span>
               <span class="ft-ai-wave-bar"></span>
@@ -140,7 +146,6 @@
               <span class="ft-ai-wave-bar"></span>
             </span>
           </span>
-          <span class="ft-ai-fab-title" id="ft-ai-fab-title">Ask AI</span>
         </span>
       </button>
 
@@ -985,6 +990,9 @@
       titleEl.textContent = s.activeThread?.title || 'Flaptap AI';
     }
 
+    lastPaintedContent = '';
+    lastPaintedReasoning = '';
+
     const list = s.messages || [];
     if (empty) empty.hidden = list.length > 0;
     if (list.length === 0) {
@@ -1125,7 +1133,7 @@
     const row = el('ft-ai-messages')?.querySelector(`.ft-ai-msg[data-msg-id="${CSS.escape(msgId)}"]`);
     if (!target || !row) return;
 
-    if (target.reasoning) {
+    if (target.reasoning && target.reasoning !== lastPaintedReasoning) {
       let det = row.querySelector('.ft-ai-reasoning');
       if (!det) {
         renderMessages();
@@ -1133,10 +1141,17 @@
       }
       const rBody = det.querySelector('.ft-ai-reasoning-body');
       if (rBody) rBody.textContent = target.reasoning;
+      lastPaintedReasoning = target.reasoning;
     }
 
     const bubble = row.querySelector('.ft-ai-msg-bubble');
-    if (bubble && target.content) {
+    if (bubble && target.content && target.content !== lastPaintedContent) {
+      // Reparsing the entire answer at 60fps is O(n²) over a long reply. Cap the
+      // repaint cadence; the final `messages` emit always renders the full text.
+      const now = Date.now();
+      if (now - lastStreamPaintAt < 50) return;
+      lastStreamPaintAt = now;
+      lastPaintedContent = target.content;
       const enableTs = Boolean(s.handlers.seekToSeconds || s.handlers.playRange);
       bubble.innerHTML = `${Md().render(target.content, { enableTimestampPills: enableTs })}<span class="ft-ai-stream-cursor" aria-hidden="true"></span>`;
       if (scrollStickyLock) scrollToBottom();

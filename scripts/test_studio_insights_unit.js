@@ -240,4 +240,42 @@ test('mergeProsodyIntoInsightsItems merges Connected Speech into Spoken & Phonet
   assert.ok(fallback.some((it) => it.term === 'consistency' && it._coachSubject === 'coachVocabulary'));
 });
 
+test('groupSegmentsBySentence splits text segments by sentence while preserving verbatim text and never splitting highlights', () => {
+  const sentences = [
+    { index: 1, text: "I just changed the way I work.", startSec: 0.2, endSec: 2.5 },
+    { index: 2, text: "At the end of the day, it saves time.", startSec: 2.6, endSec: 5.1 },
+    { index: 3, text: "Let's dive right in.", startSec: 5.2, endSec: 7.0 },
+  ];
+  const text = sentences.map((s) => s.text).join(' ');
+  const items = [
+    { index: 0, term: 'change the way', surface: 'changed the way', category: 'collocation', sentenceIndex: 1 },
+    { index: 1, term: 'at the end of the day', surface: 'At the end of the day', category: 'idiom', sentenceIndex: 2 },
+    { index: 2, term: 'dive right in', surface: 'dive right in', category: 'phrasal_verb', sentenceIndex: 3 },
+  ];
+
+  const hl = engine.computeParagraphHighlights(text, items, sentences);
+  const groups = engine.groupSegmentsBySentence(text, hl.segments, sentences);
+
+  assert.strictEqual(groups.length, 3);
+  assert.strictEqual(groups[0].sentenceIndex, 1);
+  assert.strictEqual(groups[1].sentenceIndex, 2);
+  assert.strictEqual(groups[2].sentenceIndex, 3);
+
+  // Verbatim text reconstruction invariant
+  const reconstructed = groups
+    .flatMap((g) => g.segments)
+    .map((s) => s.text)
+    .join('');
+  assert.strictEqual(reconstructed, text);
+
+  // Empty sentences fallback keeps all segments intact
+  const fallbackGroups = engine.groupSegmentsBySentence(text, hl.segments, []);
+  assert.strictEqual(fallbackGroups.length, 1);
+  assert.strictEqual(fallbackGroups[0].sentenceIndex, null);
+  assert.strictEqual(
+    fallbackGroups[0].segments.map((s) => s.text).join(''),
+    text,
+  );
+});
+
 console.log(`\nAll ${passed} Studio Insights Engine unit tests passed.\n`);

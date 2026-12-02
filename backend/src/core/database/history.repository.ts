@@ -63,34 +63,70 @@ export interface SentenceItem {
   translations?: Record<string, string>;
 }
 
-export interface ConnectedSpeechEntry {
+export interface CoachPhraseTiming {
+  /** Tight millisecond window for this phrase inside the referenced sentence. */
+  phraseStartSec?: number;
+  phraseEndSec?: number;
+}
+
+export interface ConnectedSpeechEntry extends CoachPhraseTiming {
   exactPhrase: string;
+  spokenForm?: string;
   spokenIpa: string;
   phenomenon: string;
   mechanics: string;
+  stressPattern?: string;
   sentenceIndex: number;
 }
 
-export interface ExpressionEntry {
+export interface ExpressionEntry extends CoachPhraseTiming {
   phrase: string;
+  category?: string;
+  cefr?: string;
   meaning: string;
   register: string;
   usageNote: string;
+  nativeContrast?: string;
+  patternFrame?: string;
+  spokenForm?: string;
+  example?: string;
   /** General American IPA for the phrase, when the analysis model supplies it. */
   ipa?: string;
+  /** Connected-speech mechanics merged from an overlapping audio entry. */
+  spokenNote?: string;
   sentenceIndex: number;
 }
 
-export interface VocabularyCoachEntry {
+export interface VocabularyCoachEntry extends CoachPhraseTiming {
   term: string;
+  cefr?: string;
   ipa: string;
   partOfSpeech: string;
   definition: string;
+  example?: string;
+  usageNote?: string;
+  nativeContrast?: string;
+  spokenForm?: string;
+  /** Connected-speech mechanics merged from an overlapping audio entry. */
+  spokenNote?: string;
+  sentenceIndex: number;
+}
+
+export interface GrammarPatternEntry extends CoachPhraseTiming {
+  phrase: string;
+  patternFrame: string;
+  category?: string;
+  cefr?: string;
+  explanation: string;
+  nativeContrast?: string;
+  example?: string;
+  ipa?: string;
+  spokenNote?: string;
   sentenceIndex: number;
 }
 
 /**
- * Model-authored localized meanings for every AI Coach item, keyed by language
+ * Model-authored localized meanings for every AI Study Guide item, keyed by language
  * code and tied to the analysis version that produced them.
  */
 export interface CoachGlossBundle {
@@ -99,7 +135,7 @@ export interface CoachGlossBundle {
   analysisStamp: string;
   aiModel: string;
   updatedAt: string;
-  /** `<kind>:<arrayIndex>` -> localized gloss for that Coach card. */
+  /** `<kind>:<arrayIndex>` -> localized gloss for that Study Guide card. */
   entries: Record<string, string>;
 }
 
@@ -110,12 +146,64 @@ export interface AiCoachAnalysis {
   overview: {
     summary: string;
     speakerStyle: string;
-    cefrLevel: 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
+    cefrLevel: 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
     focusTips: string[];
   };
   connectedSpeech: ConnectedSpeechEntry[];
   expressions: ExpressionEntry[];
   vocabulary: VocabularyCoachEntry[];
+  grammarPatterns?: GrammarPatternEntry[];
+}
+
+export interface TestQuestionReading {
+  id: string;
+  type: 'mcq' | 'tfng';
+  prompt: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+  sentenceIndex: number;
+}
+
+export interface TestQuestionGrammar {
+  id: string;
+  prompt: string;
+  targetPattern: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+  sentenceIndex: number;
+}
+
+export interface TestQuestionExpression {
+  id: string;
+  scenario: string;
+  prompt: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+  sentenceIndex: number;
+}
+
+export interface LessonTestPack {
+  version: number;
+  generatedAt: string;
+  aiModel: string;
+  reading: TestQuestionReading[];
+  grammar: TestQuestionGrammar[];
+  expressions: TestQuestionExpression[];
+}
+
+export interface LessonTestSkillScore {
+  correct: number;
+  total: number;
+  bestPct: number;
+}
+
+export interface LessonTestProgress {
+  completedIds: string[];
+  scoresBySkill?: Record<string, LessonTestSkillScore>;
+  updatedAt?: string;
 }
 
 export interface LessonCacheInfo {
@@ -159,12 +247,15 @@ export interface HistoryItem {
   analysisStatus?: 'pending' | 'ready';
   aiAnalysis?: AiCoachAnalysis;
   coachGlosses?: Record<string, CoachGlossBundle>;
+  testPack?: LessonTestPack;
+  testProgress?: LessonTestProgress;
   stats: {
     totalWords: number;
     sentencesCount: number;
     connectedCount: number;
     expressionsCount: number;
     vocabularyCount: number;
+    grammarCount?: number;
   };
   chunks?: ChunkItem[];
   sentences?: SentenceItem[];
@@ -201,6 +292,7 @@ export interface LessonProgressStats {
     read: LessonModeProgress;
     listen: LessonModeProgress;
     coach: LessonModeProgress;
+    test?: LessonModeProgress;
   };
 }
 
@@ -210,7 +302,8 @@ export type LessonCompletionSubject =
   | 'listen'
   | 'coachConnected'
   | 'coachExpressions'
-  | 'coachVocabulary';
+  | 'coachVocabulary'
+  | 'coachGrammar';
 
 export interface LessonCompletionProgress {
   sentences?: number[];
@@ -219,6 +312,7 @@ export interface LessonCompletionProgress {
   coachConnected?: number[];
   coachExpressions?: number[];
   coachVocabulary?: number[];
+  coachGrammar?: number[];
 }
 
 export type HistorySummary = Omit<
@@ -298,13 +392,19 @@ export class HistoryRepository {
     const connTotal = Array.isArray(analysis?.connectedSpeech) ? analysis.connectedSpeech.length : 0;
     const exprTotal = Array.isArray(analysis?.expressions) ? analysis.expressions.length : 0;
     const vocabTotal = Array.isArray(analysis?.vocabulary) ? analysis.vocabulary.length : 0;
+    const gramTotal = Array.isArray(analysis?.grammarPatterns) ? analysis.grammarPatterns.length : 0;
 
     const connDone = Math.min(connTotal, countChecked(progress.coachConnected, (idx) => idx < connTotal));
     const exprDone = Math.min(exprTotal, countChecked(progress.coachExpressions, (idx) => idx < exprTotal));
     const vocabDone = Math.min(vocabTotal, countChecked(progress.coachVocabulary, (idx) => idx < vocabTotal));
+    const gramDone = Math.min(gramTotal, countChecked(progress.coachGrammar, (idx) => idx < gramTotal));
 
-    const coachTotal = connTotal + exprTotal + vocabTotal;
-    const coachDone = connDone + exprDone + vocabDone;
+    const coachTotal = connTotal + exprTotal + vocabTotal + gramTotal;
+    const coachDone = connDone + exprDone + vocabDone + gramDone;
+
+    const testCompleted = Array.isArray(item.testProgress?.completedIds)
+      ? new Set(item.testProgress!.completedIds.map((v) => String(v))).size
+      : 0;
 
     // Overall lesson completion & progress strictly track Shadowing sentences.
     const totalItems = sentTotal;
@@ -322,6 +422,7 @@ export class HistoryRepository {
         read: { done: paraDone, total: paraTotal },
         listen: { done: listenDone, total: sentTotal },
         coach: { done: coachDone, total: coachTotal },
+        test: { done: testCompleted, total: Math.max(testCompleted, sentTotal) },
       },
     };
   }
@@ -579,7 +680,8 @@ export class HistoryRepository {
     const aiInsightsCount = item.aiAnalysis
       ? (item.aiAnalysis.connectedSpeech?.length || 0) +
         (item.aiAnalysis.expressions?.length || 0) +
-        (item.aiAnalysis.vocabulary?.length || 0)
+        (item.aiAnalysis.vocabulary?.length || 0) +
+        (item.aiAnalysis.grammarPatterns?.length || 0)
       : 0;
 
     const progressStats = this.computeLessonProgress(item);
@@ -600,6 +702,7 @@ export class HistoryRepository {
       connectedCount: item.aiAnalysis?.connectedSpeech?.length || 0,
       expressionsCount: item.aiAnalysis?.expressions?.length || 0,
       vocabularyCount: item.aiAnalysis?.vocabulary?.length || 0,
+      grammarCount: item.aiAnalysis?.grammarPatterns?.length || 0,
     };
 
     const platform =
@@ -1086,6 +1189,7 @@ export class HistoryRepository {
         delete item.completionProgress.coachConnected;
         delete item.completionProgress.coachExpressions;
         delete item.completionProgress.coachVocabulary;
+        delete item.completionProgress.coachGrammar;
       }
       item.sentences = (item.sentences || []).map((s) => ({
         ...s,
@@ -1198,6 +1302,7 @@ export class HistoryRepository {
     item.completedDrills = 0;
     item.isCompleted = false;
     item.completionProgress = {};
+    delete item.testProgress;
     if (options.clearNotes) {
       item.studyNotes = '';
     }
@@ -1301,6 +1406,59 @@ export class HistoryRepository {
       completionProgress: item.completionProgress,
       isCompleted: itemProgress.isCompleted,
       itemProgress,
+    };
+  }
+
+  updateTestProgress(
+    id: string,
+    incoming: Partial<LessonTestProgress>,
+    scope?: RequestIdentityScope,
+  ): { id: string; testProgress: LessonTestProgress; itemProgress: LessonProgressStats } | undefined {
+    const item = this.findById(id, scope);
+    if (!item) return undefined;
+
+    const prev: LessonTestProgress = item.testProgress || { completedIds: [], scoresBySkill: {} };
+    const completedSet = new Set<string>(Array.isArray(prev.completedIds) ? prev.completedIds.map(String) : []);
+    if (Array.isArray(incoming.completedIds)) {
+      for (const rawId of incoming.completedIds) {
+        const clean = String(rawId || '').trim();
+        if (clean) completedSet.add(clean);
+      }
+    }
+
+    const nextScores: Record<string, LessonTestSkillScore> = { ...(prev.scoresBySkill || {}) };
+    if (incoming.scoresBySkill && typeof incoming.scoresBySkill === 'object') {
+      for (const [skill, val] of Object.entries(incoming.scoresBySkill)) {
+        if (!val || typeof val !== 'object') continue;
+        const correct = Math.max(0, Math.round(Number(val.correct) || 0));
+        const total = Math.max(0, Math.round(Number(val.total) || 0));
+        const pct = total > 0 ? Math.round((correct / total) * 100) : Math.max(0, Math.round(Number(val.bestPct) || 0));
+        const prevBest = nextScores[skill]?.bestPct || 0;
+        nextScores[skill] = {
+          correct,
+          total,
+          bestPct: Math.max(prevBest, Math.min(100, pct)),
+        };
+      }
+    }
+
+    const testProgress: LessonTestProgress = {
+      completedIds: Array.from(completedSet),
+      scoresBySkill: nextScores,
+      updatedAt: new Date().toISOString(),
+    };
+    item.testProgress = testProgress;
+    this.insertOrReplaceRow(item, scope);
+
+    if (completedSet.size > (prev.completedIds?.length || 0)) {
+      const logUserId = scope?.userId || item.userId || null;
+      if (logUserId) this.updateUserStreak(logUserId);
+    }
+
+    return {
+      id: item.id,
+      testProgress,
+      itemProgress: this.computeLessonProgress(item),
     };
   }
 

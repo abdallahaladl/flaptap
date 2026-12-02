@@ -17,6 +17,7 @@ import {
   CacheClearScope,
   HistoryRepository,
   LessonCompletionSubject,
+  LessonTestProgress,
 } from '../../core/database/history.repository';
 import { AuthService } from '../auth/auth.service';
 import { requireAuthenticatedUser } from '../auth/auth.request';
@@ -232,6 +233,7 @@ export class HistoryController {
       'coachConnected',
       'coachExpressions',
       'coachVocabulary',
+      'coachGrammar',
     ];
     if (!body?.subject || !validSubjects.includes(body.subject)) {
       throw new BadRequestException('Invalid completion subject.');
@@ -250,6 +252,21 @@ export class HistoryController {
       body.completed,
       identity,
     );
+    if (!updated) throw new NotFoundException(`Lesson "${id}" not found`);
+    return {
+      success: true,
+      ...updated,
+    };
+  }
+
+  @Patch(':id/test-progress')
+  updateTestProgress(
+    @Param('id') id: string,
+    @Body() body: Partial<LessonTestProgress>,
+    @Req() req: Request,
+  ) {
+    const identity = requireAuthenticatedUser(req, this.authService);
+    const updated = this.historyRepo.updateTestProgress(id, body || {}, identity);
     if (!updated) throw new NotFoundException(`Lesson "${id}" not found`);
     return {
       success: true,

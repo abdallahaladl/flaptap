@@ -51,6 +51,7 @@ import {
   mergeChunkExtractions,
   NormalizedExtraction,
   normalizeExtraction,
+  suppressNestedExtractionItems,
   parseModelJson,
 } from './utils/extraction-normalize.util';
 import {
@@ -63,8 +64,8 @@ import {
 import { anchorItemsToSegments, anchorItemsToTimedSentences } from './utils/timestamp-anchor.util';
 
 const MAX_UPLOAD_MB = 50;
-const EXTRACTOR_PREFERRED_MODELS = ['gpt-6-luna', 'gpt-5.6-luna'];
-const EXTRACTOR_PREFERRED_VARIANTS = ['medium', 'low', 'standard'];
+const EXTRACTOR_PREFERRED_MODELS = ['gemini-4-argon', 'gpt-5.6-luna', 'gpt-6-luna'];
+const EXTRACTOR_PREFERRED_VARIANTS = ['high', 'medium', 'low', 'standard'];
 
 export interface ExtractRequest {
   userId: string;
@@ -406,7 +407,7 @@ export class AmericanExtractorService {
 
     const contentHash = computeExtractionHash({
       sourceText: source.text,
-      targetLanguage: language.code,
+      targetLanguage: language.tag,
       extractionType: extractionType.id,
       categories: isAll ? undefined : selectedCategories,
       hasAudio,
@@ -522,7 +523,7 @@ export class AmericanExtractorService {
         chunkIndex,
         totalChunks: chunks.length,
         excludeTerms: seenTerms,
-        targetLanguage: language.code,
+        targetLanguage: language.tag,
         extractionType: extractionType.id,
         categories: isAll ? undefined : selectedCategories,
         hasAudio,
@@ -542,7 +543,7 @@ export class AmericanExtractorService {
           systemPrompt: prompt.systemPrompt,
           userPrompt: prompt.userPrompt,
           temperature: 0.2,
-          maxTokens: expanded ? 24576 : 16384,
+          maxTokens: expanded ? 32768 : 24576,
           timeoutMs: 180000,
           json: true,
           signal: hooks.signal,
@@ -584,7 +585,7 @@ export class AmericanExtractorService {
         parsed,
         sourceText: chunkText,
         fallbackTitle: source.title,
-        targetLanguage: language.code,
+        targetLanguage: language.tag,
         extractionType: extractionType.id,
         selectedCategories: isAll ? undefined : selectedCategories,
         hasAudio,
@@ -593,7 +594,8 @@ export class AmericanExtractorService {
 
       chunkResults.push(chunkNormalized);
       for (const item of chunkNormalized.items) {
-        seenTerms.push(item.term);
+        if (item.term) seenTerms.push(item.term);
+        if (item.surface && item.surface !== item.term) seenTerms.push(item.surface);
       }
     }
 
@@ -626,7 +628,7 @@ export class AmericanExtractorService {
 
     const normalized = {
       ...merged,
-      items: anchoredItems,
+      items: suppressNestedExtractionItems(anchoredItems),
     };
 
     let synthesizedTitle = '';
@@ -756,7 +758,7 @@ export class AmericanExtractorService {
       sourceUrl: source.sourceUrl,
       sourceLabel: source.sourceLabel,
       sourceMeta: enrichedMeta,
-      targetLanguage: language.code,
+      targetLanguage: language.tag,
       agentName: lastProviderName,
       modelName: lastModelUsed,
       reasoningLevel: lastVariantUsed,
@@ -786,8 +788,8 @@ export class AmericanExtractorService {
       sourceLabel: source.sourceLabel,
       sourceMeta: enrichedMeta,
       media: mediaInfo,
-      targetLanguage: language.code,
-      targetLanguageName: language.name,
+      targetLanguage: language.tag,
+      targetLanguageName: language.displayLabel,
       rtl: Boolean(language.rtl),
       agentUsed: lastProviderName,
       modelUsed: lastModelUsed,

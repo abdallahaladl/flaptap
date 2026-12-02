@@ -454,8 +454,9 @@
     const labelEl = document.getElementById('reader-bookmark-label');
     if (pill && labelEl) {
       const mode = global.studioState?.mode || 'shadow';
+      const surface = global.studioState?.shadowSurface || 'drill';
       const rView = global.studioState?.readView || 'paragraphs';
-      const allowPill = mode === 'read' && (rView === 'paragraphs' || rView === 'raw');
+      const allowPill = mode === 'shadow' && surface === 'flow' && (rView === 'paragraphs' || rView === 'raw');
       if (bm && bm.sentenceIndex >= 1) {
         const pct = totalCanon > 0 ? Math.round((bm.sentenceIndex / totalCanon) * 100) : 0;
         labelEl.textContent = `#${bm.sentenceIndex}${totalCanon ? ` / ${totalCanon}` : ''} (${pct}%)`;
