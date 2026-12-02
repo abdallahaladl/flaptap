@@ -7,7 +7,7 @@
  * of spoken text.
  */
 
-export type HighlightCategory = 'connected' | 'expression' | 'vocab' | 'stress';
+export type HighlightCategory = 'connected' | 'expression' | 'vocab' | 'stress' | 'grammar';
 
 export interface HighlightAnnotation {
   phrase: string;
@@ -19,6 +19,7 @@ const ALLOWED_MARK_CLASSES = new Set([
   'hl-expression',
   'hl-vocab',
   'hl-stress',
+  'hl-grammar',
   // Legacy compatibility classes for AI-generated dialogue/phonetics payloads
   'shadow-reduction',
   'shadow-idiom',

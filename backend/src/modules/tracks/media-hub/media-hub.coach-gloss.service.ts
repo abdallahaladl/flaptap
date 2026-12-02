@@ -16,7 +16,7 @@ import {
 import { AiProvidersService } from '../../ai-providers/ai-providers.service';
 
 const GLOSS_ENGINE_VERSION = 4;
-const GLOSS_BATCH_SIZE = 24;
+const GLOSS_BATCH_SIZE = 40;
 const CONTEXT_SENTENCE_MAX_CHARS = 200;
 
 export interface CoachGlossOptions {
@@ -41,7 +41,7 @@ export interface CoachGlossResponse {
 
 interface CoachGlossSourceEntry {
   key: string;
-  kind: 'connected' | 'expression' | 'vocabulary';
+  kind: 'connected' | 'expression' | 'vocabulary' | 'grammar';
   phrase: string;
   explanation: string;
   context: string;
@@ -158,6 +158,7 @@ export class MediaHubCoachGlossService {
       analysis.connectedSpeech?.length || 0,
       analysis.expressions?.length || 0,
       analysis.vocabulary?.length || 0,
+      analysis.grammarPatterns?.length || 0,
     ].join('|');
   }
 
@@ -201,6 +202,16 @@ export class MediaHubCoachGlossService {
         kind: 'vocabulary',
         phrase: entry.term,
         explanation: [entry.definition, entry.partOfSpeech].filter(Boolean).join(' — '),
+        context: sentenceText(entry.sentenceIndex),
+      });
+    });
+
+    (analysis.grammarPatterns || []).forEach((entry, index) => {
+      out.push({
+        key: `grammar:${index}`,
+        kind: 'grammar',
+        phrase: entry.phrase,
+        explanation: [entry.patternFrame, entry.explanation].filter(Boolean).join(' — '),
         context: sentenceText(entry.sentenceIndex),
       });
     });

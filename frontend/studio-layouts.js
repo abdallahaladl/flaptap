@@ -38,8 +38,8 @@
     { id: 'L', width: 580 },
   ];
 
-  // `reader-only` is intentionally unregistered: it is an internal floating-video
-  // state that removes the docked video pane, never a selectable desktop layout.
+  // `reader-only` is an internal floating-video state that removes the docked video pane.
+  // `minimal` is Minimal Paragraph Mode (distraction-free full-width reading with floating bar).
   const DESKTOP_LAYOUTS = [
     {
       id: 'theater',
@@ -52,6 +52,12 @@
       tag: '40 / 60',
       en: { name: 'Mirror', desc: 'Sentences left for reading, video stage right' },
       ar: { name: 'معكوس', desc: 'الجمل يساراً للقراءة والفيديو يميناً' },
+    },
+    {
+      id: 'minimal',
+      tag: 'Zen Read',
+      en: { name: 'Minimal', desc: 'Pure paragraph flow without chrome or cards' },
+      ar: { name: 'قراءة صافية', desc: 'فقرات متصلة بدون قوائم أو بطاقات' },
     },
   ];
 
@@ -287,7 +293,9 @@
   function isVideoPaneRemoved() {
     const ws = getWorkspace();
     const mobile = isMobileViewport();
-    const layoutRemoved = mobile ? state.mobileLayout === 'mini' : state.desktopLayout === 'reader-only';
+    const layoutRemoved = mobile
+      ? state.mobileLayout === 'mini'
+      : state.desktopLayout === 'reader-only' || state.desktopLayout === 'minimal';
     const hiddenFlag = Boolean(window.studioState?.videoHidden) || ws?.getAttribute('data-video-hidden') === '1';
     return layoutRemoved || hiddenFlag;
   }
@@ -411,9 +419,16 @@
 
     const videoToggleBtn = document.getElementById('studio-video-toggle-btn');
     if (videoToggleBtn && hasVideoMedia()) {
-      const isReaderDesktop = !isMobileViewport() && state.desktopLayout === 'reader-only';
+      const isReaderDesktop = !isMobileViewport() && (state.desktopLayout === 'reader-only' || state.desktopLayout === 'minimal');
       const isMiniMobile = isMobileViewport() && state.mobileLayout === 'mini';
       videoToggleBtn.hidden = isReaderDesktop || isMiniMobile;
+    }
+
+    const scbFloatBtn = document.getElementById('scb-float-video-btn');
+    if (scbFloatBtn) {
+      scbFloatBtn.hidden = !canFloat;
+      scbFloatBtn.classList.toggle('active', active);
+      scbFloatBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
     }
 
     const floatFab = document.getElementById('studio-float-video-fab');
@@ -498,10 +513,13 @@
       if (state.mobileLayout === 'mini') {
         setLayout('docked', { scope: 'mobile', animate: true, persist: true });
       }
-    } else if (state.desktopLayout === 'reader-only') {
-      const target = DESKTOP_IDS.has(state.lastDockedDesktopLayout)
-        ? state.lastDockedDesktopLayout
-        : 'theater';
+    } else if (state.desktopLayout === 'reader-only' || state.desktopLayout === 'minimal') {
+      const target =
+        state.lastDockedDesktopLayout &&
+        state.lastDockedDesktopLayout !== 'minimal' &&
+        DESKTOP_IDS.has(state.lastDockedDesktopLayout)
+          ? state.lastDockedDesktopLayout
+          : 'theater';
       setLayout(target, { scope: 'desktop', animate: true, persist: true });
     }
   }
@@ -523,6 +541,8 @@
     switch (id) {
       case 'split-right':
         return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><line x1="10" y1="4" x2="10" y2="20"/></svg>';
+      case 'minimal':
+        return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="12.5" x2="17" y2="12.5"/><line x1="7" y1="16" x2="13" y2="16"/></svg>';
       case 'theater':
       default:
         return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><line x1="14.5" y1="4" x2="14.5" y2="20"/></svg>';
@@ -621,6 +641,18 @@
             <div class="slp-m-col">
               ${buildVideoBoxHtml()}
               ${buildBarHtml()}
+            </div>
+          </div>
+        `;
+      case 'minimal':
+        return `
+          <div class="slp-stage slp-stage--minimal" aria-hidden="true">
+            <div class="slp-m-prose">
+              <span class="slp-m-barline"></span>
+              <span class="slp-m-barline"></span>
+              <span class="slp-m-barline is-short"></span>
+              <span class="slp-m-barline"></span>
+              <span class="slp-m-barline is-short"></span>
             </div>
           </div>
         `;
@@ -1052,12 +1084,13 @@
       } else {
         const internalReaderOnly = internal && String(rawId || '').trim().toLowerCase() === 'reader-only';
         const nextDesktop = internalReaderOnly ? 'reader-only' : normalizeDesktopLayout(rawId);
-        if (nextDesktop !== 'reader-only') {
+        if (nextDesktop !== 'reader-only' && nextDesktop !== 'minimal') {
           state.lastDockedDesktopLayout = nextDesktop;
           restoreVideoPaneForLayout(ws);
         }
         state.desktopLayout = nextDesktop;
         ws.setAttribute('data-layout', nextDesktop);
+        document.documentElement.setAttribute('data-studio-minimal', nextDesktop === 'minimal' ? '1' : '0');
         if (window.studioState) {
           window.studioState.layout = nextDesktop;
         }
@@ -1141,6 +1174,8 @@
 
     const toggleFloatAction = () => toggleFloatingVideo();
     document.getElementById('studio-float-video-fab')?.addEventListener('click', toggleFloatAction);
+    document.getElementById('scb-float-video-btn')?.addEventListener('click', toggleFloatAction);
+    document.getElementById('minimal-float-video-btn')?.addEventListener('click', toggleFloatAction);
 
     // Keep #studio-float-video-fab aligned seamlessly beside dynamically mounted #ft-ai-fab
     if (typeof MutationObserver === 'function' && !state.aiFabObserver) {
@@ -1510,7 +1545,10 @@
       const restoreInternalReader =
         String(savedDesktop).trim().toLowerCase() === 'reader-only' && state.floatingVideo;
       state.desktopLayout = restoreInternalReader ? 'reader-only' : normalizeDesktopLayout(savedDesktop);
-      state.lastDockedDesktopLayout = state.desktopLayout === 'reader-only' ? 'theater' : state.desktopLayout;
+      state.lastDockedDesktopLayout =
+        state.desktopLayout === 'reader-only' || state.desktopLayout === 'minimal'
+          ? 'theater'
+          : state.desktopLayout;
       state.mobileLayout = normalizeMobileLayout(localStorage.getItem(STORAGE_MOBILE_KEY) || 'docked');
       state.compactDock = localStorage.getItem(STORAGE_COMPACT_KEY) === '1';
     } catch {}
@@ -1522,6 +1560,7 @@
       ws.setAttribute('data-compact-dock', state.compactDock ? '1' : '0');
     }
     document.documentElement.setAttribute('data-studio-mobile-layout', state.mobileLayout);
+    document.documentElement.setAttribute('data-studio-minimal', state.desktopLayout === 'minimal' ? '1' : '0');
 
     applyCustomSplitsToWorkspace();
     state.lastViewportIsMobile = isMobileViewport();

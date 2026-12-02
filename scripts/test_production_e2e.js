@@ -1136,62 +1136,50 @@ async function runProductionE2ETest() {
       await page.click('[data-layout-choice="side"]');
     }
 
-    // Read Mode
-    await page.click('.mode-tab-btn[data-mode="read"]');
+    // Flow Paragraph Mode
+    await page.click('[data-shadow-format="flow"]');
+    await page.waitForSelector('.editorial-paragraph-block', { visible: true, timeout: 5000 });
     const readState = await page.evaluate(() => ({
       paragraphs: document.querySelectorAll('.editorial-paragraph-block').length,
-      readVisible: getComputedStyle(document.getElementById('mode-panel-read')).display !== 'none',
-      transHidden: getComputedStyle(document.getElementById('translation-control-deck')).display === 'none',
-      transBtnHidden: document.getElementById('trans-trigger-btn')?.hidden,
+      flowVisible: !document.getElementById('shadow-surface-flow')?.hidden,
+      transBtnVisible: !document.getElementById('studio-translate-btn')?.hidden,
     }));
     assert(
-      readState.readVisible && readState.transHidden && readState.transBtnHidden && readState.paragraphs > 0,
-      `Read mode failed: ${JSON.stringify(readState)}`,
+      readState.flowVisible && readState.transBtnVisible && readState.paragraphs > 0,
+      `Flow mode failed: ${JSON.stringify(readState)}`,
     );
     await page.click('[data-studio-check-subject="paragraphs"][data-studio-check-index="1"]');
-    assert(
-      (await page.evaluate(() => document.querySelector('#studio-read-progress-bar [data-sp-completed]')?.textContent?.trim())) === '1',
-      'Read paragraph completion did not update #studio-read-progress-bar.',
-    );
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '07-studio-read-paragraphs.png') });
+    await page.click('[data-shadow-format="drill"]');
 
-    // Listen Mode (Cloze Dictation + Prev/Next Disabled Boundary Check + Completion Toggle)
-    await page.click('.mode-tab-btn[data-mode="listen"]');
+    // Testing Hub Mode (9 skills including Listening Cloze)
+    await page.click('.mode-tab-btn[data-mode="test"]');
+    await page.waitForSelector('#mode-panel-test .test-skill-pill', { visible: true, timeout: 5000 });
+    await page.click('#mode-panel-test [data-test-skill="listening"]');
     const dictInit = await page.evaluate(() => ({
-      inputs: document.querySelectorAll('#dictation-sentence-area .cloze-input').length,
-      prevDisabledAtStart: document.getElementById('dict-prev-btn')?.disabled,
-      nextDisabledAtStart: document.getElementById('dict-next-btn')?.disabled,
+      inputs: document.querySelectorAll('#mode-panel-test .test-cloze-input').length,
+      skillCount: document.querySelectorAll('#mode-panel-test .test-skill-pill').length,
     }));
-    assert(dictInit.inputs >= 1 && dictInit.prevDisabledAtStart === true && dictInit.nextDisabledAtStart === false,
-      `Listen dictation initial button boundary state failed: ${JSON.stringify(dictInit)}`);
-    await page.click('#dict-next-btn');
-    assert((await page.evaluate(() => document.getElementById('dict-prev-btn')?.disabled)) === false,
-      'Dictation Prev button did not enable on sentence #2.');
-    await page.click('#dict-reveal-btn');
-    await page.click('#dict-check-complete-btn');
-    assert(
-      (await page.evaluate(() => document.querySelector('#studio-listen-progress-bar [data-sp-completed]')?.textContent?.trim())) === '1',
-      'Listen dictation manual completion toggle did not update #studio-listen-progress-bar.',
-    );
+    assert(dictInit.inputs >= 1 && dictInit.skillCount === 9,
+      `Testing Hub Listening state failed: ${JSON.stringify(dictInit)}`);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '08-studio-listen-dictation.png') });
 
-    // Unified Insights Mode (Prosody & Lexicon merged directly under Insights)
-    console.log('\n--- 4. Unified Studio Insights (Prosody & Highlights + Lexicon) & Save States ---');
-    await page.click('.mode-tab-btn[data-mode="insights"]');
-    const loadProsodyBtn = await page.$('#stx-load-prosody-btn');
-    if (loadProsodyBtn) {
-      await loadProsodyBtn.click();
+    // Study Guide Drawer (on-demand AI extraction)
+    console.log('\n--- 4. Contextual Study Guide Drawer & Save States ---');
+    await page.click('.mode-tab-btn[data-mode="shadow"]');
+    await page.click('#studio-guide-btn');
+    await page.waitForSelector('#studio-guide-drawer', { visible: true, timeout: 5000 });
+    const guideExtractBtn = await page.$('#guide-extract-btn');
+    if (guideExtractBtn) {
+      await guideExtractBtn.click();
     }
     await page.waitForFunction(
       () =>
-        Boolean(document.querySelector('#mode-panel-extract .stx-prosody-strip')) &&
-        document.querySelectorAll('#mode-panel-extract .stx-thought, #mode-panel-extract .stx-card').length > 0,
+        document.querySelectorAll('#studio-guide-drawer .guide-item-row').length > 0,
       { timeout: 120000 },
     );
     const coachStats = await page.evaluate(() => ({
-      hasProsodyStrip: Boolean(document.querySelector('#mode-panel-extract .stx-prosody-strip')),
-      noLegacySubtabs: document.querySelectorAll('.insights-subtab').length === 0,
-      thoughts: document.querySelectorAll('#mode-panel-extract .stx-thought').length,
+      items: document.querySelectorAll('#studio-guide-drawer .guide-item-row').length,
       verbatimIntact: (window.studioState.item?.sentences || []).every((s) => {
         const d = document.createElement('div');
         d.innerHTML = s.highlightedHtml || '';
@@ -1199,23 +1187,21 @@ async function runProductionE2ETest() {
       }),
     }));
     assert(
-      coachStats.hasProsodyStrip && coachStats.noLegacySubtabs && coachStats.thoughts > 0 && coachStats.verbatimIntact,
-      `Unified Insights check failed: ${JSON.stringify(coachStats)}`,
+      coachStats.items > 0 && coachStats.verbatimIntact,
+      `Study Guide check failed: ${JSON.stringify(coachStats)}`,
     );
-    const studyCheckBtn = await page.$('#mode-panel-extract [data-stx-check]');
+    const studyCheckBtn = await page.$('#studio-guide-drawer [data-studio-check-subject]');
     if (studyCheckBtn) {
       await studyCheckBtn.click();
     }
-
-    // Click `Save` on first open Insights inspector item
-    const saveInsBtn = await page.$('#mode-panel-extract [data-stx-action="save"]');
+    const saveInsBtn = await page.$('#studio-guide-drawer [data-save-expr], #studio-guide-drawer [data-save-vocab]');
     if (saveInsBtn) {
       await saveInsBtn.click();
     }
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '09-studio-ai-coach.png') });
+    await page.click('#studio-guide-close');
 
-    // Switch back to Shadow Mode & test Text-Selection Contextual AI Lookup
-    await page.click('.mode-tab-btn[data-mode="shadow"]');
+    // Test Text-Selection Contextual AI Lookup in Shadow Mode
     await page.evaluate(() => {
       const words = [...document.querySelectorAll('.clickable-word')];
       const target = words.find((w) => (w.dataset.word || '').length >= 5) || words[0];
@@ -1607,13 +1593,15 @@ async function runProductionE2ETest() {
     // 7. SQLite Notes Persistence, Session Completion, Export & Mobile 390px
     // -----------------------------------------------------------------------
     console.log('\n--- 7. SQLite Notes Persistence, Session Completion, Export & Mobile Check ---');
-    await page.click('.mode-tab-btn[data-mode="notes"]');
+    await page.click('#studio-notes-btn');
+    await page.waitForSelector('#studio-notes-drawer', { visible: true, timeout: 5000 });
     const noteText = `E2E SQLite Note ${Date.now()}`;
     await page.evaluate(() => {
       document.getElementById('study-notes-textarea').value = '';
     });
     await page.type('#study-notes-textarea', noteText);
     await new Promise((r) => setTimeout(r, 800));
+    await page.click('#studio-notes-close');
 
     const verifyDbNote = await fetch(`${BASE_URL}/api/history/${encodeURIComponent(fixture.id)}`, {
       headers: authHeadersA,
@@ -1636,7 +1624,6 @@ async function runProductionE2ETest() {
     const toastMsg = await page.evaluate(() => document.getElementById('studio-toast')?.textContent || '');
     assert(/downloaded|\.md/i.test(toastMsg), `Export toast did not confirm: "${toastMsg}"`);
 
-    await page.click('.mode-tab-btn[data-mode="shadow"]');
     await page.click('#studio-theme-toggle');
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '10-studio-dark-mode.png') });
     await page.click('#studio-theme-toggle');

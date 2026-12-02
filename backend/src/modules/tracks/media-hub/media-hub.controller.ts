@@ -28,6 +28,7 @@ import { AuthService } from '../../auth/auth.service';
 import { AmericanExtractorService } from '../../american-extractor/american-extractor.service';
 import { AskLessonDto, MediaHubAskService } from './media-hub.ask.service';
 import { MediaHubService } from './media-hub.service';
+import { MediaHubTestService } from './media-hub.test.service';
 import { ReadingBookmark, TranscriptExportFormat, TranscriptViewMode } from './media-hub.types';
 
 const MAX_MEDIA_UPLOAD_BYTES = 120 * 1024 * 1024;
@@ -86,6 +87,7 @@ export class MediaHubController {
   constructor(
     private readonly mediaHubService: MediaHubService,
     private readonly mediaHubAskService: MediaHubAskService,
+    private readonly mediaHubTestService: MediaHubTestService,
     private readonly americanExtractor: AmericanExtractorService,
     private readonly authService: AuthService,
   ) {}
@@ -447,6 +449,52 @@ export class MediaHubController {
   clearAskHistory(@Param('id') id: string, @Req() req: Request) {
     const identity = requireAuthenticatedUser(req, this.authService);
     return this.mediaHubAskService.clearHistory(id, identity);
+  }
+
+  @Post(':id/test/generate')
+  generateTestPack(
+    @Param('id') id: string,
+    @Body() body: { force?: boolean; keyId?: string; model?: string; variant?: string },
+    @Req() req: Request,
+  ) {
+    const identity = requireAuthenticatedUser(req, this.authService);
+    return this.mediaHubTestService.generateTestPack(id, Boolean(body?.force), {
+      userId: identity.userId,
+      keyId: body?.keyId,
+      model: body?.model,
+      variant: body?.variant,
+    });
+  }
+
+  @Post(':id/test/evaluate-writing')
+  evaluateWriting(
+    @Param('id') id: string,
+    @Body()
+    body: {
+      targetPhrase?: string;
+      userSentence?: string;
+      contextSentence?: string;
+      keyId?: string;
+      model?: string;
+      variant?: string;
+    },
+    @Req() req: Request,
+  ) {
+    const identity = requireAuthenticatedUser(req, this.authService);
+    return this.mediaHubTestService.evaluateWriting(
+      id,
+      {
+        targetPhrase: body?.targetPhrase || '',
+        userSentence: body?.userSentence || '',
+        contextSentence: body?.contextSentence,
+      },
+      {
+        userId: identity.userId,
+        keyId: body?.keyId,
+        model: body?.model,
+        variant: body?.variant,
+      },
+    );
   }
 
   @Patch(':id/pacing')

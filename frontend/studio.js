@@ -7,10 +7,12 @@
 (function () {
   'use strict';
 
-  const STUDIO_MODES = ['shadow', 'listen', 'notes'];
-  const SHADOW_SURFACES = ['drill', 'flow'];
+  const STUDIO_MODES = ['shadow', 'test'];
+  const SHADOW_SURFACES = ['drill', 'flow', 'minimal'];
   const SHADOW_OUTLINES = ['paragraphs', 'ideas', 'speakers', 'raw'];
-  const LAYER_PREFS_KEY = 'flaptap_studio_layers';
+  const SHOW_TRANSLATIONS_KEY = 'flaptap_studio_show_translations';
+  const SHOW_GUIDE_INLINE_KEY = 'flaptap_studio_guide_inline';
+  const HEADER_COLLAPSED_KEY = 'flaptap_studio_header_collapsed';
   const EXACT_SPEED_PRESETS = new Set([0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]);
   const RTL_LANGUAGE_CODES = new Set(['ar', 'he', 'fa', 'ur']);
 
@@ -23,18 +25,10 @@
     }
   }
 
-  function loadShadowLayerPrefs() {
-    const defaults = { translations: true, coach: false, lexicon: false };
-    try {
-      const parsed = JSON.parse(localStorage.getItem(LAYER_PREFS_KEY) || '{}');
-      return {
-        translations: parsed.translations !== false,
-        coach: parsed.coach === true,
-        lexicon: parsed.lexicon === true,
-      };
-    } catch {
-      return defaults;
-    }
+  function loadBooleanPref(key, fallback) {
+    const raw = loadWorkspacePref(key, null);
+    if (raw === null) return Boolean(fallback);
+    return raw !== '0' && raw !== 'false';
   }
 
   const PLAY_ICON_SVG =
@@ -134,17 +128,21 @@
       shortcutsCatStudy: 'Study & Translation',
       shortcutsCatVideoModes: 'Video & Modes',
       modeShadow: 'Shadow',
+      modeTest: 'Test',
       modeRead: 'Read',
-      modeListen: 'Listen',
+      modeListen: 'Test',
       modeInsights: 'Insights',
-      modeExtract: 'Lexicon',
-      modeCoach: 'Prosody',
+      modeExtract: 'Study Guide',
+      modeCoach: 'Study Guide',
       modeNotes: 'Notes',
       modeFlow: 'Flow',
-      surfaceDrill: 'Drill',
+      surfaceDrill: 'Lines',
       surfaceFlow: 'Flow',
-      layersBtn: 'Layers',
-      lexiconBtn: 'Lexicon',
+      surfaceMinimal: 'Minimal',
+      translateBtn: 'Translate',
+      studyGuideBtn: 'Study Guide',
+      layersBtn: 'Study Guide',
+      lexiconBtn: 'Study Guide',
       layersTitle: 'Study layers',
       layersSub: 'Optional. AI runs only when you ask.',
       layerTranslations: 'Translations',
@@ -620,11 +618,14 @@
     readView: SHADOW_OUTLINES.includes(loadWorkspacePref('flaptap_shadow_outline', 'paragraphs'))
       ? loadWorkspacePref('flaptap_shadow_outline', 'paragraphs')
       : 'paragraphs',
-    layers: loadShadowLayerPrefs(),
-    openSentenceCoach: new Set(),
-    openSentenceLexicon: new Set(),
-    lexiconDrawerOpen: false,
+    showGuideInline: loadBooleanPref(SHOW_GUIDE_INLINE_KEY, true),
+    openSentenceGuide: new Set(),
+    guideDrawerOpen: false,
+    notesDrawerOpen: false,
+    headerCollapsed: loadBooleanPref(HEADER_COLLAPSED_KEY, false),
+    guideFilters: { kind: 'all', cefr: 'all', status: 'all', query: '' },
     coachGenerating: false,
+    minimalActiveSentence: null,
     layout: 'theater',
     ytPlayer: null,
     ytReady: false,
@@ -704,7 +705,7 @@
     recordedAudioUrl: null,
     autoFollow: true,
     userScrolledAway: false,
-    showTranslations: loadShadowLayerPrefs().translations,
+    showTranslations: loadBooleanPref(SHOW_TRANSLATIONS_KEY, true),
     completionFilter: 'all',
     recordingStartTime: 0,
   };
@@ -806,10 +807,11 @@
       progressDock: document.getElementById('canvas-progress-dock'),
       compFilter: document.querySelector('.studio-comp-filter'),
       activeJumpBtn: document.getElementById('canvas-active-jump-btn'),
-      transTrigger: document.getElementById('trans-trigger-btn'),
+      transTrigger: document.getElementById('studio-translate-btn') || document.getElementById('trans-trigger-btn'),
       transDeck: document.getElementById('translation-control-deck'),
       bookmarkPill: document.getElementById('reader-bookmark-pill'),
       videoToggleBtn: document.getElementById('studio-video-toggle-btn'),
+      viewSwitch: document.getElementById('shadow-view-switch'),
       outlineWrap: document.getElementById('shadow-outline-wrap'),
     });
 
@@ -819,7 +821,9 @@
       renderSpeakerBar();
     }
     syncDeckLiveSubtitle();
-    flushShadowLayerUi();
+    syncStudyGuideBadgeUi();
+    syncNotesIndicatorDot();
+    syncMinimalCommandBarDom();
     return caps;
   }
 
@@ -1090,6 +1094,7 @@
 
     // 8. Unified Single-Icon Sentence Flow Button (#studio-flow-btn)
     syncFlowButtonDom();
+    syncMinimalCommandBarDom();
   }
 
   function getFlowIconSvg(mode) {
@@ -1251,6 +1256,7 @@
 
   const SCB_POPOVER_PAIRS = [
     { triggerId: 'studio-progress-pill', popoverId: 'studio-progress-popover' },
+    { triggerId: 'minimal-progress-btn', popoverId: 'studio-progress-popover' },
     { triggerId: 'studio-layout-btn', popoverId: 'studio-layout-popover' },
     { triggerId: 'studio-review-btn', popoverId: 'studio-review-popover' },
     { triggerId: 'studio-export-btn', popoverId: 'studio-export-popover' },
@@ -1260,6 +1266,8 @@
     { triggerId: 'more-speed-menu-btn', popoverId: 'speed-popover' },
     { triggerId: 'voice-menu-btn', popoverId: 'voice-popover' },
     { triggerId: 'trans-trigger-btn', popoverId: 'translation-control-deck' },
+    { triggerId: 'studio-translate-btn', popoverId: 'translation-control-deck' },
+    { triggerId: 'minimal-translate-btn', popoverId: 'translation-control-deck' },
     { triggerId: 'studio-shortcuts-btn', popoverId: 'shortcuts-popover' },
     { triggerId: 'shortcuts-trigger-btn', popoverId: 'shortcuts-popover' },
   ];
@@ -1594,50 +1602,58 @@
   }
 
   function syncDeckLiveSubtitle() {
-    const box = document.getElementById('deck-live-subtitle');
     const item = studioState.item;
-    const isListenMode = studioState.mode === 'listen';
     const ttsStage = document.getElementById('tts-audio-stage');
     const isTtsDeck = Boolean(ttsStage && !ttsStage.hidden);
+    if (!isTtsDeck) return;
     const active = studioState.activeSentence || item?.sentences?.[0] || null;
+    const quoteEl = document.getElementById('tts-active-quote');
+    if (quoteEl && active?.text) {
+      quoteEl.textContent = `“${active.text}”`;
+    }
+  }
 
-    if (isTtsDeck) {
-      const quoteEl = document.getElementById('tts-active-quote');
-      if (quoteEl) {
-        if (isListenMode) {
-          quoteEl.textContent = 'Listen carefully and type the missing words.';
-        } else if (active?.text) {
-          quoteEl.textContent = `“${active.text}”`;
-        }
-      }
-    }
+  function getStudyGuideTotalCount(item = studioState.item) {
+    const analysis = item?.aiAnalysis;
+    if (!analysis) return 0;
+    return (
+      (analysis.connectedSpeech?.length || 0) +
+      (analysis.expressions?.length || 0) +
+      (analysis.grammarPatterns?.length || 0) +
+      (analysis.vocabulary?.length || 0)
+    );
+  }
 
-    if (!box) return;
-    if (!item || !active || isTtsDeck || isListenMode) {
-      box.hidden = true;
-      return;
-    }
-    box.hidden = false;
-    const numEl = document.getElementById('deck-live-num');
-    const timeEl = document.getElementById('deck-live-time');
-    const quoteEl = document.getElementById('deck-live-quote');
-    const transEl = document.getElementById('deck-live-trans');
-    if (numEl) numEl.textContent = `#${String(active.index || 1).padStart(2, '0')}`;
-    if (timeEl) timeEl.textContent = active.timeRange || '00:00.000';
-    if (quoteEl) quoteEl.textContent = active.text || '';
-    if (transEl) {
-      const langCode = studioState.translationLang || 'ar';
-      const langMap = getLangTranslationMap(langCode);
-      const transHtml = langCode !== 'none' ? langMap[Number(active.index)] : '';
-      const hasTrans = Boolean(transHtml && String(transHtml).trim() && studioState.showTranslations);
-      transEl.hidden = !hasTrans;
-      if (hasTrans) {
-        transEl.setAttribute('dir', studioState.translationRtl ? 'rtl' : 'ltr');
-        transEl.innerHTML = transHtml;
-      } else {
-        transEl.textContent = '';
-      }
-    }
+  function getStudyGuideProgressStats(item = studioState.item) {
+    const analysis = item?.aiAnalysis;
+    if (!analysis) return { done: 0, total: 0, percent: 0 };
+    const conn = analysis.connectedSpeech || [];
+    const expr = analysis.expressions || [];
+    const gram = analysis.grammarPatterns || [];
+    const vocab = analysis.vocabulary || [];
+    const connSet = getStudioCompletedSet('coachConnected');
+    const exprSet = getStudioCompletedSet('coachExpressions');
+    const gramSet = getStudioCompletedSet('coachGrammar');
+    const vocabSet = getStudioCompletedSet('coachVocabulary');
+    const total = conn.length + expr.length + gram.length + vocab.length;
+    const done =
+      conn.filter((_, idx) => connSet.has(idx)).length +
+      expr.filter((_, idx) => exprSet.has(idx)).length +
+      gram.filter((_, idx) => gramSet.has(idx)).length +
+      vocab.filter((_, idx) => vocabSet.has(idx)).length;
+    const percent = total > 0 ? Math.round((done / total) * 100) : 0;
+    return { done, total, percent };
+  }
+
+  function getTestProgressStats(item = studioState.item) {
+    const testProg = item?.testProgress || item?.completionProgress?.testProgress;
+    const scores = testProg?.scoresBySkill && typeof testProg.scoresBySkill === 'object' ? testProg.scoresBySkill : {};
+    const skills = Object.values(scores);
+    const total = skills.reduce((sum, s) => sum + (Number(s?.total) || 0), 0);
+    const correct = skills.reduce((sum, s) => sum + (Number(s?.correct) || 0), 0);
+    const completedCount = Array.isArray(testProg?.completedIds) ? testProg.completedIds.length : 0;
+    const percent = total > 0 ? Math.min(100, Math.round((correct / total) * 100)) : 0;
+    return { correct, total, completedCount, percent };
   }
 
   function computeStudioCompletionStats(item) {
@@ -1647,6 +1663,9 @@
         totalItems: 0,
         percent: 0,
         isCompleted: false,
+        studyGuide: { done: 0, total: 0, percent: 0 },
+        test: { correct: 0, total: 0, completedCount: 0, percent: 0 },
+        flow: { done: 0, total: 0, percent: 0 },
         modes: [],
       };
     }
@@ -1661,23 +1680,10 @@
     const paraSet = getStudioCompletedSet('paragraphs');
     const readTotal = paragraphs.length;
     const readDone = paragraphs.filter((p, idx) => paraSet.has(Number(p.index) || idx + 1)).length;
+    const flowPercent = readTotal > 0 ? Math.round((readDone / readTotal) * 100) : 0;
 
-    const listenSet = getStudioCompletedSet('listen');
-    const listenTotal = uniqueSentIndices.size;
-    const listenDone = Array.from(uniqueSentIndices).filter((idx) => listenSet.has(idx)).length;
-
-    const analysis = item.aiAnalysis;
-    const conn = analysis?.connectedSpeech || [];
-    const expr = analysis?.expressions || [];
-    const vocab = analysis?.vocabulary || [];
-    const connSet = getStudioCompletedSet('coachConnected');
-    const exprSet = getStudioCompletedSet('coachExpressions');
-    const vocabSet = getStudioCompletedSet('coachVocabulary');
-    const coachTotal = conn.length + expr.length + vocab.length;
-    const coachDone =
-      conn.filter((_, idx) => connSet.has(idx)).length +
-      expr.filter((_, idx) => exprSet.has(idx)).length +
-      vocab.filter((_, idx) => vocabSet.has(idx)).length;
+    const studyGuide = getStudyGuideProgressStats(item);
+    const testStats = getTestProgressStats(item);
 
     // Overall lesson progress strictly tracks Shadowing sentences.
     const totalItems = shadowTotal;
@@ -1686,19 +1692,28 @@
     const isCompleted = totalItems > 0 && doneItems === totalItems;
 
     const modes = [
-      { mode: 'shadow', surface: 'drill', label: t('modeShadow'), done: shadowDone, total: shadowTotal },
+      { mode: 'shadow', surface: 'drill', label: 'Shadow Sentences', done: shadowDone, total: shadowTotal },
     ];
+    if (studyGuide.total > 0) {
+      modes.push({ mode: 'guide', label: 'Study Guide', done: studyGuide.done, total: studyGuide.total });
+    }
+    if (testStats.total > 0 || shadowTotal > 0) {
+      modes.push({ mode: 'test', label: 'Testing Hub', done: testStats.correct, total: Math.max(testStats.total, 1), isTest: true, pctOverride: testStats.percent });
+    }
     if (readTotal > 0) {
-      modes.push({ mode: 'paragraphs', label: `${t('modeFlow')} (optional)`, done: readDone, total: readTotal });
-    }
-    if (listenTotal > 0) {
-      modes.push({ mode: 'listen', label: `${t('modeListen')} (optional)`, done: listenDone, total: listenTotal });
-    }
-    if (coachTotal > 0) {
-      modes.push({ mode: 'coach', layer: 'coach', label: `${t('modeCoach')} (optional)`, done: coachDone, total: coachTotal });
+      modes.push({ mode: 'paragraphs', label: 'Paragraph Flow', done: readDone, total: readTotal });
     }
 
-    return { doneItems, totalItems, percent, isCompleted, modes };
+    return {
+      doneItems,
+      totalItems,
+      percent,
+      isCompleted,
+      studyGuide,
+      test: testStats,
+      flow: { done: readDone, total: readTotal, percent: flowPercent },
+      modes,
+    };
   }
 
   let resetConfirmArmTimer = null;
@@ -1741,6 +1756,46 @@
       fracEl.textContent = `${computed.doneItems}/${computed.totalItems}`;
     }
 
+    // Mini header & Minimal pill progress
+    const miniFill = document.getElementById('canvas-mini-progress-fill');
+    const miniPct = document.getElementById('canvas-mini-progress-pct');
+    if (miniFill) miniFill.style.width = `${computed.percent}%`;
+    if (miniPct) miniPct.textContent = `${computed.percent}%`;
+    const minProgBtn = document.getElementById('minimal-progress-btn');
+    if (minProgBtn) minProgBtn.textContent = `${computed.percent}%`;
+
+    // Mode & Study Guide badges (4 independent metrics)
+    const testBadge = document.getElementById('badge-test-count');
+    if (testBadge) {
+      const tStats = computed.test || { total: 0, percent: 0 };
+      testBadge.textContent = `${tStats.percent}%`;
+      testBadge.hidden = tStats.total <= 0;
+    }
+
+    const guideStats = computed.studyGuide || { done: 0, total: 0, percent: 0 };
+    const guideBadge = document.getElementById('badge-guide-count');
+    const guideMini = document.getElementById('studio-guide-progress-mini');
+    const guideDrawerProg = document.getElementById('studio-guide-drawer-prog');
+    const minGuideBadge = document.getElementById('minimal-guide-count');
+    if (guideBadge) {
+      guideBadge.textContent = String(guideStats.total);
+      guideBadge.hidden = guideStats.total <= 0;
+    }
+    if (minGuideBadge) {
+      minGuideBadge.textContent = String(guideStats.total);
+      minGuideBadge.hidden = guideStats.total <= 0;
+    }
+    if (guideMini) {
+      guideMini.textContent = `${guideStats.done}/${guideStats.total}`;
+      guideMini.hidden = guideStats.total <= 0;
+      guideMini.classList.toggle('is-all-done', guideStats.total > 0 && guideStats.done === guideStats.total);
+    }
+    if (guideDrawerProg) {
+      guideDrawerProg.textContent = `${guideStats.done}/${guideStats.total} · ${guideStats.percent}%`;
+      guideDrawerProg.hidden = guideStats.total <= 0;
+      guideDrawerProg.classList.toggle('is-all-done', guideStats.total > 0 && guideStats.done === guideStats.total);
+    }
+
     // Popover breakdown
     const popTitle = document.getElementById('sp-pop-title');
     const popSub = document.getElementById('sp-pop-sub');
@@ -1750,12 +1805,12 @@
     const resetBtn = document.getElementById('sp-reset-progress-btn');
 
     if (popTitle) {
-      popTitle.textContent = studioState.uiLang === 'ar' ? 'تقدّم التظليل' : 'Shadowing Progress';
+      popTitle.textContent = studioState.uiLang === 'ar' ? 'تقدّم التعلّم' : 'Learning Progress';
     }
     if (popSub) {
       popSub.textContent = computed.isCompleted
         ? (studioState.uiLang === 'ar' ? 'تم إكمال جميع جمل التظليل في هذا الدرس' : 'All shadowing sentences are checked')
-        : (studioState.uiLang === 'ar' ? 'يكتمل الدرس تلقائياً عند إنهاء كل جمل التظليل' : 'Completes automatically when all shadowing sentences are checked');
+        : (studioState.uiLang === 'ar' ? 'كل مسار تقدّم يُحتسب بشكل مستقل' : 'Each skill track is measured independently');
     }
     if (popBadge) {
       popBadge.textContent = `${computed.doneItems}/${computed.totalItems} · ${computed.percent}%`;
@@ -1764,15 +1819,17 @@
 
     if (modeList) {
       modeList.innerHTML = computed.modes
-        .filter((m) => m.total > 0)
         .map((m) => {
-          const mPct = m.total > 0 ? Math.round((m.done / m.total) * 100) : 0;
-          const mDone = m.total > 0 && m.done === m.total;
+          const mPct = m.isTest ? Number(m.pctOverride || 0) : m.total > 0 ? Math.round((m.done / m.total) * 100) : 0;
+          const mDone = !m.isTest && m.total > 0 && m.done === m.total;
+          const numText = m.isTest
+            ? `${computed.test.correct}/${computed.test.total} · ${mPct}%`
+            : `${m.done}/${m.total} · ${mPct}%`;
           return `
-            <button type="button" class="sp-mode-row${mDone ? ' is-done' : ''}" data-sp-jump-mode="${escapeHtml(m.mode)}"${m.layer ? ` data-sp-jump-layer="${escapeHtml(m.layer)}"` : ''}>
+            <button type="button" class="sp-mode-row${mDone ? ' is-done' : ''}" data-sp-jump-mode="${escapeHtml(m.mode)}">
               <div class="sp-mode-row-top">
                 <span class="sp-mode-name">${escapeHtml(m.label)}</span>
-                <span class="sp-mode-nums ltr-num">${m.done}/${m.total} · ${mPct}%</span>
+                <span class="sp-mode-nums ltr-num">${numText}</span>
               </div>
               <div class="sp-mode-bar-track">
                 <div class="sp-mode-bar-fill" style="width: ${mPct}%;"></div>
@@ -1813,61 +1870,38 @@
       completed: sentences.filter((s) => sentSet.has(Number(s.index))).length,
     });
 
-    const listenSet = getStudioCompletedSet('listen');
-    renderStudioProgressBar('studio-listen-progress-bar', {
-      total: sentences.length,
-      completed: sentences.filter((s) => listenSet.has(Number(s.index))).length,
-    });
-    syncDictationCompletionButtonDom();
-
     const canvas = document.querySelector('.studio-canvas');
     const mode = studioState.mode || 'shadow';
     if (canvas) canvas.dataset.activeMode = mode;
     applyStudioModeChrome();
     syncCompletionFilter();
     syncStudioTopProgressDom();
-  }
-
-  function syncDictationCompletionButtonDom(animate = false) {
-    const btn = document.getElementById('dict-check-complete-btn');
-    const lbl = document.getElementById('dict-complete-label');
-    const card = document.querySelector('#mode-panel-listen .dictation-card');
-    if (!btn) return;
-    const isDone = getStudioCompletedSet('listen').has(Number(studioState.dictationIndex));
-    const doneLabel = isDone ? t('completedLabel') : t('markComplete');
-    if (window.FlaptapCheck?.setState) {
-      window.FlaptapCheck.setState(btn, isDone, { label: doneLabel, animate });
-    } else {
-      btn.classList.toggle('is-checked', isDone);
-      btn.setAttribute('aria-pressed', isDone ? 'true' : 'false');
-      btn.setAttribute('aria-label', doneLabel);
-      btn.title = doneLabel;
-    }
-    if (lbl) lbl.textContent = doneLabel;
-    if (card) card.classList.toggle('is-item-completed', isDone);
+    syncSentenceGuideChipStates();
   }
 
   function updateStudioItemCompletionDom(subject, index, checked) {
-    if (subject === 'listen') {
-      syncDictationCompletionButtonDom(true);
-    } else {
-      const selector = `[data-studio-check-subject="${subject}"][data-studio-check-index="${index}"]`;
-      const label = checked ? t('completedLabel') : t('markComplete');
-      document.querySelectorAll(selector).forEach((btn) => {
-        if (window.FlaptapCheck?.setState) {
-          window.FlaptapCheck.setState(btn, checked, { label, animate: true });
-        } else {
-          btn.classList.toggle('is-checked', checked);
-          btn.setAttribute('aria-pressed', checked ? 'true' : 'false');
-          btn.setAttribute('aria-label', label);
-          btn.setAttribute('title', label);
-          const pillLabel = btn.querySelector('span');
-          if (pillLabel) pillLabel.textContent = label;
-        }
-        const card = btn.closest('.sentence-driller-card, .editorial-paragraph-block, .coach-item-card');
-        if (card) card.classList.toggle('is-item-completed', checked);
+    const selector = `[data-studio-check-subject="${subject}"][data-studio-check-index="${index}"]`;
+    const label = checked ? t('completedLabel') : t('markComplete');
+    document.querySelectorAll(selector).forEach((btn) => {
+      if (window.FlaptapCheck?.setState) {
+        window.FlaptapCheck.setState(btn, checked, { label, animate: true });
+      } else {
+        btn.classList.toggle('is-checked', checked);
+        btn.setAttribute('aria-pressed', checked ? 'true' : 'false');
+        btn.setAttribute('aria-label', label);
+        btn.setAttribute('title', label);
+        const pillLabel = btn.querySelector('span');
+        if (pillLabel) pillLabel.textContent = label;
+      }
+      const card = btn.closest('.sentence-driller-card, .editorial-paragraph-block, .coach-item-card, .guide-item-row, .minimal-sent-span');
+      if (card) card.classList.toggle('is-item-completed', checked);
+    });
+    if (subject === 'sentences') {
+      document.querySelectorAll(`.minimal-sent-span[data-sentence-index="${index}"]`).forEach((el) => {
+        el.classList.toggle('is-item-completed', checked);
       });
     }
+    syncSentenceGuideChipStates();
     refreshAllStudioProgressBars();
   }
 
@@ -1954,20 +1988,25 @@
   }
 
   function syncShadowSurfaceChrome() {
-    const isFlow = studioState.shadowSurface === 'flow';
+    const surface = normalizeShadowSurface(studioState.shadowSurface);
+    const isMinimal = studioState.mode === 'shadow' && surface === 'minimal';
     document.querySelectorAll('[data-shadow-format]').forEach((btn) => {
-      const active = btn.getAttribute('data-shadow-format') === studioState.shadowSurface;
+      const active = btn.getAttribute('data-shadow-format') === surface;
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-selected', active ? 'true' : 'false');
     });
 
     const drill = document.getElementById('shadow-surface-drill');
     const flow = document.getElementById('shadow-surface-flow');
-    if (drill) drill.hidden = isFlow;
-    if (flow) flow.hidden = !isFlow;
+    const minimal = document.getElementById('shadow-surface-minimal');
+    if (drill) drill.hidden = surface !== 'drill';
+    if (flow) flow.hidden = surface !== 'flow';
+    if (minimal) minimal.hidden = surface !== 'minimal';
+
+    document.documentElement.setAttribute('data-studio-minimal', isMinimal ? '1' : '0');
 
     const outlineWrap = document.getElementById('shadow-outline-wrap');
-    if (outlineWrap) outlineWrap.hidden = !isFlow;
+    if (outlineWrap) outlineWrap.hidden = !(studioState.mode === 'shadow' && surface === 'flow');
 
     const select = document.getElementById('shadow-outline-select');
     if (select && select.value !== studioState.readView) {
@@ -1996,13 +2035,92 @@
         url.searchParams.delete('surface');
         url.searchParams.delete('outline');
       }
-      if (studioState.mode === 'shadow' && studioState.lexiconDrawerOpen) {
-        url.searchParams.set('panel', 'lexicon');
+      if (studioState.guideDrawerOpen) {
+        url.searchParams.set('panel', 'guide');
+      } else if (studioState.notesDrawerOpen) {
+        url.searchParams.set('panel', 'notes');
       } else {
         url.searchParams.delete('panel');
       }
       window.history.replaceState({}, '', url.toString());
     } catch {}
+  }
+
+  function syncCanvasHeaderCollapseDom() {
+    const collapsed = Boolean(studioState.headerCollapsed);
+    const dock = document.getElementById('canvas-header-dock');
+    const full = document.getElementById('canvas-header-full');
+    const mini = document.getElementById('canvas-header-mini-bar');
+    const btn = document.getElementById('canvas-header-collapse-btn');
+    const miniLabel = document.getElementById('canvas-mini-mode-label');
+    if (dock) dock.setAttribute('data-collapsed', collapsed ? '1' : '0');
+    if (full) full.hidden = collapsed;
+    if (mini) mini.hidden = !collapsed;
+    if (btn) {
+      btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      btn.title = collapsed ? 'Expand studio header (X)' : 'Collapse header for maximum reading space (X)';
+    }
+    if (miniLabel) {
+      miniLabel.textContent = studioState.mode === 'test' ? t('modeTest') : t('modeShadow');
+    }
+    document.querySelector('.studio-canvas')?.classList.toggle('is-header-collapsed', collapsed);
+  }
+
+  function setCanvasHeaderCollapsed(collapsed, opts = {}) {
+    studioState.headerCollapsed = Boolean(collapsed);
+    if (!opts.skipPersist) {
+      persistWorkspacePref(HEADER_COLLAPSED_KEY, studioState.headerCollapsed ? '1' : '0');
+    }
+    closeAllControlPopovers();
+    closeStudioToolsPopover();
+    syncCanvasHeaderCollapseDom();
+  }
+
+  function syncNotesIndicatorDot() {
+    const dot = document.getElementById('studio-notes-dot');
+    const ta = document.getElementById('study-notes-textarea');
+    if (dot && ta) {
+      dot.hidden = !String(ta.value || '').trim();
+    }
+    const minBtn = document.getElementById('minimal-notes-btn');
+    if (minBtn && ta) {
+      minBtn.classList.toggle('has-notes', Boolean(String(ta.value || '').trim()));
+    }
+  }
+
+  function openNotesDrawer(opts = {}) {
+    if (studioState.guideDrawerOpen) closeStudyGuideDrawer({ skipUrlSync: true });
+    closeAllControlPopovers();
+    closeStudioToolsPopover();
+    const drawer = document.getElementById('studio-notes-drawer');
+    const backdrop = document.getElementById('studio-notes-backdrop');
+    if (!drawer) return;
+    studioState.notesDrawerOpen = true;
+    drawer.hidden = false;
+    if (backdrop) backdrop.hidden = false;
+    const btn = document.getElementById('studio-notes-btn');
+    if (btn) {
+      btn.classList.add('is-active');
+      btn.setAttribute('aria-expanded', 'true');
+    }
+    if (opts.focus !== false) {
+      requestAnimationFrame(() => document.getElementById('study-notes-textarea')?.focus?.());
+    }
+    if (!opts.skipUrlSync) syncWorkspaceUrl();
+  }
+
+  function closeNotesDrawer(opts = {}) {
+    const drawer = document.getElementById('studio-notes-drawer');
+    const backdrop = document.getElementById('studio-notes-backdrop');
+    if (drawer) drawer.hidden = true;
+    if (backdrop) backdrop.hidden = true;
+    studioState.notesDrawerOpen = false;
+    const btn = document.getElementById('studio-notes-btn');
+    if (btn) {
+      btn.classList.remove('is-active');
+      btn.setAttribute('aria-expanded', 'false');
+    }
+    if (!opts.skipUrlSync) syncWorkspaceUrl();
   }
 
   function switchShadowOutline(viewName, opts = {}) {
@@ -2011,6 +2129,10 @@
     studioState.shadowSurface = 'flow';
     persistWorkspacePref('flaptap_shadow_outline', target);
     persistWorkspacePref('flaptap_shadow_surface', 'flow');
+    const curLayout = window.FlaptapStudioLayouts?.getState?.()?.layout;
+    if (curLayout === 'minimal') {
+      window.FlaptapStudioLayouts?.setLayout?.('theater', { silent: true });
+    }
 
     syncShadowSurfaceChrome();
     ensureActiveViewRendered();
@@ -2031,21 +2153,36 @@
 
   function switchShadowSurface(surfaceName, opts = {}) {
     const target = normalizeShadowSurface(surfaceName);
-    const changed = studioState.shadowSurface !== target;
+    const prevSurface = studioState.shadowSurface;
+    const changed = prevSurface !== target;
     studioState.shadowSurface = target;
     persistWorkspacePref('flaptap_shadow_surface', target);
 
+    if (target === 'minimal' && !opts.skipLayoutSync) {
+      if (window.innerWidth > 768) {
+        window.FlaptapStudioLayouts?.setLayout?.('minimal', { silent: true });
+      }
+    } else if (prevSurface === 'minimal' && target !== 'minimal' && !opts.skipLayoutSync) {
+      const curLayout = window.FlaptapStudioLayouts?.getState?.()?.layout;
+      if (curLayout === 'minimal' && window.innerWidth > 768) {
+        window.FlaptapStudioLayouts?.setLayout?.('theater', { silent: true });
+      }
+    }
+
     if (studioState.mode !== 'shadow') {
-      switchStudioMode('shadow', { surface: target, outline: studioState.readView, skipUrlSync: true });
+      switchStudioMode('shadow', { surface: target, outline: studioState.readView, skipUrlSync: true, skipLayoutSync: true });
       return;
     }
 
+    closeMinimalSentencePopover();
+    closeAllControlPopovers();
+    closeStudioToolsPopover();
     syncShadowSurfaceChrome();
     ensureActiveViewRendered();
     applyStudioModeChrome();
     refreshAllStudioProgressBars();
 
-    if (target === 'flow') {
+    if (target === 'flow' || target === 'minimal') {
       window.FlaptapStudioReaderFlow?.syncReaderToolbar(studioState.item);
       window.FlaptapStudioReaderFlow?.syncBookmarkDom?.();
     }
@@ -2056,90 +2193,32 @@
         syncSearchMatchesDom();
       }
       indexKaraokeWords();
+      if (studioState.autoFollow && studioState.activeSentence?.index) {
+        requestAnimationFrame(() => scrollSentenceIntoView(studioState.activeSentence.index, false));
+      }
     }
 
     if (!opts.skipUrlSync) syncWorkspaceUrl();
   }
 
-  function openLexiconDrawer(opts = {}) {
-    if (studioState.mode !== 'shadow') {
-      switchStudioMode('shadow', { surface: studioState.shadowSurface, outline: studioState.readView, skipUrlSync: true });
+  function toggleMinimalMode(forceState) {
+    const isCurrentlyMinimal = studioState.mode === 'shadow' && studioState.shadowSurface === 'minimal';
+    const nextMinimal = typeof forceState === 'boolean' ? forceState : !isCurrentlyMinimal;
+    if (nextMinimal) {
+      if (studioState.mode !== 'shadow') {
+        switchStudioMode('shadow', { surface: 'minimal', outline: studioState.readView });
+      } else {
+        switchShadowSurface('minimal');
+      }
+    } else {
+      switchShadowSurface('drill');
     }
-    const drawer = document.getElementById('shadow-lexicon-drawer');
-    const backdrop = document.getElementById('shadow-lexicon-backdrop');
-    if (!drawer) return;
-    studioState.lexiconDrawerOpen = true;
-    drawer.hidden = false;
-    if (backdrop) backdrop.hidden = false;
-    closeLayersPopover();
-    flushShadowLayerUi();
-    window.FlaptapStudioExtract?.onActivate?.();
-    if (opts.focus !== false) {
-      requestAnimationFrame(() => document.getElementById('shadow-lexicon-close')?.focus?.());
-    }
-    syncWorkspaceUrl();
-  }
-
-  function closeLexiconDrawer() {
-    const drawer = document.getElementById('shadow-lexicon-drawer');
-    const backdrop = document.getElementById('shadow-lexicon-backdrop');
-    if (drawer) drawer.hidden = true;
-    if (backdrop) backdrop.hidden = true;
-    studioState.lexiconDrawerOpen = false;
-    flushShadowLayerUi();
-    syncWorkspaceUrl();
-  }
-
-  function closeLayersPopover() {
-    const pop = document.getElementById('shadow-layers-popover');
-    const btn = document.getElementById('shadow-layers-btn');
-    if (pop) pop.hidden = true;
-    if (btn) {
-      btn.setAttribute('aria-expanded', 'false');
-      btn.classList.remove('is-open');
-    }
-  }
-
-  function positionLayersPopover() {
-    const pop = document.getElementById('shadow-layers-popover');
-    const btn = document.getElementById('shadow-layers-btn');
-    if (!pop || !btn) return;
-    const rect = btn.getBoundingClientRect();
-    const width = Math.min(336, window.innerWidth - 24);
-    const right = Math.max(12, window.innerWidth - rect.right);
-    const top = Math.min(rect.bottom + 8, window.innerHeight - 120);
-    pop.style.top = `${Math.round(top)}px`;
-    pop.style.right = `${Math.round(right)}px`;
-    pop.style.left = 'auto';
-    pop.style.width = `${width}px`;
-  }
-
-  function openLayersPopover() {
-    const pop = document.getElementById('shadow-layers-popover');
-    const btn = document.getElementById('shadow-layers-btn');
-    if (!pop) return;
-    if (!pop.hidden) {
-      closeLayersPopover();
-      return;
-    }
-    flushShadowLayerUi();
-    pop.hidden = false;
-    if (btn) {
-      btn.setAttribute('aria-expanded', 'true');
-      btn.classList.add('is-open');
-    }
-    positionLayersPopover();
-  }
-
-  function saveShadowLayers() {
-    try {
-      localStorage.setItem(LAYER_PREFS_KEY, JSON.stringify(studioState.layers));
-    } catch {}
   }
 
   function updateTranslationsVisibility(enabled) {
     studioState.showTranslations = Boolean(enabled);
-    document.querySelectorAll('.sentence-translation-box').forEach((box) => {
+    persistWorkspacePref(SHOW_TRANSLATIONS_KEY, studioState.showTranslations ? '1' : '0');
+    document.querySelectorAll('.sentence-translation-box, .minimal-sent-trans').forEach((box) => {
       const index = Number(box.getAttribute('data-trans-box'));
       const langCode = studioState.translationLang || 'ar';
       const map = getLangTranslationMap(langCode);
@@ -2147,53 +2226,11 @@
       box.hidden = !studioState.showTranslations || !has;
     });
     syncTranslationUiState();
-    syncDeckLiveSubtitle();
-    flushShadowLayerUi();
+    syncStudyGuideBadgeUi();
+    syncMinimalCommandBarDom();
   }
 
-  function setShadowLayer(layer, enabled, opts = {}) {
-    const next = Boolean(enabled);
-    if (layer === 'translations') {
-      studioState.layers.translations = next;
-      saveShadowLayers();
-      updateTranslationsVisibility(next);
-      return;
-    }
-
-    if (layer === 'coach') {
-      if (next && !studioState.item?.aiAnalysis) {
-        const generate = document.getElementById('shadow-coach-generate');
-        if (generate) generate.hidden = false;
-        return;
-      }
-      studioState.layers.coach = next;
-      saveShadowLayers();
-      renderShadowCoachBrief();
-      rerenderShadowSentenceLayers();
-      flushShadowLayerUi();
-      if (next) {
-        scheduleCoachGlossHydration(studioState.item?.aiAnalysis);
-        requestAnimationFrame(() => {
-          document.getElementById('shadow-coach-brief')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-        });
-      }
-      return;
-    }
-
-    if (layer === 'lexicon') {
-      studioState.layers.lexicon = next;
-      saveShadowLayers();
-      if (next) {
-        openLexiconDrawer({ focus: opts.focus !== false });
-      } else if (studioState.lexiconDrawerOpen) {
-        closeLexiconDrawer();
-      }
-      flushShadowLayerUi();
-      rerenderShadowSentenceLayers();
-    }
-  }
-
-  function shadowCoachEntriesForSentence(sentenceIndex) {
+  function shadowGuideEntriesForSentence(sentenceIndex) {
     const analysis = studioState.item?.aiAnalysis;
     if (!analysis) return [];
     const idx = Number(sentenceIndex);
@@ -2204,185 +2241,360 @@
     (analysis.expressions || []).forEach((entry, i) => {
       if (Number(entry.sentenceIndex) === idx) entries.push({ kind: 'expression', entry, index: i });
     });
+    (analysis.grammarPatterns || []).forEach((entry, i) => {
+      if (Number(entry.sentenceIndex) === idx) entries.push({ kind: 'grammar', entry, index: i });
+    });
     (analysis.vocabulary || []).forEach((entry, i) => {
       if (Number(entry.sentenceIndex) === idx) entries.push({ kind: 'vocabulary', entry, index: i });
     });
     return entries;
   }
+  const shadowCoachEntriesForSentence = shadowGuideEntriesForSentence;
 
-  function normalizeStudyPhrase(value) {
-    return String(value || '')
-      .toLowerCase()
-      .replace(/[‘’]/g, "'")
-      .replace(/[^a-z0-9']+/g, ' ')
-      .replace(/'/g, '')
-      .replace(/\s+/g, ' ')
-      .trim();
+  function getAllStudyGuideEntries(analysis = studioState.item?.aiAnalysis) {
+    if (!analysis) return [];
+    const entries = [];
+    (analysis.connectedSpeech || []).forEach((entry, i) => entries.push({ kind: 'connected', entry, index: i }));
+    (analysis.expressions || []).forEach((entry, i) => entries.push({ kind: 'expression', entry, index: i }));
+    (analysis.grammarPatterns || []).forEach((entry, i) => entries.push({ kind: 'grammar', entry, index: i }));
+    (analysis.vocabulary || []).forEach((entry, i) => entries.push({ kind: 'vocabulary', entry, index: i }));
+    return entries.sort((a, b) => (Number(a.entry?.sentenceIndex) || 0) - (Number(b.entry?.sentenceIndex) || 0));
   }
 
-  function studyPhraseOverlaps(first, second) {
-    const a = normalizeStudyPhrase(first).split(' ').filter(Boolean);
-    const b = normalizeStudyPhrase(second).split(' ').filter(Boolean);
-    if (a.length === 0 || b.length === 0) return false;
-    const contains = (needle, haystack) => {
-      if (needle.length > haystack.length) return false;
-      for (let start = 0; start <= haystack.length - needle.length; start++) {
-        let match = true;
-        for (let offset = 0; offset < needle.length; offset++) {
-          if (needle[start + offset] !== haystack[offset]) {
-            match = false;
-            break;
-          }
-        }
-        if (match) return true;
-      }
-      return false;
-    };
-    return contains(a, b) || contains(b, a);
-  }
-
-  function shadowLexiconEntriesForSentence(sentenceIndex) {
-    if (!studioState.layers.lexicon) return [];
-    const items = window.FlaptapStudioExtract?.getItems?.() || [];
-    const idx = Number(sentenceIndex);
-    const coachPhrases =
-      studioState.layers.coach && studioState.item?.aiAnalysis
-        ? shadowCoachEntriesForSentence(idx).map((entry) => {
-            const item = entry.entry;
-            return item.exactPhrase || item.phrase || item.term || '';
-          })
-        : [];
-    return items.filter(
-      (item) =>
-        Number(item.sentenceIndex) === idx &&
-        item.surface &&
-        !coachPhrases.some((phrase) => studyPhraseOverlaps(item.surface || item.term, phrase)),
-    );
-  }
-
-  function renderSentenceCoachCard(entry) {
-    const section = COACH_SECTIONS[entry.kind];
-    if (!section) return '';
-    const item = entry.entry;
-    const isSaved =
-      entry.kind === 'expression'
-        ? studioState.savedTerms.has(normalizeTermKey(item.phrase))
-        : entry.kind === 'vocabulary'
-          ? studioState.savedTerms.has(normalizeTermKey(item.term))
-          : false;
+  function renderGuideEntryCard(itemEntry, opts = {}) {
+    const { kind, entry, index } = itemEntry;
+    const section = COACH_SECTIONS[kind];
+    if (!section || !entry) return '';
+    const idx = Number(entry.sentenceIndex) || 1;
+    const num = String(idx).padStart(2, '0');
     const doneSet = getStudioCompletedSet(section.subject);
-    const isDone = doneSet.has(Number(entry.index));
+    const isDone = doneSet.has(Number(index));
+    const phraseText = entry.exactPhrase || entry.phrase || entry.pattern || entry.term || '';
+    const isSaved =
+      kind === 'expression'
+        ? studioState.savedTerms.has(normalizeTermKey(entry.phrase || phraseText))
+        : kind === 'vocabulary' || kind === 'grammar'
+          ? studioState.savedTerms.has(normalizeTermKey(phraseText))
+          : false;
 
     const timing = {
-      startSec: Number(item.phraseStartSec),
-      endSec: Number(item.phraseEndSec),
-      rangeKey: `coach-${entry.kind}-${item.sentenceIndex}-${entry.index}`,
-      playLabel: item.exactPhrase || item.phrase || item.term || '',
+      startSec: Number(entry.phraseStartSec),
+      endSec: Number(entry.phraseEndSec),
+      rangeKey: `guide-${kind}-${idx}-${index}`,
+      playLabel: phraseText,
     };
 
-    if (entry.kind === 'connected') {
-      return renderCoachCardHtml({
-        section,
-        index: entry.index,
-        sentenceIndex: item.sentenceIndex,
-        phraseText: item.exactPhrase,
-        quote: true,
-        tag: item.phenomenon,
-        ipa: item.spokenIpa,
-        bodyHtml: `<p class="coach-desc coach-desc--mechanics">${escapeHtml(item.mechanics || '')}</p>`,
-        glossKey: `connected:${entry.index}`,
-        ...timing,
-        isDone,
-      });
+    const kindMeta = {
+      connected: { badge: entry.phenomenon || 'Connected Speech', cls: 'connected' },
+      expression: {
+        badge: [String(entry.category || 'Expression').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()), entry.cefr].filter(Boolean).join(' · '),
+        cls: 'expression',
+      },
+      grammar: {
+        badge: [entry.category || 'Grammar Pattern', entry.cefr].filter(Boolean).join(' · '),
+        cls: 'grammar',
+      },
+      vocabulary: {
+        badge: [entry.partOfSpeech || 'Vocabulary', entry.cefr].filter(Boolean).join(' · '),
+        cls: 'vocabulary',
+      },
+    }[kind] || { badge: 'Note', cls: 'vocabulary' };
+
+    const glossKey = `${kind}:${index}`;
+    const glossText =
+      studioState.coachGlosses?.entries?.[glossKey]
+        ? String(studioState.coachGlosses.entries[glossKey]).trim()
+        : '';
+    const glossLang = studioState.coachGlosses?.language || studioState.translationLang || 'ar';
+    const glossDir = studioState.coachGlosses?.rtl ?? studioState.translationRtl ? 'rtl' : 'ltr';
+
+    let bodyParts = '';
+    if (kind === 'connected') {
+      const spokenLine = entry.spokenForm ? `<span class="guide-spoken-form" dir="ltr">→ ${escapeHtml(entry.spokenForm)}</span>` : '';
+      const ipaLine = entry.spokenIpa ? `<span class="coach-ipa ltr-num">${escapeHtml(entry.spokenIpa)}</span>` : '';
+      bodyParts = `
+        ${spokenLine || ipaLine ? `<div class="guide-phonetic-strip">${spokenLine}${ipaLine}</div>` : ''}
+        <p class="coach-desc coach-desc--mechanics">${escapeHtml(entry.mechanics || '')}</p>`;
+    } else if (kind === 'expression') {
+      const contrast = entry.nativeContrast ? `<p class="guide-native-contrast"><span>Native contrast:</span> ${escapeHtml(entry.nativeContrast)}</p>` : '';
+      const ex = entry.example ? `<p class="coach-example"><span>Example</span> ${escapeHtml(entry.example)}</p>` : '';
+      const spoken = entry.spokenNote ? `<p class="coach-desc coach-desc--mechanics">${escapeHtml(entry.spokenNote)}</p>` : '';
+      bodyParts = `
+        ${entry.ipa ? `<div class="coach-ipa ltr-num">${escapeHtml(entry.ipa)}</div>` : ''}
+        <p class="coach-desc coach-desc--meaning">${escapeHtml(entry.meaning || '')}</p>
+        ${entry.usageNote ? `<p class="coach-desc">${escapeHtml(entry.usageNote)}</p>` : ''}
+        ${contrast}${spoken}${ex}`;
+    } else if (kind === 'grammar') {
+      const ex = entry.example ? `<p class="coach-example"><span>Example</span> ${escapeHtml(entry.example)}</p>` : '';
+      bodyParts = `
+        <p class="coach-desc coach-desc--meaning">${escapeHtml(entry.explanation || '')}</p>
+        ${entry.spokenNote ? `<p class="coach-desc coach-desc--mechanics">${escapeHtml(entry.spokenNote)}</p>` : ''}
+        ${ex}`;
+    } else {
+      const collocs = Array.isArray(entry.collocations) && entry.collocations.length
+        ? `<div class="guide-collocs">${entry.collocations.map((c) => `<span class="guide-colloc-pill">${escapeHtml(c)}</span>`).join('')}</div>`
+        : '';
+      const ex = entry.example ? `<p class="coach-example"><span>Example</span> ${escapeHtml(entry.example)}</p>` : '';
+      const spoken = entry.spokenNote ? `<p class="coach-desc coach-desc--mechanics">${escapeHtml(entry.spokenNote)}</p>` : '';
+      bodyParts = `
+        ${entry.ipa ? `<div class="coach-ipa ltr-num">${escapeHtml(entry.ipa)}</div>` : ''}
+        <p class="coach-desc coach-desc--meaning">${escapeHtml(entry.definition || '')}</p>
+        ${collocs}${spoken}${ex}`;
     }
 
-    if (entry.kind === 'expression') {
-      const categoryLabel = String(item.category || 'expression')
-        .replace(/_/g, ' ')
-        .replace(/\b\w/g, (char) => char.toUpperCase());
-      const tag = [categoryLabel, item.cefr].filter(Boolean).join(' · ');
-      const exampleHtml = item.example
-        ? `<p class="coach-example"><span>Example</span> ${escapeHtml(item.example)}</p>`
-        : '';
-      const spokenHtml = item.spokenNote
-        ? `<p class="coach-desc coach-desc--mechanics">${escapeHtml(item.spokenNote)}</p>`
-        : '';
-      return renderCoachCardHtml({
-        section,
-        index: entry.index,
-        sentenceIndex: item.sentenceIndex,
-        phraseText: item.phrase,
-        tag: tag || item.register || 'Expression',
-        ipa: item.ipa,
-        bodyHtml: `<p class="coach-desc coach-desc--meaning">${escapeHtml(item.meaning || '')}</p><p class="coach-desc">${escapeHtml(item.usageNote || '')}</p>${spokenHtml}${exampleHtml}`,
-        glossKey: `expression:${entry.index}`,
-        saveKind: 'expression',
-        isSaved,
-        ...timing,
-        isDone,
-      });
-    }
+    const hasRange = Number.isFinite(timing.startSec) && Number.isFinite(timing.endSec) && timing.endSec > timing.startSec;
+    const rangeAttrs = hasRange
+      ? ` data-coach-start="${timing.startSec.toFixed(3)}" data-coach-end="${timing.endSec.toFixed(3)}" data-coach-key="${escapeHtml(timing.rangeKey)}" data-coach-label="${escapeHtml(phraseText)}"`
+      : '';
+    const saveKind = kind === 'expression' ? 'expression' : (kind === 'vocabulary' || kind === 'grammar') ? 'vocabulary' : null;
+    const jumpChip = opts.showSentenceChip
+      ? `<button type="button" class="guide-sent-jump ltr-num" data-guide-jump-sent="${idx}" title="Jump to line #${num}">#${num}</button>`
+      : '';
 
-    const tag = [item.partOfSpeech, item.cefr].filter(Boolean).join(' · ');
-    const exampleHtml = item.example
-      ? `<p class="coach-example"><span>Example</span> ${escapeHtml(item.example)}</p>`
-      : '';
-    const spokenHtml = item.spokenNote
-      ? `<p class="coach-desc coach-desc--mechanics">${escapeHtml(item.spokenNote)}</p>`
-      : '';
-    return renderCoachCardHtml({
-      section,
-      index: entry.index,
-      sentenceIndex: item.sentenceIndex,
-      phraseText: item.term,
-      tag: tag || 'Vocabulary',
-      ipa: item.ipa,
-      bodyHtml: `<p class="coach-desc coach-desc--meaning">${escapeHtml(item.definition || '')}</p>${spokenHtml}${exampleHtml}`,
-      glossKey: `vocabulary:${entry.index}`,
-      saveKind: 'vocabulary',
-      isSaved,
-      ...timing,
-      isDone,
+    return `
+      <article class="guide-item-row guide-item-row--${kindMeta.cls} coach-item-card coach-item-card--${kind}${isDone ? ' is-item-completed' : ''}" data-coach-kind="${kind}" data-coach-sentence="${idx}">
+        <div class="guide-row-head">
+          <div class="guide-row-title-wrap">
+            ${jumpChip}
+            <span class="guide-kind-badge guide-kind-badge--${kindMeta.cls}">${escapeHtml(kindMeta.badge)}</span>
+            <span class="coach-phrase" dir="ltr">${kind === 'connected' ? `“${renderCoachInteractiveText(phraseText, idx)}”` : renderCoachInteractiveText(phraseText, idx)}</span>
+            <button type="button" class="coach-say-btn" data-coach-say="${escapeHtml(phraseText)}" aria-label="${escapeHtml(t('coachHearPhrase'))}" title="${escapeHtml(t('coachHearPhrase'))}">${SPEAKER_ICON_SVG}</button>
+          </div>
+          <div class="guide-row-actions">
+            ${renderCoachClipButtonHtml(idx, timing)}
+            <button type="button" class="coach-loop-btn icon-action icon-action--sm" data-coach-loop="${idx}" data-coach-loop-key="${escapeHtml(timing.rangeKey)}" data-coach-loop-label="${escapeHtml(phraseText)}" ${rangeAttrs} aria-pressed="false" title="${hasRange ? 'Loop phrase' : `Loop #${num}`}">${LOOP_ICON_SVG}</button>
+            ${renderStudioCopyBtnHtml(phraseText, 'coach-copy-btn icon-action icon-action--sm')}
+            ${renderCoachSaveButtonHtml({ saveKind, index, isSaved })}
+            <span class="coach-done-wrap">${renderStudioCheckBtnHtml({ checked: isDone, subject: section.subject, index })}</span>
+          </div>
+        </div>
+        ${glossText ? `<p class="coach-gloss" dir="${glossDir}" lang="${escapeHtml(glossLang)}" data-coach-gloss="${escapeHtml(glossKey)}">${escapeHtml(glossText)}</p>` : `<p class="coach-gloss" dir="${glossDir}" lang="${escapeHtml(glossLang)}" data-coach-gloss="${escapeHtml(glossKey)}" hidden></p>`}
+        <div class="guide-row-body">${bodyParts}</div>
+      </article>`;
+  }
+
+  function syncSentenceGuideChipStates() {
+    const analysis = studioState.item?.aiAnalysis;
+    document.querySelectorAll('[data-sent-guide-toggle]').forEach((chip) => {
+      const idx = Number(chip.getAttribute('data-sent-guide-toggle'));
+      if (!Number.isFinite(idx)) return;
+      const entries = analysis ? shadowGuideEntriesForSentence(idx) : [];
+      const total = entries.length;
+      const done = entries.filter((e) => {
+        const sec = COACH_SECTIONS[e.kind];
+        return sec ? getStudioCompletedSet(sec.subject).has(Number(e.index)) : false;
+      }).length;
+      const allDone = total > 0 && done === total;
+      const hasProg = done > 0 && done < total;
+
+      chip.disabled = total === 0;
+      chip.setAttribute('aria-disabled', total === 0 ? 'true' : 'false');
+      chip.classList.toggle('is-empty', total === 0);
+      chip.classList.toggle('has-items', total > 0 && done === 0);
+      chip.classList.toggle('has-progress', hasProg);
+      chip.classList.toggle('is-all-done', allDone);
+
+      const countEl = chip.querySelector('.sent-layer-chip-count');
+      if (countEl) {
+        countEl.textContent = total === 0 ? '0' : done > 0 ? `${done}/${total}` : String(total);
+      }
+      const checkMark = chip.querySelector('.sent-guide-done-mark');
+      if (checkMark) checkMark.hidden = !allDone;
+      chip.title =
+        total === 0
+          ? 'No study notes extracted on this line'
+          : allDone
+            ? `All ${total} study guide items completed`
+            : `${done} of ${total} study guide items completed — click to ${studioState.openSentenceGuide.has(idx) ? 'hide' : 'inspect'}`;
     });
   }
 
-  function renderShadowCoachBrief() {
-    const brief = document.getElementById('shadow-coach-brief');
-    if (!brief) return;
-    const analysis = studioState.item?.aiAnalysis;
-    if (!studioState.layers.coach || !analysis) {
-      brief.hidden = true;
-      brief.innerHTML = '';
+  function syncStudyGuideBadgeUi() {
+    const stats = getStudyGuideProgressStats(studioState.item);
+    const guideBtn = document.getElementById('studio-guide-btn');
+    const badge = document.getElementById('badge-guide-count');
+    const mini = document.getElementById('studio-guide-progress-mini');
+    const minBadge = document.getElementById('minimal-guide-count');
+    if (guideBtn) {
+      guideBtn.classList.toggle('is-active', studioState.guideDrawerOpen);
+      guideBtn.classList.toggle('is-ready', stats.total > 0);
+      guideBtn.classList.toggle('is-all-done', stats.total > 0 && stats.done === stats.total);
+      guideBtn.setAttribute('aria-expanded', studioState.guideDrawerOpen ? 'true' : 'false');
+    }
+    if (badge) {
+      badge.textContent = String(stats.total);
+      badge.hidden = stats.total <= 0;
+    }
+    if (minBadge) {
+      minBadge.textContent = String(stats.total);
+      minBadge.hidden = stats.total <= 0;
+    }
+    if (mini) {
+      mini.textContent = `${stats.done}/${stats.total}`;
+      mini.hidden = stats.total <= 0;
+      mini.classList.toggle('is-all-done', stats.total > 0 && stats.done === stats.total);
+    }
+    if (studioState.guideDrawerOpen) {
+      renderStudyGuideDrawer();
+    }
+  }
+
+  function openStudyGuideDrawer(opts = {}) {
+    if (studioState.notesDrawerOpen) closeNotesDrawer({ skipUrlSync: true });
+    closeAllControlPopovers();
+    closeStudioToolsPopover();
+    const drawer = document.getElementById('studio-guide-drawer');
+    const backdrop = document.getElementById('studio-guide-backdrop');
+    if (!drawer) return;
+    studioState.guideDrawerOpen = true;
+    drawer.hidden = false;
+    if (backdrop) backdrop.hidden = false;
+    renderStudyGuideDrawer();
+    syncStudyGuideBadgeUi();
+    if (opts.focus !== false) {
+      requestAnimationFrame(() => document.getElementById('studio-guide-close')?.focus?.());
+    }
+    if (!opts.skipUrlSync) syncWorkspaceUrl();
+  }
+
+  function closeStudyGuideDrawer(opts = {}) {
+    const drawer = document.getElementById('studio-guide-drawer');
+    const backdrop = document.getElementById('studio-guide-backdrop');
+    if (drawer) drawer.hidden = true;
+    if (backdrop) backdrop.hidden = true;
+    studioState.guideDrawerOpen = false;
+    syncStudyGuideBadgeUi();
+    if (!opts.skipUrlSync) syncWorkspaceUrl();
+  }
+
+  function renderStudyGuideDrawer() {
+    const body = document.getElementById('studio-guide-drawer-body');
+    if (!body) return;
+    const item = studioState.item;
+    const analysis = item?.aiAnalysis;
+    const stats = getStudyGuideProgressStats(item);
+    const progEl = document.getElementById('studio-guide-drawer-prog');
+    if (progEl) {
+      progEl.textContent = `${stats.done}/${stats.total} · ${stats.percent}%`;
+      progEl.hidden = stats.total <= 0;
+      progEl.classList.toggle('is-all-done', stats.total > 0 && stats.done === stats.total);
+    }
+
+    if (!analysis) {
+      body.innerHTML = `
+        <div class="guide-drawer-empty">
+          <div class="guide-drawer-empty-icon" aria-hidden="true">${SPEAKER_ICON_SVG}</div>
+          <h3>Transform This Transcript Into a Study Guide</h3>
+          <p>Extract native expressions, idioms, phrasal verbs, connected speech &amp; reductions, reusable grammar patterns, and C1/C2 vocabulary with exact millisecond audio links.</p>
+          <div class="guide-drawer-cta-row">
+            <button type="button" class="btn-vox" id="guide-extract-btn" ${studioState.coachGenerating ? 'disabled' : ''}>
+              ${studioState.coachGenerating ? 'Extracting Study Guide…' : 'Extract Study Guide with AI'}
+            </button>
+            <button type="button" class="btn-secondary" id="guide-ai-model-btn">Choose AI Model</button>
+          </div>
+        </div>`;
       return;
     }
+
     const overview = analysis.overview || {};
     const tips = Array.isArray(overview.focusTips) ? overview.focusTips.filter(Boolean).slice(0, 4) : [];
-    const total =
-      (analysis.connectedSpeech?.length || 0) +
-      (analysis.expressions?.length || 0) +
-      (analysis.vocabulary?.length || 0);
-    brief.hidden = false;
-    brief.innerHTML = `
-      <div class="shadow-coach-brief-head">
-        <div class="shadow-coach-brief-main">
-          <span class="shadow-coach-kicker">Coach layer · ${total} notes</span>
-          <p class="shadow-coach-summary">${escapeHtml(overview.summary || 'Speaker prosody and connected-speech notes are ready on every line.')}</p>
+    const entries = getAllStudyGuideEntries(analysis);
+    const filters = studioState.guideFilters || { kind: 'all', cefr: 'all', status: 'all', query: '' };
+    const q = String(filters.query || '').trim().toLowerCase();
+
+    const counts = {
+      all: entries.length,
+      connected: (analysis.connectedSpeech || []).length,
+      expression: (analysis.expressions || []).length,
+      grammar: (analysis.grammarPatterns || []).length,
+      vocabulary: (analysis.vocabulary || []).length,
+    };
+
+    const filtered = entries.filter((entryObj) => {
+      if (filters.kind !== 'all' && entryObj.kind !== filters.kind) return false;
+      const cefr = String(entryObj.entry?.cefr || '').toUpperCase();
+      if (filters.cefr !== 'all' && cefr !== filters.cefr) return false;
+      const sec = COACH_SECTIONS[entryObj.kind];
+      const isDone = sec ? getStudioCompletedSet(sec.subject).has(Number(entryObj.index)) : false;
+      if (filters.status === 'remaining' && isDone) return false;
+      if (filters.status === 'completed' && !isDone) return false;
+      if (q) {
+        const hay = `${entryObj.entry?.phrase || ''} ${entryObj.entry?.exactPhrase || ''} ${entryObj.entry?.pattern || ''} ${entryObj.entry?.term || ''} ${entryObj.entry?.meaning || ''} ${entryObj.entry?.definition || ''} ${entryObj.entry?.explanation || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const langBadge = studioState.translationLang && studioState.translationLang !== 'none'
+      ? studioState.translationLang.toUpperCase()
+      : 'AR';
+
+    body.innerHTML = `
+      <div class="guide-drawer-overview">
+        <div class="guide-overview-top">
+          <div class="guide-overview-badges">
+            <span class="shadow-coach-pill">${escapeHtml(overview.cefrLevel || 'B2')}</span>
+            <span class="shadow-coach-pill">${escapeHtml(overview.speakerStyle || 'Spoken English')}</span>
+            ${analysis.aiModel ? `<span class="shadow-coach-pill ltr-num">${escapeHtml(analysis.aiModel)}</span>` : ''}
+          </div>
+          <div class="guide-overview-actions">
+            <button type="button" class="btn-secondary btn-xs" id="guide-ai-model-btn" title="Choose AI provider/model">AI Model</button>
+            <button type="button" class="btn-secondary btn-xs" id="guide-translate-all-btn" title="Translate Study Guide items (${escapeHtml(langBadge)})">Translate (${escapeHtml(langBadge)})</button>
+            <button type="button" class="btn-secondary btn-xs" id="guide-reextract-btn" ${studioState.coachGenerating ? 'disabled' : ''}>${studioState.coachGenerating ? 'Extracting…' : 'Re-extract'}</button>
+          </div>
         </div>
-        <div class="shadow-coach-meta">
-          <span class="shadow-coach-pill">${escapeHtml(overview.cefrLevel || 'B2')}</span>
-          <span class="shadow-coach-pill">${escapeHtml(overview.speakerStyle || 'Spoken')}</span>
-          <button type="button" class="btn-secondary btn-xs" id="shadow-coach-refresh-btn" title="Re-analyze this lesson">Refresh</button>
+        <p class="guide-overview-summary">${escapeHtml(overview.summary || 'Native-level expressions, connected speech, grammar patterns, and key vocabulary grounded in this transcript.')}</p>
+        ${tips.length ? `<ul class="guide-overview-tips">${tips.map((tip) => `<li>${escapeHtml(tip)}</li>`).join('')}</ul>` : ''}
+        <div class="guide-progress-bar-wrap">
+          <div class="guide-progress-meta">
+            <span>Study Guide Mastery</span>
+            <span class="ltr-num">${stats.done}/${stats.total} (${stats.percent}%)</span>
+          </div>
+          <div class="guide-progress-track"><div class="guide-progress-fill" style="width:${stats.percent}%;"></div></div>
         </div>
       </div>
-      ${
-        tips.length > 0
-          ? `<ul class="shadow-coach-tips">${tips.map((tip) => `<li>${escapeHtml(tip)}</li>`).join('')}</ul>`
-          : ''
-      }
+
+      <div class="guide-drawer-controls">
+        <div class="guide-search-inline-row">
+          <input type="search" id="guide-filter-query" class="guide-filter-search" value="${escapeHtml(filters.query || '')}" placeholder="Filter phrases, idioms, grammar, vocab..." aria-label="Filter study guide" />
+          <label class="guide-inline-toggle" title="Show or hide Study Guide chips under transcript lines">
+            <input type="checkbox" id="guide-inline-toggle-chk" ${studioState.showGuideInline ? 'checked' : ''} />
+            <span>Inline chips</span>
+          </label>
+        </div>
+
+        <div class="guide-kind-tabs" role="tablist" aria-label="Study Guide categories">
+          <button type="button" class="guide-kind-tab${filters.kind === 'all' ? ' active' : ''}" data-guide-kind="all">All (${counts.all})</button>
+          <button type="button" class="guide-kind-tab${filters.kind === 'connected' ? ' active' : ''}" data-guide-kind="connected">Connected (${counts.connected})</button>
+          <button type="button" class="guide-kind-tab${filters.kind === 'expression' ? ' active' : ''}" data-guide-kind="expression">Expressions (${counts.expression})</button>
+          <button type="button" class="guide-kind-tab${filters.kind === 'grammar' ? ' active' : ''}" data-guide-kind="grammar">Grammar (${counts.grammar})</button>
+          <button type="button" class="guide-kind-tab${filters.kind === 'vocabulary' ? ' active' : ''}" data-guide-kind="vocabulary">Vocab (${counts.vocabulary})</button>
+        </div>
+
+        <div class="guide-subfilters-row">
+          <div class="guide-status-pills">
+            <button type="button" class="guide-sub-pill${filters.status === 'all' ? ' active' : ''}" data-guide-status="all">All</button>
+            <button type="button" class="guide-sub-pill${filters.status === 'remaining' ? ' active' : ''}" data-guide-status="remaining">Remaining</button>
+            <button type="button" class="guide-sub-pill${filters.status === 'completed' ? ' active' : ''}" data-guide-status="completed">Done</button>
+          </div>
+          <select id="guide-cefr-select" class="guide-cefr-select" aria-label="Filter by CEFR level">
+            <option value="all"${filters.cefr === 'all' ? ' selected' : ''}>All levels</option>
+            <option value="B1"${filters.cefr === 'B1' ? ' selected' : ''}>B1</option>
+            <option value="B2"${filters.cefr === 'B2' ? ' selected' : ''}>B2</option>
+            <option value="C1"${filters.cefr === 'C1' ? ' selected' : ''}>C1</option>
+            <option value="C2"${filters.cefr === 'C2' ? ' selected' : ''}>C2</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="guide-drawer-list">
+        ${
+          filtered.length > 0
+            ? filtered.map((e) => renderGuideEntryCard(e, { showSentenceChip: true })).join('')
+            : '<p class="guide-drawer-none">No Study Guide items match the current filter.</p>'
+        }
+      </div>
     `;
-    document.getElementById('shadow-coach-refresh-btn')?.addEventListener('click', () => {
-      triggerDynamicCoachAnalysis(true);
-    });
   }
 
   function rerenderShadowSentenceLayers() {
@@ -2390,95 +2602,51 @@
     if (studioState.shadowSurface === 'drill') {
       renderShadowView();
       indexKaraokeWords();
-    } else {
+    } else if (studioState.shadowSurface === 'flow') {
       window.FlaptapStudioReaderFlow?.syncReaderToolbar?.(studioState.item);
       decorateFlowStudyLayers();
+    } else {
+      renderMinimalParagraphsView();
+      indexKaraokeWords();
+    }
+    if (studioState.guideDrawerOpen) {
+      renderStudyGuideDrawer();
     }
   }
 
-  function flushShadowLayerUi() {
-    const countEl = document.getElementById('shadow-layers-count');
-    const enabledCount = ['translations', 'coach', 'lexicon'].filter((key) => studioState.layers[key]).length;
-    if (countEl) {
-      countEl.textContent = String(enabledCount);
-      countEl.hidden = enabledCount === 0;
+  function syncMinimalCommandBarDom() {
+    const playBtn = document.getElementById('minimal-play-btn');
+    if (playBtn) {
+      const playIcon = playBtn.querySelector('.mfb-play-icon');
+      const pauseIcon = playBtn.querySelector('.mfb-pause-icon');
+      if (playIcon) playIcon.hidden = Boolean(studioState.isPlaying);
+      if (pauseIcon) pauseIcon.hidden = !studioState.isPlaying;
+      playBtn.classList.toggle('is-playing', Boolean(studioState.isPlaying));
     }
-
-    document.querySelectorAll('[data-shadow-layer-toggle]').forEach((btn) => {
-      const layer = btn.getAttribute('data-shadow-layer-toggle');
-      const on = Boolean(studioState.layers[layer]);
-      btn.setAttribute('aria-checked', on ? 'true' : 'false');
-    });
-
-    const transState = document.getElementById('shadow-layer-translations-state');
-    if (transState) transState.textContent = studioState.showTranslations ? 'On' : 'Off';
-
-    const coachState = document.getElementById('shadow-layer-coach-state');
-    if (coachState) {
-      const analysis = studioState.item?.aiAnalysis;
-      const total = analysis
-        ? (analysis.connectedSpeech?.length || 0) + (analysis.expressions?.length || 0) + (analysis.vocabulary?.length || 0)
-        : 0;
-      if (studioState.coachGenerating) {
-        coachState.textContent = 'Analyzing…';
-        coachState.className = 'shadow-layer-state is-loading';
-      } else if (analysis) {
-        coachState.textContent = `${total} notes`;
-        coachState.className = 'shadow-layer-state is-ready';
-      } else {
-        coachState.textContent = 'Not generated';
-        coachState.className = 'shadow-layer-state';
-      }
+    const speedBtn = document.getElementById('minimal-speed-btn');
+    if (speedBtn) {
+      const spd = Number(studioState.speed || 1);
+      speedBtn.textContent = `${spd.toFixed(2).replace(/\.00$/, '.00').replace(/(\.\d)0$/, '$10')}x`;
     }
-
-    const lexiconState = document.getElementById('shadow-layer-lexicon-state');
-    const lexiconBadge = document.getElementById('badge-lexicon-count');
-    if (lexiconBadge) {
-      lexiconBadge.textContent = String(studioExtractBadgeCount);
-      lexiconBadge.hidden = studioExtractBadgeCount <= 0;
+    const transBadge = document.getElementById('minimal-trans-badge');
+    const transBtn = document.getElementById('minimal-translate-btn');
+    if (transBadge) {
+      const code = studioState.translationLang && studioState.translationLang !== 'none'
+        ? studioState.translationLang.split('-')[0].toUpperCase()
+        : 'OFF';
+      transBadge.textContent = studioState.showTranslations ? code : `${code} · Off`;
     }
-    if (lexiconState) {
-      const loading = Boolean(window.FlaptapStudioExtract?.isLoading?.());
-      lexiconState.textContent =
-        studioExtractBadgeCount > 0
-          ? `${studioExtractBadgeCount} insights`
-          : loading
-            ? 'Loading…'
-            : 'Not extracted';
-      lexiconState.className = `shadow-layer-state${
-        studioExtractBadgeCount > 0 ? ' is-ready' : loading ? ' is-loading' : ''
-      }`;
+    if (transBtn) {
+      transBtn.classList.toggle('is-active', Boolean(studioState.showTranslations && studioState.translationLang !== 'none'));
     }
-
-    const lexiconBtn = document.getElementById('shadow-lexicon-btn');
-    if (lexiconBtn) {
-      lexiconBtn.classList.toggle('is-active', studioState.lexiconDrawerOpen);
-      lexiconBtn.setAttribute('aria-expanded', studioState.lexiconDrawerOpen ? 'true' : 'false');
-    }
-    const generate = document.getElementById('shadow-coach-generate');
-    if (generate && studioState.layers.coach) generate.hidden = true;
   }
-
-  const LEGACY_MODE_NAMES = new Set([
-    'sentences',
-    'transcript',
-    'chunks',
-    'paragraphs',
-    'ideas',
-    'speakers',
-    'raw',
-    'read',
-    'insights',
-    'extract',
-    'coach',
-  ]);
 
   function switchStudioMode(modeName, opts = {}) {
     const resolved = MC
       ? MC.resolveMode(modeName, opts)
-      : { mode: STUDIO_MODES.includes(modeName) ? modeName : 'shadow', surface: 'drill', outline: 'paragraphs', openLexicon: false };
+      : { mode: STUDIO_MODES.includes(modeName) ? modeName : 'shadow', surface: 'drill', outline: 'paragraphs', openGuide: false, openNotes: false };
     const target = resolved.mode;
-    const isLegacy = LEGACY_MODE_NAMES.has(String(modeName || '').trim());
+    const isLegacy = Boolean(opts.fromLegacy || resolved.isLegacy);
     const targetSurface =
       target === 'shadow'
         ? normalizeShadowSurface(
@@ -2494,14 +2662,12 @@
     const plan = MC
       ? MC.computeTransitionPlan(prevMode, target, {
           activeSentence: studioState.activeSentence,
-          dictationIndex: studioState.dictationIndex,
           isPlaying: studioState.isPlaying,
           activeRange: studioState.activeRange,
           nextSurface,
         })
       : {
           cancelShadowPause: prevMode === 'shadow' && target !== 'shadow',
-          syncDictationToActive: target === 'listen',
           pauseIfPlayingMismatch: false,
           resetUserScrolledAway: target === 'shadow' && prevMode !== 'shadow',
           scrollActiveIfAutoFollow: target === 'shadow',
@@ -2510,24 +2676,29 @@
     if (plan.cancelShadowPause) {
       cancelShadowPause();
     }
-    if (plan.syncDictationToActive && studioState.activeSentence?.index) {
-      studioState.dictationIndex = Number(studioState.activeSentence.index) || 1;
-    }
     if (plan.pauseIfPlayingMismatch && studioState.isPlaying) {
       pauseCurrentPlayback();
     }
 
     studioState.mode = target;
-    if (target !== 'shadow') {
-      if (studioState.lexiconDrawerOpen) closeLexiconDrawer();
-      closeLayersPopover();
-      closeStudioAiDialog();
-    }
     if (target === 'shadow') {
       studioState.shadowSurface = targetSurface;
       studioState.readView = targetOutline;
       persistWorkspacePref('flaptap_shadow_surface', studioState.shadowSurface);
       persistWorkspacePref('flaptap_shadow_outline', studioState.readView);
+      if (!opts.skipLayoutSync && window.innerWidth > 768) {
+        if (targetSurface === 'minimal') {
+          window.FlaptapStudioLayouts?.setLayout?.('minimal', { silent: true });
+        } else if (window.FlaptapStudioLayouts?.getState?.()?.layout === 'minimal') {
+          window.FlaptapStudioLayouts?.setLayout?.('theater', { silent: true });
+        }
+      }
+    } else {
+      closeMinimalSentencePopover();
+      document.documentElement.setAttribute('data-studio-minimal', '0');
+      if (!opts.skipLayoutSync && window.innerWidth > 768 && window.FlaptapStudioLayouts?.getState?.()?.layout === 'minimal') {
+        window.FlaptapStudioLayouts?.setLayout?.('theater', { silent: true });
+      }
     }
     closeWordLookupPopover();
     closeAllControlPopovers();
@@ -2542,11 +2713,14 @@
     STUDIO_MODES.forEach((m) => {
       const panel = document.getElementById(`mode-panel-${m}`);
       if (panel) {
-        panel.style.display = m === target ? '' : 'none';
+        const show = m === target;
+        panel.hidden = !show;
+        panel.style.display = show ? '' : 'none';
       }
     });
 
     syncShadowSurfaceChrome();
+    syncCanvasHeaderCollapseDom();
 
     const searchInput = document.getElementById('studio-search-input');
     if (searchInput && MC && modeState) {
@@ -2559,9 +2733,8 @@
 
     if (target === 'shadow') {
       ensureActiveViewRendered();
-      renderShadowCoachBrief();
-    } else if (target === 'listen') {
-      renderDictationCard();
+    } else if (target === 'test') {
+      window.FlaptapStudioTestEngine?.render?.();
     }
 
     applyStudioModeChrome();
@@ -2585,8 +2758,9 @@
 
     requestAnimationFrame(syncStudioDeckStickyHeightVar);
 
+    if (resolved.openGuide) openStudyGuideDrawer({ focus: false, skipUrlSync: true });
+    if (resolved.openNotes) openNotesDrawer({ focus: false, skipUrlSync: true });
     if (!opts.skipUrlSync) syncWorkspaceUrl();
-    if (resolved.openLexicon) openLexiconDrawer({ focus: false });
   }
 
   window.switchStudioMode = switchStudioMode;
@@ -2837,58 +3011,57 @@
   }
 
   function renderSentenceStudyLayers(sentence) {
-    const coachOn = Boolean(studioState.layers.coach);
-    const lexiconOn = Boolean(studioState.layers.lexicon);
-    if (!coachOn && !lexiconOn) return '';
+    if (!studioState.showGuideInline || !studioState.item?.aiAnalysis) return '';
 
     const idx = Number(sentence.index);
-    const coachEntries = coachOn ? shadowCoachEntriesForSentence(idx) : [];
-    const lexItems = lexiconOn ? shadowLexiconEntriesForSentence(idx) : [];
-    const coachOpen = studioState.openSentenceCoach.has(idx);
-    const lexOpen = studioState.openSentenceLexicon.has(idx);
+    const guideEntries = shadowGuideEntriesForSentence(idx);
+    const total = guideEntries.length;
+    const done = guideEntries.filter((e) => {
+      const sec = COACH_SECTIONS[e.kind];
+      return sec ? getStudioCompletedSet(sec.subject).has(Number(e.index)) : false;
+    }).length;
+    const allDone = total > 0 && done === total;
+    const hasProg = done > 0 && done < total;
+    const isOpen = studioState.openSentenceGuide.has(idx);
+    const isDisabled = total === 0;
 
-    const coachDisabled = coachEntries.length === 0;
-    const coachChip = coachOn
-      ? `<button type="button" class="sent-layer-chip sent-layer-chip--coach${coachOpen ? ' is-open' : ''}${coachDisabled ? ' is-empty' : ''}" data-sent-coach-toggle="${idx}" aria-expanded="${coachOpen ? 'true' : 'false'}" ${coachDisabled ? 'disabled aria-disabled="true" title="No coach notes on this line"' : 'title="Reveal coach notes for this line"'}>
-          <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#audio-lines"></use></svg>
-          <span>Coach</span>
-          <span class="sent-layer-chip-count">${coachEntries.length}</span>
-        </button>`
-      : '';
+    const countText = total === 0 ? '0' : done > 0 ? `${done}/${total}` : String(total);
+    const chipClasses = [
+      'sent-layer-chip',
+      'sent-guide-chip',
+      isOpen ? 'is-open' : '',
+      isDisabled ? 'is-empty' : '',
+      total > 0 && done === 0 ? 'has-items' : '',
+      hasProg ? 'has-progress' : '',
+      allDone ? 'is-all-done' : '',
+    ].filter(Boolean).join(' ');
 
-    const lexChip = lexiconOn
-      ? `<button type="button" class="sent-layer-chip sent-layer-chip--lexicon${lexOpen ? ' is-open' : ''}" data-sent-lex-toggle="${idx}" aria-expanded="${lexOpen ? 'true' : 'false'}" title="Reveal saved phrases for this line">
-          <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#book-open"></use></svg>
-          <span>Lexicon</span>
-          <span class="sent-layer-chip-count">${lexItems.length}</span>
-        </button>`
-      : '';
+    const chipTitle = isDisabled
+      ? 'No study notes extracted on this line'
+      : allDone
+        ? `All ${total} study guide items completed`
+        : `${done} of ${total} study guide items completed — click to ${isOpen ? 'hide' : 'inspect'}`;
 
-    const coachStrip = coachOn && !coachDisabled
-      ? `<div class="sent-coach-strip" data-sent-coach-strip="${idx}"${coachOpen ? '' : ' hidden'}>
-          ${coachEntries.map(renderSentenceCoachCard).join('')}
+    const guideChip = `<button type="button" class="${chipClasses}" data-sent-guide-toggle="${idx}" aria-expanded="${isOpen ? 'true' : 'false'}" ${isDisabled ? 'disabled aria-disabled="true"' : ''} title="${escapeHtml(chipTitle)}">
+        <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#book-open"></use></svg>
+        <span>Study Guide</span>
+        <span class="sent-layer-chip-count ltr-num">${countText}</span>
+        <span class="sent-guide-done-mark" aria-hidden="true"${allDone ? '' : ' hidden'}>${CHECK_ICON_SVG}</span>
+      </button>`;
+
+    const guideWell = !isDisabled
+      ? `<div class="sent-guide-well sent-coach-strip" data-sent-guide-strip="${idx}"${isOpen ? '' : ' hidden'}>
+          <div class="sent-guide-well-head">
+            <span class="sent-guide-well-kicker">Sentence Study Guide · <span class="ltr-num">${countText}</span></span>
+            <button type="button" class="sent-guide-open-drawer-link" data-open-guide-drawer="1" title="Open full Study Guide workbench">All Notes →</button>
+          </div>
+          <div class="sent-guide-well-list">
+            ${guideEntries.map((entry) => renderGuideEntryCard(entry)).join('')}
+          </div>
         </div>`
       : '';
 
-    const lexCluster = lexiconOn
-      ? `<div class="sent-lexicon-cluster" data-sent-lex-strip="${idx}"${lexOpen ? '' : ' hidden'}>
-          ${
-            lexItems.length > 0
-              ? lexItems
-                  .map(
-                    (lex) => `<button type="button" class="sent-lex-chip" data-sent-lex-open="${Number(lex.index)}" title="${escapeHtml(lex.meaning || '')}">
-                      ${lex.cefr ? `<span class="sent-lex-cefr">${escapeHtml(lex.cefr)}</span>` : ''}
-                      <span>${escapeHtml(lex.surface || lex.term || '')}</span>
-                      <span class="sent-lex-meaning">${escapeHtml(lex.localizedMeaning || lex.meaning || '')}</span>
-                    </button>`,
-                  )
-                  .join('')
-              : '<p class="sent-coach-empty">No saved phrases on this line. Open Lexicon to extract them.</p>'
-          }
-        </div>`
-      : '';
-
-    return `<div class="sent-layer-row">${coachChip}${lexChip}</div>${coachStrip}${lexCluster}`;
+    return `<div class="sent-layer-row">${guideChip}</div>${guideWell}`;
   }
 
   function renderShadowView() {
@@ -3048,7 +3221,7 @@
         .join('');
     }
     syncTranslationUiState();
-    if (studioState.layers.coach) scheduleCoachGlossHydration(studioState.item?.aiAnalysis);
+    syncSentenceGuideChipStates();
   }
 
   function decorateFlowStudyLayers() {
@@ -3056,10 +3229,7 @@
     if (!root) return;
     root.querySelectorAll('.flow-study-layer').forEach((el) => el.remove());
     if (studioState.mode !== 'shadow' || normalizeShadowSurface(studioState.shadowSurface) !== 'flow') return;
-
-    const coachOn = Boolean(studioState.layers.coach);
-    const lexiconOn = Boolean(studioState.layers.lexicon);
-    if (!coachOn && !lexiconOn) return;
+    if (!studioState.showGuideInline || !studioState.item?.aiAnalysis) return;
 
     root.querySelectorAll('.editorial-paragraph-block[data-paragraph-index]').forEach((block) => {
       const indices = new Set();
@@ -3068,57 +3238,151 @@
         if (Number.isFinite(idx) && idx > 0) indices.add(idx);
       });
       const ordered = Array.from(indices).sort((a, b) => a - b);
-      const coachEntries = coachOn ? ordered.flatMap((idx) => shadowCoachEntriesForSentence(idx)) : [];
-      const lexItems = lexiconOn ? ordered.flatMap((idx) => shadowLexiconEntriesForSentence(idx)) : [];
-      if (!coachOn && lexItems.length === 0) return;
+      const guideEntries = ordered.flatMap((idx) => shadowGuideEntriesForSentence(idx));
+      if (guideEntries.length === 0) return;
 
       const paraId = block.getAttribute('data-paragraph-index');
+      const total = guideEntries.length;
+      const done = guideEntries.filter((e) => {
+        const sec = COACH_SECTIONS[e.kind];
+        return sec ? getStudioCompletedSet(sec.subject).has(Number(e.index)) : false;
+      }).length;
+      const allDone = total > 0 && done === total;
       const wrapper = document.createElement('div');
       wrapper.className = 'flow-study-layer';
-      const coachDisabled = coachEntries.length === 0;
+      const countText = done > 0 ? `${done}/${total}` : String(total);
 
-      const coachChip = coachOn
-        ? `<button type="button" class="sent-layer-chip sent-layer-chip--coach${coachDisabled ? ' is-empty' : ''}" data-flow-coach-toggle="${paraId}" aria-expanded="false" ${coachDisabled ? 'disabled aria-disabled="true" title="No coach notes in this paragraph"' : 'title="Reveal coach notes in this paragraph"'}>
-            <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#audio-lines"></use></svg>
-            <span>Coach</span><span class="sent-layer-chip-count">${coachEntries.length}</span>
-          </button>`
-        : '';
+      const chip = `<button type="button" class="sent-layer-chip sent-guide-chip${done === 0 ? ' has-items' : allDone ? ' is-all-done' : ' has-progress'}" data-flow-coach-toggle="${paraId}" aria-expanded="false" title="Inspect Study Guide items in this paragraph">
+          <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#book-open"></use></svg>
+          <span>Study Guide</span><span class="sent-layer-chip-count ltr-num">${countText}</span>
+        </button>`;
 
-      const lexChip = lexiconOn
-        ? `<button type="button" class="sent-layer-chip sent-layer-chip--lexicon" data-flow-lex-toggle="${paraId}" aria-expanded="false">
-            <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#book-open"></use></svg>
-            <span>Lexicon</span><span class="sent-layer-chip-count">${lexItems.length}</span>
-          </button>`
-        : '';
+      const well = `<div class="sent-guide-well sent-coach-strip" data-flow-coach-strip="${paraId}" hidden>
+          <div class="sent-guide-well-list">
+            ${guideEntries.map((entry) => renderGuideEntryCard(entry)).join('')}
+          </div>
+        </div>`;
 
-      const coachStrip = coachOn && !coachDisabled
-        ? `<div class="sent-coach-strip" data-flow-coach-strip="${paraId}" hidden>
-            ${coachEntries.map(renderSentenceCoachCard).join('')}
-          </div>`
-        : '';
-
-      const lexCluster = lexiconOn
-        ? `<div class="sent-lexicon-cluster" data-flow-lex-strip="${paraId}" hidden>
-            ${
-              lexItems.length
-                ? lexItems
-                    .map(
-                      (lex) => `<button type="button" class="sent-lex-chip" data-sent-lex-open="${Number(lex.index)}" title="${escapeHtml(lex.meaning || '')}">
-                        ${lex.cefr ? `<span class="sent-lex-cefr">${escapeHtml(lex.cefr)}</span>` : ''}
-                        <span>${escapeHtml(lex.surface || lex.term || '')}</span>
-                        <span class="sent-lex-meaning">${escapeHtml(lex.localizedMeaning || lex.meaning || '')}</span>
-                      </button>`,
-                    )
-                    .join('')
-                : '<p class="sent-coach-empty">No saved phrases in this paragraph.</p>'
-            }
-          </div>`
-        : '';
-
-      wrapper.innerHTML = `<div class="sent-layer-row">${coachChip}${lexChip}</div>${coachStrip}${lexCluster}`;
+      wrapper.innerHTML = `<div class="sent-layer-row">${chip}</div>${well}`;
       block.appendChild(wrapper);
     });
-    if (studioState.layers.coach) scheduleCoachGlossHydration(studioState.item?.aiAnalysis);
+  }
+
+  function closeMinimalSentencePopover() {
+    const pop = document.getElementById('minimal-item-popover');
+    if (pop) {
+      pop.hidden = true;
+      pop.innerHTML = '';
+    }
+    studioState.minimalActiveSentence = null;
+  }
+
+  function openMinimalSentencePopover(sentenceIndex, anchorEl) {
+    const pop = document.getElementById('minimal-item-popover');
+    const item = studioState.item;
+    if (!pop || !item) return;
+    const idx = Number(sentenceIndex);
+    const sent = (item.sentences || []).find((s) => Number(s.index) === idx);
+    if (!sent) return;
+
+    studioState.minimalActiveSentence = idx;
+    const sentDone = getStudioCompletedSet('sentences').has(idx);
+    const guideEntries = shadowGuideEntriesForSentence(idx);
+    const langCode = studioState.translationLang || 'ar';
+    const langMap = getLangTranslationMap(langCode);
+    const hasTrans = Boolean(langMap[idx] && String(langMap[idx]).trim());
+    const transHtml = hasTrans
+      ? `<p class="min-pop-trans" dir="${studioState.translationRtl ? 'rtl' : 'ltr'}">${langMap[idx]}</p>`
+      : '';
+
+    pop.innerHTML = `
+      <div class="min-pop-head">
+        <span class="min-pop-num ltr-num">#${String(idx).padStart(2, '0')} · ${escapeHtml(sent.timeRange || '')}</span>
+        <button type="button" class="studio-drawer-close" data-min-pop-close="1" aria-label="Close">×</button>
+      </div>
+      <p class="min-pop-quote">${escapeHtml(sent.text || '')}</p>
+      ${transHtml}
+      <div class="min-pop-actions">
+        <button type="button" class="btn-vox btn-xs" data-min-pop-play="${idx}">Play</button>
+        <button type="button" class="btn-secondary btn-xs" data-min-pop-loop="${idx}">Loop</button>
+        <button type="button" class="btn-secondary btn-xs${sentDone ? ' is-done' : ''}" data-studio-check-subject="sentences" data-studio-check-index="${idx}">${sentDone ? 'Completed ✓' : 'Mark Done'}</button>
+        ${langCode !== 'none' ? `<button type="button" class="btn-secondary btn-xs" data-min-pop-trans="${idx}">${hasTrans ? 'Translated ✓' : 'Translate'}</button>` : ''}
+        <button type="button" class="btn-secondary btn-xs" data-min-pop-note="${idx}">+ Note</button>
+      </div>
+      ${
+        guideEntries.length > 0
+          ? `<div class="min-pop-guide">
+              <div class="min-pop-guide-label">Study Guide (${guideEntries.length})</div>
+              ${guideEntries.map((entry) => renderGuideEntryCard(entry)).join('')}
+            </div>`
+          : ''
+      }
+    `;
+
+    pop.hidden = false;
+    if (anchorEl) {
+      const rect = anchorEl.getBoundingClientRect();
+      const width = Math.min(440, window.innerWidth - 24);
+      const left = Math.max(12, Math.min(rect.left, window.innerWidth - width - 12));
+      const top = Math.min(rect.bottom + 8, Math.max(12, window.innerHeight - 280));
+      pop.style.width = `${width}px`;
+      pop.style.left = `${Math.round(left)}px`;
+      pop.style.top = `${Math.round(top)}px`;
+      pop.style.right = 'auto';
+    }
+  }
+
+  function renderMinimalParagraphsView() {
+    const root = document.getElementById('minimal-paragraphs-root');
+    const item = studioState.item;
+    if (!root || !item) return;
+
+    const sentences = Array.isArray(item.sentences) ? item.sentences : [];
+    if (sentences.length === 0) {
+      root.innerHTML = '<p class="minimal-empty-msg">No transcript lines loaded yet.</p>';
+      return;
+    }
+
+    const paragraphs = getCanonicalReadParagraphs(item, studioState.speakerFilter || 'all');
+    const sentDoneSet = getStudioCompletedSet('sentences');
+    const activeIdx = Number(studioState.activeSentence?.index || 0);
+    const langCode = studioState.translationLang || 'ar';
+    const langMap = getLangTranslationMap(langCode);
+    const showTrans = Boolean(studioState.showTranslations && langCode !== 'none');
+    const analysis = item.aiAnalysis;
+
+    const renderSpan = (s) => {
+      const idx = Number(s.index);
+      const isDone = sentDoneSet.has(idx);
+      const isActive = idx === activeIdx;
+      const baseHtml = s.highlightedHtml || escapeHtml(s.text || '');
+      const interactiveHtml = decorateClickableWords(baseHtml, idx, s);
+      const guideCount = analysis ? shadowGuideEntriesForSentence(idx).length : 0;
+      const transText = langMap[idx];
+      const hasTrans = Boolean(showTrans && transText && String(transText).trim());
+
+      return `<span class="minimal-sent-span read-sentence${isActive ? ' is-active-line active-reading' : ''}${isDone ? ' is-item-completed' : ''}" data-read-sent="${idx}" data-sentence-index="${idx}">${interactiveHtml}<button type="button" class="minimal-sent-cog" data-min-sent-menu="${idx}" title="Line #${idx} actions${guideCount ? ` · ${guideCount} study items` : ''}" aria-label="Line ${idx} options">${guideCount > 0 ? `<span class="ltr-num">${guideCount}</span>` : '···'}</button></span>${hasTrans ? `<span class="minimal-sent-trans" data-trans-box="${idx}" dir="${studioState.translationRtl ? 'rtl' : 'ltr'}">${transText}</span> ` : ' '}`;
+    };
+
+    if (paragraphs.length > 0) {
+      const sentByIdx = new Map(sentences.map((s) => [Number(s.index), s]));
+      root.innerHTML = paragraphs
+        .map((p, pIdx) => {
+          const pIndices = Array.isArray(p.sentenceIndices)
+            ? p.sentenceIndices
+            : Array.isArray(p.sentences)
+              ? p.sentences.map((x) => Number(x.index))
+              : [];
+          const pSents = pIndices.map((idx) => sentByIdx.get(Number(idx))).filter(Boolean);
+          if (pSents.length === 0) return '';
+          return `<p class="minimal-para-block" data-minimal-para="${Number(p.index) || pIdx + 1}">${pSents.map(renderSpan).join('')}</p>`;
+        })
+        .filter(Boolean)
+        .join('');
+    } else {
+      root.innerHTML = `<p class="minimal-para-block">${sentences.map(renderSpan).join('')}</p>`;
+    }
+    syncMinimalCommandBarDom();
   }
 
   function renderReadParagraphsView() {
@@ -3264,6 +3528,7 @@
     if (mode !== 'shadow') return mode;
     const surface = normalizeShadowSurface(studioState.shadowSurface);
     if (surface === 'drill') return 'shadow:drill';
+    if (surface === 'minimal') return 'shadow:minimal';
     return `shadow:flow:${normalizeShadowOutline(studioState.readView)}`;
   }
 
@@ -3275,6 +3540,8 @@
     if (!MC || !modeState || MC.isViewDirty(modeState, key)) {
       if (key === 'shadow:drill') {
         renderShadowView();
+      } else if (key === 'shadow:minimal') {
+        renderMinimalParagraphsView();
       } else if (key === 'shadow:flow:paragraphs') {
         renderReadParagraphsView();
       } else if (key === 'shadow:flow:ideas') {
@@ -4431,16 +4698,23 @@
     document.querySelectorAll(`.read-sentence[data-read-sent="${index}"]`).forEach((el) => {
       el.classList.add('active-reading');
     });
+    document.querySelectorAll('.minimal-sent-span.is-active-line').forEach((el) => {
+      el.classList.remove('is-active-line');
+    });
+    document.querySelectorAll(`.minimal-sent-span[data-sentence-index="${index}"]`).forEach((el) => {
+      el.classList.add('is-active-line');
+    });
 
     const targetSentence = (studioState.item?.sentences || []).find((s) => s.index === index);
     const activeBadge = document.getElementById('active-sentence-time-badge');
     if (activeBadge && targetSentence) {
       activeBadge.textContent = targetSentence.timeRange || '—';
     }
+    const numStr = `#${String(index || 1).padStart(2, '0')}`;
     const jumpNum = document.getElementById('canvas-active-jump-num');
-    if (jumpNum) {
-      jumpNum.textContent = `#${String(index || 1).padStart(2, '0')}`;
-    }
+    if (jumpNum) jumpNum.textContent = numStr;
+    const miniJumpNum = document.getElementById('canvas-mini-jump-num');
+    if (miniJumpNum) miniJumpNum.textContent = numStr;
     syncDeckLiveSubtitle();
   }
 
@@ -4512,7 +4786,9 @@
 
   function getKaraokeScopeSelector() {
     if (studioState.mode !== 'shadow') return null;
-    if (normalizeShadowSurface(studioState.shadowSurface) === 'drill') return '#subview-sentences-list';
+    const surface = normalizeShadowSurface(studioState.shadowSurface);
+    if (surface === 'drill') return '#subview-sentences-list';
+    if (surface === 'minimal') return '#minimal-paragraphs-root';
     if (studioState.readView === 'ideas') return '#subview-ideas-list';
     if (studioState.readView === 'speakers') return '#subview-speakers-list';
     if (studioState.readView === 'raw') return '#subview-raw-list';
@@ -4612,9 +4888,9 @@
       playbackClock.lastRawSec = raw;
       playbackClock.lastChangePerf = nowPerf;
       playbackClock.estimateSec = Math.max(playbackClock.estimateSec, raw);
-    } else if (nowPerf - playbackClock.lastChangePerf > 60) {
+    } else {
       const dtSec = Math.min(0.06, Math.max(0, (nowPerf - playbackClock.lastTickPerf) / 1000));
-      playbackClock.estimateSec = Math.min(raw + 0.22, playbackClock.estimateSec + dtSec * speed);
+      playbackClock.estimateSec = Math.min(raw + 0.28 * speed, playbackClock.estimateSec + dtSec * speed);
     }
     playbackClock.lastTickPerf = nowPerf;
     return Math.max(raw, playbackClock.estimateSec);
@@ -5256,10 +5532,10 @@
     } else {
       studioState.showTranslations = !studioState.showTranslations;
     }
-    studioState.layers.translations = studioState.showTranslations;
-    saveShadowLayers();
+    studioState.showTranslations = Boolean(studioState.showTranslations);
+    persistWorkspacePref(SHOW_TRANSLATIONS_KEY, studioState.showTranslations ? '1' : '0');
     syncTranslationUiState();
-    flushShadowLayerUi();
+    syncMinimalCommandBarDom();
     showToast(studioState.showTranslations ? 'Translations shown' : 'Translations hidden');
   }
 
@@ -5601,10 +5877,11 @@
       : studioState.endAction;
 
     // 1.5 Active Word or Section Range Boundary Enforcement (Paragraph, Idea, Speaker Turn, Raw Cue, Word Clip)
-    notifyPlaybackTickListeners(current);
+    const boundarySec = getSmoothedPlaybackTimeSec(current);
+    notifyPlaybackTickListeners(boundarySec);
     const activeRange = studioState.activeRange;
     if (activeRange) {
-      if (current >= activeRange.endSec) {
+      if (boundarySec >= activeRange.endSec) {
         if ((activeRange.mode === 'word' && effectiveFlow === 'word') || activeRange.loop) {
           studioState.pendingSeek = {
             targetSec: activeRange.startSec,
@@ -5638,7 +5915,7 @@
       const nextSentence = sentences.find((s) => s.index === active.index + 1);
       const endCutoff = getSentenceEndCutoff(active);
 
-      if (current >= endCutoff) {
+      if (boundarySec >= endCutoff) {
         if (effectiveFlow === 'shadow') {
           if (typeof player.pauseVideo === 'function') player.pauseVideo();
           if (studioState.playbackTicker) {
@@ -5886,8 +6163,16 @@
 
   function getActiveScrollTargetElement(index) {
     if (studioState.mode !== 'shadow') return null;
-    if (normalizeShadowSurface(studioState.shadowSurface) === 'drill') {
+    const surface = normalizeShadowSurface(studioState.shadowSurface);
+    if (surface === 'drill') {
       return document.getElementById(`sent-card-${index}`);
+    }
+    if (surface === 'minimal') {
+      return (
+        document.querySelector(`#minimal-paragraphs-root .minimal-sent-span[data-sentence-index="${index}"]`) ||
+        document.querySelector(`#minimal-paragraphs-root .read-sentence[data-read-sent="${index}"]`) ||
+        null
+      );
     }
     const readView = normalizeShadowOutline(studioState.readView);
     if (readView === 'ideas') {
@@ -5919,17 +6204,11 @@
   function scrollSentenceIntoView(index, force, behavior = 'smooth') {
     if (!studioState.autoFollow && !force) return;
     if (studioState.userScrolledAway && !force) return;
-
-    if (studioState.mode === 'listen') {
-      studioState.dictationIndex = index;
-      renderDictationCard();
-      return;
-    }
+    if (studioState.mode !== 'shadow') return;
 
     const sentences = studioState.item?.sentences || [];
     const isFirstSentence =
       Number(index) === Number(sentences[0]?.index) &&
-      studioState.mode === 'shadow' &&
       normalizeShadowSurface(studioState.shadowSurface) === 'drill';
     if (isFirstSentence) {
       const canvas = document.querySelector('.studio-canvas');
@@ -6044,29 +6323,45 @@
     }
   }
 
+  function formatCompactSpeedLabel(value) {
+    if (Math.abs(value - 1) < 0.001) return '1x';
+    if (Math.abs(value - 0.5) < 0.001) return '.5x';
+    return `${Number(value).toFixed(2).replace(/0$/, '')}x`;
+  }
+
   function renderSentenceSpeedPill(index) {
     const selected = getSentenceSpeedOverride(index);
-    const options = SENTENCE_SPEED_OPTIONS.map((value) => {
-      const isActive = selected !== null && Math.abs(value - selected) < 0.001;
-      const label = value === 1 ? '1x' : `${value.toFixed(2)}x`;
-      const classes = `sent-speed-opt${isActive ? ' active' : ''}${isActive && value < 1 ? ' is-slow' : ''}`;
-      return `<button type="button" class="${classes}" data-sent-speed="${value}" aria-pressed="${isActive ? 'true' : 'false'}" title="Play this sentence at ${label}">${label}</button>`;
-    }).join('');
-
-    return `<div class="sent-speed-pill" role="group" aria-label="Sentence playback speed">${options}</div>`;
+    const activeVal = selected !== null ? selected : 1.0;
+    const isSlow = selected !== null && selected < 0.99;
+    const isCustom = selected !== null && Math.abs(selected - 1) > 0.001;
+    const label = formatCompactSpeedLabel(activeVal);
+    return `<button type="button" class="sent-action-btn sent-speed-cycle-btn ltr-num${isCustom ? ' is-custom' : ''}${isSlow ? ' is-slow' : ''}" data-sent-speed-cycle="${index}" title="Line speed (${label}) — click to cycle 1x / 0.75x / 0.5x" aria-label="Line speed ${label}">${label}</button>`;
   }
 
   function syncSentenceSpeedPills() {
     document.querySelectorAll('#subview-sentences-list .sentence-driller-card[data-sentence-index]').forEach((card) => {
-      const selected = getSentenceSpeedOverride(Number(card.dataset.sentenceIndex));
-      card.querySelectorAll('.sent-speed-opt[data-sent-speed]').forEach((btn) => {
-        const value = Number(btn.dataset.sentSpeed);
-        const isActive = selected !== null && Math.abs(value - selected) < 0.001;
-        btn.classList.toggle('active', isActive);
-        btn.classList.toggle('is-slow', isActive && value < 1);
-        btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
-      });
+      const idx = Number(card.dataset.sentenceIndex);
+      const selected = getSentenceSpeedOverride(idx);
+      const btn = card.querySelector('.sent-speed-cycle-btn[data-sent-speed-cycle]');
+      if (!btn) return;
+      const activeVal = selected !== null ? selected : 1.0;
+      const isSlow = selected !== null && selected < 0.99;
+      const isCustom = selected !== null && Math.abs(selected - 1) > 0.001;
+      const label = formatCompactSpeedLabel(activeVal);
+      btn.textContent = label;
+      btn.classList.toggle('is-custom', isCustom);
+      btn.classList.toggle('is-slow', isSlow);
+      btn.title = `Line speed (${label}) — click to cycle 1x / 0.75x / 0.5x`;
+      btn.setAttribute('aria-label', `Line speed ${label}`);
     });
+  }
+
+  function cycleSentenceSpeed(index) {
+    const cycle = [1.0, 0.75, 0.5];
+    const curr = getSentenceSpeedOverride(index);
+    const curPos = curr === null ? 0 : cycle.findIndex((v) => Math.abs(v - curr) < 0.01);
+    const next = cycle[(curPos + 1) % cycle.length];
+    setSentenceSpeed(index, next);
   }
 
   function setSentenceSpeed(index, speed) {
@@ -6172,6 +6467,7 @@
     }
 
     syncSentenceSpeedPills();
+    syncMinimalCommandBarDom();
   }
 
   function stepSpeed(delta) {
@@ -6357,16 +6653,26 @@
       visToggle.checked = Boolean(studioState.showTranslations);
     }
 
-    const transTrigger = document.getElementById('trans-trigger-btn');
+    const transTrigger = document.getElementById('studio-translate-btn') || document.getElementById('trans-trigger-btn');
+    const studioLangBadge = document.getElementById('studio-translate-lang-badge');
     const transBadge = document.getElementById('scb-trans-lang-badge');
-    if (transBadge) {
-      transBadge.textContent = langCode === 'none' ? 'OFF' : (parsedLang ? parsedLang.code.toUpperCase() : langCode.toUpperCase());
-    }
+    const shortLangBadge = langCode === 'none' ? 'OFF' : (parsedLang ? parsedLang.code.toUpperCase() : langCode.split('-')[0].toUpperCase());
+    if (transBadge) transBadge.textContent = shortLangBadge;
+    if (studioLangBadge) studioLangBadge.textContent = shortLangBadge;
     if (transTrigger) {
       const isAllLoading = langCode !== 'none' && Boolean(studioState.translatingAllByLang[langCode]);
       transTrigger.classList.toggle('is-active', langCode !== 'none' && Boolean(studioState.showTranslations));
       transTrigger.classList.toggle('is-translating', isAllLoading);
     }
+    const transGuideBtn = document.getElementById('trans-guide-btn');
+    if (transGuideBtn) {
+      const hasGuide = getStudyGuideTotalCount(studioState.item) > 0;
+      transGuideBtn.disabled = langCode === 'none' || !hasGuide || Boolean(studioState.coachGlossInFlightLang);
+      transGuideBtn.title = !hasGuide
+        ? 'Extract Study Guide first to translate guide notes'
+        : `Translate Study Guide (${shortLangBadge})`;
+    }
+    syncMinimalCommandBarDom();
 
     if (langCode === 'none') {
       if (allBtn) {
@@ -6905,14 +7211,18 @@
         renderCoachAnalysis(res.analysis);
         syncReviewStatusChrome();
         applyStudioModeChrome();
-        hydrateCoachGlosses(res.analysis);
+        hydrateCoachGlossesFromCacheOnly(res.analysis);
+        renderStudyGuideDrawer();
+        rerenderShadowSentenceLayers();
       }
     } catch (error) {
-      window.FlaptapStudioExtract?.setProsodyState?.({ loading: false, error: error?.message || 'Prosody analysis failed.' });
-      showToast(error?.message || 'Prosody analysis failed.');
+      window.FlaptapStudioExtract?.setProsodyState?.({ loading: false, error: error?.message || 'Study Guide extraction failed.' });
+      showToast(error?.message || 'Study Guide extraction failed.');
     } finally {
       studioState.analysisInFlight = false;
+      studioState.coachGenerating = false;
       window.FlaptapStudioExtract?.setProsodyState?.({ loading: false });
+      syncStudyGuideBadgeUi();
     }
   }
 
@@ -6928,6 +7238,12 @@
       subject: 'coachExpressions',
       gridId: 'coach-expressions-grid',
       countId: 'coach-expressions-count',
+    },
+    grammar: {
+      kind: 'grammar',
+      subject: 'coachGrammar',
+      gridId: 'coach-grammar-grid',
+      countId: 'coach-grammar-count',
     },
     vocabulary: {
       kind: 'vocabulary',
@@ -7098,6 +7414,7 @@
       analysis.aiModel || '',
       analysis.connectedSpeech?.length || 0,
       analysis.expressions?.length || 0,
+      analysis.grammarPatterns?.length || 0,
       analysis.vocabulary?.length || 0,
       languageTag || '',
     ].join('|');
@@ -7137,19 +7454,55 @@
     };
   }
 
+  function hydrateCoachGlossesFromCacheOnly(analysis = studioState.item?.aiAnalysis) {
+    if (!analysis || !studioState.item?.id) return false;
+    const language = resolveStudioGlossLanguage();
+    if (!language) {
+      studioState.coachGlosses = null;
+      applyCoachGlosses({ language: 'none', rtl: false, entries: {} });
+      return false;
+    }
+    const stamp = coachGlossStamp(analysis, language.tag);
+    if (studioState.coachGlosses?.stamp === stamp) {
+      applyCoachGlosses(studioState.coachGlosses);
+      return true;
+    }
+    const cache = analysis.glossesCache && typeof analysis.glossesCache === 'object' ? analysis.glossesCache : null;
+    const cachedBucket = cache ? (cache[language.tag] || cache[language.tag.split(/[-_:]/)[0]]) : null;
+    if (cachedBucket && cachedBucket.entries && Object.keys(cachedBucket.entries).length > 0) {
+      const bundle = {
+        stamp,
+        language: language.tag,
+        rtl: Boolean(cachedBucket.rtl ?? language.rtl),
+        entries: cachedBucket.entries,
+      };
+      studioState.coachGlosses = bundle;
+      applyCoachGlosses(bundle);
+      return true;
+    }
+    return false;
+  }
+
   async function hydrateCoachGlosses(analysis, opts = {}) {
     if (!analysis || !studioState.item?.id) return;
     const language = resolveStudioGlossLanguage();
-    if (!language) return;
-    const stamp = coachGlossStamp(analysis, language.tag);
-    if (!stamp) return;
-
-    if (!opts.force && studioState.coachGlosses?.stamp === stamp) {
-      applyCoachGlosses(studioState.coachGlosses);
+    if (!language) {
+      showToast('Select a target translation language first.');
       return;
     }
+    if (!opts.force && hydrateCoachGlossesFromCacheOnly(analysis)) {
+      if (opts.explicit) showToast('Study Guide translation loaded from cache.');
+      return;
+    }
+    // Strict Zero-AI-on-Open contract: never fire a network AI call unless explicitly requested by user action.
+    if (!opts.explicit) return;
 
-    if (coachGlossInFlight?.stamp === stamp) return;
+    const stamp = coachGlossStamp(analysis, language.tag);
+    if (!stamp) return;
+    if (coachGlossInFlight?.stamp === stamp) return coachGlossInFlight.promise;
+
+    studioState.coachGlossInFlightLang = language.tag;
+    syncTranslationUiState();
 
     const promise = apiFetch('/api/tracks/media-hub/coach-glosses', {
       method: 'POST',
@@ -7169,13 +7522,18 @@
           entries: res?.glosses && typeof res.glosses === 'object' ? res.glosses : {},
         };
         studioState.coachGlosses = bundle;
+        if (!analysis.glossesCache) analysis.glossesCache = {};
+        analysis.glossesCache[language.tag] = { rtl: bundle.rtl, entries: bundle.entries };
         applyCoachGlosses(bundle);
+        showToast('Study Guide translated and cached.');
       })
-      .catch(() => {
-        // English cards and playback stay complete; the translation line simply stays hidden.
+      .catch((err) => {
+        showToast(err?.message || 'Could not translate Study Guide.');
       })
       .finally(() => {
         if (coachGlossInFlight?.stamp === stamp) coachGlossInFlight = null;
+        studioState.coachGlossInFlightLang = null;
+        syncTranslationUiState();
       });
 
     coachGlossInFlight = { stamp, promise };
@@ -7183,19 +7541,17 @@
   }
 
   function scheduleCoachGlossHydration(analysis) {
-    if (!analysis || !studioState.layers.coach) return;
-    requestAnimationFrame(() => {
-      hydrateCoachGlosses(analysis);
-    });
+    if (!analysis) return;
+    hydrateCoachGlossesFromCacheOnly(analysis);
   }
 
   function syncInsightsCombinedBadge() {
-    flushShadowLayerUi();
+    syncStudyGuideBadgeUi();
   }
 
   function syncCoachBadgeFromAnalysis(_analysis) {
-    syncInsightsCombinedBadge();
-    renderShadowCoachBrief();
+    syncStudyGuideBadgeUi();
+    syncSentenceGuideChipStates();
   }
 
   function renderCoachAnalysis(analysis) {
@@ -7212,7 +7568,7 @@
 
     syncCoachBadgeFromAnalysis(analysis);
     refreshAllStudioProgressBars();
-    window.FlaptapStudioExtract?.onCoachAnalysisUpdated?.(analysis);
+    window.FlaptapStudioTestEngine?.onItemChanged?.();
   }
 
   /* ========================================================================
@@ -7839,7 +8195,6 @@
     const prevIdx = Number(studioState.activeSentence?.index || 1);
     const nextActive = sentences.find((s) => Number(s.index) === prevIdx) || sentences[0] || null;
     studioState.activeSentence = nextActive;
-    studioState.dictationIndex = nextActive ? Number(nextActive.index) || 1 : 1;
 
     syncStudioPacingUi(nextItem);
     renderSentencesAndParagraphs();
@@ -7850,9 +8205,7 @@
     } else {
       syncDeckLiveSubtitle();
     }
-    if (studioState.mode === 'listen') {
-      renderDictationCard();
-    }
+    window.FlaptapStudioTestEngine?.onItemChanged?.();
     syncEnhancementsPopoverUi();
   }
 
@@ -8068,7 +8421,6 @@
 
       studioState.activeSentence = matched || null;
       studioState.loopSentenceIndex = wasLooping && matched ? matched.index : null;
-      studioState.dictationIndex = matched ? Number(matched.index) || 1 : 1;
 
       syncStudioPacingUi(nextItem);
 
@@ -8082,7 +8434,6 @@
 
       if (nextItem.aiAnalysis) {
         syncCoachBadgeFromAnalysis(nextItem.aiAnalysis);
-        if (studioState.layers.coach) renderShadowCoachBrief();
       }
 
       if (matched) {
@@ -8091,10 +8442,7 @@
         syncDeckLiveSubtitle();
       }
       syncPlaybackButtonsDom();
-
-      if (studioState.mode === 'listen') {
-        renderDictationCard();
-      }
+      window.FlaptapStudioTestEngine?.onItemChanged?.();
 
       if (matched) {
         requestAnimationFrame(() => {
@@ -8525,8 +8873,9 @@
     studioState.item = item;
     studioState.coachGlosses = null;
     studioState.sentenceSpeeds = {};
-    studioState.openSentenceCoach.clear();
-    studioState.openSentenceLexicon.clear();
+    studioState.openSentenceGuide.clear();
+    studioState.minimalActiveSentence = null;
+    closeMinimalSentencePopover();
     studioState.translationsByLang = {};
     if (item.translationsCache && typeof item.translationsCache === 'object') {
       for (const [lang, map] of Object.entries(item.translationsCache)) {
@@ -8545,8 +8894,10 @@
 
     if (item.cefrLevel || item.aiAnalysis?.overview?.cefrLevel) {
       const cefrEl = document.getElementById('studio-cefr-badge');
-      cefrEl.textContent = item.cefrLevel || item.aiAnalysis.overview.cefrLevel;
-      cefrEl.hidden = false;
+      if (cefrEl) {
+        cefrEl.textContent = item.cefrLevel || item.aiAnalysis.overview.cefrLevel;
+        cefrEl.hidden = false;
+      }
     }
 
     const notesArea = document.getElementById('study-notes-textarea');
@@ -8554,16 +8905,14 @@
     if (notesArea) {
       notesArea.value = item.studyNotes || localNote || '';
     }
+    syncNotesIndicatorDot();
 
     const params = new URLSearchParams(window.location.search);
     const jumpTime = Number(params.get('t'));
     const sentences = Array.isArray(item.sentences) ? item.sentences : [];
     const sentDoneSet = getStudioCompletedSet('sentences');
-    const listenDoneSet = getStudioCompletedSet('listen');
     const firstUncompletedSentence =
       sentences.find((s) => !sentDoneSet.has(Number(s.index))) || sentences[0] || null;
-    const firstUncompletedListen =
-      sentences.find((s) => !listenDoneSet.has(Number(s.index))) || sentences[0] || null;
 
     let targetSentence = null;
     if (Number.isFinite(jumpTime) && jumpTime > 0 && sentences.length > 0) {
@@ -8579,14 +8928,10 @@
       studioState.activeSentence = initialTarget;
     }
 
-    if (!item.aiAnalysis && studioState.layers.coach) {
-      studioState.layers.coach = false;
-      saveShadowLayers();
-    }
     renderSentencesAndParagraphs();
-    renderShadowCoachBrief();
-    flushShadowLayerUi();
-    scheduleCoachGlossHydration(item.aiAnalysis);
+    hydrateCoachGlossesFromCacheOnly(item.aiAnalysis);
+    syncStudyGuideBadgeUi();
+    syncCanvasHeaderCollapseDom();
     window.FlaptapStudioReaderFlow?.hydrate(item);
     window.FlaptapStudioReaderAi?.hydrate(item);
     syncStudioPacingUi(item);
@@ -8603,30 +8948,16 @@
     syncDeckLiveSubtitle();
     requestAnimationFrame(syncStudioDeckStickyHeightVar);
 
-    window.FlaptapStudioExtract?.onLessonLoaded?.(item);
-
     if (item.aiAnalysis) {
       syncCoachBadgeFromAnalysis(item.aiAnalysis);
     }
-    if (studioState.layers.coach) renderShadowCoachBrief();
-    // The Lexicon layer hydrates from SQLite only; no AI call happens until the
-    // learner explicitly runs an extraction inside the workbench.
-    if (studioState.lexiconDrawerOpen || studioState.layers.lexicon) {
-      window.FlaptapStudioExtract?.onActivate?.();
-    }
+    window.FlaptapStudioTestEngine?.onItemChanged?.();
 
     clearRetryCountdown();
     const overlay = document.getElementById('loader-overlay');
     if (overlay) {
       overlay.classList.remove('loader-error');
       overlay.hidden = true;
-    }
-
-    if (firstUncompletedListen) {
-      studioState.dictationIndex = Number(firstUncompletedListen.index) || 1;
-      if (studioState.mode === 'listen') {
-        renderDictationCard();
-      }
     }
 
     if (initialTarget && (targetSentence || studioState.autoFollow)) {
@@ -8679,8 +9010,10 @@
     if (params.get('view') || params.get('sub') || !STUDIO_MODES.includes(initialMode)) {
       syncWorkspaceUrl();
     }
-    if (initialPanel === 'lexicon') {
-      openLexiconDrawer({ focus: false });
+    if (initialPanel === 'guide' || initialPanel === 'lexicon') {
+      openStudyGuideDrawer({ focus: false });
+    } else if (initialPanel === 'notes') {
+      openNotesDrawer({ focus: false });
     }
 
     const maybeAutoReview = (loadedItem) => {
@@ -8870,58 +9203,276 @@
       e.target.blur?.();
     });
 
-    document.getElementById('shadow-layers-btn')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      openLayersPopover();
+    // Collapsible 2-row Canvas Header
+    document.getElementById('canvas-header-collapse-btn')?.addEventListener('click', () => {
+      setCanvasHeaderCollapsed(true);
     });
-    document.getElementById('shadow-layers-close')?.addEventListener('click', () => closeLayersPopover());
-    document.getElementById('shadow-layers-popover')?.addEventListener('click', (e) => {
-      const toggle = e.target.closest('[data-shadow-layer-toggle]');
-      if (toggle) {
-        const layer = toggle.getAttribute('data-shadow-layer-toggle');
-        const next = toggle.getAttribute('aria-checked') !== 'true';
-        setShadowLayer(layer, next);
+    document.getElementById('canvas-header-expand-btn')?.addEventListener('click', () => {
+      setCanvasHeaderCollapsed(false);
+    });
+    document.getElementById('canvas-mini-jump-btn')?.addEventListener('click', () => {
+      jumpToActiveItem({ ensureReadableMode: true, resetFilter: true });
+    });
+
+    // Contextual Notes Drawer
+    document.getElementById('studio-notes-btn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (studioState.notesDrawerOpen) closeNotesDrawer();
+      else openNotesDrawer();
+    });
+    document.getElementById('studio-notes-close')?.addEventListener('click', () => closeNotesDrawer());
+    document.getElementById('studio-notes-backdrop')?.addEventListener('click', () => closeNotesDrawer());
+
+    // Contextual Study Guide Drawer (replaces Layers / Coach Brief / Lexicon Drawer)
+    document.getElementById('studio-guide-btn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (studioState.guideDrawerOpen) closeStudyGuideDrawer();
+      else openStudyGuideDrawer();
+    });
+    document.getElementById('studio-guide-close')?.addEventListener('click', () => closeStudyGuideDrawer());
+    document.getElementById('studio-guide-backdrop')?.addEventListener('click', () => closeStudyGuideDrawer());
+
+    const handleCoachMediaOrActionClick = (e, scopeRootSelector) => {
+      const checkBtn = e.target.closest('[data-studio-check-subject]');
+      if (checkBtn) {
+        e.stopPropagation();
+        toggleStudioItemCompletion(
+          checkBtn.getAttribute('data-studio-check-subject'),
+          Number(checkBtn.getAttribute('data-studio-check-index')),
+        );
+        return true;
+      }
+
+      const playClip = e.target.closest('[data-coach-play]');
+      if (playClip) {
+        const idx = Number(playClip.dataset.coachPlay) || 1;
+        const startSec = Number(playClip.dataset.coachStart);
+        const endSec = Number(playClip.dataset.coachEnd);
+        const rangeKey = playClip.dataset.coachKey || `coach-play-${idx}`;
+        const label = playClip.dataset.coachLabel || `Line #${idx}`;
+        const hasRange = Number.isFinite(startSec) && Number.isFinite(endSec) && endSec > startSec;
+        if (studioState.isPlaying && studioState.activeRange?.rangeKey === rangeKey) {
+          pauseCurrentPlayback();
+        } else if (hasRange) {
+          playRange(startSec, endSec, { forceMode: 'once', label, rangeKey, sentIndex: idx });
+        } else if (studioState.isPlaying && studioState.activeSentence?.index === idx && !studioState.activeRange?.loop) {
+          pauseCurrentPlayback();
+        } else {
+          playSentence(idx, { forceMode: 'once' });
+        }
+        return true;
+      }
+
+      const loopClip = e.target.closest('[data-coach-loop]');
+      if (loopClip) {
+        const idx = Number(loopClip.dataset.coachLoop) || 1;
+        const loopKey = loopClip.dataset.coachLoopKey || `coach-loop-${idx}`;
+        const label = loopClip.dataset.coachLoopLabel || `Line #${idx}`;
+        const sent = (studioState.item?.sentences || []).find((s) => Number(s.index) === idx);
+        const exactStart = Number(loopClip.dataset.coachStart);
+        const exactEnd = Number(loopClip.dataset.coachEnd);
+        const hasExactRange = Number.isFinite(exactStart) && Number.isFinite(exactEnd) && exactEnd > exactStart;
+        if (studioState.isPlaying && studioState.activeRange?.rangeKey === loopKey) {
+          pauseCurrentPlayback();
+          loopClip.classList.remove('active');
+          loopClip.setAttribute('aria-pressed', 'false');
+        } else {
+          document.querySelectorAll(`${scopeRootSelector} [data-coach-loop]`).forEach((b) => {
+            b.classList.remove('active');
+            b.setAttribute('aria-pressed', 'false');
+          });
+          loopClip.classList.add('active');
+          loopClip.setAttribute('aria-pressed', 'true');
+          if (hasExactRange) {
+            playRange(exactStart, exactEnd, { loop: true, label, rangeKey: loopKey, sentIndex: idx });
+          } else if (sent && typeof sent.startSec === 'number' && typeof sent.endSec === 'number') {
+            playRange(sent.startSec, sent.endSec, { loop: true, label, rangeKey: loopKey, sentIndex: idx });
+          } else {
+            playSentence(idx, { forceMode: 'loop' });
+          }
+        }
+        return true;
+      }
+
+      const saveExpr = e.target.closest('[data-save-expr]');
+      if (saveExpr && studioState.item?.aiAnalysis) {
+        const entry = studioState.item.aiAnalysis.expressions?.[Number(saveExpr.dataset.saveExpr)];
+        if (entry) saveWordToVault(entry);
+        return true;
+      }
+
+      const saveVocab = e.target.closest('[data-save-vocab]');
+      if (saveVocab && studioState.item?.aiAnalysis) {
+        const idx = Number(saveVocab.dataset.saveVocab);
+        const card = saveVocab.closest('[data-coach-kind]');
+        const kind = card?.getAttribute('data-coach-kind');
+        const entry = kind === 'grammar'
+          ? studioState.item.aiAnalysis.grammarPatterns?.[idx]
+          : studioState.item.aiAnalysis.vocabulary?.[idx];
+        if (entry) saveWordToVault(entry);
+        return true;
+      }
+
+      const sayBtn = e.target.closest('[data-coach-say]');
+      if (sayBtn && window.FlaptapWordLookup) {
+        const spoken = window.FlaptapWordLookup.speakText(sayBtn.dataset.coachSay, { rate: 0.9 });
+        if (!spoken) showToast('Speech playback not supported here.');
+        return true;
+      }
+      return false;
+    };
+
+    const guideDrawerBody = document.getElementById('studio-guide-drawer-body');
+    guideDrawerBody?.addEventListener('click', (e) => {
+      if (e.target.closest('#guide-extract-btn') || e.target.closest('#guide-reextract-btn')) {
+        const isReextract = Boolean(e.target.closest('#guide-reextract-btn'));
+        studioState.coachGenerating = true;
+        renderStudyGuideDrawer();
+        void triggerDynamicCoachAnalysis(isReextract);
         return;
       }
-      const aiBtn = e.target.closest('#shadow-ai-settings-btn');
-      if (aiBtn) {
-        closeLayersPopover();
-        if (window.FlaptapAiSelector?.openKeysManager) {
-          window.FlaptapAiSelector.openKeysManager((url, options) => apiFetch(url, options));
+      if (e.target.closest('#guide-ai-model-btn')) {
+        void openStudioAiDialog();
+        return;
+      }
+      if (e.target.closest('#guide-translate-all-btn')) {
+        void hydrateCoachGlosses(studioState.item?.aiAnalysis, { explicit: true, force: false });
+        return;
+      }
+      const kindBtn = e.target.closest('[data-guide-kind]');
+      if (kindBtn) {
+        studioState.guideFilters.kind = kindBtn.getAttribute('data-guide-kind') || 'all';
+        renderStudyGuideDrawer();
+        return;
+      }
+      const statusBtn = e.target.closest('[data-guide-status]');
+      if (statusBtn) {
+        studioState.guideFilters.status = statusBtn.getAttribute('data-guide-status') || 'all';
+        renderStudyGuideDrawer();
+        return;
+      }
+      const jumpBtn = e.target.closest('[data-guide-jump-sent]');
+      if (jumpBtn) {
+        const sentIdx = Number(jumpBtn.getAttribute('data-guide-jump-sent')) || 1;
+        closeStudyGuideDrawer();
+        if (studioState.mode !== 'shadow') switchStudioMode('shadow');
+        jumpToActiveItem({ index: sentIdx, ensureReadableMode: true, resetFilter: true });
+        playSentence(sentIdx, { forceMode: 'once' });
+        return;
+      }
+      handleCoachMediaOrActionClick(e, '#studio-guide-drawer-body');
+    });
+
+    guideDrawerBody?.addEventListener('input', (e) => {
+      if (e.target?.id === 'guide-filter-query') {
+        studioState.guideFilters.query = e.target.value || '';
+        const listEl = guideDrawerBody.querySelector('.guide-drawer-list');
+        if (listEl) {
+          const caret = e.target.selectionStart;
+          renderStudyGuideDrawer();
+          const reInput = document.getElementById('guide-filter-query');
+          if (reInput) {
+            reInput.focus();
+            if (typeof caret === 'number') {
+              try { reInput.setSelectionRange(caret, caret); } catch {}
+            }
+          }
         }
       }
     });
 
-    document.getElementById('shadow-coach-generate-btn')?.addEventListener('click', async () => {
-      const generate = document.getElementById('shadow-coach-generate');
-      if (generate) generate.hidden = true;
-      studioState.layers.coach = true;
-      saveShadowLayers();
-      studioState.coachGenerating = true;
-      flushShadowLayerUi();
-      await triggerDynamicCoachAnalysis(false);
-      studioState.coachGenerating = false;
-      if (!studioState.item?.aiAnalysis) {
-        studioState.layers.coach = false;
-        saveShadowLayers();
+    guideDrawerBody?.addEventListener('change', (e) => {
+      if (e.target?.id === 'guide-cefr-select') {
+        studioState.guideFilters.cefr = e.target.value || 'all';
+        renderStudyGuideDrawer();
+        return;
       }
-      closeLayersPopover();
-      renderShadowCoachBrief();
-      rerenderShadowSentenceLayers();
-      flushShadowLayerUi();
-    });
-    document.getElementById('shadow-coach-cancel-btn')?.addEventListener('click', () => {
-      const generate = document.getElementById('shadow-coach-generate');
-      if (generate) generate.hidden = true;
+      if (e.target?.id === 'guide-inline-toggle-chk') {
+        studioState.showGuideInline = Boolean(e.target.checked);
+        persistWorkspacePref(SHOW_GUIDE_INLINE_KEY, studioState.showGuideInline ? '1' : '0');
+        rerenderShadowSentenceLayers();
+      }
     });
 
-    document.getElementById('shadow-lexicon-btn')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (studioState.lexiconDrawerOpen) closeLexiconDrawer();
-      else openLexiconDrawer();
+    // Minimal Floating Command Pill & Paragraph Surface Events
+    document.getElementById('minimal-exit-btn')?.addEventListener('click', () => {
+      toggleMinimalMode(false);
     });
-    document.getElementById('shadow-lexicon-close')?.addEventListener('click', () => closeLexiconDrawer());
-    document.getElementById('shadow-lexicon-backdrop')?.addEventListener('click', () => closeLexiconDrawer());
+    document.getElementById('minimal-play-btn')?.addEventListener('click', () => {
+      const idx = studioState.activeSentence?.index || studioState.item?.sentences?.[0]?.index || 1;
+      handleSentencePlayButtonClick(idx);
+    });
+    document.getElementById('minimal-speed-btn')?.addEventListener('click', () => {
+      cycleQuickSpeed();
+      syncMinimalCommandBarDom();
+    });
+    document.getElementById('minimal-guide-btn')?.addEventListener('click', () => {
+      openStudyGuideDrawer();
+    });
+    document.getElementById('minimal-notes-btn')?.addEventListener('click', () => {
+      openNotesDrawer();
+    });
+    document.getElementById('minimal-test-btn')?.addEventListener('click', () => {
+      switchStudioMode('test');
+    });
+
+    document.getElementById('minimal-paragraphs-root')?.addEventListener('click', (e) => {
+      const menuBtn = e.target.closest('[data-min-sent-menu]');
+      if (menuBtn) {
+        e.stopPropagation();
+        const idx = Number(menuBtn.getAttribute('data-min-sent-menu'));
+        openMinimalSentencePopover(idx, menuBtn);
+        return;
+      }
+      if (e.target.closest('.clickable-word')) return;
+      const span = e.target.closest('.minimal-sent-span[data-sentence-index]');
+      if (span) {
+        const idx = Number(span.getAttribute('data-sentence-index'));
+        if (Number.isFinite(idx)) playSentence(idx, { forceMode: 'once' });
+      }
+    });
+
+    document.getElementById('minimal-item-popover')?.addEventListener('click', (e) => {
+      if (e.target.closest('[data-min-pop-close]')) {
+        closeMinimalSentencePopover();
+        return;
+      }
+      const playBtn = e.target.closest('[data-min-pop-play]');
+      if (playBtn) {
+        playSentence(Number(playBtn.getAttribute('data-min-pop-play')), { forceMode: 'once' });
+        return;
+      }
+      const loopBtn = e.target.closest('[data-min-pop-loop]');
+      if (loopBtn) {
+        playSentence(Number(loopBtn.getAttribute('data-min-pop-loop')), { forceMode: 'loop' });
+        return;
+      }
+      const transBtn = e.target.closest('[data-min-pop-trans]');
+      if (transBtn) {
+        const idx = Number(transBtn.getAttribute('data-min-pop-trans'));
+        void handleSentenceTranslateButtonClick(idx);
+        return;
+      }
+      const noteBtn = e.target.closest('[data-min-pop-note]');
+      if (noteBtn) {
+        const idx = Number(noteBtn.getAttribute('data-min-pop-note'));
+        const sent = (studioState.item?.sentences || []).find((s) => Number(s.index) === idx);
+        closeMinimalSentencePopover();
+        openNotesDrawer();
+        if (sent) {
+          const sec = Math.max(0, Math.floor(Number(sent.startSec) || 0));
+          const m = Math.floor(sec / 60);
+          const s = sec % 60;
+          const ta = document.getElementById('study-notes-textarea');
+          if (ta) {
+            ta.value = `${ta.value ? `${ta.value.trimEnd()}\n` : ''}[${m}:${String(s).padStart(2, '0')}] "${sent.text}"\n`;
+            ta.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+        }
+        return;
+      }
+      handleCoachMediaOrActionClick(e, '#minimal-item-popover');
+    });
 
     document.getElementById('shadow-ai-model-btn')?.addEventListener('click', () => {
       void openStudioAiDialog();
@@ -8930,7 +9481,6 @@
     document.getElementById('shadow-ai-backdrop')?.addEventListener('click', () => closeStudioAiDialog());
     document.getElementById('shadow-ai-keys-btn')?.addEventListener('click', () => {
       closeStudioAiDialog();
-      closeLayersPopover();
       if (window.FlaptapAiSelector?.openKeysManager) {
         window.FlaptapAiSelector.openKeysManager((url, options) => apiFetch(url, options));
       }
@@ -8938,78 +9488,37 @@
     syncStudioAiLabel();
 
     document.addEventListener('click', (e) => {
-      const pop = document.getElementById('shadow-layers-popover');
-      if (!pop || pop.hidden) return;
-      if (pop.contains(e.target) || e.target.closest('#shadow-layers-btn')) return;
-      closeLayersPopover();
+      const minPop = document.getElementById('minimal-item-popover');
+      if (minPop && !minPop.hidden && !minPop.contains(e.target) && !e.target.closest('[data-min-sent-menu]')) {
+        closeMinimalSentencePopover();
+      }
     });
 
     document.addEventListener('keydown', (e) => {
       const aiDialog = document.getElementById('shadow-ai-dialog');
-      if (aiDialog && !aiDialog.hidden) {
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          closeStudioAiDialog();
-          return;
-        }
-        if (e.key === 'Tab') {
-          const focusables = Array.from(
-            aiDialog.querySelectorAll(
-              'button:not([disabled]):not([hidden]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-            ),
-          ).filter((el) => el.getClientRects().length > 0);
-          if (focusables.length > 0) {
-            const first = focusables[0];
-            const last = focusables[focusables.length - 1];
-            if (e.shiftKey && document.activeElement === first) {
-              e.preventDefault();
-              last.focus();
-            } else if (!e.shiftKey && document.activeElement === last) {
-              e.preventDefault();
-              first.focus();
-            }
-          }
-          return;
-        }
-      }
-
-      const drawer = document.getElementById('shadow-lexicon-drawer');
-      if (e.key === 'Tab' && drawer && !drawer.hidden) {
-        const focusables = Array.from(
-          drawer.querySelectorAll(
-            'button:not([disabled]):not([hidden]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-          ),
-        ).filter((el) => el.getClientRects().length > 0);
-        if (focusables.length > 0) {
-          const first = focusables[0];
-          const last = focusables[focusables.length - 1];
-          if (e.shiftKey && document.activeElement === first) {
-            e.preventDefault();
-            last.focus();
-          } else if (!e.shiftKey && document.activeElement === last) {
-            e.preventDefault();
-            first.focus();
-          }
-        }
+      if (aiDialog && !aiDialog.hidden && e.key === 'Escape') {
+        e.preventDefault();
+        closeStudioAiDialog();
         return;
       }
-
       if (e.key !== 'Escape') return;
-      if (!document.getElementById('shadow-layers-popover')?.hidden) {
-        closeLayersPopover();
-        document.getElementById('shadow-layers-btn')?.focus?.();
+      const minPop = document.getElementById('minimal-item-popover');
+      if (minPop && !minPop.hidden) {
+        closeMinimalSentencePopover();
         return;
       }
-      if (drawer && !drawer.hidden) {
-        closeLexiconDrawer();
-        document.getElementById('shadow-lexicon-btn')?.focus?.();
+      const guideDrawer = document.getElementById('studio-guide-drawer');
+      if (guideDrawer && !guideDrawer.hidden) {
+        closeStudyGuideDrawer();
+        document.getElementById('studio-guide-btn')?.focus?.();
+        return;
+      }
+      const notesDrawer = document.getElementById('studio-notes-drawer');
+      if (notesDrawer && !notesDrawer.hidden) {
+        closeNotesDrawer();
+        document.getElementById('studio-notes-btn')?.focus?.();
       }
     });
-
-    window.addEventListener('resize', () => {
-      const pop = document.getElementById('shadow-layers-popover');
-      if (pop && !pop.hidden) positionLayersPopover();
-    }, { passive: true });
 
     document.querySelectorAll('[data-studio-comp-filter]').forEach((btn) => {
       btn.addEventListener('click', () => setCompletionFilter(btn.dataset.studioCompFilter));
@@ -9236,20 +9745,19 @@
         return;
       }
 
-      const speedBtn = e.target.closest('.sent-speed-opt[data-sent-speed]');
-      if (speedBtn) {
+      const speedCycleBtn = e.target.closest('[data-sent-speed-cycle]');
+      if (speedCycleBtn) {
         e.stopPropagation();
-        const card = speedBtn.closest('.sentence-driller-card[data-sentence-index]');
-        const idx = Number(card?.dataset.sentenceIndex);
+        const idx = Number(speedCycleBtn.getAttribute('data-sent-speed-cycle'));
         if (Number.isFinite(idx)) {
-          setSentenceSpeed(idx, Number(speedBtn.dataset.sentSpeed));
+          cycleSentenceSpeed(idx);
         }
         return;
       }
 
       if (
         e.target.closest(
-          '.clickable-word, .sent-english-line, .sentence-translation-box, .sent-speed-slot, .sent-layer-row, .sent-coach-strip, .sent-lexicon-cluster',
+          '.clickable-word, .sent-english-line, .sentence-translation-box, .sent-speed-slot, .sent-layer-row, .sent-guide-well, .sent-coach-strip',
         )
       ) {
         return;
@@ -9790,18 +10298,18 @@
         onChange: (resolved) => {
           studioState.translationLang = resolved.tag;
           studioState.translationRtl = Boolean(resolved.rtl);
-          syncTranslationUiState();
           studioState.coachGlosses = null;
-          scheduleCoachGlossHydration(studioState.item?.aiAnalysis);
+          hydrateCoachGlossesFromCacheOnly(studioState.item?.aiAnalysis);
+          syncTranslationUiState();
         },
       });
     } else {
       document.getElementById('trans-lang-select')?.addEventListener('change', (e) => {
         studioState.translationLang = e.target.value || 'none';
         localStorage.setItem('flaptap_trans_lang', studioState.translationLang);
-        syncTranslationUiState();
         studioState.coachGlosses = null;
-        scheduleCoachGlossHydration(studioState.item?.aiAnalysis);
+        hydrateCoachGlossesFromCacheOnly(studioState.item?.aiAnalysis);
+        syncTranslationUiState();
         e.target.blur?.();
       });
     }
@@ -9811,104 +10319,31 @@
       translateAllSentences();
     });
 
+    document.getElementById('trans-guide-btn')?.addEventListener('click', (e) => {
+      if (e.currentTarget?.disabled) return;
+      void hydrateCoachGlosses(studioState.item?.aiAnalysis, { explicit: true, force: false });
+    });
+
     document.getElementById('side-trans-visibility-toggle')?.addEventListener('change', (e) => {
-      studioState.showTranslations = Boolean(e.target.checked);
-      studioState.layers.translations = studioState.showTranslations;
-      saveShadowLayers();
-      syncTranslationUiState();
-      flushShadowLayerUi();
-    });
-
-    // Listen Mode (Cloze Dictation)
-    document.getElementById('dict-prev-btn')?.addEventListener('click', () => {
-      if (studioState.dictationIndex > 1) {
-        studioState.dictationIndex--;
-        renderDictationCard();
-        playSentence(studioState.dictationIndex);
-      }
-    });
-
-    document.getElementById('dict-next-btn')?.addEventListener('click', () => {
-      const max = (studioState.item?.sentences || []).length;
-      if (studioState.dictationIndex < max) {
-        studioState.dictationIndex++;
-        renderDictationCard();
-        playSentence(studioState.dictationIndex);
-      }
-    });
-
-    document.querySelectorAll('[data-dict-level]').forEach((pill) => {
-      pill.addEventListener('click', () => {
-        studioState.dictationLevel = pill.dataset.dictLevel;
-        renderDictationCard();
-      });
-    });
-
-    document.getElementById('dict-play-btn')?.addEventListener('click', () => {
-      if (studioState.isPlaying && studioState.activeSentence?.index === studioState.dictationIndex) {
-        pauseCurrentPlayback();
-      } else {
-        playSentence(studioState.dictationIndex);
-      }
-    });
-
-    document.getElementById('dict-check-btn')?.addEventListener('click', () => {
-      checkDictationAnswers(false);
-    });
-
-    document.getElementById('dict-reveal-btn')?.addEventListener('click', () => {
-      checkDictationAnswers(true);
-    });
-
-    document.getElementById('dict-check-complete-btn')?.addEventListener('click', () => {
-      toggleStudioItemCompletion('listen', studioState.dictationIndex);
-    });
-
-    document.getElementById('dictation-sentence-area')?.addEventListener('keydown', (e) => {
-      if (e.code === 'Enter' || e.key === 'Enter') {
-        if (e.metaKey || e.ctrlKey || e.altKey) return;
-        e.preventDefault();
-        if (e.shiftKey) {
-          replayActiveSentenceFromStart(studioState.dictationIndex, { showFlash: true });
-        } else {
-          checkDictationAnswers(false);
-        }
-      }
-    });
-
-    // Coach Mode Actions
-    document.getElementById('coach-retry-btn')?.addEventListener('click', () => {
-      triggerDynamicCoachAnalysis(true);
-    });
-
-    document.getElementById('coach-refresh-btn')?.addEventListener('click', () => {
-      triggerDynamicCoachAnalysis(true);
+      updateTranslationsVisibility(Boolean(e.target.checked));
     });
 
     document.getElementById('mode-panel-shadow')?.addEventListener('click', (e) => {
-      const coachToggle = e.target.closest('[data-sent-coach-toggle]');
-      if (coachToggle) {
-        const idx = Number(coachToggle.getAttribute('data-sent-coach-toggle'));
-        const strip = document.querySelector(`[data-sent-coach-strip="${idx}"]`);
-        const open = !studioState.openSentenceCoach.has(idx);
-        if (open) studioState.openSentenceCoach.add(idx);
-        else studioState.openSentenceCoach.delete(idx);
-        coachToggle.classList.toggle('is-open', open);
-        coachToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      const guideToggle = e.target.closest('[data-sent-guide-toggle]');
+      if (guideToggle) {
+        const idx = Number(guideToggle.getAttribute('data-sent-guide-toggle'));
+        const strip = document.querySelector(`[data-sent-guide-strip="${idx}"]`);
+        const open = !studioState.openSentenceGuide.has(idx);
+        if (open) studioState.openSentenceGuide.add(idx);
+        else studioState.openSentenceGuide.delete(idx);
+        guideToggle.classList.toggle('is-open', open);
+        guideToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
         if (strip) strip.hidden = !open;
         return;
       }
 
-      const lexToggle = e.target.closest('[data-sent-lex-toggle]');
-      if (lexToggle) {
-        const idx = Number(lexToggle.getAttribute('data-sent-lex-toggle'));
-        const strip = document.querySelector(`[data-sent-lex-strip="${idx}"]`);
-        const open = !studioState.openSentenceLexicon.has(idx);
-        if (open) studioState.openSentenceLexicon.add(idx);
-        else studioState.openSentenceLexicon.delete(idx);
-        lexToggle.classList.toggle('is-open', open);
-        lexToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-        if (strip) strip.hidden = !open;
+      if (e.target.closest('[data-open-guide-drawer]')) {
+        openStudyGuideDrawer();
         return;
       }
 
@@ -9923,115 +10358,9 @@
         return;
       }
 
-      const flowLexToggle = e.target.closest('[data-flow-lex-toggle]');
-      if (flowLexToggle) {
-        const paraId = flowLexToggle.getAttribute('data-flow-lex-toggle');
-        const strip = document.querySelector(`[data-flow-lex-strip="${CSS.escape(paraId)}"]`);
-        const open = strip ? strip.hidden : false;
-        if (strip) strip.hidden = !open;
-        flowLexToggle.classList.toggle('is-open', open);
-        flowLexToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (handleCoachMediaOrActionClick(e, '#mode-panel-shadow')) {
         return;
       }
-
-      const lexOpen = e.target.closest('[data-sent-lex-open]');
-      if (lexOpen) {
-        const itemIdx = Number(lexOpen.getAttribute('data-sent-lex-open'));
-        openLexiconDrawer({ focus: false });
-        window.FlaptapStudioExtract?.focusItem?.(itemIdx);
-        return;
-      }
-
-      const checkBtn = e.target.closest('[data-studio-check-subject]');
-      if (checkBtn) {
-        e.stopPropagation();
-        toggleStudioItemCompletion(
-          checkBtn.getAttribute('data-studio-check-subject'),
-          Number(checkBtn.getAttribute('data-studio-check-index')),
-        );
-        return;
-      }
-
-      const playClip = e.target.closest('[data-coach-play]');
-      if (playClip) {
-        const idx = Number(playClip.dataset.coachPlay) || 1;
-        const startSec = Number(playClip.dataset.coachStart);
-        const endSec = Number(playClip.dataset.coachEnd);
-        const rangeKey = playClip.dataset.coachKey || `coach-play-${idx}`;
-        const label = playClip.dataset.coachLabel || `Line #${idx}`;
-        const hasRange = Number.isFinite(startSec) && Number.isFinite(endSec) && endSec > startSec;
-        if (studioState.isPlaying && studioState.activeRange?.rangeKey === rangeKey) {
-          pauseCurrentPlayback();
-        } else if (hasRange) {
-          playRange(startSec, endSec, { forceMode: 'once', label, rangeKey, sentIndex: idx });
-        } else if (studioState.isPlaying && studioState.activeSentence?.index === idx && !studioState.activeRange?.loop) {
-          pauseCurrentPlayback();
-        } else {
-          playSentence(idx, { forceMode: 'once' });
-        }
-        return;
-      }
-
-      const loopClip = e.target.closest('[data-coach-loop]');
-      if (loopClip) {
-        const idx = Number(loopClip.dataset.coachLoop) || 1;
-        const loopKey = loopClip.dataset.coachLoopKey || `coach-loop-${idx}`;
-        const label = loopClip.dataset.coachLoopLabel || `Line #${idx}`;
-        const sent = (studioState.item?.sentences || []).find((s) => Number(s.index) === idx);
-        const exactStart = Number(loopClip.dataset.coachStart);
-        const exactEnd = Number(loopClip.dataset.coachEnd);
-        const hasExactRange =
-          Number.isFinite(exactStart) && Number.isFinite(exactEnd) && exactEnd > exactStart;
-        if (studioState.isPlaying && studioState.activeRange?.rangeKey === loopKey) {
-          pauseCurrentPlayback();
-          loopClip.classList.remove('active');
-          loopClip.setAttribute('aria-pressed', 'false');
-        } else if (hasExactRange) {
-          document.querySelectorAll('#mode-panel-shadow [data-coach-loop]').forEach((b) => {
-            b.classList.remove('active');
-            b.setAttribute('aria-pressed', 'false');
-          });
-          loopClip.classList.add('active');
-          loopClip.setAttribute('aria-pressed', 'true');
-          playRange(exactStart, exactEnd, { loop: true, label, rangeKey: loopKey, sentIndex: idx });
-        } else if (sent && typeof sent.startSec === 'number' && typeof sent.endSec === 'number') {
-          document.querySelectorAll('#mode-panel-shadow [data-coach-loop]').forEach((b) => {
-            b.classList.remove('active');
-            b.setAttribute('aria-pressed', 'false');
-          });
-          loopClip.classList.add('active');
-          loopClip.setAttribute('aria-pressed', 'true');
-          playRange(sent.startSec, sent.endSec, { loop: true, label, rangeKey: loopKey, sentIndex: idx });
-        } else {
-          playSentence(idx, { forceMode: 'loop' });
-        }
-        return;
-      }
-
-      const saveExpr = e.target.closest('[data-save-expr]');
-      if (saveExpr && studioState.item?.aiAnalysis) {
-        const entry = studioState.item.aiAnalysis.expressions[Number(saveExpr.dataset.saveExpr)];
-        if (entry) saveWordToVault(entry);
-        return;
-      }
-
-      const saveVocab = e.target.closest('[data-save-vocab]');
-      if (saveVocab && studioState.item?.aiAnalysis) {
-        const entry = studioState.item.aiAnalysis.vocabulary[Number(saveVocab.dataset.saveVocab)];
-        if (entry) saveWordToVault(entry);
-        return;
-      }
-
-      const sayBtn = e.target.closest('[data-coach-say]');
-      if (sayBtn && window.FlaptapWordLookup) {
-        const spoken = window.FlaptapWordLookup.speakText(sayBtn.dataset.coachSay, { rate: 0.9 });
-        if (spoken) {
-          sayBtn.classList.add('is-speaking');
-          window.setTimeout(() => sayBtn.classList.remove('is-speaking'), 900);
-        }
-        return;
-      }
-
     });
 
     // Select text in every Studio learning mode for Play (ms-exact), Ask AI, Translate, Bookmark, Copy.
@@ -10194,6 +10523,10 @@
       document.getElementById('subview-raw-list'),
       '.read-sentence[data-canon-index], .studio-raw-row[data-raw-index]',
     );
+    bindStudioSelectionLookup(
+      document.getElementById('minimal-paragraphs-root'),
+      '.minimal-sent-span[data-sentence-index]',
+    );
 
     const insertIntoStudyNotes = (snippet) => {
       const ta = document.getElementById('study-notes-textarea');
@@ -10230,6 +10563,7 @@
       if (!studioState.item) return;
       const val = e.target.value;
       localStorage.setItem(`notes_${studioState.item.id}`, val);
+      syncNotesIndicatorDot();
       const indicator = document.getElementById('notes-save-indicator');
       if (indicator) indicator.textContent = t('savingStatus');
 
@@ -10254,12 +10588,13 @@
       const btn = e.target.closest('[data-sp-jump-mode]');
       if (!btn) return;
       const mode = btn.getAttribute('data-sp-jump-mode');
-      const layer = btn.getAttribute('data-sp-jump-layer');
       closeAllControlPopovers();
-      if (mode) switchStudioMode(mode);
-      if (layer === 'coach') {
-        setShadowLayer('coach', true);
-        document.getElementById('subview-sentences-list')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      if (mode === 'guide') {
+        openStudyGuideDrawer();
+      } else if (mode === 'paragraphs') {
+        switchStudioMode('shadow', { surface: 'flow', outline: 'paragraphs' });
+      } else if (mode) {
+        switchStudioMode(mode);
       }
     });
 
@@ -10304,9 +10639,10 @@
             } catch {}
             const notesArea = document.getElementById('study-notes-textarea');
             if (notesArea) notesArea.value = '';
+            syncNotesIndicatorDot();
           }
           renderSentencesAndParagraphs();
-          renderDictationCard();
+          window.FlaptapStudioTestEngine?.onItemChanged?.();
           if (studioState.item.aiAnalysis) {
             renderCoachAnalysis(studioState.item.aiAnalysis);
           }
@@ -10415,12 +10751,6 @@
         },
       });
       btn.disabled = false;
-    });
-
-    // Open in-Studio Deep Lexical Extract workbench
-    document.getElementById('studio-extract-phrases-btn')?.addEventListener('click', () => {
-      if (!studioState.item?.id) return;
-      switchStudioMode('extract');
     });
 
     // Export Markdown Study Sheet
@@ -10534,11 +10864,27 @@
       const code = e.code || '';
       const key = e.key || '';
 
-      // 1. Escape: close AI drawer or popovers first, otherwise exit focused text input/select
+      // 1. Escape: close popovers/drawers/minimal mode first, otherwise exit focused text input/select
       if (code === 'Escape' || key === 'Escape') {
         if (window.FlaptapStudioReaderAi?.isOpen?.()) {
           e.preventDefault();
           window.FlaptapStudioReaderAi.close();
+          return;
+        }
+        const minPop = document.getElementById('minimal-item-popover');
+        if (minPop && !minPop.hidden) {
+          e.preventDefault();
+          closeMinimalSentencePopover();
+          return;
+        }
+        if (studioState.guideDrawerOpen) {
+          e.preventDefault();
+          closeStudyGuideDrawer();
+          return;
+        }
+        if (studioState.notesDrawerOpen) {
+          e.preventDefault();
+          closeNotesDrawer();
           return;
         }
         const hasOpenCtrlPopover = SCB_POPOVER_PAIRS.some(({ popoverId }) => {
@@ -10559,6 +10905,11 @@
         if (isTextEntryElement(e.target)) {
           e.preventDefault();
           e.target.blur?.();
+          return;
+        }
+        if (studioState.mode === 'shadow' && studioState.shadowSurface === 'minimal') {
+          e.preventDefault();
+          toggleMinimalMode(false);
         }
         return;
       }
@@ -10864,12 +11215,33 @@
         return;
       }
 
-      // 10. Instant Learning Mode Switching (1–3)
+      if (code === 'KeyN' && !shift) {
+        e.preventDefault();
+        if (e.repeat) return;
+        if (studioState.notesDrawerOpen) closeNotesDrawer();
+        else openNotesDrawer();
+        return;
+      }
+
+      if (code === 'KeyX' && !shift) {
+        e.preventDefault();
+        if (e.repeat) return;
+        setCanvasHeaderCollapsed(!studioState.headerCollapsed);
+        return;
+      }
+
+      if (code === 'KeyM' && shift) {
+        e.preventDefault();
+        if (e.repeat) return;
+        toggleMinimalMode();
+        return;
+      }
+
+      // 10. Instant Learning Mode Switching (1–2)
       if (!shift) {
         const modeMap = {
           Digit1: 'shadow',
-          Digit2: 'listen',
-          Digit3: 'notes',
+          Digit2: 'test',
         };
         if (modeMap[code]) {
           e.preventDefault();
@@ -10896,18 +11268,41 @@
       playRange: (startSec, endSec, opts = {}) => playRange(startSec, endSec, opts),
       playSentence: (sentenceIndex, opts = {}) => playSentence(sentenceIndex, opts),
       pausePlayback: () => pauseCurrentPlayback(),
+      toggleRecording: () => toggleVoiceRecording(),
+      playRecording: () => playUserRecording(),
+      hasRecording: () => Boolean(studioState.recordedAudioUrl),
       switchMode: (mode, opts = {}) => switchStudioMode(mode, opts),
       switchSurface: (surface, opts = {}) => switchShadowSurface(surface, opts),
       switchOutline: (outline, opts = {}) => switchShadowOutline(outline, opts),
-      openLexicon: (opts = {}) => openLexiconDrawer(opts),
-      closeLexicon: () => closeLexiconDrawer(),
-      setLayer: (layer, enabled) => setShadowLayer(layer, enabled),
-      getLayers: () => ({ ...studioState.layers }),
+      toggleMinimalMode: (forceState) => toggleMinimalMode(forceState),
+      openStudyGuide: (opts = {}) => openStudyGuideDrawer(opts),
+      closeStudyGuide: () => closeStudyGuideDrawer(),
+      openNotes: (opts = {}) => openNotesDrawer(opts),
+      closeNotes: () => closeNotesDrawer(),
+      openLexicon: (opts = {}) => openStudyGuideDrawer(opts),
+      closeLexicon: () => closeStudyGuideDrawer(),
       getShadowSurface: () => studioState.shadowSurface,
       getCoachAnalysis: () => studioState.item?.aiAnalysis || null,
+      getStudyGuideStats: () => getStudyGuideProgressStats(studioState.item),
       triggerProsodyAnalysis: (force = false) => triggerDynamicCoachAnalysis(force),
       getCoachCompletedSet: (subject) => Array.from(getStudioCompletedSet(subject)),
       toggleCoachCompletion: (subject, idx) => toggleStudioItemCompletion(subject, idx),
+      getTestProgress: () => studioState.item?.testProgress || studioState.item?.completionProgress?.testProgress || { completedIds: [], scoresBySkill: {} },
+      saveTestProgress: async (payload = {}) => {
+        const item = studioState.item;
+        if (!item?.id) return null;
+        const res = await apiFetch(`/api/history/${encodeURIComponent(item.id)}/test-progress`, {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        });
+        if (res?.testProgress) {
+          item.testProgress = res.testProgress;
+        }
+        syncStudioTopProgressDom();
+        return res?.testProgress || item.testProgress;
+      },
+      getAiModelSelection: () => readStudioAiSelection(),
+      openAiDialog: () => openStudioAiDialog(),
       jumpToShadowSentence: (sentenceIndex) => {
         const targetIdx = Number(sentenceIndex) || 1;
         switchStudioMode('shadow');
@@ -11025,13 +11420,10 @@
       },
       setExtractBadge: (count) => {
         studioExtractBadgeCount = Number(count) || 0;
-        syncInsightsCombinedBadge();
+        syncStudyGuideBadgeUi();
       },
       onExtractionItemsChanged: () => {
-        if (studioState.mode === 'shadow' && studioState.layers.lexicon) {
-          rerenderShadowSentenceLayers();
-        }
-        flushShadowLayerUi();
+        syncStudyGuideBadgeUi();
       },
     };
 
@@ -11068,6 +11460,16 @@
         uiLang: studioState.uiLang,
         onChange: (meta) => {
           studioState.layout = meta?.id || studioState.layout;
+          if (meta?.id === 'minimal' && studioState.shadowSurface !== 'minimal') {
+            switchShadowSurface('minimal', { skipLayoutSync: true });
+          } else if (
+            meta?.id &&
+            meta.id !== 'minimal' &&
+            meta.id !== 'reader-only' &&
+            studioState.shadowSurface === 'minimal'
+          ) {
+            switchShadowSurface('drill', { skipLayoutSync: true });
+          }
           window.FlaptapStudioLayouts?.syncFloatingVideoUi?.();
           requestAnimationFrame(() => {
             syncStudioDeckStickyHeightVar();

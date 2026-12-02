@@ -5,7 +5,7 @@ import { buildSubtitleTranslationSystemPrompt } from '../../../core/ai/translati
 import { HistoryRepository, HistoryItem } from '../../../core/database/history.repository';
 import { normalizeTranslationKey } from './utils/pacing-regroup.util';
 
-const BATCH_SIZE = 20;
+const BATCH_SIZE = 35;
 const MAX_PARALLEL_BATCHES = 4;
 
 export interface TranslationResponse {
@@ -293,8 +293,8 @@ export class MediaHubTranslationService {
 
     const data = await this.ai.chatJson<Record<string, any>>(systemPrompt, context, {
       temperature: 0.15,
-      maxTokens: Math.min(4800, 500 + batch.length * 160),
-      timeoutMs: 32000,
+      maxTokens: Math.min(6400, 500 + batch.length * 165),
+      timeoutMs: 36000,
       json: true,
     });
 

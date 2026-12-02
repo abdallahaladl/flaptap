@@ -1,21 +1,22 @@
 /* ==========================================================================
    FLAPTAP SHADOWING STUDIO — UNIFIED MODE CAPABILITIES & TRANSITION ENGINE
-   Single source of truth for the three Studio modes (Shadow, Listen, Notes),
-   the two Shadow surfaces (Drill, Flow), per-surface outline state, isolated
-   filters & search, lazy view dirty-tracking, and playback transitions.
+   Single source of truth for the two Studio primary modes (Shadow, Test),
+   the three Shadow presentation surfaces (Drill/Lines, Flow, Minimal),
+   per-surface outline state, isolated filters & search, and transitions.
    ========================================================================== */
 
 (function (global) {
   'use strict';
 
-  const VALID_MODES = ['shadow', 'listen', 'notes'];
-  const VALID_SURFACES = ['drill', 'flow'];
+  const VALID_MODES = ['shadow', 'test'];
+  const VALID_SURFACES = ['drill', 'flow', 'minimal'];
   const VALID_OUTLINES = ['paragraphs', 'ideas', 'speakers', 'raw'];
   const VALID_FILTERS = ['all', 'remaining', 'completed'];
 
-  // Legacy aliases keep old bookmarks and deep links working after the
-  // Read and Insights tabs were folded into the Shadow workspace.
   const LEGACY_MODE_ALIASES = {
+    listen: { mode: 'test' },
+    dictation: { mode: 'test' },
+    notes: { mode: 'shadow', openNotes: true },
     sentences: { mode: 'shadow', surface: 'drill' },
     transcript: { mode: 'shadow', surface: 'drill' },
     chunks: { mode: 'shadow', surface: 'flow', outline: 'paragraphs' },
@@ -24,9 +25,11 @@
     speakers: { mode: 'shadow', surface: 'flow', outline: 'speakers' },
     raw: { mode: 'shadow', surface: 'flow', outline: 'raw' },
     read: { mode: 'shadow', surface: 'flow', outline: 'paragraphs' },
-    insights: { mode: 'shadow', surface: 'drill' },
-    extract: { mode: 'shadow', surface: 'drill' },
-    coach: { mode: 'shadow', surface: 'drill' },
+    minimal: { mode: 'shadow', surface: 'minimal' },
+    insights: { mode: 'shadow', surface: 'drill', openGuide: true },
+    extract: { mode: 'shadow', surface: 'drill', openGuide: true },
+    coach: { mode: 'shadow', surface: 'drill', openGuide: true },
+    guide: { mode: 'shadow', surface: 'drill', openGuide: true },
   };
 
   function normalizeSurface(surface) {
@@ -38,7 +41,7 @@
   }
 
   function resolveMode(modeName, opts = {}) {
-    const raw = String(modeName || '').trim();
+    const raw = String(modeName || '').trim().toLowerCase();
     const legacy = LEGACY_MODE_ALIASES[raw];
     const base = legacy ? legacy.mode : raw;
     const mode = VALID_MODES.includes(base) ? base : 'shadow';
@@ -46,21 +49,29 @@
       mode,
       surface: normalizeSurface(opts.surface || legacy?.surface),
       outline: normalizeOutline(opts.outline || opts.readView || legacy?.outline),
-      openLexicon: raw === 'insights' || raw === 'extract',
+      openGuide: Boolean(legacy?.openGuide),
+      openNotes: Boolean(legacy?.openNotes),
+      openLexicon: Boolean(legacy?.openGuide),
+      isLegacy: Boolean(legacy),
     };
   }
 
   function normalizeMode(mode) {
-    const { mode: resolved } = resolveMode(mode);
-    return resolved;
+    return resolveMode(mode).mode;
   }
 
   function createModeState() {
     return {
-      completionFilterByMode: { 'shadow:drill': 'all', 'shadow:flow': 'all', listen: 'all' },
-      searchQueryByMode: { shadow: '', listen: '' },
+      completionFilterByMode: {
+        'shadow:drill': 'all',
+        'shadow:flow': 'all',
+        'shadow:minimal': 'all',
+        test: 'all',
+      },
+      searchQueryByMode: { shadow: '', test: '' },
       dirtyViews: {
         'shadow:drill': true,
+        'shadow:minimal': true,
         'shadow:flow:paragraphs': true,
         'shadow:flow:ideas': true,
         'shadow:flow:speakers': true,
@@ -77,6 +88,7 @@
     }
     const surface = normalizeSurface(surfaceOrOutline);
     if (surface === 'drill') return 'shadow:drill';
+    if (surface === 'minimal') return 'shadow:minimal';
     return `shadow:flow:${normalizeOutline(maybeOutline || 'paragraphs')}`;
   }
 
@@ -139,11 +151,6 @@
     return clean;
   }
 
-  /**
-   * Computes exact UI capabilities for the active mode, Shadow surface, and
-   * transcript track. Every optional control is resolved in one place so no
-   * stale chrome survives a mode or surface change.
-   */
   function resolveCapabilities(ctx = {}) {
     const mode = normalizeMode(ctx.mode);
     const surface = normalizeSurface(ctx.surface);
@@ -154,6 +161,7 @@
     const hasCoachContent = Boolean(item && item.aiAnalysis);
     const isShadow = mode === 'shadow';
     const isFlow = isShadow && surface === 'flow';
+    const isMinimal = isShadow && surface === 'minimal';
     const isFlowParagraphs = isFlow && outline === 'paragraphs';
     const isFlowRaw = isFlow && outline === 'raw';
 
@@ -166,25 +174,26 @@
       isShadowingTrack,
       hasTranscriptData,
       hasCoachContent,
+      isMinimal,
       isReadParagraphs: isFlowParagraphs,
       isReadRaw: isFlowRaw,
-      showWorkspaceBar: isShadow,
-      showToolsBar: isShadow,
+      showWorkspaceBar: isShadow && !isMinimal,
+      showToolsBar: isShadow && !isMinimal,
       showReadSubbar: false,
-      showSearch: isShadow,
-      searchPlaceholder: surface === 'drill' ? 'Search sentences...' : 'Search transcript...',
+      showSearch: isShadow && !isMinimal,
+      searchPlaceholder: surface === 'drill' ? 'Search lines...' : 'Search transcript...',
       showPacing: isShadow && surface === 'drill' && isShadowingTrack,
       showKaraokeToggle: isShadow && Boolean(ctx.hasTimedMedia),
       showRepairsToggle: isShadow && !isFlowRaw && Number(ctx.repairCount) > 0,
-      showToolsMenu: isShadow,
+      showToolsMenu: isShadow && !isMinimal,
       showSpeakerBar:
-        isShadow && !isFlowRaw && (Number(ctx.speakerCount) > 1 || Boolean(ctx.speakerEditorOpen)),
-      showProgressDock: (isShadow && (surface === 'drill' || isFlowParagraphs)) || mode === 'listen',
+        isShadow && !isMinimal && !isFlowRaw && (Number(ctx.speakerCount) > 1 || Boolean(ctx.speakerEditorOpen)),
+      showProgressDock: isShadow && (surface === 'drill' || isFlowParagraphs),
       showCompletionFilter: isShadow && (surface === 'drill' || isFlowParagraphs),
-      showActiveJump: isShadow,
-      showTranslationTrigger: isShadow && surface === 'drill',
-      maskDeckSubtitle: mode === 'listen',
-      showBookmarkPill: isFlow && (isFlowParagraphs || isFlowRaw) && Boolean(ctx.hasBookmark),
+      showActiveJump: isShadow && !isMinimal,
+      showTranslationTrigger: isShadow,
+      maskDeckSubtitle: mode === 'test',
+      showBookmarkPill: (isFlowParagraphs || isFlowRaw || isMinimal) && Boolean(ctx.hasBookmark),
       showVideoToggle: Boolean(ctx.hasVideo),
     };
   }
@@ -210,32 +219,31 @@
     if (els.compFilter) els.compFilter.hidden = !caps.showCompletionFilter;
     if (els.activeJumpBtn) els.activeJumpBtn.hidden = !caps.showActiveJump;
     if (els.transTrigger) els.transTrigger.hidden = !caps.showTranslationTrigger;
-    if (els.transDeck && !caps.showTranslationTrigger) {
-      els.transDeck.hidden = true;
-      els.transDeck.style.display = 'none';
+    if (els.transDeck) {
+      if (!caps.showTranslationTrigger) {
+        els.transDeck.hidden = true;
+      }
+      if (els.transDeck.style.display === 'none') {
+        els.transDeck.style.display = '';
+      }
     }
     if (els.bookmarkPill) els.bookmarkPill.hidden = !caps.showBookmarkPill;
     if (els.videoToggleBtn) els.videoToggleBtn.hidden = !caps.showVideoToggle;
-    if (els.outlineWrap) els.outlineWrap.hidden = caps.surface !== 'flow';
+    if (els.viewSwitch) els.viewSwitch.hidden = caps.mode !== 'shadow';
+    if (els.outlineWrap) els.outlineWrap.hidden = !(caps.mode === 'shadow' && caps.surface === 'flow');
   }
 
-  /**
-   * Resolves end-of-sentence playback behavior. Drill is a shadowing surface
-   * and keeps the learner's flow preference; Flow reads continuously.
-   */
   function resolveEffectiveFlow(mode, userFlow, surface) {
     const m = normalizeMode(mode);
     const flow = userFlow || 'loop';
     if (m === 'shadow') {
-      if (normalizeSurface(surface) === 'flow') {
+      const s = normalizeSurface(surface);
+      if (s === 'flow' || s === 'minimal') {
         return flow === 'loop' || flow === 'shadow' || flow === 'word' ? 'continue' : flow;
       }
       return flow;
     }
-    if (m === 'listen') return 'pause';
-    if (m === 'notes') {
-      return flow === 'shadow' || flow === 'word' ? 'continue' : flow;
-    }
+    if (m === 'test') return 'pause';
     return flow;
   }
 
@@ -252,7 +260,7 @@
       scrollActiveIfAutoFollow: false,
     };
 
-    if (next === 'listen') {
+    if (next === 'test') {
       const activeIdx = Number(ctx.activeSentence?.index);
       const dictIdx = Number(ctx.dictationIndex) || 1;
       plan.syncDictationToActive = Number.isFinite(activeIdx) && activeIdx >= 1;
@@ -274,6 +282,7 @@
 
   global.FlaptapStudioModeController = {
     getCompletionFilterKey,
+    LEGACY_MODE_ALIASES,
     VALID_MODES,
     VALID_SURFACES,
     VALID_OUTLINES,

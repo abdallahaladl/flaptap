@@ -642,26 +642,31 @@ async function run() {
     assert.strictEqual(initialLazyAudit.audioHasControls, false, 'Audio-only track should not render duplicate native <audio controls>');
     ok('Lazy rendering & streamlined toolbar verified on initial Studio load');
 
-    // AI cost gate: opening the workspace and inspecting layers must never call an AI endpoint
+    // AI cost gate: opening the workspace, Study Guide drawer, Notes drawer & collapsible header must never call an AI endpoint
     assert.deepStrictEqual(aiPosts, [], `Studio made AI calls on open: ${aiPosts.join(', ')}`);
-    await page.click('#shadow-layers-btn');
-    await page.waitForSelector('#shadow-layers-popover', { visible: true });
-    await page.click('[data-shadow-layer-toggle="coach"]');
-    await new Promise((r) => setTimeout(r, 400));
-    const coachGate = await page.evaluate(() => ({
-      generateVisible: !document.getElementById('shadow-coach-generate')?.hidden,
-      coachChecked: document.querySelector('[data-shadow-layer-toggle="coach"]')?.getAttribute('aria-checked'),
+    await page.click('#studio-guide-btn');
+    await page.waitForSelector('#studio-guide-drawer', { visible: true, timeout: 8000 });
+    await new Promise((r) => setTimeout(r, 300));
+    const guideGate = await page.evaluate(() => ({
+      extractBtnVisible: Boolean(document.getElementById('guide-extract-btn')),
+      drawerOpen: !document.getElementById('studio-guide-drawer')?.hidden,
     }));
-    assert.ok(coachGate.generateVisible, 'Coach layer must ask for explicit approval before generating');
-    assert.strictEqual(coachGate.coachChecked, 'false', 'Coach layer must stay off until the user generates it');
-    assert.deepStrictEqual(aiPosts, [], `Coach toggle called AI without approval: ${aiPosts.join(', ')}`);
-    await page.click('#shadow-layers-close');
-    await page.click('#shadow-lexicon-btn');
-    await page.waitForSelector('#shadow-lexicon-drawer', { visible: true, timeout: 8000 });
-    await new Promise((r) => setTimeout(r, 400));
-    assert.deepStrictEqual(aiPosts, [], `Lexicon drawer called AI without approval: ${aiPosts.join(', ')}`);
-    await page.click('#shadow-lexicon-close');
-    ok('Zero-AI-on-open gate: layers & lexicon open without analyze/extract/translate calls');
+    assert.ok(guideGate.drawerOpen && guideGate.extractBtnVisible, 'Study Guide drawer must ask for explicit extraction when empty');
+    assert.deepStrictEqual(aiPosts, [], `Study Guide drawer called AI without approval: ${aiPosts.join(', ')}`);
+    await page.click('#studio-guide-close');
+
+    // Contextual Notes drawer + Collapsible Header toggle
+    await page.click('#studio-notes-btn');
+    await page.waitForSelector('#studio-notes-drawer', { visible: true, timeout: 5000 });
+    await page.click('#studio-notes-close');
+    await page.click('#canvas-header-collapse-btn');
+    const miniHeaderShown = await page.evaluate(() => ({
+      miniVisible: !document.getElementById('canvas-header-mini-bar')?.hidden,
+      fullHidden: Boolean(document.getElementById('canvas-header-full')?.hidden),
+    }));
+    assert.ok(miniHeaderShown.miniVisible && miniHeaderShown.fullHidden, 'Collapsible header did not collapse to mini bar');
+    await page.click('#canvas-header-expand-btn');
+    ok('Zero-AI-on-open gate, Study Guide drawer, Notes drawer & collapsible header verified');
 
     // Legacy /studio?mode=read&view=raw deep links fold into the unified Shadow Flow surface
     await page.goto(`${BASE}/studio?id=${seeded.id}&mode=read&view=raw`, { waitUntil: 'networkidle0' });
@@ -674,10 +679,22 @@ async function run() {
     }));
     assert.strictEqual(legacyFold.surface, 'flow', 'Legacy Read deep link did not fold into Flow');
     assert.strictEqual(legacyFold.outline, 'raw', 'Legacy Read outline did not survive the fold');
-    assert.strictEqual(legacyFold.surfaces, 3, 'Studio must expose exactly three modes after the merge');
+    assert.strictEqual(legacyFold.surfaces, 2, 'Studio must expose exactly two primary tabs (Shadow, Test)');
     assert.ok(legacyFold.url.includes('surface=flow') && legacyFold.url.includes('outline=raw'), `Legacy URL was not canonicalized: ${legacyFold.url}`);
+
+    // Minimal Paragraph Mode switches into distraction-free prose and restores cleanly
+    await page.click('[data-shadow-format="minimal"]');
+    await page.waitForSelector('#minimal-paragraphs-root .minimal-para-block', { timeout: 5000 });
+    const minimalCheck = await page.evaluate(() => ({
+      attr: document.documentElement.getAttribute('data-studio-minimal'),
+      paraCount: document.querySelectorAll('#minimal-paragraphs-root .minimal-para-block').length,
+      floatingBar: !document.getElementById('minimal-floating-bar')?.hidden,
+    }));
+    assert.strictEqual(minimalCheck.attr, '1', 'Minimal mode did not set data-studio-minimal="1"');
+    assert.ok(minimalCheck.paraCount >= 1 && minimalCheck.floatingBar, 'Minimal mode failed to render paragraphs & floating bar');
+    await page.click('#minimal-exit-btn');
     await page.click('[data-shadow-format="drill"]');
-    ok('Legacy Read/Insights deep links canonicalize into the unified Shadow workspace');
+    ok('Legacy Read deep links & Minimal Paragraph Mode verified');
 
     // Test per-surface completion filter isolation (Drill completed must not bleed into Flow)
     await page.click('.sentence-driller-card[data-sentence-index="1"] [data-studio-check-subject="sentences"]');
@@ -827,21 +844,27 @@ async function run() {
     }));
     assert.ok(!rangePlayIdle.isPlaying && rangePlayIdle.text === 'Play', `Range Play button did not pause cleanly: ${JSON.stringify(rangePlayIdle)}`);
 
-    await page.evaluate(() => {
-      window.studioState.activeSentence = window.studioState.item.sentences[1];
-    });
-    await page.click('.mode-tab-btn[data-mode="listen"]');
-    const listenAudit = await page.evaluate(() => ({
-      dictIdx: window.studioState.dictationIndex,
-      liveSubHidden: Boolean(document.getElementById('deck-live-subtitle')?.hidden),
-      ttsQuote: document.getElementById('tts-active-quote')?.textContent || '',
+    await page.click('.mode-tab-btn[data-mode="test"]');
+    await page.waitForSelector('#mode-panel-test .test-skill-pill', { visible: true, timeout: 5000 });
+    const testHubAudit = await page.evaluate(() => ({
+      skillCount: document.querySelectorAll('#mode-panel-test .test-skill-pill').length,
       compFilterHidden: Boolean(document.querySelector('.studio-comp-filter')?.hidden),
+      hasQuestion: Boolean(document.querySelector('#mode-panel-test .test-question-card')),
     }));
-    assert.strictEqual(listenAudit.dictIdx, 2, 'Listen mode must sync dictationIndex to active sentence #2');
-    assert.strictEqual(listenAudit.liveSubHidden, true, 'Listen mode must hide #deck-live-subtitle to avoid spoiling answers');
-    assert.ok(!listenAudit.ttsQuote.includes('Every word plays fast'), 'Listen mode must mask #tts-active-quote');
-    assert.strictEqual(listenAudit.compFilterHidden, true, 'Listen mode must hide completion filter pills');
-    ok('Listen mode non-spoiling, active sentence sync & Range Play toggle verified');
+    assert.strictEqual(testHubAudit.skillCount, 9, `Testing Hub must expose all 9 skill views, got ${testHubAudit.skillCount}`);
+    assert.strictEqual(testHubAudit.compFilterHidden, true, 'Testing Hub must hide shadow completion filter pills');
+    assert.ok(testHubAudit.hasQuestion, 'Testing Hub did not render an immediate 0ms exercise');
+    await page.click('#mode-panel-test [data-test-skill="vocabulary"]');
+    const vocabOpt = await page.$('#mode-panel-test [data-test-mcq-qid]');
+    assert.ok(vocabOpt, 'Vocabulary quiz option missing');
+    await vocabOpt.click();
+    await new Promise((r) => setTimeout(r, 350));
+    const afterTestProg = await page.evaluate(() => ({
+      completedIds: window.FlaptapStudioBridge?.getTestProgress?.()?.completedIds || [],
+      isLessonCompleted: Boolean(window.studioState?.item?.isCompleted),
+    }));
+    assert.strictEqual(afterTestProg.isLessonCompleted, false, 'Answering a Testing Hub question must not mark Shadowing lesson complete');
+    ok('Testing Hub 9 skills, 0ms local questions & Range Play toggle verified');
 
     // Audio-Only Focus mode toggle (Hide Video -> Show Video) without remounting media deck (visible on video lessons)
     const hasVideoToggle = await page.$eval('#studio-video-toggle-btn', (el) => !el.hidden);
@@ -931,8 +954,8 @@ async function run() {
     await page.waitForSelector('#studio-layout-popover', { visible: true });
     const desktopLayoutCount = await page.$$eval('#studio-layout-popover [data-studio-layout-option]', (els) => els.length);
     const previewStagesCount = await page.$$eval('#studio-layout-popover .slp-stage', (els) => els.length);
-    assert.strictEqual(desktopLayoutCount, 2, `Expected 2 desktop layouts in picker, got ${desktopLayoutCount}`);
-    assert.strictEqual(previewStagesCount, 2, `Expected 2 wireframe previews, got ${previewStagesCount}`);
+    assert.strictEqual(desktopLayoutCount, 3, `Expected 3 desktop layouts in picker, got ${desktopLayoutCount}`);
+    assert.strictEqual(previewStagesCount, 3, `Expected 3 wireframe previews, got ${previewStagesCount}`);
 
     for (const layoutId of ['split-right', 'theater']) {
       const pickerHidden = await page.$eval('#studio-layout-popover', (el) => Boolean(el.hidden));
@@ -992,8 +1015,13 @@ async function run() {
     await page.keyboard.down('Shift');
     await page.keyboard.press('KeyY');
     await page.keyboard.up('Shift');
+    const cycledToMinimal = await page.$eval('#studio-main-content', (el) => el.getAttribute('data-layout'));
+    assert.strictEqual(cycledToMinimal, 'minimal', 'Shift+Y did not cycle split-right -> minimal');
+    await page.keyboard.down('Shift');
+    await page.keyboard.press('KeyY');
+    await page.keyboard.up('Shift');
     const cycledLayout = await page.$eval('#studio-main-content', (el) => el.getAttribute('data-layout'));
-    assert.strictEqual(cycledLayout, 'theater', 'Shift+Y did not cycle split-right -> theater');
+    assert.strictEqual(cycledLayout, 'theater', 'Shift+Y did not cycle minimal -> theater');
 
     // Reset back to default theater and verify single-row control bar
     await page.evaluate(() => window.setStudioLayout('theater', { animate: false }));

@@ -14,6 +14,7 @@ import {
   AiCoachAnalysis,
   ConnectedSpeechEntry,
   ExpressionEntry,
+  GrammarPatternEntry,
   HistoryItem,
   HistoryRepository,
   SentenceItem,
@@ -33,12 +34,13 @@ import { AiProvidersService } from '../../ai-providers/ai-providers.service';
 
 export { WordDefinitionResponse };
 
-const ANALYSIS_VERSION = 2;
-const COACH_BATCH_SIZE = 60;
-const COACH_MAX_TOKENS = 14000;
-const COACH_RETRY_MAX_TOKENS = 20000;
+const ANALYSIS_VERSION = 3;
+const COACH_BATCH_SIZE = 90;
+const COACH_BATCH_WORD_CAP = 2200;
+const COACH_MAX_TOKENS = 16000;
+const COACH_RETRY_MAX_TOKENS = 24000;
 const COACH_TIMEOUT_MS = 180000;
-const MAX_FOCUS_TIPS = 3;
+const MAX_FOCUS_TIPS = 4;
 const VALID_CEFR = new Set(['A1', 'A2', 'B1', 'B2', 'C1', 'C2']);
 const EXPRESSION_CATEGORIES = new Set([
   'idiom',
@@ -48,13 +50,22 @@ const EXPRESSION_CATEGORIES = new Set([
   'slang',
   'conversational_expression',
   'pattern',
+  'pragmatics',
+]);
+const GRAMMAR_CATEGORIES = new Set([
+  'grammar_structure',
+  'sentence_pattern',
+  'clause_frame',
+  'tense_aspect',
+  'modal_nuance',
 ]);
 const COACH_EXPRESSION_PRIORITY: Record<string, number> = {
   idiom: 100,
   phrasal_verb: 96,
   collocation: 92,
   conversational_expression: 88,
-  slang: 84,
+  slang: 86,
+  pragmatics: 84,
   discourse_marker: 80,
   pattern: 74,
 };
@@ -102,15 +113,16 @@ export class MediaHubAnalysisService {
       item.aiAnalysis &&
         (item.aiAnalysis.connectedSpeech?.length > 0 ||
           item.aiAnalysis.expressions?.length > 0 ||
-          item.aiAnalysis.vocabulary?.length > 0),
+          item.aiAnalysis.vocabulary?.length > 0 ||
+          (item.aiAnalysis.grammarPatterns?.length || 0) > 0),
     );
 
-    if (!force && hasCachedItems && item.aiAnalysis?.version === ANALYSIS_VERSION) {
+    if (!force && hasCachedItems && Number(item.aiAnalysis?.version || 0) >= 2) {
       return {
         success: true,
         historyId,
         fromCache: true,
-        analysis: item.aiAnalysis,
+        analysis: item.aiAnalysis!,
         sentences: item.sentences,
       };
     }
@@ -136,43 +148,54 @@ export class MediaHubAnalysisService {
   }
 
   private buildBatches(sentences: SentenceItem[]): SentenceItem[][] {
-    if (sentences.length <= COACH_BATCH_SIZE) return [sentences];
+    if (sentences.length === 0) return [];
     const batches: SentenceItem[][] = [];
-    for (let start = 0; start < sentences.length; start += COACH_BATCH_SIZE) {
-      batches.push(sentences.slice(start, start + COACH_BATCH_SIZE));
+    let current: SentenceItem[] = [];
+    let currentWords = 0;
+    for (const sent of sentences) {
+      const words = String(sent.text || '').trim().split(/\s+/).filter(Boolean).length;
+      if (
+        current.length > 0 &&
+        (current.length >= COACH_BATCH_SIZE || currentWords + words > COACH_BATCH_WORD_CAP)
+      ) {
+        batches.push(current);
+        current = [];
+        currentWords = 0;
+      }
+      current.push(sent);
+      currentWords += words;
     }
+    if (current.length > 0) batches.push(current);
     return batches;
   }
 
   private buildCoachSystemPrompt(): string {
     return [
-      'You are an elite American English coach and General American prosody analyst.',
-      'Extract EVERY genuinely learnable item from the transcript. This is a reference study guide, not a sample.',
+      'You are an elite American English curriculum architect and General American prosody analyst.',
+      'Transform the transcript into a comprehensive, subscription-grade English Study Guide for advanced fluency.',
       '',
-      'GROUNDING',
-      '- exactPhrase, phrase, and term MUST appear verbatim in the referenced [sentenceIndex].',
-      '- sentenceIndex MUST be the real sentence number containing the item.',
+      'GROUNDING (STRICT)',
+      '- Every "exactPhrase", "phrase", and "term" MUST appear verbatim (exact contiguous words) inside the referenced [sentenceIndex].',
+      '- "sentenceIndex" MUST be the exact numeric [index] of that sentence.',
       '',
-      'COVERAGE',
-      '- No target count. Cover A1 through C2 and every type present. For a one-minute clip expect roughly 25-45 items; longer sources proportionally more. Never pad and never stop early.',
-      '- Extract all connected speech (linking, flap-T, reductions, elision, assimilation, stress), all idioms/phrasal verbs/collocations/discourse markers/slang/conversational formulas, all high-value vocabulary, and all reusable grammar/sentence patterns.',
-      '- Prefer a specific, reusable multi-word item over a generic single word.',
+      'EXHAUSTIVE COVERAGE (NO SAMPLING)',
+      '- Cover every valuable learning item from A1 to C2 across all 4 arrays without padding or dropping gems:',
+      '  1. expressions: Idioms, phrasal verbs, natural collocations, slang, conversational openers/hedges, discourse markers, pragmatics/subtext, and native reactions. Include "patternFrame" when reusable (e.g., "keep notes on [someone/something]"), "spokenForm" if reduced, and "nativeContrast" (stiff/textbook phrasing vs natural American phrasing).',
+      '  2. grammarPatterns: Reusable spoken American grammar structures, clause frames, modal/aspect nuances, clefts, and high-utility sentence templates (with "patternFrame" using [X]/[Y] slots, "explanation", and "nativeContrast").',
+      '  3. vocabulary: High-value single words or tight compound terms with exact contextual sense, IPA, usageNote, and natural fresh example.',
+      '  4. connectedSpeech: Real spoken American reductions, C-V linking, flap-T /ɾ/, glottal stops, elision, assimilation, and contrastive stress. Include "spokenForm" (e.g., "back in the day -> back-in-thə-day"), "spokenIpa", "stressPattern", and concise articulatory "mechanics".',
       '',
-      'NO DUPLICATION',
-      '- One item per distinct surface. Never output the same phrase twice.',
-      '- Never output a word or phrase that is contained inside another item you return, across ALL arrays. If an idiom contains a word, drop the standalone word.',
-      '- Category ownership: idioms, phrasal verbs, collocations, discourse markers, slang, conversational formulas and patterns go in expressions. Single content words/terms go in vocabulary. Pronunciation/linking/reduction observations go in connectedSpeech.',
-      '- If a phrase has both meaning and connected-speech value, keep it once in expressions and include its IPA; do not repeat it in connectedSpeech.',
+      'NO DUPLICATION ACROSS ARRAYS',
+      '- Emit each verbatim span ONCE in its highest-value category. Never emit a nested single word if already covered by an expression or grammarPattern.',
+      '- If an expression also has notable connected speech, keep it once in expressions and put its IPA + spokenForm there.',
       '',
-      'FIELDS',
-      '- General American IPA in /slashes/ with primary stress ˈ.',
-      '- meaning/definition: crisp English, exact contextual sense.',
-      '- usageNote: when/why Americans use it, tone, partner words, or pitfall.',
-      '- example: one fresh, natural American English sentence.',
-      '- expressions.category: idiom|phrasal_verb|collocation|discourse_marker|slang|conversational_expression|pattern.',
+      'CONCISE HIGH-DENSITY FIELDS',
+      '- IPA: General American /slashes/ with primary stress ˈ.',
+      '- Keep explanations crisp and immediately actionable (<=18 words per note).',
+      '- "example": one natural, vivid modern American English sentence.',
       '',
-      'OUTPUT: one compact single-line JSON object only, no markdown, no commentary, no trailing commas:',
-      '{"overview":{"summary":"1-2 sentences","speakerStyle":"3-6 words","cefrLevel":"A1|A2|B1|B2|C1|C2","focusTips":["tip 1","tip 2"]},"connectedSpeech":[{"exactPhrase":"verbatim 2-6 words","spokenIpa":"/IPA/","phenomenon":"mechanism","mechanics":"physical articulation in <=14 words","sentenceIndex":1}],"expressions":[{"phrase":"verbatim phrase","category":"idiom|phrasal_verb|collocation|discourse_marker|slang|conversational_expression|pattern","cefr":"A1|A2|B1|B2|C1|C2","meaning":"contextual meaning","register":"neutral|casual|professional|slang|formal|spoken","ipa":"/IPA/","usageNote":"usage in <=16 words","example":"one natural sentence","sentenceIndex":1}],"vocabulary":[{"term":"verbatim word or term","cefr":"A1|A2|B1|B2|C1|C2","ipa":"/IPA/","partOfSpeech":"noun|verb|adjective|adverb|phrase","definition":"contextual meaning","example":"one natural sentence","sentenceIndex":1}]}',
+      'OUTPUT: one compact single-line JSON object only, no markdown fences, no commentary:',
+      '{"overview":{"summary":"1-2 sentences","speakerStyle":"3-6 words","cefrLevel":"A1|A2|B1|B2|C1|C2","focusTips":["tip 1","tip 2","tip 3"]},"connectedSpeech":[{"exactPhrase":"verbatim","spokenForm":"natural sound","spokenIpa":"/IPA/","phenomenon":"mechanism","mechanics":"articulation <=14w","stressPattern":"CAP stress","sentenceIndex":1}],"expressions":[{"phrase":"verbatim","category":"idiom|phrasal_verb|collocation|discourse_marker|slang|conversational_expression|pragmatics|pattern","cefr":"B2","meaning":"contextual sense","register":"casual|neutral|professional|slang|spoken","ipa":"/IPA/","spokenForm":"optional","patternFrame":"optional [X] frame","nativeContrast":"textbook vs native","usageNote":"when/tone <=16w","example":"fresh US sentence","sentenceIndex":1}],"grammarPatterns":[{"phrase":"verbatim","patternFrame":"reusable [X] template","category":"grammar_structure|sentence_pattern|clause_frame|tense_aspect|modal_nuance","cefr":"B2","explanation":"how it works <=16w","nativeContrast":"stiff vs native","ipa":"/IPA/","example":"fresh US sentence","sentenceIndex":1}],"vocabulary":[{"term":"verbatim","cefr":"B2","ipa":"/IPA/","partOfSpeech":"noun|verb|adjective|adverb|phrase","definition":"contextual sense","usageNote":"nuance/partner words","example":"fresh US sentence","sentenceIndex":1}]}',
     ].join('\n');
   }
 
@@ -185,13 +208,13 @@ export class MediaHubAnalysisService {
     return [
       `Title: ${item.title || 'Spoken English Lesson'} | Speaker: ${item.creator || 'Speaker'} | Pace: ${item.pacingWpm || 150} WPM`,
       alreadyCovered.length > 0
-        ? `Already covered (do not repeat or emit nested fragments of these): ${alreadyCovered.slice(-120).join(' | ')}`
+        ? `Already covered (do not repeat or emit nested fragments): ${alreadyCovered.slice(-140).join(' | ')}`
         : '',
       '',
       'Verbatim sentences:',
       numberedLines,
       '',
-      'Extract every distinct learnable item now. Compact JSON only.',
+      'Extract the complete Study Guide now. Compact single-line JSON only.',
     ]
       .filter(Boolean)
       .join('\n');
@@ -261,6 +284,7 @@ export class MediaHubAnalysisService {
       connectedSpeech: [],
       expressions: [],
       vocabulary: [],
+      grammarPatterns: [],
     };
     const covered: string[] = [];
     let modelUsed = '';
@@ -293,7 +317,7 @@ export class MediaHubAnalysisService {
         }
 
         if (!combined.overview && parsed?.overview) combined.overview = parsed.overview;
-        for (const key of ['connectedSpeech', 'expressions', 'vocabulary'] as const) {
+        for (const key of ['connectedSpeech', 'expressions', 'vocabulary', 'grammarPatterns'] as const) {
           if (Array.isArray(parsed?.[key])) combined[key].push(...parsed[key]);
         }
         for (const entry of Array.isArray(parsed?.connectedSpeech) ? parsed.connectedSpeech : []) {
@@ -302,6 +326,10 @@ export class MediaHubAnalysisService {
         }
         for (const entry of Array.isArray(parsed?.expressions) ? parsed.expressions : []) {
           const text = String(entry?.phrase || entry?.term || '').trim();
+          if (text) covered.push(text);
+        }
+        for (const entry of Array.isArray(parsed?.grammarPatterns) ? parsed.grammarPatterns : []) {
+          const text = String(entry?.phrase || '').trim();
           if (text) covered.push(text);
         }
         for (const entry of Array.isArray(parsed?.vocabulary) ? parsed.vocabulary : []) {
@@ -328,7 +356,8 @@ export class MediaHubAnalysisService {
     if (
       analysis.connectedSpeech.length === 0 &&
       analysis.expressions.length === 0 &&
-      analysis.vocabulary.length === 0
+      analysis.vocabulary.length === 0 &&
+      (analysis.grammarPatterns?.length || 0) === 0
     ) {
       throw new ServiceUnavailableException(
         'The coach model returned no grounded items. Please retry.',
@@ -343,6 +372,10 @@ export class MediaHubAnalysisService {
       ...analysis.expressions.map((e) => ({
         phrase: e.phrase,
         category: 'expression' as const,
+      })),
+      ...(analysis.grammarPatterns || []).map((g) => ({
+        phrase: g.phrase,
+        category: 'grammar' as const,
       })),
       ...analysis.vocabulary.map((v) => ({
         phrase: v.term,
@@ -432,6 +465,10 @@ export class MediaHubAnalysisService {
       ...grounded.expressions.map((e) => ({
         phrase: e.phrase,
         category: 'expression' as const,
+      })),
+      ...(grounded.grammarPatterns || []).map((g) => ({
+        phrase: g.phrase,
+        category: 'grammar' as const,
       })),
       ...grounded.vocabulary.map((v) => ({
         phrase: v.term,
@@ -573,53 +610,103 @@ export class MediaHubAnalysisService {
       phrase: string,
     ): { phraseStartSec?: number; phraseEndSec?: number } => {
       const words = sentence.words || [];
-      const needle = normalizePhraseText(phrase).split(' ').filter(Boolean);
-      if (needle.length === 0 || words.length === 0) return {};
+      if (words.length === 0) return {};
+      const splitPieces = (val: string) =>
+        normalizePhraseText(val)
+          .replace(/-/g, ' ')
+          .split(' ')
+          .filter(Boolean);
+      const needle = splitPieces(phrase);
+      if (needle.length === 0) return {};
 
+      // Expand words while tracking each token's exact word-level startSec / endSec
       const cleanWords = words.flatMap((word) => {
-        const normalized = normalizePhraseText(word.clean || word.word || '');
         const startSec = Number(word.startMs) / 1000;
         const endSec = Number(word.endMs) / 1000;
-        return normalized
-          .split(' ')
-          .filter(Boolean)
-          .map((part) => ({ clean: part, startSec, endSec }));
+        return splitPieces(word.clean || word.word || '').map((part) => ({
+          clean: part,
+          startSec,
+          endSec,
+        }));
       });
       if (cleanWords.every((word) => !word.clean)) return {};
 
-      for (let start = 0; start <= cleanWords.length - needle.length; start++) {
-        let matches = true;
-        for (let offset = 0; offset < needle.length; offset++) {
-          const wordToken = cleanWords[start + offset].clean;
-          const needleToken = needle[offset];
-          if (
-            wordToken !== needleToken &&
-            !wordToken.startsWith(needleToken) &&
-            !needleToken.startsWith(wordToken)
-          ) {
-            matches = false;
-            break;
+      // 1. Sub-token matching (handles contractions like "they've" -> ["they","ve"] and hyphenated words)
+      const joinedClean = cleanWords.map((w) => w.clean);
+      const flatNeedle = needle.join('');
+      for (let start = 0; start < cleanWords.length; start++) {
+        // Exact token window match
+        if (start <= cleanWords.length - needle.length) {
+          let matches = true;
+          for (let offset = 0; offset < needle.length; offset++) {
+            const wordToken = joinedClean[start + offset];
+            const needleToken = needle[offset];
+            if (
+              wordToken !== needleToken &&
+              !wordToken.startsWith(needleToken) &&
+              !needleToken.startsWith(wordToken)
+            ) {
+              matches = false;
+              break;
+            }
+          }
+          if (matches) {
+            const first = cleanWords[start];
+            const last = cleanWords[start + needle.length - 1];
+            const startSec = Math.max(
+              Number(sentence.startSec) || 0,
+              Math.round((first.startSec - 0.045) * 1000) / 1000,
+            );
+            const endSec = Math.min(
+              Number(sentence.endSec) || last.endSec + 0.2,
+              Math.max(startSec + 0.14, Math.round((last.endSec + 0.095) * 1000) / 1000),
+            );
+            return {
+              phraseStartSec: Math.round(startSec * 1000) / 1000,
+              phraseEndSec: Math.round(endSec * 1000) / 1000,
+            };
           }
         }
-        if (!matches) continue;
-        const first = cleanWords[start];
-        const last = cleanWords[start + needle.length - 1];
-        const startSec = Math.max(
-          Number(sentence.startSec) || 0,
-          Math.round((first.startSec - 0.06) * 1000) / 1000,
-        );
-        const endSec = Math.min(
-          Number(sentence.endSec) || last.endSec + 0.2,
-          Math.max(
-            startSec + 0.16,
-            Math.round((last.endSec + 0.12) * 1000) / 1000,
-          ),
-        );
-        return {
-          phraseStartSec: Math.round(startSec * 1000) / 1000,
-          phraseEndSec: Math.round(endSec * 1000) / 1000,
-        };
+
+        // Apostrophe-collapsed match (e.g., "they've" vs "they" + "ve")
+        let acc = '';
+        for (let end = start; end < Math.min(cleanWords.length, start + needle.length + 3); end++) {
+          acc += joinedClean[end];
+          if (acc === flatNeedle) {
+            const first = cleanWords[start];
+            const last = cleanWords[end];
+            const startSec = Math.max(
+              Number(sentence.startSec) || 0,
+              Math.round((first.startSec - 0.045) * 1000) / 1000,
+            );
+            const endSec = Math.min(
+              Number(sentence.endSec) || last.endSec + 0.2,
+              Math.max(startSec + 0.14, Math.round((last.endSec + 0.095) * 1000) / 1000),
+            );
+            return {
+              phraseStartSec: Math.round(startSec * 1000) / 1000,
+              phraseEndSec: Math.round(endSec * 1000) / 1000,
+            };
+          }
+          if (!flatNeedle.startsWith(acc)) break;
+        }
       }
+
+      // 2. Character-offset proportional fallback against timed words when tokenization diverges
+      const lowerText = String(sentence.text || '').toLowerCase();
+      const lowerPhrase = String(phrase || '').trim().toLowerCase();
+      const charPos = lowerPhrase ? lowerText.indexOf(lowerPhrase) : -1;
+      if (charPos >= 0 && lowerText.length > 0) {
+        const sStart = Number(sentence.startSec) || 0;
+        const sEnd = Math.max(sStart + 0.2, Number(sentence.endSec) || sStart + 1);
+        const dur = sEnd - sStart;
+        const startRatio = charPos / lowerText.length;
+        const endRatio = Math.min(1, (charPos + lowerPhrase.length) / lowerText.length);
+        const startSec = Math.max(sStart, Math.round((sStart + dur * startRatio - 0.04) * 1000) / 1000);
+        const endSec = Math.min(sEnd, Math.max(startSec + 0.16, Math.round((sStart + dur * endRatio + 0.08) * 1000) / 1000));
+        return { phraseStartSec: startSec, phraseEndSec: endSec };
+      }
+
       return {};
     };
 
@@ -653,6 +740,9 @@ export class MediaHubAnalysisService {
         meaning: String(entry?.meaning || '').trim(),
         register: String(entry?.register || 'Conversational').trim(),
         ipa: String(entry?.ipa || '').trim(),
+        spokenForm: String(entry?.spokenForm || '').trim() || undefined,
+        patternFrame: String(entry?.patternFrame || '').trim() || undefined,
+        nativeContrast: String(entry?.nativeContrast || '').trim() || undefined,
         usageNote: String(entry?.usageNote || '').trim(),
         example: String(entry?.example || '').trim() || undefined,
         sentenceIndex: grounded ? grounded.index : clampIndex(entry?.sentenceIndex),
@@ -665,6 +755,34 @@ export class MediaHubAnalysisService {
       priorityOf: (entry) => COACH_EXPRESSION_PRIORITY[entry.category || ''] || 60,
     });
 
+    const grammarCandidates: GrammarPatternEntry[] = [];
+    for (const entry of Array.isArray(raw?.grammarPatterns) ? raw.grammarPatterns : []) {
+      const rawPhrase = String(entry?.phrase || '').trim();
+      const grounded = findGroundedSentence(rawPhrase, entry?.sentenceIndex);
+      if (!grounded && !preserve) continue;
+      const exact = grounded ? grounded.exact : rawPhrase;
+      if (!exact) continue;
+      if (expressions.some((expression) => phrasesOverlap(exact, expression.phrase))) continue;
+      const rawCat = String(entry?.category || 'grammar_structure').trim().toLowerCase().replace(/[\s-]+/g, '_');
+      grammarCandidates.push({
+        phrase: exact,
+        patternFrame: String(entry?.patternFrame || exact).trim(),
+        category: GRAMMAR_CATEGORIES.has(rawCat) ? rawCat : 'grammar_structure',
+        cefr: normalizeCefr(entry?.cefr),
+        explanation: String(entry?.explanation || entry?.meaning || '').trim(),
+        nativeContrast: String(entry?.nativeContrast || '').trim() || undefined,
+        example: String(entry?.example || '').trim() || undefined,
+        ipa: String(entry?.ipa || '').trim() || undefined,
+        spokenNote: String(entry?.spokenNote || '').trim() || undefined,
+        sentenceIndex: grounded ? grounded.index : clampIndex(entry?.sentenceIndex),
+        ...(grounded ? timingFor(grounded.sentence, exact) : {}),
+      });
+    }
+
+    const grammarPatterns = dedupeNestedItems(grammarCandidates, {
+      textOf: (entry) => entry.phrase,
+    });
+
     const vocabularyCandidates: VocabularyCoachEntry[] = [];
     for (const entry of Array.isArray(raw?.vocabulary) ? raw.vocabulary : []) {
       const rawTerm = String(entry?.term || '').trim();
@@ -673,6 +791,7 @@ export class MediaHubAnalysisService {
       const exact = grounded ? grounded.exact : rawTerm;
       if (!exact) continue;
       if (expressions.some((expression) => phrasesOverlap(exact, expression.phrase))) continue;
+      if (grammarPatterns.some((pattern) => phrasesOverlap(exact, pattern.phrase))) continue;
       vocabularyCandidates.push({
         term: exact,
         cefr: normalizeCefr(entry?.cefr),
@@ -681,6 +800,8 @@ export class MediaHubAnalysisService {
         definition: String(entry?.definition || entry?.meaning || '').trim(),
         example: String(entry?.example || '').trim() || undefined,
         usageNote: String(entry?.usageNote || '').trim() || undefined,
+        nativeContrast: String(entry?.nativeContrast || '').trim() || undefined,
+        spokenForm: String(entry?.spokenForm || '').trim() || undefined,
         sentenceIndex: grounded ? grounded.index : clampIndex(entry?.sentenceIndex),
         ...(grounded ? timingFor(grounded.sentence, exact) : {}),
       });
@@ -700,20 +821,23 @@ export class MediaHubAnalysisService {
       const timing = grounded ? timingFor(grounded.sentence, exact) : {};
       connectedCandidates.push({
         exactPhrase: exact,
+        spokenForm: String(entry?.spokenForm || '').trim() || undefined,
         spokenIpa: String(entry?.spokenIpa || entry?.spoken || '').trim(),
         phenomenon: String(entry?.phenomenon || 'Connected Speech').trim(),
         mechanics: String(entry?.mechanics || entry?.spokenNote || '').trim(),
+        stressPattern: String(entry?.stressPattern || '').trim() || undefined,
         sentenceIndex: grounded ? grounded.index : clampIndex(entry?.sentenceIndex),
         ...timing,
       });
     }
 
-    // Merge connected-speech detail into an existing expression/vocabulary item
+    // Merge connected-speech detail into an existing expression/vocabulary/grammar item
     // instead of rendering the same words twice.
     const connectedSpeech = dedupeNestedItems(
       connectedCandidates.filter((candidate) => {
         const target =
           expressions.find((expression) => phrasesOverlap(candidate.exactPhrase, expression.phrase)) ||
+          grammarPatterns.find((pattern) => phrasesOverlap(candidate.exactPhrase, pattern.phrase)) ||
           vocabulary.find((entry) => phrasesOverlap(candidate.exactPhrase, entry.term));
         if (!target) return true;
         if (!target.ipa) target.ipa = candidate.spokenIpa;
@@ -759,6 +883,7 @@ export class MediaHubAnalysisService {
       connectedSpeech,
       expressions,
       vocabulary,
+      grammarPatterns,
     };
   }
 
