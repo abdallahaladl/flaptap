@@ -87,6 +87,7 @@
         else if (p === '/extractor' || p === '/miner' || p === '/phrase-miner' || p === '/american-extractor' || p === '/american-english' || p === '/phrases' || p.indexOf('/extractor/') === 0 || p.indexOf('/miner/') === 0 || p.indexOf('/phrase-miner/') === 0 || p.indexOf('/american-extractor/') === 0 || p.indexOf('/phrases/') === 0) sec = 'american-extractor';
         else if (p === '/library' || p === '/builder' || p === '/phrase-builder' || p === '/learning-library' || p.indexOf('/library/') === 0 || p.indexOf('/builder/') === 0 || p.indexOf('/phrase-builder/') === 0 || p.indexOf('/learning-library/') === 0) sec = 'learning-library';
         else if (p === '/think' || p === '/think-aloud' || p === '/spontaneous' || p === '/thinking' || p.indexOf('/think/') === 0 || p.indexOf('/think-aloud/') === 0 || p.indexOf('/spontaneous/') === 0 || p.indexOf('/thinking/') === 0) sec = 'think-aloud';
+        else if (p === '/channels' || p === '/feeds' || p === '/channel-feeds' || p === '/shorts-feed' || p === '/creator-feeds' || p.indexOf('/channels/') === 0 || p.indexOf('/feeds/') === 0 || p.indexOf('/channel-feeds/') === 0 || p.indexOf('/shorts-feed/') === 0 || p.indexOf('/creator-feeds/') === 0) sec = 'channels';
         else if (p === '/chat' || p === '/ai' || p === '/ai-chat' || p === '/tutor' || p === '/assistant' || p.indexOf('/chat/') === 0 || p.indexOf('/ai/') === 0 || p.indexOf('/ai-chat/') === 0 || p.indexOf('/tutor/') === 0 || p.indexOf('/assistant/') === 0) sec = 'ai-chat';
         else if (p === '/vocabulary') sec = 'vocabulary';
         else if (p === '/history' || p === '/activity') sec = 'history';
@@ -97,6 +98,7 @@
           else if (q === 'extractor' || q === 'miner' || q === 'phrase-miner' || q === 'american-extractor' || q === 'american-english' || q === 'phrases' || q === 'anything-to-phrases') sec = 'american-extractor';
           else if (q === 'library' || q === 'builder' || q === 'phrase-builder' || q === 'learning-library') sec = 'learning-library';
           else if (q === 'think' || q === 'think-aloud' || q === 'spontaneous' || q === 'thinking') sec = 'think-aloud';
+          else if (q === 'channels' || q === 'feeds' || q === 'channel-feeds' || q === 'shorts-feed' || q === 'creator-feeds') sec = 'channels';
           else if (q === 'chat' || q === 'ai' || q === 'ai-chat' || q === 'tutor' || q === 'assistant') sec = 'ai-chat';
           else if (q === 'vocabulary') sec = 'vocabulary';
           else if (q === 'history' || q === 'activity') sec = 'history';
@@ -118,6 +120,7 @@
   <link rel="stylesheet" href="/learning-library.css" />
   <link rel="stylesheet" href="/american-extractor.css" />
   <link rel="stylesheet" href="/think-aloud.css" />
+  <link rel="stylesheet" href="/channels.css" />
   <link rel="stylesheet" href="/check-button.css" />
   <link rel="stylesheet" href="/celebration.css" />
   <link rel="stylesheet" href="/confirm-undo.css" />
@@ -221,6 +224,17 @@
               </svg>
             </span>
             <span class="sidebar-link-text" data-i18n="navThinkAloud">Think Aloud</span>
+          </a>
+          <a href="/channels" class="sidebar-nav-link" data-route-section="channels" data-tooltip="Channels" title="Channels — Track every Short you shadow, resume instantly">
+            <span class="sidebar-nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="12" rx="2.5"></rect>
+                <path d="M10 8.5v3l2.8-1.5L10 8.5Z"></path>
+                <path d="M7 20h10"></path>
+                <path d="M9 16v4M15 16v4"></path>
+              </svg>
+            </span>
+            <span class="sidebar-link-text" data-i18n="navChannels">Channels</span>
           </a>
         </div>
 
@@ -2435,6 +2449,11 @@
     </section>
 
     <!-- SECTION 9: UNIVERSAL AI CHAT WORKSPACE (/chat) -->
+    <!-- SECTION: CHANNELS — SHORTS QUEUE TRACKER (/channels, /channels/:id) -->
+    <section id="section-channels" hidden>
+      <div id="ch-root" class="ch-root"></div>
+    </section>
+
     <section id="section-ai-chat" class="ai-chat-page-section" hidden>
       <div id="ft-ai-fullpage-host" class="ft-ai-fullpage-host"></div>
     </section>
@@ -2722,6 +2741,8 @@
   <script defer src="/think-aloud/spines-page.js"></script>
   <script defer src="/think-aloud/sessions-page.js"></script>
   <script defer src="/think-aloud/index.js"></script>
+  <script defer src="/channels/api.js"></script>
+  <script defer src="/channels/index.js"></script>
   <script defer src="/ai-chat/api.js"></script>
   <script defer src="/ai-chat/markdown.js"></script>
   <script defer src="/ai-chat/context-bridge.js"></script>

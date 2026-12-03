@@ -417,6 +417,70 @@ export class SqliteService implements OnModuleDestroy {
         use_page_context INTEGER NOT NULL DEFAULT 1,
         updated_at TEXT NOT NULL
       );
+
+      CREATE TABLE IF NOT EXISTS channel_feeds (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        preset_id TEXT NOT NULL DEFAULT '',
+        handle TEXT NOT NULL DEFAULT '',
+        title TEXT NOT NULL,
+        creator TEXT NOT NULL DEFAULT '',
+        platform TEXT NOT NULL DEFAULT 'YouTube Shorts',
+        source_url TEXT NOT NULL DEFAULT '',
+        avatar_url TEXT NOT NULL DEFAULT '',
+        accent_color TEXT NOT NULL DEFAULT '#0071E3',
+        category TEXT NOT NULL DEFAULT 'accent',
+        description TEXT NOT NULL DEFAULT '',
+        target_language TEXT NOT NULL DEFAULT 'ar',
+        queue_direction TEXT NOT NULL DEFAULT 'newest_first',
+        is_pinned INTEGER NOT NULL DEFAULT 0,
+        total_videos INTEGER NOT NULL DEFAULT 0,
+        completed_videos INTEGER NOT NULL DEFAULT 0,
+        in_progress_videos INTEGER NOT NULL DEFAULT 0,
+        total_drills INTEGER NOT NULL DEFAULT 0,
+        completed_drills INTEGER NOT NULL DEFAULT 0,
+        last_practiced_video_id TEXT NOT NULL DEFAULT '',
+        last_synced_at TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_channel_feeds_user_pinned
+        ON channel_feeds(user_id, is_pinned DESC, updated_at DESC);
+
+      CREATE TABLE IF NOT EXISTS channel_videos (
+        id TEXT PRIMARY KEY,
+        channel_id TEXT NOT NULL REFERENCES channel_feeds(id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        video_key TEXT NOT NULL,
+        video_id TEXT NOT NULL DEFAULT '',
+        source_url TEXT NOT NULL,
+        platform TEXT NOT NULL DEFAULT 'YouTube Shorts',
+        is_short INTEGER NOT NULL DEFAULT 1,
+        position_index INTEGER NOT NULL DEFAULT 1,
+        title TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        thumbnail_url TEXT NOT NULL DEFAULT '',
+        duration_seconds INTEGER NOT NULL DEFAULT 45,
+        published_at TEXT NOT NULL DEFAULT '',
+        items_json TEXT NOT NULL DEFAULT '[]',
+        total_items INTEGER NOT NULL DEFAULT 0,
+        completed_items INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'new',
+        notes TEXT NOT NULL DEFAULT '',
+        linked_lesson_id TEXT NOT NULL DEFAULT '',
+        practiced_count INTEGER NOT NULL DEFAULT 0,
+        last_practiced_at TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_channel_videos_unique_key
+        ON channel_videos(channel_id, video_key);
+      CREATE INDEX IF NOT EXISTS idx_channel_videos_queue
+        ON channel_videos(channel_id, position_index DESC, status);
+      CREATE INDEX IF NOT EXISTS idx_channel_videos_user
+        ON channel_videos(user_id, status, updated_at DESC);
     `);
 
     // Idempotent schema migrations for pre-existing databases

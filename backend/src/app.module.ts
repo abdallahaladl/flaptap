@@ -28,6 +28,7 @@ import { SharedSourcesModule } from './modules/shared-sources/shared-sources.mod
 import { ThinkAloudModule } from './modules/think-aloud/think-aloud.module';
 import { DataLifecycleModule } from './modules/data-lifecycle/data-lifecycle.module';
 import { AiChatModule } from './modules/ai-chat/ai-chat.module';
+import { ChannelsModule } from './modules/channels/channels.module';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { AiChatModule } from './modules/ai-chat/ai-chat.module';
     LearningLibraryModule,
     AmericanExtractorModule,
     ThinkAloudModule,
+    ChannelsModule,
   ],
   controllers: [
     HealthController,

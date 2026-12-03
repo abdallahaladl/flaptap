@@ -46,6 +46,15 @@
       group: 'Studio',
       groupI18nKey: 'navGroupStudio',
     },
+    channels: {
+      section: 'channels',
+      path: '/channels',
+      aliases: ['/feeds', '/channel-feeds', '/shorts-feed', '/creator-feeds'],
+      title: 'Channels',
+      i18nKey: 'navChannels',
+      group: 'Studio',
+      groupI18nKey: 'navGroupStudio',
+    },
     'american-extractor': {
       section: 'american-extractor',
       path: '/extractor',
@@ -118,6 +127,15 @@
     if (val === 'pronunciation' || val === 'phonetics') return 'pronunciation';
     if (val === 'think' || val === 'think-aloud' || val === 'spontaneous' || val === 'thinking') {
       return 'think-aloud';
+    }
+    if (
+      val === 'channels' ||
+      val === 'feeds' ||
+      val === 'channel-feeds' ||
+      val === 'shorts-feed' ||
+      val === 'creator-feeds'
+    ) {
+      return 'channels';
     }
     if (val === 'library' || val === 'builder' || val === 'phrase-builder' || val === 'learning-library') {
       return 'learning-library';
@@ -269,6 +287,22 @@
       };
     }
 
+    // Sub-routes: Channels (/channels, /channels/:id)
+    const channelsPrefix = ['/channels/', '/feeds/', '/channel-feeds/', '/shorts-feed/', '/creator-feeds/'].find(
+      (pre) => pathname.startsWith(pre),
+    );
+    if (channelsPrefix) {
+      const channelId = decodeURIComponent(pathname.split('/').filter(Boolean)[1] || '');
+      return {
+        section: 'channels',
+        subview: channelId ? 'detail' : '',
+        domainId: '',
+        noteId: channelId,
+        searchParams: params,
+        canonicalizedFromQuery: false,
+      };
+    }
+
     // Sub-routes: AI Chat (/chat, /chat/:id)
     if (
       pathname.startsWith('/chat/') ||
@@ -368,6 +402,8 @@
       } else {
         pathname = '/think';
       }
+    } else if (section === 'channels') {
+      pathname = options.noteId ? `/channels/${encodeURIComponent(options.noteId)}` : '/channels';
     } else if (section === 'ai-chat') {
       if (options.noteId) {
         pathname = `/chat/${encodeURIComponent(options.noteId)}`;
@@ -416,6 +452,10 @@
       if (route.subview === 'spines') return 'Spines';
       if (route.subview === 'sessions') return 'Sessions';
       if (route.subview === 'detail') return 'Session Review';
+      return '';
+    }
+    if (route.section === 'channels') {
+      if (route.subview === 'detail') return 'Queue';
       return '';
     }
     if (route.section === 'vocabulary') {
@@ -571,6 +611,10 @@
     '/think-aloud',
     '/spontaneous',
     '/thinking',
+    '/feeds',
+    '/channel-feeds',
+    '/shorts-feed',
+    '/creator-feeds',
     '/activity',
   ]);
 

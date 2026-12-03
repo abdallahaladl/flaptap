@@ -21,6 +21,7 @@
       navDialogue: 'Dialogues',
       navPronunciation: 'Phonetics',
       navThinkAloud: 'Think Aloud',
+      navChannels: 'Channels',
       navExtractor: 'Phrase Miner',
       navLearningLibrary: 'Phrase Builder',
       navAiChat: 'AI Chat',
@@ -195,6 +196,7 @@
       navDialogue: 'الحوارات',
       navPronunciation: 'الصوتيات',
       navThinkAloud: 'فكّر بصوت عالٍ',
+      navChannels: 'القنوات',
       navExtractor: 'استخراج العبارات',
       navLearningLibrary: 'بناء العبارات',
       navAiChat: 'محادثة AI',
@@ -313,6 +315,7 @@
       navDialogue: 'Diálogos',
       navPronunciation: 'Fonética',
       navThinkAloud: 'Think Aloud',
+      navChannels: 'Channels',
       navExtractor: 'Extractor',
       navLearningLibrary: 'Creador',
       navAiChat: 'Chat IA',
@@ -346,6 +349,7 @@
       navDialogue: 'Dialogues',
       navPronunciation: 'Phonétique',
       navThinkAloud: 'Think Aloud',
+      navChannels: 'Channels',
       navExtractor: 'Extracteur',
       navLearningLibrary: 'Générateur',
       navAiChat: 'Chat IA',
@@ -379,6 +383,7 @@
       navDialogue: 'Dialoge',
       navPronunciation: 'Phonetik',
       navThinkAloud: 'Think Aloud',
+      navChannels: 'Channels',
       navExtractor: 'Phrase Miner',
       navLearningLibrary: 'Phrase Builder',
       navAiChat: 'KI-Chat',
@@ -412,6 +417,7 @@
       navDialogue: 'Diyaloglar',
       navPronunciation: 'Fonetik',
       navThinkAloud: 'Sesli Düşün',
+      navChannels: 'Channels',
       navExtractor: 'İfade Çıkarıcı',
       navLearningLibrary: 'İfade Üretici',
       navAiChat: 'YZ Sohbet',
@@ -833,6 +839,7 @@
       'dialogue',
       'pronunciation',
       'think-aloud',
+      'channels',
       'ai-chat',
       'vocabulary',
       'history',
@@ -849,6 +856,7 @@
     document.body.classList.toggle('is-extractor-view', section === 'american-extractor');
     document.body.classList.toggle('is-library-view', section === 'learning-library');
     document.body.classList.toggle('is-think-aloud-view', section === 'think-aloud');
+    document.body.classList.toggle('is-channels-view', section === 'channels');
     document.body.classList.toggle('is-ai-chat-view', section === 'ai-chat');
     validSections.forEach((name) => {
       const panel = document.getElementById(`section-${name}`);
@@ -920,6 +928,8 @@
       await window.FlaptapLearningLibrary?.init?.(routeState);
     } else if (resolved === 'think-aloud') {
       await window.FlaptapThinkAloud?.init?.(routeState);
+    } else if (resolved === 'channels') {
+      await window.FlaptapChannels?.init?.(routeState);
     } else if (resolved === 'ai-chat') {
       window.FlaptapAiChat?.mountFullPage?.({ threadId: routeState?.noteId || '' });
     }

@@ -14,6 +14,11 @@ const WORKSPACE_EXACT_PATHS = new Set<string>([
   '/media-hub',
   '/lessons',
   '/shadowing',
+  '/channels',
+  '/feeds',
+  '/channel-feeds',
+  '/shorts-feed',
+  '/creator-feeds',
   '/dialogue',
   '/dialogues',
   '/pronunciation',
@@ -43,6 +48,11 @@ const WORKSPACE_EXACT_PATHS = new Set<string>([
 ]);
 
 const WORKSPACE_SUBROUTE_PREFIXES = [
+  '/channels/',
+  '/feeds/',
+  '/channel-feeds/',
+  '/shorts-feed/',
+  '/creator-feeds/',
   '/library/',
   '/builder/',
   '/phrase-builder/',
