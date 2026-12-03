@@ -19,6 +19,7 @@
     "test:extractor:unit": "node scripts/test_american_extractor_unit.js",
     "test:media-hub:unit": "node scripts/test_media_hub_unit.js",
     "test:think-aloud:unit": "node scripts/test_think_aloud_unit.js",
+    "test:channels:unit": "node scripts/test_channels_unit.js",
     "test:lifecycle:unit": "node scripts/test_data_lifecycle_unit.js",
     "test:ai-chat:unit": "node scripts/test_ai_chat_unit.js",
     "test:ai-chat:e2e": "node scripts/test_ai_chat_e2e.js",

@@ -333,6 +333,8 @@ export class ChannelsRepository {
       upNextVideo,
       queueMap,
       lastPracticedVideoId,
+      youtubeChannelId: String(row.youtube_channel_id || ''),
+      hasMoreShorts: Number(row.has_more_shorts) === 1,
       lastSyncedAt: String(row.last_synced_at || row.updated_at || ''),
       createdAt: String(row.created_at || ''),
       updatedAt: String(row.updated_at || ''),
@@ -409,6 +411,10 @@ export class ChannelsRepository {
       description?: string;
       targetLanguage?: string;
       queueDirection?: ChannelQueueDirection;
+      youtubeChannelId?: string;
+      shortsContinuation?: string;
+      hasMoreShorts?: boolean;
+      newestFirstEntries?: boolean;
       videos: ParsedBatchVideoEntry[];
     },
   ): ChannelFeedDetail {
@@ -424,8 +430,9 @@ export class ChannelsRepository {
           avatar_url, accent_color, category, description, target_language,
           queue_direction, is_pinned, total_videos, completed_videos,
           in_progress_videos, total_drills, completed_drills,
-          last_practiced_video_id, last_synced_at, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0, 0, 0, '', ?, ?, ?)`,
+          last_practiced_video_id, youtube_channel_id, shorts_continuation,
+          has_more_shorts, last_synced_at, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0, 0, 0, '', ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         channelId,
@@ -442,13 +449,21 @@ export class ChannelsRepository {
         params.description || '',
         params.targetLanguage || 'ar',
         queueDirection,
+        String(params.youtubeChannelId || ''),
+        String(params.shortsContinuation || ''),
+        params.hasMoreShorts ? 1 : 0,
         now,
         now,
         now,
       );
 
     if (Array.isArray(params.videos) && params.videos.length > 0) {
-      this.insertVideosIntoChannel(userId, channelId, params.videos);
+      this.insertVideosIntoChannel(
+        userId,
+        channelId,
+        params.videos,
+        params.newestFirstEntries ? 'newer' : 'append',
+      );
     }
 
     return this.getChannelDetail(userId, channelId)!;
@@ -458,21 +473,48 @@ export class ChannelsRepository {
     userId: string,
     channelId: string,
     entries: ParsedBatchVideoEntry[],
+    placement: 'append' | 'newer' | 'older' = 'append',
   ): { addedCount: number; skippedDuplicatesCount: number } {
-    const maxPosRow = this.sqlite.db
-      .prepare(
-        'SELECT COALESCE(MAX(position_index), 0) AS max_pos FROM channel_videos WHERE user_id = ? AND channel_id = ?',
-      )
-      .get(userId, channelId) as { max_pos?: number } | undefined;
-
-    let nextPosition = (Number(maxPosRow?.max_pos) || 0) + 1;
-    let addedCount = 0;
-    let skippedDuplicatesCount = 0;
-    const now = new Date().toISOString();
-
     const checkStmt = this.sqlite.db.prepare(
       'SELECT id FROM channel_videos WHERE channel_id = ? AND video_key = ? LIMIT 1',
     );
+    const freshEntries: ParsedBatchVideoEntry[] = [];
+    const seenKeys = new Set<string>();
+    let skippedDuplicatesCount = 0;
+
+    for (const entry of entries) {
+      if (seenKeys.has(entry.videoKey) || checkStmt.get(channelId, entry.videoKey)) {
+        skippedDuplicatesCount += 1;
+        continue;
+      }
+      seenKeys.add(entry.videoKey);
+      freshEntries.push(entry);
+    }
+
+    if (freshEntries.length === 0) {
+      return { addedCount: 0, skippedDuplicatesCount };
+    }
+
+    const boundsRow = this.sqlite.db
+      .prepare(
+        'SELECT MAX(position_index) AS max_pos, MIN(position_index) AS min_pos FROM channel_videos WHERE user_id = ? AND channel_id = ?',
+      )
+      .get(userId, channelId) as { max_pos?: number | null; min_pos?: number | null } | undefined;
+
+    const maxPos = boundsRow?.max_pos !== null && boundsRow?.max_pos !== undefined ? Number(boundsRow.max_pos) : 0;
+    const minPos = boundsRow?.min_pos !== null && boundsRow?.min_pos !== undefined ? Number(boundsRow.min_pos) : 1;
+
+    let posCursor =
+      placement === 'newer'
+        ? maxPos + freshEntries.length
+        : placement === 'older'
+          ? minPos - 1
+          : maxPos + 1;
+    const posStep = placement === 'append' ? 1 : -1;
+
+    let addedCount = 0;
+    const now = new Date().toISOString();
+
     const insertStmt = this.sqlite.db.prepare(
       `INSERT INTO channel_videos (
         id, channel_id, user_id, video_key, video_id, source_url, platform,
@@ -483,13 +525,7 @@ export class ChannelsRepository {
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', 0, '', ?, ?)`,
     );
 
-    for (const entry of entries) {
-      const existing = checkStmt.get(channelId, entry.videoKey);
-      if (existing) {
-        skippedDuplicatesCount += 1;
-        continue;
-      }
-
+    for (const entry of freshEntries) {
       const derived = deriveVideoCompletion(entry.items, entry.videoKey);
       const id = `chv_${uuidv4()}`;
 
@@ -502,7 +538,7 @@ export class ChannelsRepository {
         entry.sourceUrl,
         entry.platform || 'YouTube Shorts',
         entry.isShort ? 1 : 0,
-        nextPosition,
+        posCursor,
         entry.title,
         entry.description || '',
         entry.thumbnailUrl || '',
@@ -516,12 +552,87 @@ export class ChannelsRepository {
         now,
       );
 
-      nextPosition += 1;
+      posCursor += posStep;
       addedCount += 1;
     }
 
     this.recalculateChannelAggregates(userId, channelId);
     return { addedCount, skippedDuplicatesCount };
+  }
+
+  public getChannelSyncMeta(
+    userId: string,
+    channelId: string,
+  ): {
+    id: string;
+    handle: string;
+    sourceUrl: string;
+    platform: string;
+    youtubeChannelId: string;
+    shortsContinuation: string;
+    hasMoreShorts: boolean;
+  } | null {
+    const row = this.sqlite.db
+      .prepare(
+        `SELECT id, handle, source_url, platform, youtube_channel_id, shorts_continuation, has_more_shorts
+         FROM channel_feeds WHERE id = ? AND user_id = ? LIMIT 1`,
+      )
+      .get(channelId, userId) as Record<string, any> | undefined;
+    if (!row) return null;
+    return {
+      id: String(row.id),
+      handle: String(row.handle || ''),
+      sourceUrl: String(row.source_url || ''),
+      platform: String(row.platform || 'YouTube Shorts'),
+      youtubeChannelId: String(row.youtube_channel_id || ''),
+      shortsContinuation: String(row.shorts_continuation || ''),
+      hasMoreShorts: Number(row.has_more_shorts) === 1,
+    };
+  }
+
+  public updateChannelSyncMeta(
+    userId: string,
+    channelId: string,
+    patch: {
+      youtubeChannelId?: string;
+      shortsContinuation?: string;
+      hasMoreShorts?: boolean;
+      avatarUrl?: string;
+      title?: string;
+      handle?: string;
+    },
+  ): void {
+    const existing = this.sqlite.db
+      .prepare('SELECT * FROM channel_feeds WHERE id = ? AND user_id = ? LIMIT 1')
+      .get(channelId, userId) as Record<string, any> | undefined;
+    if (!existing) return;
+
+    const now = new Date().toISOString();
+    this.sqlite.db
+      .prepare(
+        `UPDATE channel_feeds
+         SET youtube_channel_id = ?,
+             shorts_continuation = ?,
+             has_more_shorts = ?,
+             avatar_url = ?,
+             title = ?,
+             handle = ?,
+             last_synced_at = ?,
+             updated_at = ?
+         WHERE id = ? AND user_id = ?`,
+      )
+      .run(
+        patch.youtubeChannelId !== undefined ? patch.youtubeChannelId : String(existing.youtube_channel_id || ''),
+        patch.shortsContinuation !== undefined ? patch.shortsContinuation : String(existing.shorts_continuation || ''),
+        patch.hasMoreShorts !== undefined ? (patch.hasMoreShorts ? 1 : 0) : Number(existing.has_more_shorts) || 0,
+        patch.avatarUrl !== undefined && patch.avatarUrl ? patch.avatarUrl : String(existing.avatar_url || ''),
+        patch.title !== undefined && patch.title ? patch.title : String(existing.title || ''),
+        patch.handle !== undefined && patch.handle ? patch.handle : String(existing.handle || ''),
+        now,
+        now,
+        channelId,
+        userId,
+      );
   }
 
   public listChannels(userId: string): ChannelFeedSummary[] {
@@ -623,7 +734,7 @@ export class ChannelsRepository {
 
     const statusFilter = String(query.status || 'all').trim().toLowerCase();
     const searchQ = String(query.q || '').trim().toLowerCase();
-    const limit = Math.max(4, Math.min(100, Number(query.limit) || 12));
+    const requestedLimit = Math.max(4, Math.min(240, Number(query.limit) || 48));
 
     const filtered = orderedVideos.filter((v) => {
       if (statusFilter === 'remaining' && v.status === 'done') return false;
@@ -651,12 +762,27 @@ export class ChannelsRepository {
     const upNextIdxInFiltered = upNextId
       ? filtered.findIndex((v) => v.id === upNextId)
       : -1;
+
+    // If caller did not ask for a specific page, ensure Up Next is included on the initial view
+    const hasExplicitPage = Number.isFinite(Number(query.page)) && Number(query.page) > 0;
+    let limit = requestedLimit;
+    let desiredPage = hasExplicitPage ? Number(query.page) : 1;
+
+    if (!hasExplicitPage && upNextIdxInFiltered >= limit) {
+      if (upNextIdxInFiltered < 192) {
+        limit = Math.min(240, upNextIdxInFiltered + requestedLimit);
+        desiredPage = 1;
+      } else {
+        desiredPage = Math.floor(upNextIdxInFiltered / limit) + 1;
+      }
+    }
+
     const upNextPage =
       upNextIdxInFiltered >= 0 ? Math.floor(upNextIdxInFiltered / limit) + 1 : 1;
 
     const totalFiltered = filtered.length;
     const totalPages = Math.max(1, Math.ceil(totalFiltered / limit));
-    const page = Math.max(1, Math.min(totalPages, Number(query.page) || 1));
+    const page = Math.max(1, Math.min(totalPages, desiredPage));
     const offset = (page - 1) * limit;
     const pageVideos = filtered.slice(offset, offset + limit);
 

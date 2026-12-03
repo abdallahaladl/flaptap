@@ -108,6 +108,8 @@ export interface ChannelFeedSummary {
   upNextVideo: ChannelVideoRecord | null;
   queueMap: ChannelQueueMapSegment[];
   lastPracticedVideoId: string;
+  youtubeChannelId: string;
+  hasMoreShorts: boolean;
   lastSyncedAt: string;
   createdAt: string;
   updatedAt: string;
@@ -208,6 +210,8 @@ export interface CreateChannelDto {
   videos?: Array<{
     sourceUrl: string;
     title?: string;
+    description?: string;
+    thumbnailUrl?: string;
     durationSeconds?: number;
     words?: Array<{
       term: string;

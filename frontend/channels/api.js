@@ -39,6 +39,8 @@
     updateChannel: (id, patch) => apiFetch(`${base}/${enc(id)}`, json('PATCH', patch)),
     deleteChannel: (id) => apiFetch(`${base}/${enc(id)}`, { method: 'DELETE' }),
     resetChannel: (id) => apiFetch(`${base}/${enc(id)}/reset`, json('POST')),
+    syncChannel: (id) => apiFetch(`${base}/${enc(id)}/sync`, json('POST')),
+    loadMoreShorts: (id) => apiFetch(`${base}/${enc(id)}/load-more`, json('POST')),
     addVideos: (id, batchUrlsText) => apiFetch(`${base}/${enc(id)}/videos`, json('POST', { batchUrlsText })),
     deleteVideo: (id, vid) => apiFetch(`${base}/${enc(id)}/videos/${enc(vid)}`, { method: 'DELETE' }),
     toggleItem: (id, vid, body) => apiFetch(`${base}/${enc(id)}/videos/${enc(vid)}/toggle`, json('POST', body)),

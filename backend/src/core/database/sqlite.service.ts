@@ -440,6 +440,9 @@ export class SqliteService implements OnModuleDestroy {
         total_drills INTEGER NOT NULL DEFAULT 0,
         completed_drills INTEGER NOT NULL DEFAULT 0,
         last_practiced_video_id TEXT NOT NULL DEFAULT '',
+        youtube_channel_id TEXT NOT NULL DEFAULT '',
+        shorts_continuation TEXT NOT NULL DEFAULT '',
+        has_more_shorts INTEGER NOT NULL DEFAULT 0,
         last_synced_at TEXT NOT NULL DEFAULT '',
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
@@ -521,6 +524,10 @@ export class SqliteService implements OnModuleDestroy {
     this.ensureColumn('lessons', 'speaker_count', 'INTEGER NOT NULL DEFAULT 1');
     this.ensureColumn('lessons', 'repair_count', 'INTEGER NOT NULL DEFAULT 0');
     this.ensureColumn('lessons', 'word_count', 'INTEGER NOT NULL DEFAULT 0');
+
+    this.ensureColumn('channel_feeds', 'youtube_channel_id', "TEXT NOT NULL DEFAULT ''");
+    this.ensureColumn('channel_feeds', 'shorts_continuation', "TEXT NOT NULL DEFAULT ''");
+    this.ensureColumn('channel_feeds', 'has_more_shorts', 'INTEGER NOT NULL DEFAULT 0');
 
     this.db.exec(`
       CREATE INDEX IF NOT EXISTS idx_aex_notes_user_hash

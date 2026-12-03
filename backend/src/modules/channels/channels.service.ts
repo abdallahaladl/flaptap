@@ -5,6 +5,7 @@ import { VocabularyService } from '../vocabulary/vocabulary.service';
 import { CHANNEL_CATEGORIES, STARTER_CHANNEL_PRESETS, SUPPORTED_CHANNEL_PLATFORMS } from './channels.catalog';
 import { ChannelsDiscoveryService } from './channels.discovery.service';
 import { ChannelsRepository } from './channels.repository';
+import { ChannelsYoutubeService, YoutubeShortRef } from './channels.youtube.service';
 import {
   AddChannelVideosDto,
   AddVideoWordDto,
@@ -20,6 +21,7 @@ export class ChannelsService {
   constructor(
     private readonly repo: ChannelsRepository,
     private readonly discovery: ChannelsDiscoveryService,
+    private readonly youtube: ChannelsYoutubeService,
     private readonly sqlite: SqliteService,
     private readonly vocabulary: VocabularyService,
   ) {}
@@ -64,6 +66,19 @@ export class ChannelsService {
     return detail;
   }
 
+  private mapYoutubeShortsToEntries(shorts: YoutubeShortRef[], platform: string) {
+    return this.discovery.parseVideosInput({
+      defaultPlatform: platform || 'YouTube Shorts',
+      videos: shorts.map((s) => ({
+        sourceUrl: `https://www.youtube.com/shorts/${s.videoId}`,
+        title: s.title,
+        description: s.viewsText ? `${s.viewsText} · YouTube Short` : 'YouTube Short',
+        thumbnailUrl: s.thumbnailUrl,
+        durationSeconds: s.durationSeconds || 45,
+      })),
+    });
+  }
+
   async createChannel(userId: string, dto: CreateChannelDto) {
     const identity = this.discovery.parseChannelIdentity({
       title: dto.title,
@@ -86,22 +101,159 @@ export class ChannelsService {
         defaultPlatform: identity.platform,
       });
     }
+
+    let youtubeChannelId = identity.youtubeChannelId || '';
+    let shortsContinuation = '';
+    let hasMoreShorts = false;
+    let resolvedTitle = dto.title?.trim() || '';
+    let resolvedHandle = identity.handle;
+    let resolvedAvatar = '';
+    let newestFirstEntries = false;
+
+    const isYoutubeTarget =
+      /youtube/i.test(identity.platform) ||
+      /youtube\.com|youtu\.be/i.test(identity.sourceUrl) ||
+      identity.handle.startsWith('@');
+
+    if (videos.length === 0 && isYoutubeTarget) {
+      try {
+        const ytResolved = await this.youtube.resolveAndFetchShorts(
+          {
+            channelId: identity.youtubeChannelId,
+            handle: identity.handle,
+            sourceUrl: identity.sourceUrl,
+          },
+          2,
+        );
+        if (ytResolved) {
+          youtubeChannelId = ytResolved.meta.channelId || youtubeChannelId;
+          resolvedAvatar = ytResolved.meta.avatarUrl || '';
+          if (!resolvedTitle) resolvedTitle = ytResolved.meta.title || '';
+          if (ytResolved.meta.handle) resolvedHandle = ytResolved.meta.handle;
+          shortsContinuation = ytResolved.continuation || '';
+          hasMoreShorts = ytResolved.hasMore;
+          if (ytResolved.shorts.length > 0) {
+            videos = this.mapYoutubeShortsToEntries(ytResolved.shorts, identity.platform);
+            newestFirstEntries = true;
+          }
+        }
+      } catch (err: any) {
+        // Non-fatal: fall through to RSS / empty channel with retryable sync
+      }
+    }
+
     if (videos.length === 0) {
       videos = await this.discovery.tryDiscoverLiveChannelFeed(identity);
     }
 
     return this.repo.createChannel(userId, {
-      handle: identity.handle,
-      title: dto.title?.trim() || identity.title,
-      creator: identity.creator,
+      handle: resolvedHandle,
+      title: resolvedTitle || identity.title,
+      creator: resolvedTitle || identity.creator,
       platform: identity.platform,
       sourceUrl: identity.sourceUrl,
+      avatarUrl: resolvedAvatar,
       category: dto.category,
       description: dto.description,
       targetLanguage: dto.targetLanguage,
       queueDirection: dto.queueDirection,
+      youtubeChannelId,
+      shortsContinuation,
+      hasMoreShorts,
+      newestFirstEntries,
       videos,
     });
+  }
+
+  async syncChannel(userId: string, channelId: string) {
+    const meta = this.repo.getChannelSyncMeta(userId, channelId);
+    if (!meta) throw new NotFoundException('Channel not found.');
+
+    const resolved = await this.youtube.resolveAndFetchShorts(
+      {
+        channelId: meta.youtubeChannelId,
+        handle: meta.handle,
+        sourceUrl: meta.sourceUrl,
+      },
+      1,
+    );
+    if (!resolved) {
+      return {
+        addedCount: 0,
+        channel: this.repo.getChannelDetail(userId, channelId)!,
+      };
+    }
+
+    const entries = this.mapYoutubeShortsToEntries(resolved.shorts, meta.platform);
+    const { addedCount } = this.repo.insertVideosIntoChannel(userId, channelId, entries, 'newer');
+
+    const shouldSetContinuation = !meta.shortsContinuation && Boolean(resolved.continuation);
+    this.repo.updateChannelSyncMeta(userId, channelId, {
+      youtubeChannelId: resolved.meta.channelId || meta.youtubeChannelId,
+      avatarUrl: resolved.meta.avatarUrl,
+      handle: resolved.meta.handle,
+      ...(shouldSetContinuation
+        ? { shortsContinuation: resolved.continuation, hasMoreShorts: resolved.hasMore }
+        : {}),
+    });
+
+    return {
+      addedCount,
+      channel: this.repo.getChannelDetail(userId, channelId)!,
+    };
+  }
+
+  async loadMoreShorts(userId: string, channelId: string) {
+    const meta = this.repo.getChannelSyncMeta(userId, channelId);
+    if (!meta) throw new NotFoundException('Channel not found.');
+
+    let ytId = meta.youtubeChannelId;
+    let token = meta.shortsContinuation;
+
+    if (!ytId || !token) {
+      const initial = await this.youtube.resolveAndFetchShorts(
+        { channelId: ytId, handle: meta.handle, sourceUrl: meta.sourceUrl },
+        1,
+      );
+      if (!initial) {
+        return {
+          addedCount: 0,
+          hasMoreShorts: false,
+          channel: this.repo.getChannelDetail(userId, channelId)!,
+        };
+      }
+      ytId = initial.meta.channelId;
+      const entries = this.mapYoutubeShortsToEntries(initial.shorts, meta.platform);
+      const inserted = this.repo.insertVideosIntoChannel(userId, channelId, entries, 'older');
+      this.repo.updateChannelSyncMeta(userId, channelId, {
+        youtubeChannelId: ytId,
+        shortsContinuation: initial.continuation,
+        hasMoreShorts: initial.hasMore,
+        avatarUrl: initial.meta.avatarUrl,
+      });
+      return {
+        addedCount: inserted.addedCount,
+        hasMoreShorts: initial.hasMore,
+        channel: this.repo.getChannelDetail(userId, channelId)!,
+      };
+    }
+
+    const page = await this.youtube.fetchShortsPage(ytId, token);
+    const entries = this.mapYoutubeShortsToEntries(page.shorts, meta.platform);
+    const inserted = this.repo.insertVideosIntoChannel(userId, channelId, entries, 'older');
+    const nextToken = page.continuation && page.continuation !== token ? page.continuation : '';
+    const hasMoreShorts = Boolean(nextToken) && page.shorts.length > 0;
+
+    this.repo.updateChannelSyncMeta(userId, channelId, {
+      shortsContinuation: nextToken,
+      hasMoreShorts,
+    });
+
+    return {
+      addedCount: inserted.addedCount,
+      hasMoreShorts,
+      channel: this.repo.getChannelDetail(userId, channelId)!,
+    };
   }
 
   addPreset(userId: string, presetId: string) {

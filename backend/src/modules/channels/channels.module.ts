@@ -8,6 +8,7 @@ import { ChannelsController } from './channels.controller';
 import { ChannelsDiscoveryService } from './channels.discovery.service';
 import { ChannelsRepository } from './channels.repository';
 import { ChannelsService } from './channels.service';
+import { ChannelsYoutubeService } from './channels.youtube.service';
 
 @Module({
   imports: [AiProvidersModule],
@@ -19,6 +20,7 @@ import { ChannelsService } from './channels.service';
     VocabularyService,
     ChannelsRepository,
     ChannelsDiscoveryService,
+    ChannelsYoutubeService,
     ChannelsService,
   ],
   exports: [ChannelsService, ChannelsRepository],

@@ -82,6 +82,16 @@ export class ChannelsController {
     return { success: true, ...this.channels.resetChannel(this.uid(req), id) };
   }
 
+  @Post(':id/sync')
+  async sync(@Param('id') id: string, @Req() req: Request) {
+    return { success: true, ...(await this.channels.syncChannel(this.uid(req), id)) };
+  }
+
+  @Post(':id/load-more')
+  async loadMore(@Param('id') id: string, @Req() req: Request) {
+    return { success: true, ...(await this.channels.loadMoreShorts(this.uid(req), id)) };
+  }
+
   @Post(':id/videos')
   addVideos(@Param('id') id: string, @Body() body: AddChannelVideosDto, @Req() req: Request) {
     return { success: true, ...this.channels.addVideos(this.uid(req), id, body || {}) };

@@ -868,6 +868,7 @@
     if (section !== 'media-hub') lessonsStickyDock?.disconnect?.();
     if (section !== 'vocabulary') vocabStickyDock?.disconnect?.();
     if (section !== 'think-aloud') window.FlaptapThinkAloud?.onDeactivate?.();
+    if (section !== 'channels') window.FlaptapChannels?.onDeactivate?.();
     if (section !== 'ai-chat') window.FlaptapAiChat?.unmountFullPage?.();
     return section;
   }

@@ -194,6 +194,7 @@ export class ChannelsDiscoveryService {
         sourceUrl: string;
         title?: string;
         description?: string;
+        thumbnailUrl?: string;
         durationSeconds?: number;
         publishedAt?: string;
         words?: Array<{
@@ -216,6 +217,7 @@ export class ChannelsDiscoveryService {
       sourceUrl: string;
       title?: string;
       description?: string;
+      thumbnailUrl?: string;
       durationSeconds?: number;
       publishedAt?: string;
       words?: Array<{
@@ -269,9 +271,10 @@ export class ChannelsDiscoveryService {
         /tiktok|instagram|reels|shorts/i.test(platform) ||
         (Number(raw.durationSeconds) > 0 && Number(raw.durationSeconds) <= 95);
 
-      const thumbnailUrl = ytId
-        ? `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`
-        : '';
+      const explicitThumb = String(raw.thumbnailUrl || '').trim();
+      const thumbnailUrl = explicitThumb || (ytId
+        ? (isShort ? `https://i.ytimg.com/vi/${ytId}/oar2.jpg` : `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`)
+        : '');
 
       const wordItems: ChannelVideoDrillItem[] = [];
       if (Array.isArray(raw.words)) {
