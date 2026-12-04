@@ -197,16 +197,20 @@ export class GeminiAdapter implements IProviderProtocolAdapter {
               },
             ];
 
-      const contents = rawMessages.map((m) => {
+      const contents = rawMessages.map((m, idx) => {
         const imageParts =
           m.role === 'user' && Array.isArray(m.images) && m.images.length > 0
             ? m.images.map((image) => ({
                 inline_data: { mime_type: image.mimeType, data: image.base64 },
               }))
             : [];
+        const ytPart =
+          m.role === 'user' && idx === rawMessages.length - 1 && request.youtubeUrl
+            ? [{ file_data: { file_uri: request.youtubeUrl } }]
+            : [];
         return {
           role: m.role === 'assistant' ? 'model' : 'user',
-          parts: [{ text: m.content }, ...imageParts],
+          parts: [...ytPart, { text: m.content }, ...imageParts],
         };
       });
 

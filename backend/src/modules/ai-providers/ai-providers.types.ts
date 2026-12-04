@@ -111,6 +111,8 @@ export interface ProviderChatRequest {
   messages?: ProviderChatMessage[];
   /** Optional multimodal attachments (OCR, screenshot understanding). */
   images?: ProviderImageAttachment[];
+  /** Optional public YouTube / Shorts URL for native Gemini multimodal video understanding. */
+  youtubeUrl?: string;
   temperature?: number;
   supportsTemperature?: boolean;
   maxTokens?: number;

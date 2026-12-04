@@ -30,13 +30,30 @@ export interface ResolvedYoutubeChannelShorts {
 }
 
 const UA =
-  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36';
+const DEFAULT_CLIENT_VERSION = '2.20260401.01.00';
 const INNERTUBE_CONTEXT = {
-  client: { clientName: 'WEB', clientVersion: '2.20240814.00.00', hl: 'en', gl: 'US' },
+  client: { clientName: 'WEB', clientVersion: DEFAULT_CLIENT_VERSION, hl: 'en', gl: 'US' },
 };
 const SHORTS_TAB_PARAMS = 'EgZzaG9ydHPyBgUKA5oBAA==';
 const VIDEO_ID_RE = /^[A-Za-z0-9_-]{11}$/;
 const CHANNEL_ID_RE = /^UC[A-Za-z0-9_-]{22}$/;
+
+export interface InnertubeClientConfig {
+  clientVersion?: string;
+  apiKey?: string;
+}
+
+function buildInnertubeContext(clientVersion?: string) {
+  return {
+    client: {
+      clientName: 'WEB',
+      clientVersion: clientVersion || DEFAULT_CLIENT_VERSION,
+      hl: 'en',
+      gl: 'US',
+    },
+  };
+}
 
 function walk(node: unknown, visit: (obj: Record<string, any>) => void): void {
   if (Array.isArray(node)) {
@@ -76,6 +93,7 @@ function extractThumbFromRenderer(renderer: Record<string, any>, videoId: string
   const fromVm =
     renderer.thumbnailViewModel?.thumbnailViewModel?.image?.sources?.[0]?.url ||
     renderer.thumbnailViewModel?.image?.sources?.[0]?.url ||
+    renderer.contentImage?.thumbnailViewModel?.image?.sources?.[0]?.url ||
     renderer.thumbnail?.thumbnails?.[0]?.url;
   if (typeof fromVm === 'string' && fromVm.startsWith('http')) {
     return fromVm;
@@ -83,19 +101,70 @@ function extractThumbFromRenderer(renderer: Record<string, any>, videoId: string
   return `https://i.ytimg.com/vi/${videoId}/oar2.jpg`;
 }
 
-/** Parses Shorts items + continuation token from ytInitialData or innertube browse JSON. */
+function resolveShortsScope(json: unknown): unknown {
+  if (!json || typeof json !== 'object') return json;
+  const root = json as Record<string, any>;
+
+  if (Array.isArray(root.onResponseReceivedActions) && root.onResponseReceivedActions.length > 0) {
+    return root.onResponseReceivedActions;
+  }
+
+  const tabs = root.contents?.twoColumnBrowseResultsRenderer?.tabs;
+  if (Array.isArray(tabs) && tabs.length > 0) {
+    const shortsTab =
+      tabs.find((t: any) => {
+        const tr = t?.tabRenderer;
+        if (!tr) return false;
+        return (
+          Boolean(tr.selected) ||
+          String(tr.title || '').toLowerCase() === 'shorts' ||
+          String(tr.endpoint?.commandMetadata?.webCommandMetadata?.url || '').endsWith('/shorts')
+        );
+      }) || tabs[0];
+    if (shortsTab?.tabRenderer?.content) {
+      return shortsTab.tabRenderer.content;
+    }
+  }
+
+  return json;
+}
+
+function extractContinuationFromRenderer(contRenderer: Record<string, any>): string {
+  const direct =
+    contRenderer.continuationEndpoint?.continuationCommand?.token ||
+    contRenderer.continuationCommand?.token;
+  if (typeof direct === 'string' && direct) return direct;
+
+  const commands = contRenderer.continuationEndpoint?.commandExecutorCommand?.commands;
+  if (Array.isArray(commands)) {
+    for (const cmd of commands) {
+      const token = cmd?.continuationCommand?.token;
+      if (typeof token === 'string' && token) return token;
+    }
+  }
+  return '';
+}
+
+/** Parses Shorts items + pagination continuation token from ytInitialData or innertube browse JSON. */
 export function parseShortsPage(json: unknown): ShortsPage {
   const shorts: YoutubeShortRef[] = [];
   const seen = new Set<string>();
   let continuation = '';
 
-  walk(json, (obj) => {
+  const scope = resolveShortsScope(json);
+
+  walk(scope, (obj) => {
     const renderer =
-      obj.shortsLockupViewModel || obj.reelItemRenderer || obj.playlistVideoRenderer;
+      obj.shortsLockupViewModel ||
+      obj.reelItemRenderer ||
+      obj.playlistVideoRenderer ||
+      obj.lockupViewModel;
     if (renderer && typeof renderer === 'object') {
       const videoId = String(
         renderer.videoId ||
+          renderer.contentId ||
           renderer.onTap?.innertubeCommand?.reelWatchEndpoint?.videoId ||
+          renderer.rendererContext?.commandContext?.onTap?.innertubeCommand?.reelWatchEndpoint?.videoId ||
           renderer.inlinePlayerData?.onVisible?.innertubeCommand?.watchEndpoint?.videoId ||
           '',
       );
@@ -103,8 +172,10 @@ export function parseShortsPage(json: unknown): ShortsPage {
         seen.add(videoId);
         const rawTitle =
           textOf(renderer.overlayMetadata?.primaryText) ||
+          textOf(renderer.metadata?.lockupMetadataViewModel?.title) ||
           textOf(renderer.title) ||
           textOf(renderer.headline) ||
+          textOf(renderer.accessibilityText) ||
           '';
         const viewsText = textOf(renderer.overlayMetadata?.secondaryText) || '';
         const lengthSeconds = Number(renderer.lengthSeconds) || 0;
@@ -118,15 +189,22 @@ export function parseShortsPage(json: unknown): ShortsPage {
       }
     }
 
-    const token =
-      obj.continuationEndpoint?.continuationCommand?.token ||
-      obj.continuationCommand?.token;
-    if (typeof token === 'string' && token) {
-      continuation = token;
+    if (obj.continuationItemRenderer && typeof obj.continuationItemRenderer === 'object') {
+      const token = extractContinuationFromRenderer(obj.continuationItemRenderer);
+      if (token) continuation = token;
     }
   });
 
   return { shorts, continuation };
+}
+
+export function extractInnertubeConfigFromHtml(html: string): InnertubeClientConfig {
+  const clientVersion = /"INNERTUBE_CLIENT_VERSION":"([^"]+)"/.exec(html)?.[1];
+  const apiKey = /"INNERTUBE_API_KEY":"([^"]+)"/.exec(html)?.[1];
+  return {
+    clientVersion: clientVersion || undefined,
+    apiKey: apiKey || undefined,
+  };
 }
 
 export function extractChannelMetaFromHtml(html: string): Partial<YoutubeChannelMeta> {
@@ -181,9 +259,10 @@ export class ChannelsYoutubeService {
   private readonly guard = new TranscriptProviderGuard({
     stateFilePath: path.resolve(__dirname, '../../../../data/channels-guard-state.json'),
     policies: {
-      youtube: { minSpacingMs: 650, jitterMs: 250, maxPer10Min: 60, maxPerHour: 240 },
+      youtube: { minSpacingMs: 450, jitterMs: 180, maxPer10Min: 120, maxPerHour: 600 },
     },
   });
+  private innertubeCfg: InnertubeClientConfig = {};
 
   public isLiveDisabled(): boolean {
     return this.guard.isLiveFetchDisabled();
@@ -268,6 +347,10 @@ export class ChannelsYoutubeService {
     }
 
     const html = await res.text();
+    const extractedCfg = extractInnertubeConfigFromHtml(html);
+    if (extractedCfg.clientVersion || extractedCfg.apiKey) {
+      this.innertubeCfg = { ...this.innertubeCfg, ...extractedCfg };
+    }
     const htmlMeta = extractChannelMetaFromHtml(html);
     const channelId =
       htmlMeta.channelId ||
@@ -325,64 +408,85 @@ export class ChannelsYoutubeService {
     };
   }
 
+  private browseUrl(): string {
+    const key = this.innertubeCfg.apiKey
+      ? `&key=${encodeURIComponent(this.innertubeCfg.apiKey)}`
+      : '';
+    return `https://www.youtube.com/youtubei/v1/browse?prettyPrint=false${key}`;
+  }
+
+  private browseHeaders(): Record<string, string> {
+    return {
+      'User-Agent': UA,
+      'Content-Type': 'application/json',
+      'Accept-Language': 'en-US,en;q=0.9',
+      'X-YouTube-Client-Name': '1',
+      'X-YouTube-Client-Version': this.innertubeCfg.clientVersion || DEFAULT_CLIENT_VERSION,
+      Origin: 'https://www.youtube.com',
+      Cookie: 'CONSENT=YES+1; SOCS=CAI',
+    };
+  }
+
   /** One page of Shorts (newest first). Pass `continuation` to load older Shorts. */
   public async fetchShortsPage(channelId: string, continuation = ''): Promise<ShortsPage> {
     if (this.isLiveDisabled() || !channelId) {
       return { shorts: [], continuation: '' };
     }
 
+    const ctx = buildInnertubeContext(this.innertubeCfg.clientVersion);
     const body = continuation
-      ? { context: INNERTUBE_CONTEXT, continuation }
-      : { context: INNERTUBE_CONTEXT, browseId: channelId, params: SHORTS_TAB_PARAMS };
+      ? { context: ctx, continuation }
+      : { context: ctx, browseId: channelId, params: SHORTS_TAB_PARAMS };
 
     const res = await this.request(
       `shorts_${channelId}_${continuation.slice(-12) || 'tab'}`,
       (signal) =>
-        fetch('https://www.youtube.com/youtubei/v1/browse?prettyPrint=false', {
+        fetch(this.browseUrl(), {
           method: 'POST',
           signal,
-          headers: {
-            'User-Agent': UA,
-            'Content-Type': 'application/json',
-            'Accept-Language': 'en-US,en;q=0.9',
-            Origin: 'https://www.youtube.com',
-            Cookie: 'CONSENT=YES+1; SOCS=CAI',
-          },
+          headers: this.browseHeaders(),
           body: JSON.stringify(body),
         }),
     );
 
     if (!res.ok) {
       this.logger.warn(`Shorts browse failed (${res.status}) for ${channelId}`);
-      return { shorts: [], continuation: '' };
+      throw new Error(`YouTube Shorts browse HTTP ${res.status}`);
     }
 
     let parsed = parseShortsPage(await res.json());
 
     // Fallback to UUSH auto-playlist if Shorts tab params returned nothing on initial page
     if (!continuation && parsed.shorts.length === 0) {
-      const plRes = await this.request(`shorts_uush_${channelId}`, (signal) =>
-        fetch('https://www.youtube.com/youtubei/v1/browse?prettyPrint=false', {
-          method: 'POST',
-          signal,
-          headers: {
-            'User-Agent': UA,
-            'Content-Type': 'application/json',
-            'Accept-Language': 'en-US,en;q=0.9',
-            Origin: 'https://www.youtube.com',
-            Cookie: 'CONSENT=YES+1; SOCS=CAI',
-          },
-          body: JSON.stringify({
-            context: INNERTUBE_CONTEXT,
-            browseId: shortsPlaylistBrowseId(channelId),
-          }),
-        }),
-      );
-      if (plRes.ok) {
-        parsed = parseShortsPage(await plRes.json());
-      }
+      parsed = await this.fetchShortsPlaylistPage(channelId, '');
     }
 
     return parsed;
+  }
+
+  /** Fetches a page from the channel's UUSH auto-generated Shorts playlist. */
+  public async fetchShortsPlaylistPage(channelId: string, continuation = ''): Promise<ShortsPage> {
+    if (this.isLiveDisabled() || !channelId) {
+      return { shorts: [], continuation: '' };
+    }
+    const ctx = buildInnertubeContext(this.innertubeCfg.clientVersion);
+    const body = continuation
+      ? { context: ctx, continuation }
+      : { context: ctx, browseId: shortsPlaylistBrowseId(channelId) };
+
+    const plRes = await this.request(
+      `shorts_uush_${channelId}_${continuation.slice(-12) || 'init'}`,
+      (signal) =>
+        fetch(this.browseUrl(), {
+          method: 'POST',
+          signal,
+          headers: this.browseHeaders(),
+          body: JSON.stringify(body),
+        }),
+    );
+    if (!plRes.ok) {
+      return { shorts: [], continuation: '' };
+    }
+    return parseShortsPage(await plRes.json());
   }
 }

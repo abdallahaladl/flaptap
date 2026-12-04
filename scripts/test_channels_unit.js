@@ -39,6 +39,14 @@ const { ChannelsDiscoveryService } = require(path.join(
   distRoot,
   'modules/channels/channels.discovery.service.js',
 ));
+const {
+  isValidReviewSeed,
+  locateQuoteInTranscript,
+  resolveIdiomSegments,
+  findUncoveredSpeechBlocks,
+  needsLanguageRepair,
+  formatIndexedTranscriptForAi,
+} = require(path.join(distRoot, 'modules/channels/channels.review.service.js'));
 
 let passed = 0;
 function test(name, fn) {
@@ -112,6 +120,402 @@ test('parseShortsPage extracts shortsLockupViewModel videoId, title, views, thum
   assert.strictEqual(parsed.shorts[0].viewsText, '12K views');
   assert.strictEqual(parsed.shorts[0].thumbnailUrl, 'https://i.ytimg.com/vi/abc123XYZ00/frame0.jpg');
   assert.strictEqual(parsed.continuation, 'CONT_TOKEN_123456');
+});
+
+test('parseShortsPage ignores feedFilterChipBarRenderer tokens and supports commandExecutorCommand + lockupViewModel', () => {
+  const sampleJson = {
+    contents: {
+      twoColumnBrowseResultsRenderer: {
+        tabs: [
+          {
+            tabRenderer: {
+              selected: true,
+              title: 'Shorts',
+              content: {
+                richGridRenderer: {
+                  header: {
+                    feedFilterChipBarRenderer: {
+                      contents: [
+                        {
+                          chipCloudChipRenderer: {
+                            text: { runs: [{ text: 'Popular' }] },
+                            navigationEndpoint: { continuationCommand: { token: 'CHIP_SORT_TOKEN_DO_NOT_USE' } },
+                          },
+                        },
+                      ],
+                    },
+                  },
+                  contents: [
+                    {
+                      richItemRenderer: {
+                        content: {
+                          lockupViewModel: {
+                            contentId: 'lockup12345',
+                            metadata: { lockupMetadataViewModel: { title: { content: 'Break a leg' } } },
+                          },
+                        },
+                      },
+                    },
+                    {
+                      continuationItemRenderer: {
+                        continuationEndpoint: {
+                          commandExecutorCommand: {
+                            commands: [{ continuationCommand: { token: 'REAL_PAGE_2_TOKEN' } }],
+                          },
+                        },
+                      },
+                    },
+                  ],
+                },
+              },
+            },
+          },
+          {
+            tabRenderer: {
+              selected: false,
+              title: 'Videos',
+              content: {
+                continuationItemRenderer: {
+                  continuationEndpoint: { continuationCommand: { token: 'OTHER_TAB_TOKEN' } },
+                },
+              },
+            },
+          },
+        ],
+      },
+    },
+  };
+
+  const parsed = parseShortsPage(sampleJson);
+  assert.strictEqual(parsed.shorts.length, 1);
+  assert.strictEqual(parsed.shorts[0].videoId, 'lockup12345');
+  assert.strictEqual(parsed.shorts[0].title, 'Break a leg');
+  assert.strictEqual(parsed.continuation, 'REAL_PAGE_2_TOKEN');
+});
+
+test('isValidReviewSeed rejects garbage titles/views and locateQuoteInTranscript spans compilation clips', () => {
+  assert.strictEqual(isValidReviewSeed({ text: 'جمل يومية مهمه جداً.' }), false);
+  assert.strictEqual(isValidReviewSeed({ text: '2K views · YouTube Short' }), false);
+  assert.strictEqual(isValidReviewSeed({ text: '#Learn_English' }), false);
+  assert.strictEqual(isValidReviewSeed({ text: "Don't be modest." }), true);
+
+  const cues = [
+    { start_sec: 0.08, end_sec: 4.4, text: '>> Zip it. Zip it.' },
+    { start_sec: 4.4, end_sec: 5.92, text: ">> Don't be modest." },
+    { start_sec: 5.92, end_sec: 9.2, text: ">> Don't be modest." },
+    { start_sec: 9.2, end_sec: 12.559, text: ">> Don't be so modest." },
+    { start_sec: 12.559, end_sec: 21.52, text: '>> Are you insane?' },
+  ];
+  const loc = locateQuoteInTranscript("Don't be modest.", [], cues);
+  assert.strictEqual(loc.startSec, 4.4);
+  assert.strictEqual(loc.endSec, 12.559);
+});
+
+test('resolveIdiomSegments grounds fXeuYgfd624 exact 3 idioms with non-overlapping ms bounds and drops hallucinated Zip it', () => {
+  const transcript = {
+    duration_seconds: 25,
+    cues: [
+      { start_sec: 0, end_sec: 1.2, text: 'Keep your chin up.' },
+      { start_sec: 1.2, end_sec: 2.099, text: '>> Keep your chin up.' },
+      { start_sec: 2.099, end_sec: 3.9, text: '>> Come on, keep your chin up.' },
+      { start_sec: 3.9, end_sec: 5.3, text: '>> Keep your chin up.' },
+      { start_sec: 5.3, end_sec: 6.4, text: '>> Just keep your chin up.' },
+      { start_sec: 6.4, end_sec: 7.4, text: '>> Keep your chin up.' },
+      { start_sec: 7.4, end_sec: 8.199, text: '>> Bite the bullet and' },
+      { start_sec: 8.199, end_sec: 9.3, text: '>> Bite the bullet.' },
+      { start_sec: 9.3, end_sec: 10.399, text: '>> Have to bite the bullet.' },
+      { start_sec: 10.399, end_sec: 11.899, text: '>> Bite the bullet on this thing.' },
+      { start_sec: 11.899, end_sec: 13.399, text: '>> Bite the bullet. Go on the dick.' },
+      { start_sec: 13.399, end_sec: 14.199, text: '>> Just bite the bullet.' },
+      { start_sec: 14.199, end_sec: 16.7, text: '>> I go the extra mile.' },
+      { start_sec: 16.7, end_sec: 18.7, text: '>> the extra mile.' },
+      { start_sec: 18.7, end_sec: 19.799, text: '>> going the extra mile for' },
+      { start_sec: 19.799, end_sec: 21.399, text: '>> Really going the extra mile.' },
+      { start_sec: 21.399, end_sec: 22.5, text: '>> To go the extra mile.' },
+      { start_sec: 22.5, end_sec: 25.899, text: '>> Go on the extra mile.' },
+    ],
+    timed_words: [
+      { word: 'Keep', start_sec: 0, end_sec: 0.2, cue_index: 0 },
+      { word: 'chin', start_sec: 0.3, end_sec: 0.6, cue_index: 0 },
+      { word: 'up.', start_sec: 0.6, end_sec: 1.2, cue_index: 0 },
+      { word: '>>', start_sec: 6.4, end_sec: 6.5, cue_index: 5 },
+      { word: 'up.', start_sec: 7.0, end_sec: 7.4, cue_index: 5 },
+      { word: '>>', start_sec: 7.4, end_sec: 7.45, cue_index: 6 },
+      { word: 'Bite', start_sec: 7.45, end_sec: 7.5, cue_index: 6 },
+      { word: 'bullet', start_sec: 7.599, end_sec: 8.0, cue_index: 6 },
+      { word: 'bullet.', start_sec: 13.6, end_sec: 14.199, cue_index: 11 },
+      { word: '>>', start_sec: 14.199, end_sec: 14.28, cue_index: 12 },
+      { word: 'I', start_sec: 14.28, end_sec: 14.4, cue_index: 12 },
+      { word: 'go', start_sec: 14.4, end_sec: 14.6, cue_index: 12 },
+      { word: 'mile.', start_sec: 24.5, end_sec: 25.0, cue_index: 17 },
+    ],
+  };
+
+  const raw = [
+    { kind: 'idiom', text: 'Keep your chin up', translation: 'خليك متفائل', examples: [{ en: 'Keep your chin up!', tr: 'خليك متفائل!' }] },
+    { kind: 'idiom', text: 'Bite the bullet', translation: 'استحمل الصعب', examples: [{ en: 'We have to bite the bullet.', tr: 'لازم نستحمل.' }] },
+    { kind: 'idiom', text: 'Go the extra mile', translation: 'ابذل مجهود إضافي', examples: [{ en: 'She always goes the extra mile.', tr: 'هي دايمًا بتبذل مجهود زيادة.' }] },
+    { kind: 'idiom', text: 'Zip it', translation: 'اسكت', examples: [{ en: 'Zip it now.', tr: 'اسكت دلوقتي.' }] },
+  ];
+
+  const { items } = resolveIdiomSegments(raw, transcript, { durationSeconds: 25 });
+  assert.strictEqual(items.length, 3);
+  assert.deepStrictEqual(
+    items.map((i) => i.text),
+    ['Keep your chin up', 'Bite the bullet', 'Go the extra mile'],
+  );
+  assert.strictEqual(items[0].startSec, 0);
+  assert.strictEqual(items[0].endSec, 7.4);
+  assert.strictEqual(items[1].startSec, 7.45);
+  assert.ok(Math.round((items[2].startSec - items[1].endSec) * 1000) >= 50);
+  assert.ok(items[2].startSec >= 14.28);
+  assert.strictEqual(items[2].endSec, 25);
+});
+
+test('resolveIdiomSegments bridges ASR noise in jGq4NodsJ-4 and rejects all hallucinated idioms', () => {
+  const transcript = {
+    duration_seconds: 22,
+    cues: [
+      { start_sec: 0.3, end_sec: 1.7, text: 'Your fly is open.' },
+      { start_sec: 1.7, end_sec: 3.7, text: '>> Your fly is open.' },
+      { start_sec: 3.7, end_sec: 5.4, text: '>> Your fly Geller.' },
+      { start_sec: 5.4, end_sec: 8.1, text: '>> Your fly is open, Jack.' },
+      { start_sec: 8.1, end_sec: 8.8, text: ">> I'm starving." },
+      { start_sec: 8.8, end_sec: 9.199, text: ">> She's" },
+      { start_sec: 9.199, end_sec: 14.199, text: ">> Good, I'm starving." },
+      { start_sec: 14.199, end_sec: 16.799, text: '>> Behind the scenes.' },
+      { start_sec: 16.799, end_sec: 22.399, text: '>> Behind the scenes.' },
+    ],
+    timed_words: [
+      { word: 'Your', start_sec: 0.3, end_sec: 0.5, cue_index: 0 },
+      { word: 'Jack.', start_sec: 7.5, end_sec: 8.0, cue_index: 3 },
+      { word: '>>', start_sec: 8.1, end_sec: 8.18, cue_index: 4 },
+      { word: "I'm", start_sec: 8.18, end_sec: 8.35, cue_index: 4 },
+      { word: 'starving.', start_sec: 13.5, end_sec: 14.1, cue_index: 6 },
+      { word: '>>', start_sec: 14.199, end_sec: 14.28, cue_index: 7 },
+      { word: 'Behind', start_sec: 14.28, end_sec: 14.6, cue_index: 7 },
+      { word: 'scenes.', start_sec: 21.5, end_sec: 22.0, cue_index: 8 },
+    ],
+  };
+
+  const raw = [
+    { kind: 'expression', text: 'Your fly is open' },
+    { kind: 'expression', text: "I'm starving" },
+    { kind: 'idiom', text: 'Behind the scenes' },
+    { kind: 'idiom', text: "Don't be modest." },
+    { kind: 'idiom', text: "You're on fire." },
+    { kind: 'idiom', text: 'Zip it.' },
+    { kind: 'idiom', text: 'Zip it up.' },
+  ];
+
+  const { items } = resolveIdiomSegments(raw, transcript, { durationSeconds: 22 });
+  assert.strictEqual(items.length, 3);
+  assert.deepStrictEqual(
+    items.map((i) => i.text),
+    ['Your fly is open', "I'm starving", 'Behind the scenes'],
+  );
+  assert.strictEqual(items[0].startSec, 0.3);
+  assert.strictEqual(items[1].startSec, 8.18);
+  assert.ok(items[1].endSec >= 14.1);
+  assert.strictEqual(items[2].startSec, 14.28);
+});
+
+test('resolveIdiomSegments spans full Zip it compilation in eGj4alVvA3g without 1.199 truncation', () => {
+  const transcript = {
+    duration_seconds: 21,
+    cues: [
+      { start_sec: 0.08, end_sec: 1.199, text: 'You zip it. All right.' },
+      { start_sec: 1.199, end_sec: 2.08, text: '>> Zip it. But' },
+      { start_sec: 2.08, end_sec: 2.879, text: '>> zip it or' },
+      { start_sec: 2.879, end_sec: 4.4, text: '>> zip it. Zip it.' },
+      { start_sec: 4.4, end_sec: 5.92, text: ">> Don't be modest." },
+      { start_sec: 5.92, end_sec: 12.559, text: ">> Don't be so modest." },
+      { start_sec: 12.559, end_sec: 21.52, text: '>> Are you insane?' },
+    ],
+    timed_words: [
+      { word: 'You', start_sec: 0.08, end_sec: 0.24, cue_index: 0 },
+      { word: 'zip', start_sec: 0.24, end_sec: 0.48, cue_index: 0 },
+      { word: 'it.', start_sec: 3.76, end_sec: 4.4, cue_index: 3 },
+      { word: '>>', start_sec: 4.4, end_sec: 4.52, cue_index: 4 },
+      { word: "Don't", start_sec: 4.52, end_sec: 4.64, cue_index: 4 },
+      { word: 'modest.', start_sec: 11.36, end_sec: 12.559, cue_index: 5 },
+      { word: '>>', start_sec: 12.559, end_sec: 12.68, cue_index: 6 },
+      { word: 'Are', start_sec: 12.68, end_sec: 12.8, cue_index: 6 },
+      { word: 'insane?', start_sec: 18.8, end_sec: 21.52, cue_index: 6 },
+    ],
+  };
+
+  const { items } = resolveIdiomSegments(
+    [
+      { kind: 'idiom', text: 'Zip it', contextSentence: 'You zip it. All right.' },
+      { kind: 'expression', text: "Don't be modest", contextSentence: "Don't be modest." },
+      { kind: 'expression', text: 'Are you insane?', contextSentence: 'Are you insane?' },
+    ],
+    transcript,
+    { durationSeconds: 21 },
+  );
+
+  assert.strictEqual(items.length, 3);
+  assert.strictEqual(items[0].startSec, 0.08);
+  assert.ok(items[0].endSec >= 4.4 && items[0].endSec <= 4.47);
+  assert.strictEqual(items[1].startSec, 4.52);
+  assert.ok(items[1].endSec >= 12.559 && items[1].endSec <= 12.63);
+  assert.strictEqual(items[2].startSec, 12.68);
+});
+
+test('resolveIdiomSegments handles long videos (>14s segments), variant deduplication, and formatIndexedTranscriptForAi', () => {
+  const transcript = {
+    duration_seconds: 75,
+    cues: [
+      { start_sec: 0.5, end_sec: 12.0, text: 'First let us talk about going the extra mile at work.' },
+      { start_sec: 12.0, end_sec: 26.5, text: 'When you go the extra mile, your team notices immediately.' },
+      { start_sec: 27.0, end_sec: 48.0, text: 'Next up is bite the bullet when making tough calls.' },
+    ],
+    timed_words: [
+      { word: 'First', start_sec: 0.5, end_sec: 0.8, cue_index: 0 },
+      { word: 'immediately.', start_sec: 25.8, end_sec: 26.5, cue_index: 1 },
+      { word: 'Next', start_sec: 27.0, end_sec: 27.3, cue_index: 2 },
+      { word: 'calls.', start_sec: 47.2, end_sec: 48.0, cue_index: 2 },
+    ],
+  };
+
+  const indexed = formatIndexedTranscriptForAi(transcript);
+  assert.ok(indexed.includes('#0 [0.500-12.000]'));
+  assert.ok(indexed.includes('#2 [27.000-48.000]'));
+
+  const { items } = resolveIdiomSegments(
+    [
+      { kind: 'idiom', text: 'Go the extra mile' },
+      { kind: 'idiom', text: 'Going the extra mile' },
+      { kind: 'idiom', text: 'Bite the bullet' },
+    ],
+    transcript,
+    { durationSeconds: 75 },
+  );
+
+  assert.strictEqual(items.length, 2);
+  assert.strictEqual(items[0].startSec, 0.5);
+  assert.ok(items[0].endSec >= 26.5); // No 14s cap!
+  assert.ok(Math.round((items[1].startSec - items[0].endSec) * 1000) >= 50);
+});
+
+test('needsLanguageRepair detects English leaks for ar-eg and passes valid translations', () => {
+  assert.strictEqual(
+    needsLanguageRepair(
+      [{ kind: 'idiom', text: 'Your fly is open.', translation: 'Your fly is open.', meaning: 'Zippers open', examples: [{ en: 'Your fly is open.', tr: 'سوستة البنطلون مفتوحة' }] }],
+      'ar-eg',
+    ),
+    true,
+  );
+  assert.strictEqual(
+    needsLanguageRepair(
+      [{
+        kind: 'idiom',
+        text: 'Bite the bullet',
+        translation: 'تستحمل الصعب',
+        meaning: 'تواجه موقف صعب بشجاعة.',
+        focusTip: 'انطق حرف الـ T في bullet مخفف.',
+        examples: [{ en: 'I had to bite the bullet.', tr: 'اضطريت أستحمل الموقف.' }],
+      }],
+      'ar-eg',
+    ),
+    false,
+  );
+  assert.strictEqual(
+    needsLanguageRepair(
+      [{ kind: 'idiom', text: 'Bite the bullet', translation: '', meaning: 'Face a hard situation bravely.', examples: [{ en: 'Bite the bullet.', tr: '' }] }],
+      'en-us',
+    ),
+    false,
+  );
+});
+
+test('findUncoveredSpeechBlocks & resolveIdiomSegments recover ASR-garbled brchiRagDi0 opening (Nighty night -> 99.)', () => {
+  const transcript = {
+    duration_seconds: 22,
+    cues: [
+      { start_sec: 0.1, end_sec: 1.799, text: '99.' },
+      { start_sec: 1.799, end_sec: 3.799, text: '>> 99.' },
+      { start_sec: 3.799, end_sec: 5.699, text: '>> 99.' },
+      { start_sec: 5.699, end_sec: 7.5, text: '>> 99.' },
+      { start_sec: 7.5, end_sec: 8.8, text: '>> 99.' },
+      { start_sec: 8.8, end_sec: 10.399, text: '>> Have a nice day.' },
+      { start_sec: 10.399, end_sec: 11.6, text: '>> Have a nice day.' },
+      { start_sec: 11.6, end_sec: 12.699, text: '>> Have a nice day.' },
+      { start_sec: 12.699, end_sec: 14.1, text: '>> Have a nice day.' },
+      { start_sec: 14.1, end_sec: 14.899, text: '>> Have a nice day.' },
+      { start_sec: 14.899, end_sec: 16.399, text: '>> Less is more.' },
+      { start_sec: 16.399, end_sec: 17.799, text: '>> Less is more.' },
+      { start_sec: 17.799, end_sec: 18.899, text: '>> Less is more.' },
+      { start_sec: 18.899, end_sec: 19.6, text: '>> Less is more.' },
+      { start_sec: 19.6, end_sec: 22.399, text: '>> Less is more.' },
+    ],
+    timed_words: [
+      { word: '99.', start_sec: 0.1, end_sec: 1.799, cue_index: 0 },
+      { word: '99.', start_sec: 8.15, end_sec: 8.8, cue_index: 4 },
+      { word: '>>', start_sec: 8.8, end_sec: 8.9, cue_index: 5 },
+      { word: 'Have', start_sec: 8.9, end_sec: 9.0, cue_index: 5 },
+      { word: 'day.', start_sec: 14.3, end_sec: 14.899, cue_index: 9 },
+      { word: '>>', start_sec: 14.899, end_sec: 14.999, cue_index: 10 },
+      { word: 'Less', start_sec: 14.999, end_sec: 15.1, cue_index: 10 },
+      { word: 'more.', start_sec: 20.1, end_sec: 22.399, cue_index: 14 },
+    ],
+  };
+
+  // 1) Missing opening block detected when only 2 items extracted
+  const partial = resolveIdiomSegments(
+    [
+      { kind: 'expression', text: 'Have a nice day', cueStart: 5, cueEnd: 9 },
+      { kind: 'idiom', text: 'Less is more', cueStart: 10, cueEnd: 14 },
+    ],
+    transcript,
+    { durationSeconds: 22 },
+  );
+  assert.strictEqual(partial.items.length, 2);
+  const gaps = findUncoveredSpeechBlocks(transcript.cues, partial.items);
+  assert.strictEqual(gaps.length, 1);
+  assert.strictEqual(gaps[0].startCue, 0);
+  assert.strictEqual(gaps[0].endCue, 4);
+
+  // 2) Pass 2 recovery with usedYoutubeVideo: false + cueStart/cueEnd on ASR-garbled block
+  const fullTextMode = resolveIdiomSegments(
+    [
+      { kind: 'expression', text: 'Nighty night', cueStart: 0, cueEnd: 4, anchors: ['Nighty night.'] },
+      { kind: 'expression', text: 'Have a nice day', cueStart: 5, cueEnd: 9 },
+      { kind: 'idiom', text: 'Less is more', cueStart: 10, cueEnd: 14 },
+      { kind: 'idiom', text: 'Zip it', cueStart: 0, cueEnd: 4 },
+    ],
+    transcript,
+    { durationSeconds: 22, usedYoutubeVideo: false },
+  );
+  assert.strictEqual(fullTextMode.items.length, 3);
+  assert.deepStrictEqual(
+    fullTextMode.items.map((i) => i.text),
+    ['Nighty night', 'Have a nice day', 'Less is more'],
+  );
+  assert.strictEqual(fullTextMode.items[0].startSec, 0.1);
+  assert.ok(fullTextMode.items[0].endSec <= 8.85);
+  assert.strictEqual(fullTextMode.items[1].startSec, 8.9);
+  assert.ok(fullTextMode.items[1].endSec <= 14.949);
+  assert.strictEqual(fullTextMode.items[2].startSec, 14.999);
+  assert.strictEqual(findUncoveredSpeechBlocks(transcript.cues, fullTextMode.items).length, 0);
+
+  // 3) Pass 2 recovery with usedYoutubeVideo: true + timestamps only
+  const fullVideoMode = resolveIdiomSegments(
+    [
+      { kind: 'expression', text: 'Nighty night', startSec: 0.1, endSec: 8.7, anchors: ['Nighty night.'] },
+      { kind: 'expression', text: 'Have a nice day' },
+      { kind: 'idiom', text: 'Less is more' },
+      { kind: 'idiom', text: 'Hallucinated phrase', startSec: 1.0, endSec: 5.0 },
+    ],
+    transcript,
+    { durationSeconds: 22, usedYoutubeVideo: true },
+  );
+  assert.strictEqual(fullVideoMode.items.length, 3);
+  assert.deepStrictEqual(
+    fullVideoMode.items.map((i) => i.text),
+    ['Nighty night', 'Have a nice day', 'Less is more'],
+  );
 });
 
 test('extractChannelMetaFromHtml & extractInitialDataFromHtml parse channel metadata and JSON safely', () => {
@@ -225,10 +629,10 @@ try {
     );
   });
 
-  test('Strict derived completion + auto UpNext pagination across >48 videos + user_id isolation', () => {
-    // Add 55 more older videos so we can mark top 50 done and test auto-inclusion of #51
+  test('Strict derived completion + auto UpNext pagination across >200 videos + user_id isolation + SRS mastery', () => {
+    // Add 165 more older videos (total 170) so #51 lands on page 2 cleanly
     const batch = [];
-    for (let i = 10; i < 65; i++) {
+    for (let i = 10; i < 175; i++) {
       batch.push({
         sourceUrl: `https://www.youtube.com/shorts/oldvid${String(i).padStart(5, '0')}`,
         title: `Older ${i}`,
@@ -236,8 +640,8 @@ try {
     }
     repo.insertVideosIntoChannel('u1', createdChannelId, discovery.parseVideosInput({ videos: batch }), 'older');
 
-    const full = repo.getChannelDetail('u1', createdChannelId, { limit: 100 });
-    assert.strictEqual(full.stats.totalVideos, 60);
+    const full = repo.getChannelDetail('u1', createdChannelId, { limit: 96 });
+    assert.strictEqual(full.stats.totalVideos, 170);
 
     // Complete first 50 videos
     for (let i = 0; i < 50; i++) {
@@ -247,15 +651,62 @@ try {
       );
     }
 
-    // Default getChannelDetail (limit=48, no page) must expand to include Up Next (#51)!
-    const opened = repo.getChannelDetail('u1', createdChannelId, { limit: 48 });
+    // Default getChannelDetail (limit=36, no page) must land on page 2 containing Up Next (#51)!
+    const opened = repo.getChannelDetail('u1', createdChannelId, { limit: 36 });
     assert.strictEqual(opened.stats.completedVideos, 50);
     assert.strictEqual(opened.upNextVideo.queueOrderNumber, 51);
+    assert.strictEqual(opened.pagination.page, 2);
     assert.ok(opened.videos.some((v) => v.id === opened.upNextVideo.id));
 
-    // User 2 cannot read User 1's channel
+    // Save 2 review items on video #1 and verify listReview returns videoOrderNumber=1 for BOTH (no #2 bug)
+    const firstVideoId = full.videos[0].id;
+    repo.replaceVideoReviewItems('u1', createdChannelId, firstVideoId, [
+      {
+        kind: 'idiom',
+        text: 'Zip it.',
+        ipa: '/ˈzɪp ɪt/',
+        translation: 'اصمت / اخرس',
+        meaning: 'Tell someone to stop talking immediately.',
+        register: 'casual',
+        examples: [{ en: 'Zip it before the boss hears you.', tr: 'اسكت قبل ما المدير يسمعك.' }],
+      },
+      {
+        kind: 'expression',
+        text: "Don't be modest.",
+        ipa: '/doʊnt bi ˈmɑːdəst/',
+        translation: 'لا تقلل من شأن نفسك',
+        meaning: 'Accept praise without downplaying your achievement.',
+        register: 'everyday',
+        examples: [{ en: "You did amazing work — don't be modest!", tr: 'أنت عملت شغل رائع — بلاش تواضع زيادة!' }],
+      },
+    ]);
+
+    const lib = repo.listReview('u1', {});
+    assert.strictEqual(lib.items.length, 2);
+    assert.strictEqual(lib.items[0].videoOrderNumber, 1);
+    assert.strictEqual(lib.items[1].videoOrderNumber, 1);
+    assert.ok(lib.items.some((i) => i.examples.length === 1 && i.examples[0].en.includes('Zip it')));
+
+    const rated = repo.rateReviewItem('u1', lib.items[0].id, 'easy');
+    assert.strictEqual(rated.masteryLevel, 3);
+    assert.strictEqual(rated.reviewCount, 1);
+    assert.strictEqual(repo.getReviewSummary('u1').masteredCount, 1);
+
+    // User 2 cannot read User 1's channel or rate User 1's review item
     assert.strictEqual(repo.getChannelDetail('u2', createdChannelId), null);
     assert.strictEqual(repo.listChannels('u2').length, 0);
+    assert.strictEqual(repo.rateReviewItem('u2', lib.items[0].id, 'again'), null);
+
+    // Verify getVideoReviewItems returns items ordered chronologically by start_sec ASC regardless of kind
+    repo.replaceVideoReviewItems('u1', createdChannelId, firstVideoId, [
+      { kind: 'idiom', text: 'Later idiom', startSec: 12.5, endSec: 20.1 },
+      { kind: 'expression', text: 'Earlier expression', startSec: 0.2, endSec: 5.4 },
+    ]);
+    const videoRev = repo.getVideoReviewItems('u1', createdChannelId, firstVideoId);
+    assert.deepStrictEqual(
+      videoRev.items.map((i) => i.text),
+      ['Earlier expression', 'Later idiom'],
+    );
   });
 
   sqlite.onModuleDestroy();

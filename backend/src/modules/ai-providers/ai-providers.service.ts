@@ -80,6 +80,12 @@ export class AiProvidersService {
     return this.keyDiscovery.discoverAllKeys(userId).length > 0;
   }
 
+  findGeminiKeyId(userId?: string | null): string | null {
+    const keys = this.keyDiscovery.discoverAllKeys(userId);
+    const gemini = keys.find((k) => k.protocol === 'gemini' && k.apiKey);
+    return gemini ? gemini.id : null;
+  }
+
   getDefaultSummary(userId?: string | null): {
     configured: boolean;
     provider: string;
@@ -422,6 +428,7 @@ export class AiProvidersService {
       userPrompt?: string;
       messages?: ProviderChatMessage[];
       images?: ProviderImageAttachment[];
+      youtubeUrl?: string;
       temperature?: number;
       maxTokens?: number;
       json?: boolean;
@@ -459,6 +466,7 @@ export class AiProvidersService {
       userPrompt: params.userPrompt,
       messages: params.messages,
       images: params.images,
+      youtubeUrl: params.youtubeUrl,
       temperature: params.temperature,
       supportsTemperature: catalogMeta?.supportsTemperature,
       maxTokens: params.maxTokens,
