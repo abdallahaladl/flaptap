@@ -348,25 +348,14 @@ async function run() {
 
   const repository = new LearningLibraryRepository(sqlite);
 
-  // Stub AiProvidersService that intentionally returns duplicates on multi-call / tests parallel streaming
+  // Stub AntigravityService that intentionally returns duplicates on multi-call / tests parallel streaming
   let callNum = 0;
   let capturedPrompts = [];
-  const stubAiProviders = {
-    hasAnyConfiguredKey: () => true,
-    getDefaultSummary: () => ({
-      configured: true,
-      provider: 'OpenCode Go',
-      model: 'gpt-5.6-luna',
-      keyId: 'env:OPENCODE_GO_API_KEY',
-    }),
-    resolveExecutionSelection: async () => ({
-      key: {
-        id: 'env:OPENCODE_GO_API_KEY',
-        providerId: 'opencode-go',
-        providerName: 'OpenCode Go',
-      },
-      modelId: 'gpt-5.6-luna',
-      variantId: 'none',
+  const stubAntigravity = {
+    isConfigured: () => true,
+    getConfig: () => ({
+      model: 'gemini-4-neon-high',
+      effort: 'high',
     }),
     executeChat: async (_userId, req) => {
       callNum++;
@@ -523,11 +512,11 @@ async function run() {
   const service = new LearningLibraryService(
     registry,
     repository,
-    stubAiProviders,
+    stubAntigravity,
     stubWordLookup,
   );
 
-  // Batch 1: Request 2 items directly via AiClient
+  // Batch 1: Request 2 items directly via Google Antigravity
   const gen1 = await service.generateItems(userA.id, {
     domainId: 'natural_american_english',
     count: 2,
@@ -535,8 +524,8 @@ async function run() {
   check(
     gen1.items.length === 2 &&
       gen1.fulfilledCount === 2 &&
-      gen1.batch.modelName === 'gpt-5.6-luna',
-    'Batch 1 generated and persisted exact requested count (2 items) via Direct OpenCode Go AiClient',
+      gen1.batch.modelName === 'gemini-4-neon-high',
+    'Batch 1 generated and persisted exact requested count (2 items) via Google Antigravity',
   );
 
   // Batch 2: Request 2 MORE items -> call 2 returns 2 duplicates + 1 unique, triggers top-up call 3!
@@ -637,101 +626,15 @@ async function run() {
     'Deleting user account cascades cleanly to delete all Learning Library items',
   );
 
-  const http = require('http');
-  const { OpenAiCompatibleAdapter } = require(
-    path.join(distDir, 'modules/ai-providers/adapters/openai-compatible.adapter.js'),
-  );
-
-  // Verify OpenAiCompatibleAdapter recovers cleanly from empty SSE / length-truncated reasoning
-  const adapter = new OpenAiCompatibleAdapter();
-  let mockReqCount = 0;
-  const seenPayloads = [];
-  const mockServer = http.createServer((req, res) => {
-    let body = '';
-    req.on('data', (c) => (body += c));
-    req.on('end', () => {
-      mockReqCount++;
-      const parsed = JSON.parse(body || '{}');
-      seenPayloads.push(parsed);
-      if (mockReqCount === 1) {
-        // Simulate reasoning model exhausting max_tokens before content output
-        res.writeHead(200, { 'Content-Type': 'text/event-stream' });
-        res.write(
-          'data: {"choices":[{"delta":{"reasoning_content":"thinking..."},"finish_reason":"length"}]}\n\n',
-        );
-        res.write('data: [DONE]\n\n');
-        res.end();
-        return;
-      }
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(
-        JSON.stringify({
-          choices: [{ message: { content: '{"items":[{"expression":"ship fast"}]}' } }],
-        }),
-      );
-    });
-  });
-
-  await new Promise((resolve) => mockServer.listen(0, '127.0.0.1', resolve));
-  const mockPort = mockServer.address().port;
-  try {
-    const recovered = await adapter.executeChat(
-      {
-        id: 'test-key',
-        providerId: 'openai',
-        providerName: 'MockOpenAI',
-        protocol: 'openai-compatible',
-        label: 'Test',
-        displayName: 'Mock',
-        source: 'env',
-        baseUrl: `http://127.0.0.1:${mockPort}`,
-        isDefault: true,
-        deletable: false,
-        apiKey: 'sk-test',
-        fingerprint: 'fp-test',
-      },
-      {
-        model: 'gpt-5.6-luna',
-        variant: 'high',
-        supportsTemperature: false,
-        systemPrompt: 'sys',
-        userPrompt: 'usr',
-        temperature: 0.5,
-        json: true,
-      },
-    );
-    check(
-      mockReqCount === 2 &&
-        seenPayloads[0].temperature === undefined &&
-        seenPayloads[0].max_tokens >= 16384 &&
-        seenPayloads[1].max_tokens >= 24576 &&
-        recovered.content.includes('ship fast'),
-      'OpenAiCompatibleAdapter skips temperature when unsupported, enforces >=16384 max_tokens on Deep tier, and auto-recovers from length-truncated empty responses',
-    );
-  } finally {
-    mockServer.close();
-  }
-
   // ---------------------------------------------------------------------------
   // 5. Count Fulfillment: under-delivery + refill waves + output token budget
   // ---------------------------------------------------------------------------
   const budgetPrompts = [];
-  const flakyAiProviders = {
-    hasAnyConfiguredKey: () => true,
-    getDefaultSummary: () => ({
-      configured: true,
-      provider: 'Stub',
-      model: 'stub-fast',
-      keyId: 'env:STUB_KEY',
-    }),
-    resolveExecutionSelection: async () => ({
-      key: {
-        id: 'env:STUB_KEY',
-        providerId: 'opencode-go',
-        providerName: 'Stub',
-      },
-      modelId: 'stub-fast',
-      variantId: 'medium',
+  const flakyAntigravity = {
+    isConfigured: () => true,
+    getConfig: () => ({
+      model: 'gemini-4-hydrogen-medium',
+      effort: 'medium',
     }),
     executeChat: async (_userId, req) => {
       const askMatch = /Return exactly (\d+) complete objects/.exec(req.userPrompt || '');
@@ -778,7 +681,7 @@ async function run() {
   const countingService = new LearningLibraryService(
     registry,
     repository,
-    flakyAiProviders,
+    flakyAntigravity,
     stubWordLookup,
   );
   const genCount = await countingService.generateItems(userB.id, {

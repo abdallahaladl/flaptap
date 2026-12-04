@@ -91,6 +91,7 @@
         else if (p === '/chat' || p === '/ai' || p === '/ai-chat' || p === '/tutor' || p === '/assistant' || p.indexOf('/chat/') === 0 || p.indexOf('/ai/') === 0 || p.indexOf('/ai-chat/') === 0 || p.indexOf('/tutor/') === 0 || p.indexOf('/assistant/') === 0) sec = 'ai-chat';
         else if (p === '/vocabulary') sec = 'vocabulary';
         else if (p === '/history' || p === '/activity') sec = 'history';
+        else if (p === '/antigravity' || p === '/agent' || p === '/antigravity-agent' || p === '/ai-settings' || p === '/ai-config' || p.indexOf('/antigravity/') === 0) sec = 'antigravity';
         else if (p === '/' && qs.has('section')) {
           var q = (qs.get('section') || '').trim().toLowerCase();
           if (q === 'dialogue' || q === 'dialogues') sec = 'dialogue';
@@ -102,6 +103,7 @@
           else if (q === 'chat' || q === 'ai' || q === 'ai-chat' || q === 'tutor' || q === 'assistant') sec = 'ai-chat';
           else if (q === 'vocabulary') sec = 'vocabulary';
           else if (q === 'history' || q === 'activity') sec = 'history';
+          else if (q === 'antigravity' || q === 'agent' || q === 'antigravity-agent' || q === 'ai-settings' || q === 'ai-config') sec = 'antigravity';
         }
         window.__flaptapBootSection = sec;
         document.documentElement.setAttribute('data-active-section', sec);
@@ -125,6 +127,7 @@
   <link rel="stylesheet" href="/celebration.css" />
   <link rel="stylesheet" href="/confirm-undo.css" />
   <link rel="stylesheet" href="/ai-chat.css" />
+  <link rel="stylesheet" href="/antigravity.css" />
 </head>
 <body>
   <div class="app-shell">
@@ -297,17 +300,19 @@
       </nav>
 
       <div class="sidebar-footer">
-        <button type="button" class="sidebar-utility-btn" id="sidebar-ai-keys-btn" data-tooltip="AI Models" title="Configure AI Provider API Keys &amp; Models">
+        <a href="/antigravity" class="sidebar-nav-link sidebar-utility-btn" id="sidebar-antigravity-link" data-route-section="antigravity" data-tooltip="Antigravity" title="Google Antigravity Control Center">
           <span class="sidebar-nav-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path>
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path>
             </svg>
           </span>
-          <span class="sidebar-link-text" data-i18n="navAiModels">AI Models</span>
-          <span class="sidebar-utility-chevron" aria-hidden="true">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          <span class="sidebar-link-text" style="min-width:0;flex:1;">
+            <span data-i18n="navAntigravity" style="display:block;">Antigravity</span>
+            <span class="ag-sidebar-model-sub" id="sidebar-antigravity-model">Google Antigravity</span>
           </span>
-        </button>
+          <span class="ag-sidebar-status-dot" id="sidebar-antigravity-dot" aria-hidden="true"></span>
+        </a>
         <div class="sidebar-footer-meta">
           <span class="sidebar-edition-note" data-i18n="brandEdition">Flaptap Studio</span>
           <kbd class="sidebar-kbd-hint" title="Toggle sidebar">⌘B</kbd>
@@ -740,6 +745,7 @@
             <span class="section-count ltr-num" id="dialogue-count-label">0</span>
           </div>
           <div class="library-controls">
+            <span id="dialogue-antigravity-link" class="ag-feature-link-slot"></span>
             <button type="button" class="icon-action is-danger" id="clear-dialogues-btn" hidden aria-label="Clear all dialogues" title="Clear all dialogues">
               <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#trash"></use></svg>
             </button>
@@ -822,6 +828,7 @@
             <span class="section-count ltr-num" id="pronunciation-count-label">0</span>
           </div>
           <div class="library-controls">
+            <span id="pronunciation-antigravity-link" class="ag-feature-link-slot"></span>
             <button type="button" class="icon-action is-danger" id="clear-pronunciation-btn" hidden aria-label="Clear all pronunciation workouts" title="Clear all pronunciation workouts">
               <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#trash"></use></svg>
             </button>
@@ -1284,6 +1291,11 @@
           </div>
         </div>
       </div>
+    </section>
+
+    <!-- SECTION: GOOGLE ANTIGRAVITY CONTROL CENTER (/antigravity) -->
+    <section id="section-antigravity" hidden>
+      <div id="antigravity-root"></div>
     </section>
 
     <!-- SECTION 7: PHRASE MINER (3 ISOLATED PAGES UNDER ONE FEATURE LAYOUT) -->
@@ -2617,8 +2629,8 @@
           <div class="drawer-quick-links">
             <button type="button" class="drawer-action-card" id="drawer-open-ai-keys-btn">
               <div>
-                <strong>AI Keys &amp; Models</strong>
-                <span>Manage encrypted BYOK provider keys &amp; live model discovery</span>
+                <strong>Google Antigravity Control Center</strong>
+                <span>Configure model, reasoning effort, Orchestrator, permissions &amp; quotas</span>
               </div>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
             </button>
@@ -2718,7 +2730,8 @@
   <script defer src="/celebration.js"></script>
   <script defer src="/word-lookup.js"></script>
   <script defer src="/router.js"></script>
-  <script defer src="/ai-provider-selector.js"></script>
+  <script defer src="/antigravity-badge.js"></script>
+  <script defer src="/antigravity/index.js"></script>
   <script defer src="/shared-media-engine.js"></script>
   <script defer src="/anything-to-phrases/api.js"></script>
   <script defer src="/anything-to-phrases/store.js"></script>
@@ -2742,6 +2755,8 @@
   <script defer src="/think-aloud/sessions-page.js"></script>
   <script defer src="/think-aloud/index.js"></script>
   <script defer src="/channels/api.js"></script>
+  <script defer src="/channels/speech.js"></script>
+  <script defer src="/channels/review.js"></script>
   <script defer src="/channels/index.js"></script>
   <script defer src="/ai-chat/api.js"></script>
   <script defer src="/ai-chat/markdown.js"></script>

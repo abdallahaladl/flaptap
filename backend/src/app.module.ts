@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { SqliteService } from './core/database/sqlite.service';
 import { HistoryRepository } from './core/database/history.repository';
-import { AiClient } from './core/ai/ai.client';
 import { WordLookupService } from './core/ai/word-lookup.service';
 
 import { AuthController } from './modules/auth/auth.controller';
@@ -21,7 +20,7 @@ import { PhoneticsController, PhoneticsService } from './modules/tracks/phonetic
 import { HistoryController } from './modules/history/history.controller';
 import { LanguagesController } from './modules/languages/languages.controller';
 import { HealthController } from './modules/health/health.controller';
-import { AiProvidersModule } from './modules/ai-providers/ai-providers.module';
+import { AntigravityModule } from './modules/antigravity/antigravity.module';
 import { LearningLibraryModule } from './modules/learning-library/learning-library.module';
 import { AmericanExtractorModule } from './modules/american-extractor/american-extractor.module';
 import { SharedSourcesModule } from './modules/shared-sources/shared-sources.module';
@@ -33,7 +32,7 @@ import { ChannelsModule } from './modules/channels/channels.module';
 @Module({
   imports: [
     SharedSourcesModule,
-    AiProvidersModule,
+    AntigravityModule,
     AiChatModule,
     DataLifecycleModule,
     LearningLibraryModule,
@@ -54,7 +53,6 @@ import { ChannelsModule } from './modules/channels/channels.module';
   providers: [
     SqliteService,
     HistoryRepository,
-    AiClient,
     WordLookupService,
     AuthService,
     VocabularyService,

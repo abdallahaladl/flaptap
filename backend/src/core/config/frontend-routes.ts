@@ -45,6 +45,11 @@ const WORKSPACE_EXACT_PATHS = new Set<string>([
   '/ai-chat',
   '/tutor',
   '/assistant',
+  '/antigravity',
+  '/agent',
+  '/antigravity-agent',
+  '/ai-settings',
+  '/ai-config',
 ]);
 
 const WORKSPACE_SUBROUTE_PREFIXES = [
@@ -72,6 +77,7 @@ const WORKSPACE_SUBROUTE_PREFIXES = [
   '/ai-chat/',
   '/tutor/',
   '/assistant/',
+  '/antigravity/',
 ];
 
 export function normalizePathname(pathname: string): string {

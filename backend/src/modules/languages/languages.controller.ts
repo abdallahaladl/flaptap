@@ -1,15 +1,15 @@
 import { Controller, Get, Req } from '@nestjs/common';
 import { Request } from 'express';
 import { DEFAULT_LANGUAGE, DEFAULT_LANGUAGE_TAG, SUPPORTED_LANGUAGES } from '../../core/ai/languages';
-import { AiClient } from '../../core/ai/ai.client';
 import { HistoryRepository } from '../../core/database/history.repository';
+import { AntigravityService } from '../antigravity/antigravity.service';
 import { AuthService } from '../auth/auth.service';
 import { requireAuthenticatedUser } from '../auth/auth.request';
 
 @Controller('api')
 export class LanguagesController {
   constructor(
-    private readonly ai: AiClient,
+    private readonly ai: AntigravityService,
     private readonly historyRepo: HistoryRepository,
     private readonly authService: AuthService,
   ) {}
@@ -25,8 +25,15 @@ export class LanguagesController {
   }
 
   @Get('ai-status')
-  aiStatus() {
-    return this.ai.status();
+  async aiStatus() {
+    const status = await this.ai.getStatus();
+    return {
+      configured: status.configured,
+      provider: 'Google Antigravity',
+      model: status.activeModel,
+      effort: status.activeEffort,
+      cliVersion: status.cliVersion,
+    };
   }
 
   @Get('stats')

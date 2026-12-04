@@ -2,6 +2,109 @@ export type ChannelQueueDirection = 'newest_first' | 'oldest_first';
 
 export type ChannelVideoStatus = 'new' | 'progress' | 'done';
 
+export type ChannelReviewItemKind =
+  | 'idiom'
+  | 'phrasal_verb'
+  | 'expression'
+  | 'slang'
+  | 'word'
+  | 'sentence';
+
+export type ChannelReviewStatus = '' | 'pending' | 'running' | 'ready' | 'failed';
+
+export type ChannelReviewMasteryRating = 'again' | 'hard' | 'good' | 'easy';
+
+export interface ChannelReviewExample {
+  en: string;
+  tr: string;
+}
+
+export type ChannelSyncStatus = 'idle' | 'running' | 'done' | 'paused' | 'error';
+
+export interface ChannelSyncState {
+  state: ChannelSyncStatus;
+  pagesFetched: number;
+  addedCount: number;
+  totalVideos: number;
+  hasMore: boolean;
+  error: string;
+  startedAt: string;
+  updatedAt: string;
+}
+
+export interface ChannelReviewItem {
+  id: string;
+  kind: ChannelReviewItemKind;
+  text: string;
+  ipa: string;
+  meaning: string;
+  translation: string;
+  usageNote: string;
+  focusTip: string;
+  contextSentence: string;
+  examples: ChannelReviewExample[];
+  register: string;
+  masteryLevel: number;
+  reviewCount: number;
+  lastReviewedAt: string;
+  nextReviewAt: string;
+  startSec: number;
+  endSec: number;
+  source: string;
+  createdAt: string;
+  channelId: string;
+  channelTitle: string;
+  channelHandle: string;
+  channelAccentColor: string;
+  channelAvatarUrl: string;
+  videoId: string;
+  videoTitle: string;
+  videoOrderNumber: number;
+  videoDurationSeconds: number;
+  youtubeVideoId: string;
+  videoSourceUrl: string;
+}
+
+export interface ChannelReviewSeed {
+  kind: ChannelReviewItemKind;
+  text: string;
+  ipa?: string;
+  meaning?: string;
+  translation?: string;
+  usageNote?: string;
+  focusTip?: string;
+  contextSentence?: string;
+  examples?: ChannelReviewExample[];
+  register?: string;
+  startSec?: number;
+  endSec?: number;
+  source?: string;
+}
+
+export interface ChannelReviewSummary {
+  totalItems: number;
+  dueCount: number;
+  masteredCount: number;
+  byKind: Record<ChannelReviewItemKind, number>;
+  completedVideos: number;
+  preparedVideos: number;
+  pendingVideos: number;
+  channels: Array<{
+    id: string;
+    title: string;
+    handle: string;
+    accentColor: string;
+    avatarUrl: string;
+    itemCount: number;
+  }>;
+}
+
+export interface ChannelReviewListResult {
+  summary: ChannelReviewSummary;
+  items: ChannelReviewItem[];
+  pagination: { page: number; limit: number; totalItems: number; totalPages: number };
+}
+
 export type ChannelCategory =
   | 'accent'
   | 'vocabulary'
@@ -53,6 +156,10 @@ export interface ChannelVideoRecord {
   linkedLessonId: string;
   practicedCount: number;
   lastPracticedAt: string;
+  reviewStatus: ChannelReviewStatus;
+  reviewCount: number;
+  reviewedAt: string;
+  reviewPreview?: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -110,12 +217,15 @@ export interface ChannelFeedSummary {
   lastPracticedVideoId: string;
   youtubeChannelId: string;
   hasMoreShorts: boolean;
+  fullSyncCompleted: boolean;
   lastSyncedAt: string;
+  sync?: ChannelSyncState;
   createdAt: string;
   updatedAt: string;
 }
 
 export interface ChannelFeedDetail extends ChannelFeedSummary {
+  reviewItemCount: number;
   videos: ChannelVideoRecord[];
   pagination: {
     page: number;
@@ -152,6 +262,8 @@ export interface ChannelsOverview {
   completedDrills: number;
   totalWordsHarvested: number;
   masteredWordsCount: number;
+  reviewItemsCount: number;
+  reviewPendingVideos: number;
   upNextSpotlight: GlobalQueueItem | null;
   upNextQueue: GlobalQueueItem[];
   channels: ChannelFeedSummary[];
@@ -255,10 +367,21 @@ export interface AddChannelVideosDto {
   }>;
 }
 
+export interface ChannelReviewAiOptions {
+  keyId?: string;
+  model?: string;
+  variant?: string;
+  targetLanguage?: string;
+}
+
 export interface ToggleVideoItemDto {
   itemId?: string;
   completed?: boolean;
   checkAll?: boolean;
+  targetLanguage?: string;
+  keyId?: string;
+  model?: string;
+  variant?: string;
 }
 
 export interface AddVideoWordDto {

@@ -5,25 +5,39 @@ import { VocabularyService } from '../vocabulary/vocabulary.service';
 import { CHANNEL_CATEGORIES, STARTER_CHANNEL_PRESETS, SUPPORTED_CHANNEL_PLATFORMS } from './channels.catalog';
 import { ChannelsDiscoveryService } from './channels.discovery.service';
 import { ChannelsRepository } from './channels.repository';
+import { ChannelsReviewService } from './channels.review.service';
 import { ChannelsYoutubeService, YoutubeShortRef } from './channels.youtube.service';
 import {
   AddChannelVideosDto,
   AddVideoWordDto,
   AiExtractVideoWordsDto,
+  ChannelReviewAiOptions,
+  ChannelReviewItemKind,
+  ChannelReviewMasteryRating,
+  ChannelReviewStatus,
+  ChannelSyncState,
   ChannelVideoDrillItem,
   CreateChannelDto,
   ToggleVideoItemDto,
   UpdateChannelDto,
 } from './channels.types';
 
+const AUTO_SYNC_RETRY_MS = 10 * 60 * 1000;
+const SYNC_MAX_RUNTIME_MS = 20 * 60 * 1000;
+
 @Injectable()
 export class ChannelsService {
+  private readonly syncJobs = new Map<string, ChannelSyncState>();
+  private readonly syncQueue: Array<{ userId: string; channelId: string }> = [];
+  private syncDraining = false;
+
   constructor(
     private readonly repo: ChannelsRepository,
     private readonly discovery: ChannelsDiscoveryService,
     private readonly youtube: ChannelsYoutubeService,
     private readonly sqlite: SqliteService,
     private readonly vocabulary: VocabularyService,
+    private readonly review: ChannelsReviewService,
   ) {}
 
   getConfig() {
@@ -49,11 +63,18 @@ export class ChannelsService {
   }
 
   getOverview(userId: string) {
-    return this.repo.getOverview(userId);
+    const overview = this.repo.getOverview(userId);
+    this.maybeAutoSync(userId, overview.channels);
+    return {
+      ...overview,
+      channels: overview.channels.map((c) => ({ ...c, sync: this.getSyncState(c.id) })),
+    };
   }
 
   listChannels(userId: string) {
-    return this.repo.listChannels(userId);
+    const channels = this.repo.listChannels(userId);
+    this.maybeAutoSync(userId, channels);
+    return channels.map((c) => ({ ...c, sync: this.getSyncState(c.id) }));
   }
 
   getChannel(
@@ -63,7 +84,359 @@ export class ChannelsService {
   ) {
     const detail = this.repo.getChannelDetail(userId, channelId, query);
     if (!detail) throw new NotFoundException('Channel not found.');
-    return detail;
+    if (detail.hasMoreShorts || (!detail.fullSyncCompleted && detail.youtubeChannelId)) {
+      this.startFullSync(userId, channelId, { auto: true });
+    }
+    return { ...detail, sync: this.getSyncState(channelId) };
+  }
+
+  getReviewSummary(userId: string) {
+    return this.review.getSummary(userId);
+  }
+
+  listReview(userId: string, query: Record<string, any>) {
+    return this.review.list(userId, query);
+  }
+
+  getVideoReview(userId: string, channelId: string, videoId: string) {
+    const res = this.review.getVideoReview(userId, channelId, videoId);
+    if (!res) throw new NotFoundException('Video not found.');
+    return res;
+  }
+
+  queueVideoReview(
+    userId: string,
+    channelId: string,
+    videoId: string,
+    force = false,
+    aiOpts?: ChannelReviewAiOptions,
+  ) {
+    const queued = this.review.queueVideoReview(userId, channelId, videoId, force, aiOpts);
+    return { queued, status: queued ? ('pending' as ChannelReviewStatus) : undefined };
+  }
+
+  queuePendingReviews(
+    userId: string,
+    channelId = '',
+    aiOpts?: ChannelReviewAiOptions,
+  ) {
+    const queued = this.review.queuePendingForUser(userId, channelId, aiOpts);
+    return { queued, summary: this.review.getSummary(userId) };
+  }
+
+  rateReviewItem(userId: string, itemId: string, rating: ChannelReviewMasteryRating) {
+    const allowed: ChannelReviewMasteryRating[] = ['again', 'hard', 'good', 'easy'];
+    if (!allowed.includes(rating)) {
+      throw new BadRequestException('Invalid mastery rating.');
+    }
+    const item = this.repo.rateReviewItem(userId, itemId, rating);
+    if (!item) throw new NotFoundException('Review item not found.');
+    return { item, summary: this.review.getSummary(userId) };
+  }
+
+  deleteReviewItem(userId: string, itemId: string) {
+    const deleted = this.repo.deleteReviewItem(userId, itemId);
+    if (!deleted) throw new NotFoundException('Review item not found.');
+    return { deleted: true, summary: this.review.getSummary(userId) };
+  }
+
+  saveReviewItemToVault(userId: string, itemId: string) {
+    const item = this.repo.getReviewItemById(userId, itemId);
+    if (!item) throw new NotFoundException('Review item not found.');
+    this.vocabulary.save(
+      {
+        term: item.text,
+        ipa: item.ipa,
+        partOfSpeech: item.kind,
+        definition: item.meaning || item.translation || item.text,
+        translation: item.translation,
+        contextSentence: item.examples?.[0]?.en || item.contextSentence,
+        lessonTitle: `${item.channelTitle} · #${item.videoOrderNumber}`,
+      },
+      { userId, guestToken: null } as any,
+    );
+    return { saved: true, item };
+  }
+
+  addManualReviewItem(
+    userId: string,
+    channelId: string,
+    videoId: string,
+    body: {
+      text: string;
+      kind?: ChannelReviewItemKind;
+      translation?: string;
+      meaning?: string;
+      ipa?: string;
+      exampleEn?: string;
+      exampleTr?: string;
+      startSec?: number;
+    },
+  ) {
+    const text = String(body?.text || '').trim();
+    if (!text) throw new BadRequestException('An idiom or phrase is required.');
+    this.getVideo(userId, channelId, videoId);
+    const examples =
+      body.exampleEn && body.exampleEn.trim()
+        ? [{ en: body.exampleEn.trim(), tr: String(body.exampleTr || '').trim() }]
+        : [];
+    const item = this.repo.addManualReviewItem(userId, channelId, videoId, {
+      kind: body.kind || 'idiom',
+      text,
+      ipa: String(body.ipa || '').trim(),
+      meaning: String(body.meaning || '').trim(),
+      translation: String(body.translation || '').trim(),
+      examples,
+      startSec: Number(body.startSec) || 0,
+      endSec: Number(body.startSec) || 0,
+      source: 'manual',
+    });
+    return { item };
+  }
+
+  getSyncState(channelId: string): ChannelSyncState {
+    const job = this.syncJobs.get(channelId);
+    if (job) return { ...job };
+    return {
+      state: 'idle',
+      pagesFetched: 0,
+      addedCount: 0,
+      totalVideos: 0,
+      hasMore: false,
+      error: '',
+      startedAt: '',
+      updatedAt: '',
+    };
+  }
+
+  getSyncStatus(userId: string, channelId: string) {
+    const meta = this.repo.getChannelSyncMeta(userId, channelId);
+    if (!meta) throw new NotFoundException('Channel not found.');
+    if (meta.hasMoreShorts) this.startFullSync(userId, channelId, { auto: true });
+    return {
+      ...this.getSyncState(channelId),
+      hasMoreShorts: meta.hasMoreShorts,
+      totalVideos: this.repo.getChannelVideoCount(userId, channelId),
+    };
+  }
+
+  /** Starts the unlimited, resumable Shorts pull for one channel. */
+  startFullSync(userId: string, channelId: string, opts: { auto?: boolean } = {}): ChannelSyncState {
+    const existing = this.syncJobs.get(channelId);
+    if (existing && (existing.state === 'running' || this.isQueued(channelId))) {
+      return { ...existing };
+    }
+    if (
+      opts.auto &&
+      existing &&
+      (existing.state === 'paused' || existing.state === 'error') &&
+      Date.now() - new Date(existing.updatedAt || 0).getTime() < AUTO_SYNC_RETRY_MS
+    ) {
+      return { ...existing };
+    }
+
+    const state: ChannelSyncState = {
+      state: 'running',
+      pagesFetched: existing?.pagesFetched || 0,
+      addedCount: existing?.addedCount || 0,
+      totalVideos: this.repo.getChannelVideoCount(userId, channelId),
+      hasMore: true,
+      error: '',
+      startedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    this.syncJobs.set(channelId, state);
+
+    if (!this.isQueued(channelId)) {
+      this.syncQueue.push({ userId, channelId });
+    }
+    void this.drainSyncQueue();
+    return { ...state };
+  }
+
+  private isQueued(channelId: string): boolean {
+    return this.syncQueue.some((j) => j.channelId === channelId);
+  }
+
+  private maybeAutoSync(
+    userId: string,
+    channels: Array<{ id: string; hasMoreShorts: boolean; fullSyncCompleted?: boolean; youtubeChannelId?: string }>,
+  ): void {
+    for (const channel of channels) {
+      if (!channel.hasMoreShorts && (channel.fullSyncCompleted || !channel.youtubeChannelId)) continue;
+      this.startFullSync(userId, channel.id, { auto: true });
+    }
+  }
+
+  private updateSyncJob(
+    userId: string,
+    channelId: string,
+    patch: Partial<ChannelSyncState>,
+  ): void {
+    const current = this.syncJobs.get(channelId) || {
+      state: 'running' as const,
+      pagesFetched: 0,
+      addedCount: 0,
+      totalVideos: 0,
+      hasMore: true,
+      error: '',
+      startedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    this.syncJobs.set(channelId, {
+      ...current,
+      ...patch,
+      totalVideos: this.repo.getChannelVideoCount(userId, channelId),
+      updatedAt: new Date().toISOString(),
+    });
+  }
+
+  private async drainSyncQueue(): Promise<void> {
+    if (this.syncDraining) return;
+    this.syncDraining = true;
+    try {
+      while (this.syncQueue.length > 0) {
+        const job = this.syncQueue.shift()!;
+        await this.runFullSync(job.userId, job.channelId);
+      }
+    } finally {
+      this.syncDraining = false;
+    }
+  }
+
+  /** Pulls every remaining page until YouTube has no continuation left. */
+  private async runFullSync(userId: string, channelId: string): Promise<void> {
+    const startedAt = Date.now();
+    this.updateSyncJob(userId, channelId, { state: 'running', error: '', hasMore: true });
+    let playlistMode = false;
+    let emptyPagesInRow = 0;
+
+    try {
+      while (Date.now() - startedAt < SYNC_MAX_RUNTIME_MS) {
+        const meta = this.repo.getChannelSyncMeta(userId, channelId);
+        if (!meta) {
+          this.updateSyncJob(userId, channelId, { state: 'error', error: 'Channel missing.', hasMore: false });
+          return;
+        }
+        if (meta.fullSyncCompleted && !meta.hasMoreShorts) {
+          this.updateSyncJob(userId, channelId, { state: 'done', hasMore: false });
+          return;
+        }
+
+        let page: { shorts: YoutubeShortRef[]; continuation: string };
+        let ytId = meta.youtubeChannelId;
+
+        if (!ytId || !meta.shortsContinuation) {
+          const resolved = await this.youtube.resolveAndFetchShorts(
+            { channelId: ytId, handle: meta.handle, sourceUrl: meta.sourceUrl },
+            1,
+          );
+          if (!resolved) {
+            this.updateSyncJob(userId, channelId, {
+              state: 'paused',
+              error: 'YouTube did not return a Shorts page. Will retry later.',
+              hasMore: true,
+            });
+            return;
+          }
+          ytId = resolved.meta.channelId || ytId;
+          page = { shorts: resolved.shorts, continuation: resolved.continuation };
+          this.repo.updateChannelSyncMeta(userId, channelId, {
+            youtubeChannelId: ytId,
+            avatarUrl: resolved.meta.avatarUrl,
+            handle: resolved.meta.handle,
+          });
+        } else {
+          page = playlistMode
+            ? await this.youtube.fetchShortsPlaylistPage(ytId, meta.shortsContinuation)
+            : await this.youtube.fetchShortsPage(ytId, meta.shortsContinuation);
+        }
+
+        const entries = this.mapYoutubeShortsToEntries(page.shorts, meta.platform);
+        const { addedCount } = this.repo.insertVideosIntoChannel(
+          userId,
+          channelId,
+          entries,
+          'older',
+        );
+
+        let nextToken =
+          page.continuation && page.continuation !== meta.shortsContinuation
+            ? page.continuation
+            : '';
+
+        // If Shorts-tab continuation ended early or returned empty, try the VLUUSH playlist once
+        // so channels with large back catalogs are never truncated at 48 items.
+        const currentTotal = this.repo.getChannelVideoCount(userId, channelId);
+        if ((!nextToken || page.shorts.length === 0) && !playlistMode && ytId) {
+          const plInitial = await this.youtube.fetchShortsPlaylistPage(ytId, '');
+          if (plInitial.shorts.length > 0) {
+            playlistMode = true;
+            const plEntries = this.mapYoutubeShortsToEntries(plInitial.shorts, meta.platform);
+            const plInserted = this.repo.insertVideosIntoChannel(userId, channelId, plEntries, 'older');
+            nextToken = plInitial.continuation || '';
+            if (plInserted.addedCount > 0 || nextToken) {
+              this.repo.updateChannelSyncMeta(userId, channelId, {
+                youtubeChannelId: ytId,
+                shortsContinuation: nextToken,
+                hasMoreShorts: Boolean(nextToken),
+                fullSyncCompleted: !nextToken,
+              });
+              const current = this.syncJobs.get(channelId);
+              this.updateSyncJob(userId, channelId, {
+                state: nextToken ? 'running' : 'done',
+                pagesFetched: (current?.pagesFetched || 0) + 1,
+                addedCount: (current?.addedCount || 0) + addedCount + plInserted.addedCount,
+                hasMore: Boolean(nextToken),
+                error: '',
+              });
+              if (!nextToken) return;
+              continue;
+            }
+          }
+        }
+
+        if (page.shorts.length === 0) emptyPagesInRow += 1;
+        else emptyPagesInRow = 0;
+
+        const hasMoreShorts = Boolean(nextToken) && emptyPagesInRow < 2;
+
+        this.repo.updateChannelSyncMeta(userId, channelId, {
+          youtubeChannelId: ytId,
+          shortsContinuation: hasMoreShorts ? nextToken : '',
+          hasMoreShorts,
+          fullSyncCompleted: !hasMoreShorts,
+        });
+
+        const current = this.syncJobs.get(channelId);
+        this.updateSyncJob(userId, channelId, {
+          state: hasMoreShorts ? 'running' : 'done',
+          pagesFetched: (current?.pagesFetched || 0) + 1,
+          addedCount: (current?.addedCount || 0) + addedCount,
+          hasMore: hasMoreShorts,
+          error: '',
+        });
+
+        if (!hasMoreShorts) return;
+        if (currentTotal > 0 && addedCount === 0 && !nextToken) return;
+      }
+
+      this.updateSyncJob(userId, channelId, {
+        state: 'paused',
+        error: 'Long sync paused safely. It resumes automatically.',
+        hasMore: true,
+      });
+    } catch (err: any) {
+      const message = String(err?.message || 'Sync failed.');
+      const paused = /429|rate|timed out|timeout|stalled|http 5\d\d|fetch failed|abort/i.test(message);
+      this.updateSyncJob(userId, channelId, {
+        state: paused ? 'paused' : 'error',
+        error: paused
+          ? 'YouTube rate limit or network pause reached. Sync will resume automatically.'
+          : message,
+        hasMore: true,
+      });
+    }
   }
 
   private mapYoutubeShortsToEntries(shorts: YoutubeShortRef[], platform: string) {
@@ -146,7 +519,7 @@ export class ChannelsService {
       videos = await this.discovery.tryDiscoverLiveChannelFeed(identity);
     }
 
-    return this.repo.createChannel(userId, {
+    const channel = this.repo.createChannel(userId, {
       handle: resolvedHandle,
       title: resolvedTitle || identity.title,
       creator: resolvedTitle || identity.creator,
@@ -163,6 +536,9 @@ export class ChannelsService {
       newestFirstEntries,
       videos,
     });
+
+    if (channel.hasMoreShorts) this.startFullSync(userId, channel.id, { auto: true });
+    return { ...channel, sync: this.getSyncState(channel.id) };
   }
 
   async syncChannel(userId: string, channelId: string) {
@@ -187,19 +563,30 @@ export class ChannelsService {
     const entries = this.mapYoutubeShortsToEntries(resolved.shorts, meta.platform);
     const { addedCount } = this.repo.insertVideosIntoChannel(userId, channelId, entries, 'newer');
 
-    const shouldSetContinuation = !meta.shortsContinuation && Boolean(resolved.continuation);
+    const needsBackfill = !meta.fullSyncCompleted || (!meta.shortsContinuation && Boolean(resolved.continuation));
     this.repo.updateChannelSyncMeta(userId, channelId, {
       youtubeChannelId: resolved.meta.channelId || meta.youtubeChannelId,
       avatarUrl: resolved.meta.avatarUrl,
       handle: resolved.meta.handle,
-      ...(shouldSetContinuation
-        ? { shortsContinuation: resolved.continuation, hasMoreShorts: resolved.hasMore }
+      ...(needsBackfill
+        ? {
+            shortsContinuation: resolved.continuation,
+            hasMoreShorts: resolved.hasMore || !meta.fullSyncCompleted,
+          }
         : {}),
     });
 
+    const updatedMeta = this.repo.getChannelSyncMeta(userId, channelId);
+    if (updatedMeta && (updatedMeta.hasMoreShorts || !updatedMeta.fullSyncCompleted)) {
+      this.startFullSync(userId, channelId, { auto: false });
+    }
+
     return {
       addedCount,
-      channel: this.repo.getChannelDetail(userId, channelId)!,
+      channel: {
+        ...this.repo.getChannelDetail(userId, channelId)!,
+        sync: this.getSyncState(channelId),
+      },
     };
   }
 
@@ -350,12 +737,23 @@ export class ChannelsService {
       }),
     );
     if (!res) throw new NotFoundException('Video not found.');
+    let reviewQueued = false;
     if (res.transitionedToDone) {
       this.recordPracticeAndStreak(userId, videoId, res.video.totalItems);
+      reviewQueued = this.review.queueVideoReview(userId, channelId, videoId, false, {
+        keyId: dto.keyId,
+        model: dto.model,
+        variant: dto.variant,
+        targetLanguage: dto.targetLanguage,
+      });
     }
     return {
-      video: res.video,
+      video: {
+        ...res.video,
+        reviewStatus: reviewQueued ? ('pending' as ChannelReviewStatus) : res.video.reviewStatus,
+      },
       transitionedToDone: res.transitionedToDone,
+      reviewQueued,
       channel: this.repo.getChannelDetail(userId, channelId, { limit: 1 })!,
     };
   }

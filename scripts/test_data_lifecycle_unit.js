@@ -59,11 +59,17 @@ const { ThinkAloudRepository } = require(
 const { VocabularyService } = require(
   path.join(distRoot, 'modules/vocabulary/vocabulary.service.js'),
 );
-const { AiProvidersRepository } = require(
-  path.join(distRoot, 'modules/ai-providers/ai-providers.repository.js'),
+const { AntigravityRepository } = require(
+  path.join(distRoot, 'modules/antigravity/antigravity.repository.js'),
 );
-const { AiProvidersService } = require(
-  path.join(distRoot, 'modules/ai-providers/ai-providers.service.js'),
+const { AntigravityService } = require(
+  path.join(distRoot, 'modules/antigravity/antigravity.service.js'),
+);
+const { AntigravityCliRunner } = require(
+  path.join(distRoot, 'modules/antigravity/antigravity-cli.runner.js'),
+);
+const { AntigravitySyncService } = require(
+  path.join(distRoot, 'modules/antigravity/antigravity-sync.service.js'),
 );
 const { AuditLogRepository } = require(
   path.join(distRoot, 'modules/data-lifecycle/audit-log.repository.js'),
@@ -111,18 +117,10 @@ function buildHarness() {
   const sharedSourcesService = new SharedSourcesService(sharedSourcesRepo, sqlite);
   const transcriptService = new TranscriptService();
   const mediaTranscription = new MediaTranscriptionService();
-  const aiProvidersRepo = new AiProvidersRepository(sqlite);
-  const aiProvidersService = new AiProvidersService(
-    {
-      discoverAllKeys: () => [],
-      toPublicProfile: (k) => k,
-    },
-    aiProvidersRepo,
-    {},
-    { protocol: 'openai' },
-    { protocol: 'gemini' },
-    { protocol: 'anthropic' },
-  );
+  const agRepo = new AntigravityRepository(sqlite);
+  const agRunner = new AntigravityCliRunner();
+  const agSync = new AntigravitySyncService(agRunner);
+  const antigravityService = new AntigravityService(agRunner, agRepo, agSync);
   const auditLog = new AuditLogRepository(sqlite);
   const lifecycle = new DataLifecycleService(
     sqlite,
@@ -131,7 +129,7 @@ function buildHarness() {
     sharedSourcesRepo,
     transcriptService,
     mediaTranscription,
-    aiProvidersService,
+    antigravityService,
     auditLog,
   );
   const shadowingService = new MediaHubService(
@@ -143,7 +141,7 @@ function buildHarness() {
     null,
     sharedSourcesService,
     mediaTranscription,
-    aiProvidersService,
+    antigravityService,
   );
   const extractorRepo = new AmericanExtractorRepository(sqlite);
   const libraryRepo = new LearningLibraryRepository(sqlite);
@@ -161,7 +159,7 @@ function buildHarness() {
     sharedSourcesService,
     transcriptService,
     mediaTranscription,
-    aiProvidersService,
+    antigravityService,
     auditLog,
     lifecycle,
     shadowingService,
@@ -882,8 +880,8 @@ test('6. Workspace Factory Reset & Account deletion external artifact cleanup ke
       .prepare(`INSERT INTO auth_sessions (token_hash, user_id, expires_at, created_at) VALUES ('tok_a', 'user_a', '2099-01-01', ?)`)
       .run(now);
     h.sqlite.db
-      .prepare(`INSERT INTO user_ai_keys (id, user_id, provider_id, label, key_fingerprint, key_mask, encrypted_key, is_default, created_at, updated_at) VALUES ('k_a', 'user_a', 'openai', 'Test Key', 'fp_a', 'sk-..ab', 'enc', 1, ?, ?)`)
-      .run(now, now);
+      .prepare(`INSERT INTO antigravity_config (user_id, model, effort, updated_at) VALUES ('user_a', 'gemini-4-neon-high', 'high', ?)`)
+      .run(now);
 
     h.historyRepo.create(makeLessonInput({ id: 'ws_l1', track: 'media_hub' }), { userId: 'user_a' });
     h.historyRepo.create(makeLessonInput({ id: 'ws_b1', track: 'media_hub' }), { userId: 'user_b' });
@@ -894,7 +892,7 @@ test('6. Workspace Factory Reset & Account deletion external artifact cleanup ke
       /Type RESET/,
     );
 
-    // Keep audit log & AI keys on first reset
+    // Keep audit log & Antigravity config on first reset
     const resKeepAudit = h.lifecycle.resetWorkspace('user_a', {
       confirmPhrase: 'RESET',
       includeAuditLog: false,
@@ -906,15 +904,15 @@ test('6. Workspace Factory Reset & Account deletion external artifact cleanup ke
     assert.strictEqual(h.historyRepo.findSummaries(undefined, { userId: 'user_a' }).length, 0);
     assert.strictEqual(h.vocabService.list({ userId: 'user_a' }).length, 0);
 
-    // Auth account + session + AI key preserved
+    // Auth account + session + Antigravity config preserved
     const userRow = h.sqlite.db.prepare('SELECT id FROM users WHERE id = ?').get('user_a');
     const sessRow = h.sqlite.db.prepare('SELECT user_id FROM auth_sessions WHERE user_id = ?').get('user_a');
-    const keyRow = h.sqlite.db.prepare('SELECT id FROM user_ai_keys WHERE user_id = ?').get('user_a');
-    assert.ok(userRow && sessRow && keyRow);
+    const agRow = h.sqlite.db.prepare('SELECT user_id FROM antigravity_config WHERE user_id = ?').get('user_a');
+    assert.ok(userRow && sessRow && agRow);
     // User B completely intact
     assert.strictEqual(h.historyRepo.findSummaries(undefined, { userId: 'user_b' }).length, 1);
 
-    // Second reset wiping audit log & AI keys as well
+    // Second reset wiping audit log & Antigravity config as well
     const resFull = h.lifecycle.resetWorkspace('user_a', {
       confirmPhrase: 'reset',
       includeAuditLog: true,
@@ -925,7 +923,7 @@ test('6. Workspace Factory Reset & Account deletion external artifact cleanup ke
     assert.strictEqual(resFull.auditEvent, undefined);
     assert.strictEqual(h.auditLog.count('user_a'), 0);
     assert.strictEqual(
-      h.sqlite.db.prepare('SELECT id FROM user_ai_keys WHERE user_id = ?').get('user_a'),
+      h.sqlite.db.prepare('SELECT user_id FROM antigravity_config WHERE user_id = ?').get('user_a'),
       undefined,
     );
 

@@ -5,7 +5,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { HistoryItem, HistoryRepository, RequestIdentityScope } from '../../../core/database/history.repository';
 import { formatTimestampMs } from '../../../core/linguistics/segmentation';
-import { AiProvidersService } from '../../ai-providers/ai-providers.service';
+import { AntigravityService } from '../../antigravity/antigravity.service';
 import { MediaTranscriptionService } from '../../american-extractor/sources/media-transcription.service';
 import { MediaHubReviewService } from './media-hub.review.service';
 import { MediaHubAskMessage, TranscriptSentence } from './media-hub.types';
@@ -284,7 +284,7 @@ export class MediaHubAskService {
 
   constructor(
     private readonly historyRepo: HistoryRepository,
-    private readonly aiProviders: AiProvidersService,
+    private readonly antigravity: AntigravityService,
     private readonly reviewService: MediaHubReviewService,
     private readonly mediaTranscription: MediaTranscriptionService,
   ) {}
@@ -307,9 +307,9 @@ export class MediaHubAskService {
     }
 
     const userId = scope?.userId || null;
-    if (!this.aiProviders.hasAnyConfiguredKey(userId)) {
+    if (!this.antigravity.isConfigured()) {
       throw new BadRequestException(
-        'No AI provider key is configured. Add an API key in AI Models to ask questions.',
+        'Google Antigravity CLI is unavailable. Check /antigravity.',
       );
     }
 
@@ -326,10 +326,8 @@ export class MediaHubAskService {
     });
 
     const startedAt = Date.now();
-    const response = await this.aiProviders.executeChat(userId, {
-      keyId: dto.keyId,
-      model: dto.model,
-      variant: dto.variant || 'none',
+    let accumulated = '';
+    const response = await this.antigravity.executeChat(userId, {
       systemPrompt,
       userPrompt,
       temperature: 0.4,
@@ -337,8 +335,13 @@ export class MediaHubAskService {
       json: false,
       timeoutMs: 65000,
       signal: hooks?.signal,
-      allowIntraKeyFailover: true,
-      onContentDelta: hooks?.onDelta,
+      feature: 'media-hub:ask',
+      onDelta: hooks?.onDelta
+        ? (delta) => {
+            accumulated += delta;
+            hooks.onDelta?.(delta, accumulated);
+          }
+        : undefined,
     });
 
     const answer = String(response.content || '').trim();
@@ -384,7 +387,6 @@ export class MediaHubAskService {
       modelUsed: response.modelUsed,
       variantUsed: response.variantUsed,
       executionTimeMs,
-      fallbackFrom: response.fallbackFrom,
     };
   }
 
@@ -416,12 +418,10 @@ export class MediaHubAskService {
     const tmpPath = path.join(os.tmpdir(), `flaptap-ask-${randomUUID()}${ext}`);
     try {
       fs.writeFileSync(tmpPath, file.buffer);
-      const cloudStt = this.aiProviders.resolvePreferredCloudSttKey(scope?.userId);
       const result = await this.mediaTranscription.transcribeFile(tmpPath, {
         force: true,
         skipCache: true,
         wordTimestamps: false,
-        cloudStt,
         allowLocalWhisper: false,
       });
       return {

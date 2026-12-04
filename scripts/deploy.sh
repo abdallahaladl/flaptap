@@ -18,7 +18,7 @@ if [ ! -f ".env" ]; then
   if [ -f ".env.production.example" ]; then
     echo "⚠️  No .env file found. Copying .env.production.example to .env..."
     cp .env.production.example .env
-    echo "❗ Please edit .env with your real OPENCODE_GO_API_KEY and DOMAIN, then re-run ./scripts/deploy.sh."
+    echo "❗ Please edit .env with your real DOMAIN and configuration, then re-run ./scripts/deploy.sh."
     exit 1
   else
     echo "❌ Error: .env file missing. Please create one before deploying."

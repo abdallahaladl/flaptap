@@ -352,9 +352,6 @@
       context: state.usePageContext ? ctx : { type: 'general' },
       quote,
       images: images.length ? images : undefined,
-      keyId: modelSel.keyId || undefined,
-      model: modelSel.model || modelSel.modelId || undefined,
-      variant: modelSel.variant || modelSel.variantId || undefined,
     };
 
     try {
@@ -476,9 +473,6 @@
           temperature: state.preferences.temperature,
           usePageContext: state.usePageContext,
           context: state.usePageContext ? ctx : { type: 'general' },
-          keyId: modelSel.keyId || undefined,
-          model: modelSel.model || modelSel.modelId || undefined,
-          variant: modelSel.variant || modelSel.variantId || undefined,
         },
         {
           signal: ac.signal,
@@ -567,9 +561,6 @@
           temperature: state.preferences.temperature,
           usePageContext: state.usePageContext,
           context: state.usePageContext ? ctx : { type: 'general' },
-          keyId: modelSel.keyId || undefined,
-          model: modelSel.model || modelSel.modelId || undefined,
-          variant: modelSel.variant || modelSel.variantId || undefined,
         },
         {
           signal: ac.signal,
@@ -639,9 +630,6 @@
           responseStyle: state.preferences.responseStyle,
           responseLanguage: state.preferences.responseLanguage,
           temperature: state.preferences.temperature,
-          keyId: modelSel.keyId || undefined,
-          model: modelSel.model || modelSel.modelId || undefined,
-          variant: modelSel.variant || modelSel.variantId || undefined,
         },
         {
           signal: ac.signal,

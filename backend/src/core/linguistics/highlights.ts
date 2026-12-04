@@ -2,7 +2,7 @@
  * Presentation-only verbatim highlighting for transcript sentences and paragraphs.
  *
  * There are ZERO hardcoded regex wordlists here. All linguistic annotations
- * come dynamically from the configured AI model (OpenCode Go) and are applied
+ * come dynamically from Google Antigravity and are applied
  * strictly onto exact verbatim substrings without altering a single character
  * of spoken text.
  */

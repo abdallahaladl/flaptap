@@ -229,11 +229,7 @@ async function bootstrap() {
   const host = process.env.HOST || '0.0.0.0';
   await app.listen(port, host);
   logger.log(`🚀 Flaptap online: http://localhost:${port} (Same Wi-Fi LAN: http://${getLanIp()}:${port})`);
-  logger.log(
-    process.env.OPENCODE_GO_API_KEY
-      ? `🧠 AI: OpenCode Go · ${process.env.OPENCODE_GO_MODEL || 'deepseek-v4.1-flash'}`
-      : '⚠️  AI: OPENCODE_GO_API_KEY is not set. Translation and dialogue generation are disabled until it is added.',
-  );
+  logger.log('🧠 AI Engine: Google Antigravity (Control Center at /antigravity)');
 
   const shutdown = async (signal: string) => {
     logger.log(`${signal} received: closing Flaptap cleanly...`);

@@ -3,7 +3,7 @@ import {
   Injectable,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { AiClient } from './ai.client';
+import { AntigravityService } from '../../modules/antigravity/antigravity.service';
 import { DEFAULT_LANGUAGE, getLanguage, ResolvedLanguage } from './languages';
 import { buildWordLookupTranslationGuidance } from './translation-rules.util';
 
@@ -67,7 +67,7 @@ export class WordLookupService {
   private readonly cache = sharedWordLookupCache;
   private readonly maxCacheEntries = 400;
 
-  constructor(private readonly ai: AiClient) {}
+  constructor(private readonly ai: AntigravityService) {}
 
   clearCache(): number {
     return clearWordLookupCache();
@@ -86,7 +86,7 @@ export class WordLookupService {
 
     if (!this.ai.isConfigured()) {
       throw new ServiceUnavailableException(
-        'Contextual word lookup requires OPENCODE_GO_API_KEY to be configured.',
+        'Google Antigravity CLI is not available on this host.',
       );
     }
 

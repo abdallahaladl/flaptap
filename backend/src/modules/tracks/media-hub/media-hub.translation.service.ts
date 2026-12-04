@@ -1,8 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { AiClient } from '../../../core/ai/ai.client';
 import { DEFAULT_LANGUAGE, getLanguage, ResolvedLanguage } from '../../../core/ai/languages';
 import { buildSubtitleTranslationSystemPrompt } from '../../../core/ai/translation-rules.util';
 import { HistoryRepository, HistoryItem } from '../../../core/database/history.repository';
+import { AntigravityService } from '../../antigravity/antigravity.service';
 import { normalizeTranslationKey } from './utils/pacing-regroup.util';
 
 const BATCH_SIZE = 35;
@@ -38,7 +38,7 @@ export class MediaHubTranslationService {
   private readonly inFlight = new Map<string, Promise<TranslationResponse>>();
 
   constructor(
-    private readonly ai: AiClient,
+    private readonly ai: AntigravityService,
     private readonly historyRepo: HistoryRepository,
   ) {}
 

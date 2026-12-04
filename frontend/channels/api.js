@@ -25,6 +25,29 @@
   global.FlaptapChannelsApi = {
     getConfig: () => apiFetch(`${base}/config`),
     getOverview: () => apiFetch(`${base}/overview`),
+    getReview(q = {}) {
+      const qs = new URLSearchParams();
+      if (q.channelId) qs.set('channelId', q.channelId);
+      if (q.kind && q.kind !== 'all') qs.set('kind', q.kind);
+      if (q.mastery && q.mastery !== 'all') qs.set('mastery', q.mastery);
+      if (q.due) qs.set('due', '1');
+      if (q.sort) qs.set('sort', q.sort);
+      if (q.q) qs.set('q', q.q);
+      if (q.page) qs.set('page', String(q.page));
+      if (q.limit) qs.set('limit', String(q.limit));
+      const s = qs.toString();
+      return apiFetch(`${base}/review${s ? `?${s}` : ''}`);
+    },
+    getReviewSummary: () => apiFetch(`${base}/review/summary`),
+    extractPendingReviews: (channelId, aiOpts = {}) =>
+      apiFetch(`${base}/review/extract-pending`, json('POST', { channelId, ...aiOpts })),
+    rateReviewItem: (itemId, rating) =>
+      apiFetch(`${base}/review/${enc(itemId)}/mastery`, json('PATCH', { rating })),
+    saveReviewItemToVault: (itemId) =>
+      apiFetch(`${base}/review/${enc(itemId)}/save-vocab`, json('POST')),
+    deleteReviewItem: (itemId) =>
+      apiFetch(`${base}/review/${enc(itemId)}`, { method: 'DELETE' }),
+    syncAll: () => apiFetch(`${base}/sync-all`, json('POST')),
     getChannel(id, q = {}) {
       const qs = new URLSearchParams();
       if (q.status && q.status !== 'all') qs.set('status', q.status);
@@ -40,11 +63,17 @@
     deleteChannel: (id) => apiFetch(`${base}/${enc(id)}`, { method: 'DELETE' }),
     resetChannel: (id) => apiFetch(`${base}/${enc(id)}/reset`, json('POST')),
     syncChannel: (id) => apiFetch(`${base}/${enc(id)}/sync`, json('POST')),
+    getSyncStatus: (id) => apiFetch(`${base}/${enc(id)}/sync-status`),
     loadMoreShorts: (id) => apiFetch(`${base}/${enc(id)}/load-more`, json('POST')),
     addVideos: (id, batchUrlsText) => apiFetch(`${base}/${enc(id)}/videos`, json('POST', { batchUrlsText })),
     deleteVideo: (id, vid) => apiFetch(`${base}/${enc(id)}/videos/${enc(vid)}`, { method: 'DELETE' }),
     toggleItem: (id, vid, body) => apiFetch(`${base}/${enc(id)}/videos/${enc(vid)}/toggle`, json('POST', body)),
     addWord: (id, vid, body) => apiFetch(`${base}/${enc(id)}/videos/${enc(vid)}/words`, json('POST', body)),
     extractWords: (id, vid, body) => apiFetch(`${base}/${enc(id)}/videos/${enc(vid)}/extract`, json('POST', body)),
+    getVideoReview: (id, vid) => apiFetch(`${base}/${enc(id)}/videos/${enc(vid)}/review`),
+    extractVideoReview: (id, vid, force, aiOpts = {}) =>
+      apiFetch(`${base}/${enc(id)}/videos/${enc(vid)}/review`, json('POST', { force: Boolean(force), ...aiOpts })),
+    addManualVideoReview: (id, vid, body) =>
+      apiFetch(`${base}/${enc(id)}/videos/${enc(vid)}/review/manual`, json('POST', body)),
   };
 })(window);

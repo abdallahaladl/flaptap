@@ -15,7 +15,7 @@ import {
   formatTimestampMs,
   normalizePacingMode,
 } from '../../../core/linguistics/segmentation';
-import { AiProvidersService } from '../../ai-providers/ai-providers.service';
+import { AntigravityService } from '../../antigravity/antigravity.service';
 import {
   ReviewedTranscriptSnapshot,
   ReviewProgressEvent,
@@ -57,7 +57,7 @@ export class MediaHubReviewService {
 
   constructor(
     private readonly historyRepo: HistoryRepository,
-    private readonly aiProviders: AiProvidersService,
+    private readonly antigravity: AntigravityService,
   ) {}
 
   /**
@@ -145,9 +145,9 @@ export class MediaHubReviewService {
       return lesson;
     }
 
-    if (!this.aiProviders.hasAnyConfiguredKey(userId)) {
+    if (!this.antigravity.isConfigured()) {
       throw new BadRequestException(
-        'No AI provider key is configured. Add an API key in AI Models to run AI transcript review.',
+        'Google Antigravity CLI is unavailable. Check /antigravity.',
       );
     }
 
@@ -214,10 +214,7 @@ export class MediaHubReviewService {
           previousTail,
         });
 
-        const response = await this.aiProviders.executeChat(userId, {
-          keyId: options.keyId,
-          model: options.model,
-          variant: options.variant || 'none',
+        const response = await this.antigravity.executeChat(userId, {
           systemPrompt,
           userPrompt,
           temperature: 0.1,
@@ -225,13 +222,12 @@ export class MediaHubReviewService {
           json: true,
           timeoutMs: 90000,
           signal: options.signal,
-          allowIntraKeyFailover: true,
+          feature: 'media-hub:review',
         });
 
         providerName = response.providerName || providerName;
         modelName = response.modelUsed || modelName;
         reasoningLevel = response.variantUsed || reasoningLevel;
-        if (response.fallbackFrom) fallbackFrom = response.fallbackFrom;
 
         const parsed = parseTranscriptReviewResponse(response.content);
 

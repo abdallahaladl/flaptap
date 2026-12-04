@@ -31,21 +31,10 @@
     }
 
     function mountAiSelector() {
-      if (local.aiSelector || !global.FlaptapAiSelector) return;
+      if (local.aiSelector || !global.FlaptapAntigravityLink) return;
       const mount = el('ta-spine-ai-mount');
       if (!mount) return;
-      local.aiSelector = global.FlaptapAiSelector.create({
-        container: mount,
-        idPrefix: 'ta-sp-aisel',
-        persistenceKey: 'think_aloud_spines',
-        title: 'AI Model',
-        compact: true,
-        showRunButton: false,
-        hideMetaChips: true,
-        fetcher: api.apiFetch,
-        onToast: showToast,
-      });
-      local.aiSelector.init?.();
+      local.aiSelector = global.FlaptapAntigravityLink.mount(mount, { compact: true });
     }
 
     async function loadSpines() {
@@ -290,11 +279,9 @@
 
     async function runGenerateSpine(overridePayload = null) {
       const ws = store.ws();
-      const sel = local.aiSelector?.getSelection?.();
       const payload = overridePayload || {
         topic: local.customTopic.trim(),
         domain: local.customDomain,
-        ...(sel ? { keyId: sel.keyId, model: sel.modelId || sel.model, variant: sel.variantId || sel.variant } : {}),
       };
 
       if (!payload.topic) {

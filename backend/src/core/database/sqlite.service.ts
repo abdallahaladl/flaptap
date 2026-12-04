@@ -278,24 +278,42 @@ export class SqliteService implements OnModuleDestroy {
       CREATE INDEX IF NOT EXISTS idx_shared_sources_media
         ON shared_sources(user_id, media_id);
 
-      CREATE TABLE IF NOT EXISTS user_ai_keys (
-        id TEXT PRIMARY KEY,
-        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-        provider_id TEXT NOT NULL,
-        label TEXT NOT NULL DEFAULT '',
-        encrypted_key TEXT NOT NULL,
-        key_mask TEXT NOT NULL,
-        key_fingerprint TEXT NOT NULL,
-        base_url TEXT NOT NULL DEFAULT '',
-        is_default INTEGER NOT NULL DEFAULT 0,
-        created_at TEXT NOT NULL,
+      CREATE TABLE IF NOT EXISTS antigravity_config (
+        user_id TEXT PRIMARY KEY,
+        model TEXT NOT NULL DEFAULT '',
+        effort TEXT NOT NULL DEFAULT '',
+        agent TEXT NOT NULL DEFAULT '',
+        mode TEXT NOT NULL DEFAULT '',
+        tool_permission TEXT NOT NULL DEFAULT 'strict',
+        sandbox INTEGER NOT NULL DEFAULT 0,
+        disable_slash_commands INTEGER NOT NULL DEFAULT 1,
+        use_g1_credits INTEGER NOT NULL DEFAULT 0,
+        verbosity TEXT NOT NULL DEFAULT 'low',
+        print_timeout_sec INTEGER NOT NULL DEFAULT 120,
+        system_instructions TEXT NOT NULL DEFAULT '',
+        sync_cli_settings INTEGER NOT NULL DEFAULT 1,
+        extra_settings_json TEXT NOT NULL DEFAULT '{}',
         updated_at TEXT NOT NULL
       );
 
-      CREATE INDEX IF NOT EXISTS idx_user_ai_keys_user
-        ON user_ai_keys(user_id, created_at DESC);
-      CREATE UNIQUE INDEX IF NOT EXISTS idx_user_ai_keys_unique_fp
-        ON user_ai_keys(user_id, key_fingerprint);
+      CREATE TABLE IF NOT EXISTS antigravity_run_logs (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        feature TEXT NOT NULL,
+        model TEXT NOT NULL,
+        effort TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL,
+        duration_ms INTEGER NOT NULL DEFAULT 0,
+        input_tokens INTEGER NOT NULL DEFAULT 0,
+        output_tokens INTEGER NOT NULL DEFAULT 0,
+        thinking_tokens INTEGER NOT NULL DEFAULT 0,
+        cache_read_tokens INTEGER NOT NULL DEFAULT 0,
+        error_message TEXT,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_antigravity_runs_user_created
+        ON antigravity_run_logs(user_id, created_at DESC);
 
       CREATE TABLE IF NOT EXISTS think_aloud_sessions (
         id TEXT PRIMARY KEY,
@@ -484,6 +502,34 @@ export class SqliteService implements OnModuleDestroy {
         ON channel_videos(channel_id, position_index DESC, status);
       CREATE INDEX IF NOT EXISTS idx_channel_videos_user
         ON channel_videos(user_id, status, updated_at DESC);
+
+      CREATE TABLE IF NOT EXISTS channel_review_items (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        channel_id TEXT NOT NULL REFERENCES channel_feeds(id) ON DELETE CASCADE,
+        video_id TEXT NOT NULL REFERENCES channel_videos(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL DEFAULT 'expression',
+        text TEXT NOT NULL,
+        ipa TEXT NOT NULL DEFAULT '',
+        meaning TEXT NOT NULL DEFAULT '',
+        translation TEXT NOT NULL DEFAULT '',
+        usage_note TEXT NOT NULL DEFAULT '',
+        focus_tip TEXT NOT NULL DEFAULT '',
+        context_sentence TEXT NOT NULL DEFAULT '',
+        start_sec REAL NOT NULL DEFAULT 0,
+        end_sec REAL NOT NULL DEFAULT 0,
+        source TEXT NOT NULL DEFAULT 'ai',
+        created_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_channel_review_user
+        ON channel_review_items(user_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_channel_review_channel
+        ON channel_review_items(channel_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_channel_review_video
+        ON channel_review_items(video_id);
+      CREATE INDEX IF NOT EXISTS idx_channel_review_kind
+        ON channel_review_items(user_id, kind);
     `);
 
     // Idempotent schema migrations for pre-existing databases
@@ -528,6 +574,16 @@ export class SqliteService implements OnModuleDestroy {
     this.ensureColumn('channel_feeds', 'youtube_channel_id', "TEXT NOT NULL DEFAULT ''");
     this.ensureColumn('channel_feeds', 'shorts_continuation', "TEXT NOT NULL DEFAULT ''");
     this.ensureColumn('channel_feeds', 'has_more_shorts', 'INTEGER NOT NULL DEFAULT 0');
+    this.ensureColumn('channel_feeds', 'full_sync_completed', 'INTEGER NOT NULL DEFAULT 0');
+    this.ensureColumn('channel_videos', 'review_status', "TEXT NOT NULL DEFAULT ''");
+    this.ensureColumn('channel_videos', 'reviewed_at', "TEXT NOT NULL DEFAULT ''");
+    this.ensureColumn('channel_videos', 'review_error', "TEXT NOT NULL DEFAULT ''");
+    this.ensureColumn('channel_review_items', 'examples_json', "TEXT NOT NULL DEFAULT '[]'");
+    this.ensureColumn('channel_review_items', 'register', "TEXT NOT NULL DEFAULT ''");
+    this.ensureColumn('channel_review_items', 'mastery_level', 'INTEGER NOT NULL DEFAULT 0');
+    this.ensureColumn('channel_review_items', 'review_count', 'INTEGER NOT NULL DEFAULT 0');
+    this.ensureColumn('channel_review_items', 'last_reviewed_at', "TEXT NOT NULL DEFAULT ''");
+    this.ensureColumn('channel_review_items', 'next_review_at', "TEXT NOT NULL DEFAULT ''");
 
     this.db.exec(`
       CREATE INDEX IF NOT EXISTS idx_aex_notes_user_hash

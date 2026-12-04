@@ -7,6 +7,8 @@ import {
   AddChannelVideosDto,
   AddVideoWordDto,
   AiExtractVideoWordsDto,
+  ChannelReviewItemKind,
+  ChannelReviewMasteryRating,
   CreateChannelDto,
   ToggleVideoItemDto,
   UpdateChannelDto,
@@ -49,6 +51,98 @@ export class ChannelsController {
     return { success: true, channel: this.channels.addPreset(this.uid(req), presetId) };
   }
 
+  @Get('review')
+  review(
+    @Query('channelId') channelId: string,
+    @Query('kind') kind: string,
+    @Query('mastery') mastery: string,
+    @Query('due') due: string,
+    @Query('sort') sort: string,
+    @Query('q') q: string,
+    @Query('page') page: string,
+    @Query('limit') limit: string,
+    @Req() req: Request,
+  ) {
+    return {
+      success: true,
+      ...this.channels.listReview(this.uid(req), {
+        channelId,
+        kind,
+        mastery,
+        due,
+        sort,
+        q,
+        page: page ? Number(page) : undefined,
+        limit: limit ? Number(limit) : undefined,
+      }),
+    };
+  }
+
+  @Get('review/summary')
+  reviewSummary(@Req() req: Request) {
+    return { success: true, summary: this.channels.getReviewSummary(this.uid(req)) };
+  }
+
+  @Post('review/extract-pending')
+  extractPending(
+    @Body()
+    body: {
+      channelId?: string;
+      keyId?: string;
+      model?: string;
+      variant?: string;
+      targetLanguage?: string;
+    },
+    @Req() req: Request,
+  ) {
+    return {
+      success: true,
+      ...this.channels.queuePendingReviews(this.uid(req), String(body?.channelId || ''), {
+        keyId: body?.keyId,
+        model: body?.model,
+        variant: body?.variant,
+        targetLanguage: body?.targetLanguage,
+      }),
+    };
+  }
+
+  @Patch('review/:itemId/mastery')
+  rateReviewItem(
+    @Param('itemId') itemId: string,
+    @Body() body: { rating: ChannelReviewMasteryRating },
+    @Req() req: Request,
+  ) {
+    return {
+      success: true,
+      ...this.channels.rateReviewItem(this.uid(req), itemId, body?.rating),
+    };
+  }
+
+  @Post('review/:itemId/save-vocab')
+  saveReviewItemToVault(@Param('itemId') itemId: string, @Req() req: Request) {
+    return {
+      success: true,
+      ...this.channels.saveReviewItemToVault(this.uid(req), itemId),
+    };
+  }
+
+  @Delete('review/:itemId')
+  deleteReviewItem(@Param('itemId') itemId: string, @Req() req: Request) {
+    return {
+      success: true,
+      ...this.channels.deleteReviewItem(this.uid(req), itemId),
+    };
+  }
+
+  @Post('sync-all')
+  syncAll(@Req() req: Request) {
+    const userId = this.uid(req);
+    const channels = this.channels.listChannels(userId);
+    const queued = channels.filter((c: any) => c.hasMoreShorts).map((c: any) => c.id);
+    for (const id of queued) this.channels.startFullSync(userId, id, { auto: true });
+    return { success: true, queued: queued.length };
+  }
+
   @Get(':id')
   detail(
     @Param('id') id: string,
@@ -85,6 +179,68 @@ export class ChannelsController {
   @Post(':id/sync')
   async sync(@Param('id') id: string, @Req() req: Request) {
     return { success: true, ...(await this.channels.syncChannel(this.uid(req), id)) };
+  }
+
+  @Get(':id/sync-status')
+  syncStatus(@Param('id') id: string, @Req() req: Request) {
+    return { success: true, sync: this.channels.getSyncStatus(this.uid(req), id) };
+  }
+
+  @Get(':id/videos/:videoId/review')
+  videoReview(
+    @Param('id') id: string,
+    @Param('videoId') videoId: string,
+    @Req() req: Request,
+  ) {
+    return { success: true, ...this.channels.getVideoReview(this.uid(req), id, videoId) };
+  }
+
+  @Post(':id/videos/:videoId/review')
+  extractVideoReview(
+    @Param('id') id: string,
+    @Param('videoId') videoId: string,
+    @Body()
+    body: {
+      force?: boolean;
+      keyId?: string;
+      model?: string;
+      variant?: string;
+      targetLanguage?: string;
+    },
+    @Req() req: Request,
+  ) {
+    return {
+      success: true,
+      ...this.channels.queueVideoReview(this.uid(req), id, videoId, Boolean(body?.force), {
+        keyId: body?.keyId,
+        model: body?.model,
+        variant: body?.variant,
+        targetLanguage: body?.targetLanguage,
+      }),
+    };
+  }
+
+  @Post(':id/videos/:videoId/review/manual')
+  addManualVideoReview(
+    @Param('id') id: string,
+    @Param('videoId') videoId: string,
+    @Body()
+    body: {
+      text: string;
+      kind?: ChannelReviewItemKind;
+      translation?: string;
+      meaning?: string;
+      ipa?: string;
+      exampleEn?: string;
+      exampleTr?: string;
+      startSec?: number;
+    },
+    @Req() req: Request,
+  ) {
+    return {
+      success: true,
+      ...this.channels.addManualReviewItem(this.uid(req), id, videoId, body),
+    };
   }
 
   @Post(':id/load-more')

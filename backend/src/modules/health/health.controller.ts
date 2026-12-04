@@ -4,6 +4,7 @@ import { execFileSync } from 'child_process';
 import { SqliteService } from '../../core/database/sqlite.service';
 import { getPythonBinaryPath } from '../../core/config/paths';
 import { TranscriptProviderGuard } from '../../core/media/transcript-provider-guard.service';
+import { AntigravityService } from '../antigravity/antigravity.service';
 
 @Controller()
 export class HealthController {
@@ -12,6 +13,7 @@ export class HealthController {
   constructor(
     private readonly sqlite: SqliteService,
     @Optional() private readonly transcriptGuard?: TranscriptProviderGuard,
+    @Optional() private readonly antigravity?: AntigravityService,
   ) {}
 
   private checkPython(): { available: boolean; version: string } {
@@ -42,7 +44,8 @@ export class HealthController {
     }
 
     const python = this.checkPython();
-    const isAiConfigured = Boolean(process.env.OPENCODE_GO_API_KEY);
+    const isAiConfigured = this.antigravity ? this.antigravity.isConfigured() : false;
+    const activeCfg = this.antigravity?.getConfig(null);
     const isHealthy = sqliteHealthy;
 
     const memory = process.memoryUsage();
@@ -66,9 +69,10 @@ export class HealthController {
             version: python.version,
           },
           ai: {
-            status: isAiConfigured ? 'configured' : 'key_missing',
-            model: process.env.OPENCODE_GO_MODEL || 'deepseek-v4.1-flash',
-            provider: 'OpenCode Go',
+            status: isAiConfigured ? 'configured' : 'cli_missing',
+            engine: 'Google Antigravity',
+            model: activeCfg?.model || 'default',
+            effort: activeCfg?.effort || '',
           },
           transcript_guard: this.transcriptGuard?.getStatusSnapshot() || null,
         },

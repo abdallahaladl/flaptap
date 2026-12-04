@@ -100,6 +100,15 @@
       group: 'Workspace',
       groupI18nKey: 'navGroupWorkspace',
     },
+    antigravity: {
+      section: 'antigravity',
+      path: '/antigravity',
+      aliases: ['/agent', '/antigravity-agent', '/ai-settings', '/ai-config'],
+      title: 'Antigravity',
+      i18nKey: 'navAntigravity',
+      group: 'Workspace',
+      groupI18nKey: 'navGroupWorkspace',
+    },
   };
 
   const listeners = new Set();
@@ -152,6 +161,15 @@
       return 'american-extractor';
     }
     if (val === 'activity' || val === 'history') return 'history';
+    if (
+      val === 'antigravity' ||
+      val === 'agent' ||
+      val === 'antigravity-agent' ||
+      val === 'ai-settings' ||
+      val === 'ai-config'
+    ) {
+      return 'antigravity';
+    }
     if (val === 'chat' || val === 'ai' || val === 'ai-chat' || val === 'tutor' || val === 'assistant') {
       return 'ai-chat';
     }

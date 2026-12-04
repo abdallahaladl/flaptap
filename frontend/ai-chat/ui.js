@@ -6,7 +6,7 @@
    - Resizable Docked Drawer / Expanded Theater Modal (#ft-ai-drawer)
    - Full-Page Workspace Host (#ft-ai-fullpage-host on /chat)
    - Conversations Sidebar, Slash Commands, Image Attachments, Voice,
-     Shared FlaptapAiSelector, Personas, Settings, and Rich Markdown Feed.
+     Google Antigravity Shortcut, Personas, Settings, and Rich Markdown Feed.
    ========================================================================== */
 
 (function (global) {
@@ -224,10 +224,9 @@
               <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
             </button>
 
-            <button type="button" id="ft-ai-model-btn" class="ft-ai-pill-btn ft-ai-model-chip" aria-expanded="false" aria-controls="ft-ai-model-panel" title="Choose AI Provider &amp; Model">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3Z"></path></svg>
-              <span id="ft-ai-model-pill-label">Model</span>
-              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+            <button type="button" id="ft-ai-model-btn" class="ft-ai-pill-btn ft-ai-model-chip" title="Open Google Antigravity Control Center">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path></svg>
+              <span id="ft-ai-model-pill-label">Antigravity</span>
             </button>
           </div>
 
@@ -238,11 +237,6 @@
               <span class="ft-ai-mode-hint">Choose how AI works beside you</span>
             </div>
             <div id="ft-ai-mode-grid" class="ft-ai-mode-grid" role="radiogroup" aria-label="AI Chat Display Mode"></div>
-          </div>
-
-          <!-- Floating Shared FlaptapAiSelector Panel -->
-          <div id="ft-ai-model-panel" class="ft-ai-model-panel" hidden>
-            <div id="ft-ai-selector-mount"></div>
           </div>
 
           <!-- Context Inspector Popover -->
@@ -377,37 +371,12 @@
   }
 
   function ensureAiSelector() {
-    if (aiSelector || !global.FlaptapAiSelector) return;
-    const mount = el('ft-ai-selector-mount');
-    if (!mount) return;
-    aiSelector = global.FlaptapAiSelector.create({
-      container: mount,
-      idPrefix: 'ft-ai-aisel',
-      persistenceKey: 'ai_chat',
-      title: 'Chat AI Model',
-      compact: true,
-      showRunButton: false,
-      hideMetaChips: false,
-      fetcher: async (url, opts) => {
-        const headers = Object.assign(
-          {},
-          global.FlaptapWorkspace?.getAuthHeaders?.() || {},
-          opts?.headers || {},
-        );
-        const res = await fetch(url, { credentials: 'same-origin', ...opts, headers });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data?.message || `HTTP ${res.status}`);
-        return data;
-      },
-      onChange: (sel) => {
-        const lbl = el('ft-ai-model-pill-label');
-        if (lbl) {
-          lbl.textContent = sel?.model ? String(sel.model).split('/').pop().slice(0, 22) : 'Model';
-        }
-      },
-    });
-    Store().state.handlers.getActiveModelSelection = () => aiSelector?.getSelection?.() || {};
-    aiSelector.init();
+    const lbl = el('ft-ai-model-pill-label');
+    const st = global.FlaptapAntigravityLink?.getCachedStatus?.();
+    if (lbl) {
+      lbl.textContent = st?.activeModelLabel || st?.activeModel || 'Antigravity';
+    }
+    Store().state.handlers.getActiveModelSelection = () => ({});
   }
 
   function syncComposerReadyState() {
@@ -1318,12 +1287,8 @@
     });
 
     el('ft-ai-model-btn')?.addEventListener('click', () => {
-      const s = Store().state;
-      const next = !s.modelPanelOpen;
       closeAllPopovers();
-      s.modelPanelOpen = next;
-      syncHeaderSubpanelAria();
-      if (s.modelPanelOpen) ensureAiSelector();
+      global.FlaptapAntigravityLink?.openControlCenter?.();
     });
 
     el('ft-ai-settings-btn')?.addEventListener('click', () => {

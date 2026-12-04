@@ -5223,7 +5223,7 @@ button:disabled {
 }
 
 /* ==========================================================================
-   REUSABLE REAL-TIME AI PROVIDER & MODEL SELECTOR (ai-provider-selector.js)
+   LEGACY SELECTOR STYLES (Antigravity Control Center lives in antigravity.css)
    ========================================================================== */
 .ft-ai-selector {
   background: var(--bg-inset);

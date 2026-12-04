@@ -1,7 +1,7 @@
 /* ==========================================================================
    FLAPTAP STUDIO ENGINE (studio.js)
    Strict Sign-In Gate · Millisecond Playback Boundaries · 0ms Scalable Modes
-   Atomic Button State Synchronization · Dynamic OpenCode Go AI Coach & Lookup
+   Atomic Button State Synchronization · Dynamic Google Antigravity AI Coach & Lookup
    ========================================================================== */
 
 (function () {
@@ -7077,48 +7077,16 @@
   }
 
   /* ========================================================================
-     MODE 4: DYNAMIC AI COACH (OpenCode Go — Zero Static Regexes!)
+     MODE 4: DYNAMIC AI COACH (Google Antigravity)
      ======================================================================== */
 
-  const STUDIO_AI_SELECTION_KEY = 'flaptap_aisel_media_hub_studio';
-  const STUDIO_AI_MODEL_LABELS = {
-    'gemini-4-argon': 'Gemini 4 Argon',
-    'gpt-5.6-luna': 'GPT-5.6 Luna',
-    'gpt-6-luna': 'GPT-6 Luna',
-    'claude-haiku-5-5': 'Claude Haiku 5.5',
-    'deepseek-v4-pro': 'DeepSeek V4 Pro',
-    'qwen3.8-max': 'Qwen3.8 Max',
-    'kimi-k3.1-pro': 'Kimi K3.1 Pro',
-    'grok-4.7': 'Grok 4.7',
-  };
-
   function readStudioAiSelection() {
-    try {
-      const raw = localStorage.getItem(STUDIO_AI_SELECTION_KEY);
-      if (!raw) return {};
-      const parsed = JSON.parse(raw);
-      return {
-        ...(parsed.keyId ? { keyId: String(parsed.keyId) } : {}),
-        ...(parsed.model ? { model: String(parsed.model) } : {}),
-        ...(parsed.variant ? { variant: String(parsed.variant) } : {}),
-      };
-    } catch {
-      return {};
-    }
+    return {};
   }
 
   function getStudioAiSelectionLabel() {
-    const live = studioAiSelector?.getSelection?.();
-    const selection = live?.model ? live : readStudioAiSelection();
-    if (!selection.model) return 'Gemini 4 Argon · High';
-    const model =
-      selection.modelName ||
-      STUDIO_AI_MODEL_LABELS[selection.model] ||
-      selection.model.replace(/[-_]/g, ' ');
-    const variant = String(
-      selection.variantLabel || selection.variant || 'standard',
-    ).replace(/[-_]/g, ' ');
-    return `${model} · ${variant}`;
+    const st = window.FlaptapAntigravityLink?.getCachedStatus?.();
+    return st?.activeModelLabel || st?.activeModel || 'Google Antigravity';
   }
 
   function syncStudioAiLabel() {
@@ -7126,53 +7094,11 @@
     if (label) label.textContent = getStudioAiSelectionLabel();
   }
 
-  let studioAiSelector = null;
-
-  async function openStudioAiDialog() {
-    const dialog = document.getElementById('shadow-ai-dialog');
-    const backdrop = document.getElementById('shadow-ai-backdrop');
-    if (!dialog) return;
-
-    closeLayersPopover();
-    dialog.hidden = false;
-    if (backdrop) backdrop.hidden = false;
-
-    if (!studioAiSelector && window.FlaptapAiSelector?.create) {
-      try {
-        studioAiSelector = window.FlaptapAiSelector.create({
-          container: document.getElementById('shadow-ai-mount'),
-          idPrefix: 'shadow-ai',
-          persistenceKey: 'media_hub_studio',
-          title: 'Studio AI model',
-          compact: true,
-          showRunButton: false,
-          hideMetaChips: false,
-          preferredModels: ['gemini-4-argon', 'gpt-5.6-luna', 'gpt-6-luna'],
-          preferredVariants: ['high', 'medium'],
-          recommendedModel: 'gemini-4-argon',
-          fetcher: (url, options) => apiFetch(url, options),
-          onChange: () => syncStudioAiLabel(),
-        });
-        await studioAiSelector.init();
-      } catch {
-        studioAiSelector = null;
-      }
-    }
-
-    syncStudioAiLabel();
-    requestAnimationFrame(() => {
-      dialog.querySelector('button, select, input')?.focus?.();
-    });
+  function openStudioAiDialog() {
+    window.FlaptapAntigravityLink?.openControlCenter?.();
   }
 
-  function closeStudioAiDialog() {
-    const dialog = document.getElementById('shadow-ai-dialog');
-    const backdrop = document.getElementById('shadow-ai-backdrop');
-    if (dialog) dialog.hidden = true;
-    if (backdrop) backdrop.hidden = true;
-    syncStudioAiLabel();
-    document.getElementById('shadow-ai-model-btn')?.focus?.();
-  }
+  function closeStudioAiDialog() {}
 
   async function triggerDynamicCoachAnalysis(force) {
     if (!studioState.item || studioState.analysisInFlight) return;
@@ -8067,44 +7993,17 @@
      ======================================================================== */
 
   function ensureStudioReviewAiSelector() {
-    if (studioState.reviewAiSelector || !window.FlaptapAiSelector) return;
+    if (studioState.reviewAiSelector || !window.FlaptapAntigravityLink) return;
     const mount = document.getElementById('studio-review-ai-mount');
     if (!mount) return;
-    studioState.reviewAiSelector = window.FlaptapAiSelector.create({
-      container: mount,
-      idPrefix: 'studio-rev-aisel',
-      persistenceKey: 'media_hub_review',
-      title: 'Review Model',
+    studioState.reviewAiSelector = window.FlaptapAntigravityLink.mount(mount, {
       compact: true,
-      showRunButton: false,
-      hideMetaChips: true,
-      fetcher: apiFetch,
+      iconOnly: false,
+      label: 'Antigravity',
     });
-    studioState.reviewAiSelector.init();
   }
 
   function getSavedReviewOptions() {
-    if (studioState.reviewAiSelector) {
-      const sel = studioState.reviewAiSelector.getSelection?.();
-      if (sel && (sel.keyId || sel.model)) {
-        return { keyId: sel.keyId || undefined, model: sel.model || undefined, variant: sel.variant || undefined };
-      }
-    }
-    try {
-      const raw =
-        sessionStorage.getItem('flaptap_media_hub_review_opts') ||
-        sessionStorage.getItem('flaptap_shadowing_review_opts');
-      if (raw) return JSON.parse(raw);
-    } catch {}
-    try {
-      const rawLs =
-        localStorage.getItem('flaptap_aisel_media_hub_review') ||
-        localStorage.getItem('flaptap_aisel_shadowing_review');
-      if (rawLs) {
-        const p = JSON.parse(rawLs);
-        return { keyId: p.keyId || undefined, model: p.model || undefined, variant: p.variant || undefined };
-      }
-    } catch {}
     return {};
   }
 
@@ -9475,17 +9374,10 @@
     });
 
     document.getElementById('shadow-ai-model-btn')?.addEventListener('click', () => {
-      void openStudioAiDialog();
-    });
-    document.getElementById('shadow-ai-close')?.addEventListener('click', () => closeStudioAiDialog());
-    document.getElementById('shadow-ai-backdrop')?.addEventListener('click', () => closeStudioAiDialog());
-    document.getElementById('shadow-ai-keys-btn')?.addEventListener('click', () => {
-      closeStudioAiDialog();
-      if (window.FlaptapAiSelector?.openKeysManager) {
-        window.FlaptapAiSelector.openKeysManager((url, options) => apiFetch(url, options));
-      }
+      openStudioAiDialog();
     });
     syncStudioAiLabel();
+    ensureStudioReviewAiSelector();
 
     document.addEventListener('click', (e) => {
       const minPop = document.getElementById('minimal-item-popover');
@@ -10103,15 +9995,6 @@
       if (e.target.closest('.studio-enhance-check')) {
         syncEnhancementsPopoverUi();
       }
-    });
-    document.getElementById('studio-enhance-model-toggle')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const wrap = document.getElementById('studio-review-ai-mount');
-      if (!wrap) return;
-      const open = wrap.hidden;
-      wrap.hidden = !open;
-      e.currentTarget.setAttribute('aria-expanded', open ? 'true' : 'false');
-      if (open) ensureStudioReviewAiSelector();
     });
     document.getElementById('studio-enhance-paste-toggle')?.addEventListener('click', (e) => {
       e.stopPropagation();
