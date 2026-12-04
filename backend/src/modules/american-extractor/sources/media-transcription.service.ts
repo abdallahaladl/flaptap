@@ -18,13 +18,6 @@ const execFileAsync = promisify(execFile);
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_MEDIA_SECONDS = 1800;
 
-export interface CloudSttConfig {
-  provider: 'groq' | 'openai';
-  apiKey: string;
-  baseUrl?: string;
-  model?: string;
-}
-
 export interface TranscribeMediaOptions {
   title?: string;
   creator?: string;
@@ -35,7 +28,6 @@ export interface TranscribeMediaOptions {
   force?: boolean;
   skipCache?: boolean;
   allowLocalWhisper?: boolean;
-  cloudStt?: CloudSttConfig | null;
 }
 
 export interface MediaTranscript {
@@ -320,16 +312,6 @@ export class MediaTranscriptionService {
       PATH: enhancedPath,
       PYTHONWARNINGS: 'ignore',
     };
-    if (options.cloudStt?.apiKey) {
-      childEnv.FLAPTAP_CLOUD_STT_PROVIDER = options.cloudStt.provider;
-      childEnv.FLAPTAP_CLOUD_STT_KEY = options.cloudStt.apiKey;
-      if (options.cloudStt.baseUrl) {
-        childEnv.FLAPTAP_CLOUD_STT_BASE_URL = options.cloudStt.baseUrl;
-      }
-      if (options.cloudStt.model) {
-        childEnv.FLAPTAP_CLOUD_STT_MODEL = options.cloudStt.model;
-      }
-    }
 
     const startedAt = Date.now();
     let stdout = '';

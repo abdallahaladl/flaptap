@@ -17,7 +17,7 @@ import {
   RequestIdentityScope,
   SentenceItem,
 } from '../../../core/database/history.repository';
-import { AiClient } from '../../../core/ai/ai.client';
+import { AntigravityService } from '../../antigravity/antigravity.service';
 import { applyDynamicHighlights, HighlightAnnotation } from '../../../core/linguistics/highlights';
 import { formatTimestampMs, roundMs, segmentParagraphs } from '../../../core/linguistics/segmentation';
 import { AuthService } from '../../auth/auth.service';
@@ -62,7 +62,7 @@ export class StreetTalkService {
 
   constructor(
     private readonly historyRepo: HistoryRepository,
-    private readonly ai: AiClient,
+    private readonly ai: AntigravityService,
   ) {}
 
   async startScenario(
@@ -88,10 +88,12 @@ export class StreetTalkService {
 
     const startedAt = Date.now();
     const payload = await this.ai.chatJson<DialoguePayload>(systemPrompt, userPrompt, {
+      userId: scope?.userId,
       temperature: 0.25,
       maxTokens: 2200,
       timeoutMs: 30000,
       json: true,
+      feature: 'street-talk',
     });
 
     const candidateLines = Array.isArray(payload?.sentences)

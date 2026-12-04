@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, Logger, NotFoundException } from '@nes
 import { clearWordLookupCache } from '../../core/ai/word-lookup.service';
 import { CacheClearScope, HistoryRepository } from '../../core/database/history.repository';
 import { SqliteService } from '../../core/database/sqlite.service';
-import { AiProvidersService, clearModelsCacheForFingerprints } from '../ai-providers/ai-providers.service';
+import { AntigravityService } from '../antigravity/antigravity.service';
 import { MediaTranscriptionService } from '../american-extractor/sources/media-transcription.service';
 import { clearVisionOcrCache } from '../american-extractor/sources/vision-ocr.service';
 import { SharedSourcesRepository } from '../shared-sources/shared-sources.repository';
@@ -54,7 +54,7 @@ export class DataLifecycleService {
     private readonly sharedSourcesRepo: SharedSourcesRepository,
     private readonly transcriptService: TranscriptService,
     private readonly mediaTranscription: MediaTranscriptionService,
-    private readonly aiProviders: AiProvidersService,
+    private readonly antigravity: AntigravityService,
     private readonly auditLog: AuditLogRepository,
   ) {}
 
@@ -110,7 +110,7 @@ export class DataLifecycleService {
     );
     const auditEvents = this.auditLog.count(userId);
     const aiKeys = countQuery(
-      `SELECT COUNT(*) AS cnt FROM user_ai_keys WHERE user_id = ?`,
+      `SELECT COUNT(*) AS cnt FROM antigravity_config WHERE user_id = ?`,
       userId,
     );
 
@@ -1362,8 +1362,9 @@ export class DataLifecycleService {
       }
     }
     if (includeAiKeys) {
-      const keysRemoved = this.aiProviders.deleteAllUserKeys(userId);
-      if (keysRemoved > 0) purged.aiKeys = keysRemoved;
+      const deletedAg = this.antigravity.deleteUserData(userId);
+      const removed = deletedAg.configsRemoved + deletedAg.logsRemoved;
+      if (removed > 0) purged.aiKeys = removed;
     }
     if (resetPreferences) {
       this.sqlite.db
@@ -1432,9 +1433,6 @@ export class DataLifecycleService {
     const taRows = this.sqlite.db
       .prepare("SELECT media_id FROM think_aloud_sessions WHERE user_id = ? AND media_id != ''")
       .all(userId) as Array<{ media_id?: string }>;
-    const keyRows = this.sqlite.db
-      .prepare('SELECT key_fingerprint FROM user_ai_keys WHERE user_id = ?')
-      .all(userId) as Array<{ key_fingerprint?: string }>;
 
     const mediaCandidates: string[] = [];
     const ytCandidates = new Set<string>();
@@ -1474,13 +1472,12 @@ export class DataLifecycleService {
       if (r.media_id) mediaCandidates.push(String(r.media_id));
     }
 
-    const fingerprints = keyRows.map((k) => String(k.key_fingerprint || '')).filter(Boolean);
-
     // Execute SQLite CASCADE deletion
     deleteAccountSqlFn();
 
     const purged: PurgeCounts = {};
-    clearModelsCacheForFingerprints(fingerprints);
+    this.antigravity.deleteUserData(userId);
+    this.antigravity.clearCaches();
     clearWordLookupCache();
     clearVisionOcrCache();
 

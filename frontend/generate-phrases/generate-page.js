@@ -4,7 +4,7 @@
    - Domain switcher inside Studio Card topbar (matching Link/Text/File in A2P)
    - Full-width Topic Focus input + Batch Size presets
    - Smart Defaults (Translate Language + Learner Level CEFR) + Fine-tune drawer
-   - Unified FlaptapAiSelector + bottom-right primary Generate CTA
+   - Unified Google Antigravity Shortcut + bottom-right primary Generate CTA
    - 4-stage live SSE streaming progress card + live expression chips
    - Recent Expressions 3-card preview strip + Open Library link
    ========================================================================== */
@@ -224,20 +224,10 @@
     }
 
     function mountAiSelector() {
-      if (local.aiSelector || !global.FlaptapAiSelector) return;
+      if (local.aiSelector || !global.FlaptapAntigravityLink) return;
       const mount = el('ll-ai-selector-mount');
       if (!mount) return;
-      local.aiSelector = global.FlaptapAiSelector.create({
-        container: mount,
-        idPrefix: 'll-aisel',
-        persistenceKey: 'learning_library',
-        title: 'AI Model',
-        compact: true,
-        showRunButton: false,
-        hideMetaChips: true,
-        fetcher: api.apiFetch,
-        onToast: showToast,
-      });
+      local.aiSelector = global.FlaptapAntigravityLink.mount(mount, { compact: true });
     }
 
     /* --------------------------------------------------------------------
@@ -324,9 +314,6 @@
       const catSelect = el('ll-gen-category-select');
       const levelSelect = el('ll-gen-level-select');
       const goalSelect = el('ll-gen-goal-select');
-      const aiSel = local.aiSelector
-        ? local.aiSelector.getSelection()
-        : { keyId: '', model: '', variant: '' };
 
       return {
         domainId: store.state.activeDomainId,
@@ -342,9 +329,6 @@
               el('ll-target-dialect-select')?.value || '',
             )
           : langSelect?.value || store.getPreferredLanguage() || 'ar-eg',
-        keyId: aiSel.keyId || undefined,
-        model: aiSel.model || undefined,
-        variant: aiSel.variant || undefined,
       };
     }
 
@@ -434,13 +418,6 @@
         store.setPreferredLanguage(payload.targetLanguage);
         populateLanguagesSelect();
       }
-      if (local.aiSelector && (payload.keyId || payload.model || payload.variant)) {
-        await local.aiSelector.setSelection({
-          keyId: payload.keyId,
-          model: payload.model,
-          variant: payload.variant,
-        });
-      }
       syncGenerateButtonLabel();
       await executeGeneration(payload);
     }
@@ -511,12 +488,11 @@
 
       if (progressCard) progressCard.hidden = false;
       if (genBtn) genBtn.disabled = true;
-      local.aiSelector?.setDisabled(true);
       if (elapsedEl) elapsedEl.textContent = '0.0s';
 
-      const sel = local.aiSelector?.getSelection() || {};
-      const providerName = sel.providerName || 'AI Provider';
-      const modelName = payload.model || sel.model || 'auto';
+      const st = global.FlaptapAntigravityLink?.getCachedStatus?.();
+      const providerName = 'Google Antigravity';
+      const modelName = st?.activeModelLabel || st?.activeModel || 'Google Antigravity';
       setProgressUi(
         8,
         `0 / ${countVal} saved`,
@@ -608,7 +584,6 @@
         resetLiveStrip();
         if (progressCard) progressCard.hidden = true;
         if (genBtn) genBtn.disabled = false;
-        local.aiSelector?.setDisabled(false);
       }
     }
 
@@ -769,10 +744,6 @@
           renderRecentShelf();
         }),
       );
-
-      if (local.aiSelector) {
-        await local.aiSelector.init();
-      }
     }
 
     function onActivate(options = {}) {

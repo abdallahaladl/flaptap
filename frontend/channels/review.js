@@ -183,31 +183,15 @@
       }
 
       const slot = document.getElementById('ch-review-ai-slot');
-      if (!slot || !global.FlaptapAiSelector) return;
+      if (!slot || !global.FlaptapAntigravityLink) return;
       if (!slot.dataset.mounted) {
         slot.dataset.mounted = '1';
-        aiSelectorInstance = global.FlaptapAiSelector.create({
-          container: slot,
-          persistenceKey: 'channels',
-          compact: true,
-          showRunButton: false,
-          hideMetaChips: true,
-          title: 'Extraction AI Model',
-        });
-        void aiSelectorInstance.init();
+        aiSelectorInstance = global.FlaptapAntigravityLink.mount(slot, { compact: true });
       }
     }
 
     function getCurrentAiOpts() {
-      const base =
-        aiSelectorInstance && typeof aiSelectorInstance.getSelection === 'function'
-          ? (() => {
-              const sel = aiSelectorInstance.getSelection();
-              return { keyId: sel.keyId, model: sel.model, variant: sel.variant };
-            })()
-          : getAiSelection() || {};
       return {
-        ...base,
         targetLanguage: getTranslationPref().tag,
       };
     }

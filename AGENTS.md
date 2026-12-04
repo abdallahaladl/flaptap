@@ -2,18 +2,19 @@
 
 > **MANDATORY CONSTITUTIONAL LAW FOR FLAPTAP**
 >
-> Cognitive linguistic work is executed **only** by configured AI models over direct HTTPS APIs (`AiProvidersModule` / `AiClient`) — never via CLI agent adapters or static regex wordlists. Application code handles deterministic plumbing: caption extraction, millisecond sentence/paragraph alignment, AES-256-GCM BYOK vaulting, clean URL routing, SQLite persistence, authentication, and UI rendering.
+> Cognitive linguistic work is executed **only** by **Google Antigravity** (`AntigravityModule` / `AntigravityService`) — never via third-party AI providers, OpenCode, BYOK key managers, local ML/LLM models, or static regex wordlists. Application code handles deterministic plumbing: caption extraction, millisecond sentence/paragraph alignment, clean URL routing, SQLite persistence, authentication, and UI rendering.
 
 ---
 
-## 1. AI Transport & Shared Provider Selector
+## 1. Unified Google Antigravity Engine & Dedicated Control Center
 
-1. **Direct Multi-Provider APIs (`AiProvidersModule` + `AiClient`)**
-   - Workspace generators & review pipelines (`Media Hub` AI Verbatim Review, `Phrase Builder` / `learning-library`, `Phrase Miner` / `american-extractor`) run through [`AiProvidersService`](file:///Users/abdallah/workspace/flaptap/backend/src/modules/ai-providers/ai-providers.service.ts), supporting live `/models` probing, `models.dev` capability enrichment, streaming SSE with transient `429`/timeout failover, and per-user AES-256-GCM BYOK keys alongside `.env` system keys.
-   - Studio sentence pipelines (`MediaHubAnalysisService`, `MediaHubTranslationService`, `StreetTalkService`, `PhoneticsService`, `WordLookupService`) use [`AiClient`](file:///Users/abdallah/workspace/flaptap/backend/src/core/ai/ai.client.ts) (`reasoning_effort: "none"` for sub-second Studio responsiveness).
-   - Never commit `.env` or expose raw secrets outside authenticated masked previews (`sk-••••abcd`).
-2. **Single Shared Provider UI**
-   - Every AI-configurable feature MUST mount [`FlaptapAiSelector`](file:///Users/abdallah/workspace/flaptap/frontend/ai-provider-selector.js) rather than creating a parallel provider/model picker.
+1. **Single Google Antigravity Backend (`AntigravityModule` + `AntigravityService`)**
+   - Every AI-powered feature (`Media Hub` AI Coach, Verbatim Review, Ask, Translations, Deep Tests, `Dialogues`, `Phonetics`, `Phrase Builder`, `Phrase Miner`, `Vision OCR`, `Think Aloud`, `Channels`, `AI Chat`, `WordLookupService`) runs strictly through [`AntigravityService`](file:///Users/abdallah/workspace/flaptap/backend/src/modules/antigravity/antigravity.service.ts).
+   - Live model discovery (`agy models`), reasoning effort tiers (`low`–`max`), Orchestrators, execution modes, custom agents (`agy agents`), live Google quotas (`agy usage`), MCP servers, plugins, CLI self-update (`agy update`), and official schema fields (`https://antigravity.google/schemas/v1/settings.json`) auto-sync dynamically with zero hardcoded model lists.
+   - Never execute local ML/LLM/Whisper inference on the host device; Antigravity executes exclusively against Google's cloud backend inside an isolated runtime directory (`data/antigravity-runtime/`).
+2. **Dedicated Control Center (`/antigravity`) & Zero Inline Feature Controls**
+   - All Antigravity settings (model, reasoning effort / thinking mode, Orchestrator, execution mode, tool permission policy, sandbox, slash-commands toggle, AI credits, verbosity, timeout, global system instructions, dynamic schema settings, MCP/plugin toggles) are configured ONLY on the dedicated `/antigravity` Control Center page ([`antigravity/index.js`](file:///Users/abdallah/workspace/flaptap/frontend/antigravity/index.js)).
+   - Individual features MUST NOT embed inline model/provider selectors; they mount only the quiet read-only shortcut badge [`FlaptapAntigravityLink`](file:///Users/abdallah/workspace/flaptap/frontend/antigravity-badge.js) that navigates straight to `/antigravity` on click.
    - Connected speech, idioms, contextual vocabulary, prosody coaching, translations, dialogues, and phonetics workouts must remain 100% model-authored via engineered prompts.
 
 ---

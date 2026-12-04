@@ -655,9 +655,6 @@
       method: 'POST',
       headers: Object.assign({ 'Content-Type': 'application/json' }, headers),
       body: JSON.stringify({
-        keyId: opts.keyId || undefined,
-        model: opts.model || undefined,
-        variant: opts.variant || undefined,
         force: Boolean(opts.force),
       }),
       credentials: 'same-origin',

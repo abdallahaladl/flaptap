@@ -1,12 +1,11 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { createHash } from 'crypto';
-import { AiClient } from '../../core/ai/ai.client';
 import { getLanguage } from '../../core/ai/languages';
 import { parseModelJsonObject } from '../../core/ai/parse-json.util';
 import { buildTermTranslationGuidance } from '../../core/ai/translation-rules.util';
 import { classifyMediaUrl, extractYoutubeId, isBlockedNetworkHost } from '../../core/media/media-url';
 import { TranscriptProviderGuard } from '../../core/media/transcript-provider-guard.service';
-import { AiProvidersService } from '../ai-providers/ai-providers.service';
+import { AntigravityService } from '../antigravity/antigravity.service';
 import { buildDefaultStageItems } from './channels.catalog';
 import { ChannelVideoDrillItem } from './channels.types';
 
@@ -40,8 +39,7 @@ export class ChannelsDiscoveryService {
   private readonly logger = new Logger(ChannelsDiscoveryService.name);
 
   constructor(
-    private readonly aiClient: AiClient,
-    private readonly aiProviders: AiProvidersService,
+    private readonly antigravity: AntigravityService,
     @Optional()
     private readonly guard: TranscriptProviderGuard = new TranscriptProviderGuard(),
   ) {}
@@ -556,31 +554,14 @@ export class ChannelsDiscoveryService {
       .filter(Boolean)
       .join('\n');
 
-    let rawText = '';
-    try {
-      if (params.keyId || params.providerId || this.aiProviders.hasAnyConfiguredKey(params.userId)) {
-        const res = await this.aiProviders.executeChat(params.userId, {
-          keyId: params.keyId,
-          model: params.modelId,
-          systemPrompt,
-          userPrompt,
-          temperature: 0.35,
-          json: true,
-        });
-        rawText = res.content;
-      } else {
-        rawText = await this.aiClient.chat(systemPrompt, userPrompt, {
-          json: true,
-          temperature: 0.35,
-        });
-      }
-    } catch (err: any) {
-      this.logger.warn(`AI word extraction fallback for "${params.videoTitle}": ${err?.message || err}`);
-      rawText = await this.aiClient.chat(systemPrompt, userPrompt, {
-        json: true,
-        temperature: 0.35,
-      });
-    }
+    const res = await this.antigravity.executeChat(params.userId, {
+      systemPrompt,
+      userPrompt,
+      temperature: 0.35,
+      json: true,
+      feature: 'channels:discovery',
+    });
+    const rawText = res.content;
 
     let parsed: { words?: any[] } = { words: [] };
     try {

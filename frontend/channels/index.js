@@ -116,25 +116,7 @@
   }
 
   function getAiSelection() {
-    let base = {};
-    if (playerAiSelector && typeof playerAiSelector.getSelection === 'function') {
-      const sel = playerAiSelector.getSelection();
-      base = { keyId: sel.keyId, model: sel.model, variant: sel.variant };
-    } else {
-      try {
-        const raw = localStorage.getItem('flaptap_aisel_channels');
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          base = {
-            keyId: parsed.keyId || undefined,
-            model: parsed.model || undefined,
-            variant: parsed.variant || undefined,
-          };
-        }
-      } catch {}
-    }
     return {
-      ...base,
       targetLanguage: getTranslationPref().tag,
     };
   }
@@ -275,13 +257,16 @@
         <button type="button" class="${st.surface === 'channels' ? 'active' : ''}" data-ch-surface="channels">${ICON.grid}<span>Channels</span></button>
         <button type="button" class="${st.surface === 'review' ? 'active' : ''}" data-ch-surface="review">${ICON.shelf}<span>Idiom Library</span>${count ? `<b>${count}</b>` : ''}</button>
       </nav>
-      ${
-        count > 0 && st.surface === 'channels'
-          ? `<button type="button" class="ch-btn ch-btn-ghost ch-btn-sm ch-rapid-quick-btn" data-ch-act="hub-rapid">
-              ${ICON.bolt}<span>Rapid Review${due > 0 ? ` (${due} due)` : ''}</span>
-            </button>`
-          : ''
-      }
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span id="ch-antigravity-link"></span>
+        ${
+          count > 0 && st.surface === 'channels'
+            ? `<button type="button" class="ch-btn ch-btn-ghost ch-btn-sm ch-rapid-quick-btn" data-ch-act="hub-rapid">
+                ${ICON.bolt}<span>Rapid Review${due > 0 ? ` (${due} due)` : ''}</span>
+              </button>`
+            : ''
+        }
+      </div>
     </div>`;
   }
 
@@ -731,18 +716,10 @@
     }
 
     const slot = document.getElementById('ch-player-ai-slot');
-    if (!slot || !global.FlaptapAiSelector) return;
+    if (!slot || !global.FlaptapAntigravityLink) return;
     if (!slot.dataset.mounted) {
       slot.dataset.mounted = '1';
-      playerAiSelector = global.FlaptapAiSelector.create({
-        container: slot,
-        persistenceKey: 'channels',
-        compact: true,
-        showRunButton: false,
-        hideMetaChips: true,
-        title: 'Extraction AI Model',
-      });
-      void playerAiSelector.init();
+      playerAiSelector = global.FlaptapAntigravityLink.mount(slot, { compact: true });
     }
   }
 
@@ -1238,6 +1215,10 @@
     syncBreadcrumb();
     reviewCtrl.observeSentinel();
     reviewCtrl.mountAiSelectorIfNeeded();
+    const chAgSlot = document.getElementById('ch-antigravity-link');
+    if (chAgSlot && global.FlaptapAntigravityLink) {
+      global.FlaptapAntigravityLink.mount(chAgSlot, { compact: true });
+    }
   }
 
   function render() {

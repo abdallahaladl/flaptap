@@ -5,9 +5,7 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { AiClient } from '../../../core/ai/ai.client';
 import { parseModelJsonObject } from '../../../core/ai/parse-json.util';
-import { applyStudioAiDefaults } from '../../../core/ai/studio-ai-defaults';
 import { WordDefinitionResponse, WordLookupService } from '../../../core/ai/word-lookup.service';
 import { DEFAULT_LANGUAGE } from '../../../core/ai/languages';
 import {
@@ -30,7 +28,7 @@ import {
   normalizePhraseText,
   phrasesOverlap,
 } from '../../../core/linguistics/phrase-dedupe.util';
-import { AiProvidersService } from '../../ai-providers/ai-providers.service';
+import { AntigravityService } from '../../antigravity/antigravity.service';
 
 export { WordDefinitionResponse };
 
@@ -83,8 +81,7 @@ export class MediaHubAnalysisService {
   private readonly inFlight = new Map<string, Promise<AiCoachAnalysis>>();
 
   constructor(
-    private readonly ai: AiClient,
-    private readonly aiProviders: AiProvidersService,
+    private readonly ai: AntigravityService,
     private readonly historyRepo: HistoryRepository,
     private readonly wordLookup: WordLookupService,
   ) {}
@@ -226,46 +223,19 @@ export class MediaHubAnalysisService {
     options: CoachAnalysisOptions,
     maxTokens: number,
   ): Promise<{ content: string; modelUsed: string }> {
-    const target = applyStudioAiDefaults({
-      keyId: options.keyId,
-      model: options.model,
-      variant: options.variant,
+    const response = await this.ai.executeChat(options.userId, {
+      systemPrompt,
+      userPrompt,
+      temperature: 0.2,
+      maxTokens,
+      timeoutMs: COACH_TIMEOUT_MS,
+      json: true,
+      feature: 'media-hub:coach',
     });
-
-    try {
-      const response = await this.aiProviders.executeChat(options.userId, {
-        keyId: target.keyId,
-        model: target.model,
-        variant: target.variant,
-        systemPrompt,
-        userPrompt,
-        temperature: 0.2,
-        maxTokens,
-        timeoutMs: COACH_TIMEOUT_MS,
-        json: true,
-        allowIntraKeyFailover: true,
-        allowPartialOnTimeout: true,
-      });
-      return {
-        content: response.content,
-        modelUsed: `${response.modelUsed}/${response.variantUsed}`,
-      };
-    } catch (error: any) {
-      if (!this.ai.isConfigured()) {
-        throw new ServiceUnavailableException(
-          error?.message || 'AI Coach analysis is temporarily unavailable.',
-        );
-      }
-      const parsed = await this.ai.chatJson<any>(systemPrompt, userPrompt, {
-        temperature: 0.2,
-        maxTokens,
-        timeoutMs: COACH_TIMEOUT_MS,
-        json: true,
-        model: target.model,
-        reasoningEffort: 'high',
-      });
-      return { content: JSON.stringify(parsed), modelUsed: this.ai.modelName };
-    }
+    return {
+      content: response.content,
+      modelUsed: response.effortUsed ? `${response.modelUsed}/${response.effortUsed}` : response.modelUsed,
+    };
   }
 
   private async generateAndPersistAnalysis(

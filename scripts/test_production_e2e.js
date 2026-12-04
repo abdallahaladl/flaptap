@@ -336,7 +336,7 @@ async function runProductionE2ETest() {
       assert(commaEnded.length === 0, `Mid-sentence comma cut in "${item.title}"`);
     }
 
-    // Dynamic Dialogue & Pronunciation Generators (OpenCode Go)
+    // Dynamic Dialogue & Pronunciation Generators (Google Antigravity)
     const dlgRes = await fetch(`${BASE_URL}/api/tracks/street-talk/start`, {
       method: 'POST',
       headers: authHeadersA,

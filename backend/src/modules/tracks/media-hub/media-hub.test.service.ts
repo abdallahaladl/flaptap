@@ -5,9 +5,7 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { AiClient } from '../../../core/ai/ai.client';
 import { parseModelJsonObject } from '../../../core/ai/parse-json.util';
-import { applyStudioAiDefaults } from '../../../core/ai/studio-ai-defaults';
 import {
   HistoryItem,
   HistoryRepository,
@@ -16,7 +14,7 @@ import {
   TestQuestionGrammar,
   TestQuestionReading,
 } from '../../../core/database/history.repository';
-import { AiProvidersService } from '../../ai-providers/ai-providers.service';
+import { AntigravityService } from '../../antigravity/antigravity.service';
 
 const TEST_PACK_VERSION = 1;
 
@@ -41,8 +39,7 @@ export class MediaHubTestService {
   private readonly inFlight = new Map<string, Promise<LessonTestPack>>();
 
   constructor(
-    private readonly ai: AiClient,
-    private readonly aiProviders: AiProvidersService,
+    private readonly ai: AntigravityService,
     private readonly historyRepo: HistoryRepository,
   ) {}
 
@@ -130,45 +127,17 @@ export class MediaHubTestService {
       .filter(Boolean)
       .join('\n');
 
-    const target = applyStudioAiDefaults({
-      keyId: options.keyId,
-      model: options.model,
-      variant: options.variant,
+    const response = await this.ai.executeChat(options.userId, {
+      systemPrompt,
+      userPrompt,
+      temperature: 0.25,
+      maxTokens: 6000,
+      timeoutMs: 60000,
+      json: true,
+      feature: 'media-hub:test',
     });
-
-    let rawContent = '';
-    let modelUsed = target.model || this.ai.modelName;
-    try {
-      const response = await this.aiProviders.executeChat(options.userId, {
-        keyId: target.keyId,
-        model: target.model,
-        variant: target.variant,
-        systemPrompt,
-        userPrompt,
-        temperature: 0.25,
-        maxTokens: 6000,
-        timeoutMs: 60000,
-        json: true,
-        allowIntraKeyFailover: true,
-      });
-      rawContent = response.content;
-      modelUsed = `${response.modelUsed}/${response.variantUsed}`;
-    } catch (err: any) {
-      if (!this.ai.isConfigured()) {
-        throw new ServiceUnavailableException(
-          err?.message || 'AI Test Generation is temporarily unavailable.',
-        );
-      }
-      const parsedObj = await this.ai.chatJson<any>(systemPrompt, userPrompt, {
-        temperature: 0.25,
-        maxTokens: 6000,
-        timeoutMs: 60000,
-        json: true,
-        model: target.model,
-      });
-      rawContent = JSON.stringify(parsedObj);
-      modelUsed = this.ai.modelName;
-    }
+    const rawContent = response.content;
+    const modelUsed = response.effortUsed ? `${response.modelUsed}/${response.effortUsed}` : response.modelUsed;
 
     const parsed = parseModelJsonObject(
       rawContent,
@@ -286,41 +255,16 @@ export class MediaHubTestService {
       .filter(Boolean)
       .join('\n');
 
-    const target = applyStudioAiDefaults({
-      keyId: options.keyId,
-      model: options.model,
-      variant: options.variant,
+    const response = await this.ai.executeChat(options.userId, {
+      systemPrompt,
+      userPrompt,
+      temperature: 0.2,
+      maxTokens: 600,
+      timeoutMs: 25000,
+      json: true,
+      feature: 'media-hub:writing-eval',
     });
-
-    let rawContent = '';
-    try {
-      const response = await this.aiProviders.executeChat(options.userId, {
-        keyId: target.keyId,
-        model: target.model,
-        variant: target.variant,
-        systemPrompt,
-        userPrompt,
-        temperature: 0.2,
-        maxTokens: 600,
-        timeoutMs: 25000,
-        json: true,
-        allowIntraKeyFailover: true,
-      });
-      rawContent = response.content;
-    } catch (err: any) {
-      if (!this.ai.isConfigured()) {
-        throw new ServiceUnavailableException(
-          err?.message || 'AI writing evaluation is temporarily unavailable.',
-        );
-      }
-      const obj = await this.ai.chatJson<any>(systemPrompt, userPrompt, {
-        temperature: 0.2,
-        maxTokens: 600,
-        timeoutMs: 25000,
-        json: true,
-      });
-      rawContent = JSON.stringify(obj);
-    }
+    const rawContent = response.content;
 
     const parsed = parseModelJsonObject(rawContent, 'Could not parse AI writing evaluation.');
     return {

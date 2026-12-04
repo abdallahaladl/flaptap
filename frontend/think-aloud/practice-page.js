@@ -49,26 +49,14 @@
     }
 
     function mountAiSelector() {
-      if (local.aiSelector || !global.FlaptapAiSelector) return;
+      if (local.aiSelector || !global.FlaptapAntigravityLink) return;
       const mount = el('ta-ai-selector-mount');
       if (!mount) return;
-      local.aiSelector = global.FlaptapAiSelector.create({
-        container: mount,
-        idPrefix: 'ta-aisel',
-        persistenceKey: 'think_aloud',
-        title: 'AI Coach Model',
-        compact: true,
-        showRunButton: false,
-        hideMetaChips: true,
-        fetcher: api.apiFetch,
-        onToast: showToast,
-      });
-      local.aiSelector.init?.();
+      local.aiSelector = global.FlaptapAntigravityLink.mount(mount, { compact: true });
     }
 
     function getAiSelection() {
-      const sel = local.aiSelector?.getSelection?.();
-      return sel ? { keyId: sel.keyId, model: sel.modelId || sel.model, variant: sel.variantId || sel.variant } : {};
+      return {};
     }
 
     /* ----------------------------------------------------------------------

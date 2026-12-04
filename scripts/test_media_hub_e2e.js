@@ -1217,9 +1217,8 @@ async function run() {
     assert.strictEqual(enhanceAudit.anyCheckedByDefault, false, 'All deferred enhancements must start unchecked by default');
     assert.strictEqual(enhanceAudit.runDisabled, true, 'Run Selected button must start disabled until user checks an option');
 
-    await page.click('#studio-enhance-model-toggle');
-    const aiMountVisible = await page.$eval('#studio-review-ai-mount', (el) => !el.hidden);
-    assert.ok(aiMountVisible, 'FlaptapAiSelector disclosure failed to expand inside Enhancements popover');
+    const agShortcutPresent = await page.$('#studio-review-ai-mount .ft-ag-shortcut-btn');
+    assert.ok(agShortcutPresent, 'Antigravity shortcut link icon should render inside Enhancements popover');
     await page.click('#studio-review-btn'); // Close popover
     ok('Unified Studio Enhancements checklist renders all deferred options unchecked by default');
 

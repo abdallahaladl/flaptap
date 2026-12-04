@@ -1,8 +1,6 @@
 import { Module } from '@nestjs/common';
-import { AiClient } from '../../core/ai/ai.client';
 import { WordLookupService } from '../../core/ai/word-lookup.service';
 import { SqliteService } from '../../core/database/sqlite.service';
-import { AiProvidersModule } from '../ai-providers/ai-providers.module';
 import { AuthService } from '../auth/auth.service';
 import { LearningDomainRegistry } from './domains/learning-domain.registry';
 import { NaturalAmericanEnglishDomainStrategy } from './domains/natural-american-english.strategy';
@@ -14,12 +12,11 @@ import { LearningLibraryTranslationService } from './learning-library-translatio
 import { LearningLibraryService } from './learning-library.service';
 
 @Module({
-  imports: [AiProvidersModule],
+  imports: [],
   controllers: [LearningLibraryController],
   providers: [
     SqliteService,
     AuthService,
-    AiClient,
     WordLookupService,
     NaturalAmericanEnglishDomainStrategy,
     TechnicalVocabularyDomainStrategy,

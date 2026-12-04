@@ -22,7 +22,7 @@ import {
   MediaHubPacingMode,
 } from '../../../core/linguistics/segmentation';
 import { classifyMediaUrl } from '../../../core/media/media-url';
-import { AiProvidersService } from '../../ai-providers/ai-providers.service';
+import { AntigravityService } from '../../antigravity/antigravity.service';
 import { MediaTranscriptionService } from '../../american-extractor/sources/media-transcription.service';
 import {
   buildCanonicalSourceKey,
@@ -147,7 +147,7 @@ export class MediaHubService {
     private readonly reviewService: MediaHubReviewService,
     private readonly sharedSources: SharedSourcesService,
     private readonly mediaTranscription: MediaTranscriptionService,
-    private readonly aiProviders: AiProvidersService,
+    private readonly antigravity: AntigravityService,
   ) {}
 
   getCloudSttInfo(_userId?: string | null): {
@@ -175,7 +175,7 @@ export class MediaHubService {
         'Loom',
         'Direct Audio/Video',
       ],
-      aiConfigured: this.aiProviders.hasAnyConfiguredKey(_userId ?? null),
+      aiConfigured: this.antigravity.isConfigured(),
       cloudStt: this.getCloudSttInfo(_userId ?? null),
       strictProviderTranscriptsOnly: true,
       providerGuard: this.transcriptService.getGuardStatus?.() || null,
@@ -356,13 +356,11 @@ export class MediaHubService {
     const opStartedAt = Date.now();
     const persisted = this.sharedSources.persistMediaBuffer(file.buffer, name, mime);
     const title = prettifyFileTitle(name);
-    const cloudStt = this.aiProviders.resolvePreferredCloudSttKey(scope?.userId);
     const mediaResult = await this.mediaTranscription.transcribeFile(persisted.filePath, {
       title,
       creator: 'Uploaded Media',
       wordTimestamps: true,
       force,
-      cloudStt,
       allowLocalWhisper: false,
     });
 
@@ -849,7 +847,7 @@ export class MediaHubService {
         force,
         pacingMode,
         false,
-        { allowLocalWhisper: false, cloudStt: null },
+        { allowLocalWhisper: false },
       );
     } catch (error: any) {
       this.logger.warn(
@@ -1166,7 +1164,6 @@ export class MediaHubService {
     skipSubtitles = false,
     sttOptions?: {
       allowLocalWhisper?: boolean;
-      cloudStt?: { provider: 'groq' | 'openai'; apiKey: string; baseUrl?: string; model?: string } | null;
     },
   ): Promise<HistoryItem> {
     const opStartedAt = Date.now();
@@ -1178,7 +1175,6 @@ export class MediaHubService {
       mediaId: mediaInfo.mediaId,
       force,
       allowLocalWhisper: Boolean(sttOptions?.allowLocalWhisper),
-      cloudStt: sttOptions?.cloudStt ?? null,
     });
 
     if (

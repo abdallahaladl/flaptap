@@ -64,6 +64,7 @@
   <link rel="stylesheet" href="/studio-shadow-workspace.css" />
   <link rel="stylesheet" href="/studio-test.css" />
   <link rel="stylesheet" href="/studio-overhaul.css" />
+  <link rel="stylesheet" href="/antigravity.css" />
 </head>
 <body class="studio-body">
   <!-- Minimal Zero-GPU Loading & Error Overlay -->
@@ -934,26 +935,6 @@
   <!-- Contextual Minimal Mode Popover (Sentence Actions & Inline Study Guide Item Inspector) -->
   <div id="minimal-item-popover" class="scb-popover deck-panel minimal-item-popover" role="dialog" aria-label="Contextual study details" hidden></div>
 
-  <!-- Studio AI Model Selector Modal -->
-  <div id="shadow-ai-backdrop" class="shadow-ai-backdrop" hidden></div>
-  <div id="shadow-ai-dialog" class="shadow-ai-dialog" role="dialog" aria-modal="true" aria-labelledby="shadow-ai-title" hidden>
-    <header class="shadow-ai-head">
-      <div>
-        <span class="shadow-lexicon-kicker">Studio AI</span>
-        <h2 class="shadow-lexicon-title" id="shadow-ai-title">Study Guide &amp; Assessment Model</h2>
-      </div>
-      <button type="button" class="shadow-lexicon-close" id="shadow-ai-close" aria-label="Close AI settings">×</button>
-    </header>
-    <p class="shadow-ai-note">
-      Select which provider and model powers your Study Guide extraction and Deep Tests.
-    </p>
-    <div id="shadow-ai-mount" class="shadow-ai-mount"></div>
-    <footer class="shadow-ai-foot">
-      <button type="button" class="shadow-layers-link" id="shadow-ai-keys-btn">Manage API keys</button>
-      <span>Default: Gemini 4 Argon · High</span>
-    </footer>
-  </div>
-
   <!-- Control Bar Floating Popovers (Mounted at body root so deck overflow/iframes never occlude them) -->
   <!-- Floating Popover: Video Focus & Zoom -->
   <div id="video-zoom-popover" class="scb-popover deck-panel video-zoom-popover" role="dialog" aria-label="Video Focus &amp; Zoom" hidden>
@@ -1534,12 +1515,8 @@
           </div>
         </label>
         <div class="studio-enhance-sub-controls">
-          <button type="button" class="studio-enhance-model-btn" id="studio-enhance-model-toggle" aria-expanded="false">
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-            <span>Review Model</span>
-          </button>
+          <div id="studio-review-ai-mount"></div>
         </div>
-        <div id="studio-review-ai-mount" class="studio-review-ai-mount" hidden></div>
       </div>
 
       <!-- Task 3: AI Prosody Coach -->
@@ -1709,7 +1686,7 @@
   <script defer src="/check-button.js"></script>
   <script defer src="/celebration.js"></script>
   <script defer src="/word-lookup.js"></script>
-  <script defer src="/ai-provider-selector.js"></script>
+  <script defer src="/antigravity-badge.js"></script>
   <script defer src="/ai-chat/api.js"></script>
   <script defer src="/ai-chat/markdown.js"></script>
   <script defer src="/ai-chat/context-bridge.js"></script>

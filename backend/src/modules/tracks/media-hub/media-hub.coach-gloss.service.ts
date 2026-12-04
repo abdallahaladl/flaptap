@@ -1,11 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { AiClient } from '../../../core/ai/ai.client';
 import { getLanguage } from '../../../core/ai/languages';
 import { parseModelJsonObject } from '../../../core/ai/parse-json.util';
-import {
-  applyStudioAiDefaults,
-  STUDIO_AI_GLOSS_VARIANT,
-} from '../../../core/ai/studio-ai-defaults';
 import {
   AiCoachAnalysis,
   CoachGlossBundle,
@@ -13,7 +8,7 @@ import {
   HistoryRepository,
   SentenceItem,
 } from '../../../core/database/history.repository';
-import { AiProvidersService } from '../../ai-providers/ai-providers.service';
+import { AntigravityService } from '../../antigravity/antigravity.service';
 
 const GLOSS_ENGINE_VERSION = 4;
 const GLOSS_BATCH_SIZE = 40;
@@ -58,8 +53,7 @@ export class MediaHubCoachGlossService {
   private readonly inFlight = new Map<string, Promise<CoachGlossResponse>>();
 
   constructor(
-    private readonly ai: AiClient,
-    private readonly aiProviders: AiProvidersService,
+    private readonly ai: AntigravityService,
     private readonly historyRepo: HistoryRepository,
   ) {}
 
@@ -307,47 +301,19 @@ export class MediaHubCoachGlossService {
       ].join('\n');
 
       try {
-        const target = applyStudioAiDefaults(
-          {
-            keyId: options.keyId,
-            model: options.model,
-            variant: options.variant,
-          },
-          { variant: STUDIO_AI_GLOSS_VARIANT },
+        const response = await this.ai.executeChat(options.userId, {
+          systemPrompt,
+          userPrompt,
+          temperature: 0.15,
+          maxTokens: 3000,
+          timeoutMs: 30000,
+          json: true,
+          feature: 'media-hub:coach-gloss',
+        });
+        const data = parseModelJsonObject(
+          response.content,
+          'The translation model returned invalid JSON.',
         );
-
-        let data: { glosses?: Record<string, unknown> } | Record<string, unknown>;
-        try {
-          const response = await this.aiProviders.executeChat(options.userId, {
-            keyId: target.keyId,
-            model: target.model,
-            variant: target.variant,
-            systemPrompt,
-            userPrompt,
-            temperature: 0.15,
-            maxTokens: 3000,
-            timeoutMs: 30000,
-            json: true,
-            allowIntraKeyFailover: true,
-          });
-          data = parseModelJsonObject(
-            response.content,
-            'The translation model returned invalid JSON.',
-          );
-        } catch (providerError: any) {
-          if (!this.ai.isConfigured()) throw providerError;
-          data = await this.ai.chatJson<{ glosses?: Record<string, unknown> }>(
-            systemPrompt,
-            userPrompt,
-            {
-              temperature: 0.15,
-              maxTokens: 3000,
-              timeoutMs: 30000,
-              json: true,
-              reasoningEffort: 'low',
-            },
-          );
-        }
 
         const dictionary =
           data && typeof data === 'object' && (data as any).glosses && typeof (data as any).glosses === 'object'

@@ -866,9 +866,8 @@ testAsync('MediaHubService strictly enforces original provider transcripts (bloc
     linkLessonToSource: () => undefined,
     upsert: () => ({ id: 'src_1' }),
   };
-  const fakeAiProviders = {
-    hasAnyConfiguredKey: () => true,
-    resolvePreferredCloudSttKey: () => ({ provider: 'groq', apiKey: 'gsk_test', baseUrl: 'https://api.groq.com', model: 'whisper-large-v3-turbo' }),
+  const fakeAntigravity = {
+    isConfigured: () => true,
   };
   const svc = new MediaHubService(
     fakeHistoryRepo,
@@ -879,7 +878,7 @@ testAsync('MediaHubService strictly enforces original provider transcripts (bloc
     {},
     fakeShared,
     fakeMediaTx,
-    fakeAiProviders,
+    fakeAntigravity,
   );
 
   const cfg = svc.getConfig('u1');

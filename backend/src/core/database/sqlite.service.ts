@@ -278,24 +278,42 @@ export class SqliteService implements OnModuleDestroy {
       CREATE INDEX IF NOT EXISTS idx_shared_sources_media
         ON shared_sources(user_id, media_id);
 
-      CREATE TABLE IF NOT EXISTS user_ai_keys (
-        id TEXT PRIMARY KEY,
-        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-        provider_id TEXT NOT NULL,
-        label TEXT NOT NULL DEFAULT '',
-        encrypted_key TEXT NOT NULL,
-        key_mask TEXT NOT NULL,
-        key_fingerprint TEXT NOT NULL,
-        base_url TEXT NOT NULL DEFAULT '',
-        is_default INTEGER NOT NULL DEFAULT 0,
-        created_at TEXT NOT NULL,
+      CREATE TABLE IF NOT EXISTS antigravity_config (
+        user_id TEXT PRIMARY KEY,
+        model TEXT NOT NULL DEFAULT '',
+        effort TEXT NOT NULL DEFAULT '',
+        agent TEXT NOT NULL DEFAULT '',
+        mode TEXT NOT NULL DEFAULT '',
+        tool_permission TEXT NOT NULL DEFAULT 'strict',
+        sandbox INTEGER NOT NULL DEFAULT 0,
+        disable_slash_commands INTEGER NOT NULL DEFAULT 1,
+        use_g1_credits INTEGER NOT NULL DEFAULT 0,
+        verbosity TEXT NOT NULL DEFAULT 'low',
+        print_timeout_sec INTEGER NOT NULL DEFAULT 120,
+        system_instructions TEXT NOT NULL DEFAULT '',
+        sync_cli_settings INTEGER NOT NULL DEFAULT 1,
+        extra_settings_json TEXT NOT NULL DEFAULT '{}',
         updated_at TEXT NOT NULL
       );
 
-      CREATE INDEX IF NOT EXISTS idx_user_ai_keys_user
-        ON user_ai_keys(user_id, created_at DESC);
-      CREATE UNIQUE INDEX IF NOT EXISTS idx_user_ai_keys_unique_fp
-        ON user_ai_keys(user_id, key_fingerprint);
+      CREATE TABLE IF NOT EXISTS antigravity_run_logs (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        feature TEXT NOT NULL,
+        model TEXT NOT NULL,
+        effort TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL,
+        duration_ms INTEGER NOT NULL DEFAULT 0,
+        input_tokens INTEGER NOT NULL DEFAULT 0,
+        output_tokens INTEGER NOT NULL DEFAULT 0,
+        thinking_tokens INTEGER NOT NULL DEFAULT 0,
+        cache_read_tokens INTEGER NOT NULL DEFAULT 0,
+        error_message TEXT,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_antigravity_runs_user_created
+        ON antigravity_run_logs(user_id, created_at DESC);
 
       CREATE TABLE IF NOT EXISTS think_aloud_sessions (
         id TEXT PRIMARY KEY,

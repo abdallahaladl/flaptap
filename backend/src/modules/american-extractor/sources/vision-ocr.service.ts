@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { createHash } from 'crypto';
-import { AiProvidersService } from '../../ai-providers/ai-providers.service';
+import { AntigravityService } from '../../antigravity/antigravity.service';
 
 export const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 export const MAX_IMAGES_PER_EXTRACTION = 10;
@@ -57,7 +57,7 @@ export class VisionOcrService {
   private readonly logger = new Logger(VisionOcrService.name);
   private readonly memoryCache = sharedVisionOcrCache;
 
-  constructor(private readonly aiProviders: AiProvidersService) {}
+  constructor(private readonly antigravity: AntigravityService) {}
 
   clearCache(): number {
     return clearVisionOcrCache();
@@ -96,10 +96,7 @@ export class VisionOcrService {
       return { text: cached, modelUsed: 'cache', providerName: 'OCR cache', cached: true };
     }
 
-    const response = await this.aiProviders.executeChat(params.userId, {
-      keyId: params.keyId,
-      model: params.model,
-      variant: params.variant || 'none',
+    const response = await this.antigravity.executeChat(params.userId, {
       systemPrompt: SYSTEM_PROMPT,
       userPrompt: USER_PROMPT,
       images: [{ mimeType, base64: buffer.toString('base64') }],
@@ -107,6 +104,7 @@ export class VisionOcrService {
       maxTokens: 4096,
       timeoutMs: 120000,
       signal: params.signal,
+      feature: 'american-extractor:vision-ocr',
     });
 
     const text = String(response.content || '').trim();

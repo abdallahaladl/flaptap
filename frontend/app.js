@@ -27,7 +27,7 @@
       navAiChat: 'AI Chat',
       navVocabulary: 'Vocabulary',
       navHistory: 'Activity',
-      navAiModels: 'AI Models',
+      navAntigravity: 'Antigravity',
       streakUnit: 'day streak',
       signIn: 'Sign in',
       createAccount: 'Create account',
@@ -202,7 +202,7 @@
       navAiChat: 'محادثة AI',
       navVocabulary: 'المفردات',
       navHistory: 'النشاط',
-      navAiModels: 'نماذج الذكاء',
+      navAntigravity: 'Antigravity',
       streakUnit: 'أيام متتالية',
       signIn: 'تسجيل الدخول',
       createAccount: 'إنشاء حساب',
@@ -321,7 +321,7 @@
       navAiChat: 'Chat IA',
       navVocabulary: 'Vocabulario',
       navHistory: 'Actividad',
-      navAiModels: 'Modelos IA',
+      navAntigravity: 'Antigravity',
       streakUnit: 'días seguidos',
       signIn: 'Iniciar sesión',
       createAccount: 'Crear cuenta',
@@ -355,7 +355,7 @@
       navAiChat: 'Chat IA',
       navVocabulary: 'Vocabulaire',
       navHistory: 'Activité',
-      navAiModels: 'Modèles IA',
+      navAntigravity: 'Antigravity',
       streakUnit: 'jours de suite',
       signIn: 'Connexion',
       createAccount: 'Créer un compte',
@@ -389,7 +389,7 @@
       navAiChat: 'KI-Chat',
       navVocabulary: 'Vokabeln',
       navHistory: 'Aktivität',
-      navAiModels: 'KI-Modelle',
+      navAntigravity: 'Antigravity',
       streakUnit: 'Tage Serie',
       signIn: 'Anmelden',
       createAccount: 'Konto erstellen',
@@ -423,7 +423,7 @@
       navAiChat: 'YZ Sohbet',
       navVocabulary: 'Kelimeler',
       navHistory: 'Etkinlik',
-      navAiModels: 'YZ Modelleri',
+      navAntigravity: 'Antigravity',
       streakUnit: 'gün seri',
       signIn: 'Giriş yap',
       createAccount: 'Hesap oluştur',
@@ -843,6 +843,7 @@
       'ai-chat',
       'vocabulary',
       'history',
+      'antigravity',
       'american-extractor',
       'learning-library',
     ];
@@ -858,6 +859,7 @@
     document.body.classList.toggle('is-think-aloud-view', section === 'think-aloud');
     document.body.classList.toggle('is-channels-view', section === 'channels');
     document.body.classList.toggle('is-ai-chat-view', section === 'ai-chat');
+    document.body.classList.toggle('is-antigravity-view', section === 'antigravity');
     validSections.forEach((name) => {
       const panel = document.getElementById(`section-${name}`);
       if (panel) panel.hidden = name !== section;
@@ -878,6 +880,19 @@
 
     if (resolved === 'media-hub' || resolved === 'dialogue' || resolved === 'pronunciation') {
       renderLibrary();
+      if (resolved === 'dialogue') {
+        const slot = document.getElementById('dialogue-antigravity-link');
+        if (slot && !slot.dataset.agMounted && window.FlaptapAntigravityLink) {
+          slot.dataset.agMounted = '1';
+          window.FlaptapAntigravityLink.mount(slot, { compact: true });
+        }
+      } else if (resolved === 'pronunciation') {
+        const slot = document.getElementById('pronunciation-antigravity-link');
+        if (slot && !slot.dataset.agMounted && window.FlaptapAntigravityLink) {
+          slot.dataset.agMounted = '1';
+          window.FlaptapAntigravityLink.mount(slot, { compact: true });
+        }
+      }
     } else if (resolved === 'vocabulary') {
       const qsFilter = routeState?.searchParams?.get('filter');
       if (qsFilter && ['all', 'due', 'mastered'].includes(qsFilter)) {
@@ -933,6 +948,8 @@
       await window.FlaptapChannels?.init?.(routeState);
     } else if (resolved === 'ai-chat') {
       window.FlaptapAiChat?.mountFullPage?.({ threadId: routeState?.noteId || '' });
+    } else if (resolved === 'antigravity') {
+      window.FlaptapAntigravityPage?.mount?.();
     }
     window.FlaptapAiChat?.notifyContextChanged?.();
   }
@@ -1388,21 +1405,6 @@
     return true;
   }
 
-  function persistShadowingReviewPrefs() {
-    try {
-      const sel = state.lessonsAiSelector?.getSelection?.();
-      if (sel && (sel.keyId || sel.model || sel.variant)) {
-        const serialized = JSON.stringify({
-          keyId: sel.keyId || undefined,
-          model: sel.model || undefined,
-          variant: sel.variant || undefined,
-        });
-        sessionStorage.setItem('flaptap_media_hub_review_opts', serialized);
-        sessionStorage.setItem('flaptap_shadowing_review_opts', serialized);
-      }
-    } catch {}
-  }
-
   function setLessonsInputTab(tab) {
     const next = tab === 'upload' ? 'upload' : 'link';
     state.lessonsInputTab = next;
@@ -1414,26 +1416,6 @@
     document.querySelectorAll('[data-lessons-panel]').forEach((panel) => {
       panel.hidden = panel.getAttribute('data-lessons-panel') !== next;
     });
-  }
-
-  function initLessonsAiSelector() {
-    if (state.lessonsAiSelector || !window.FlaptapAiSelector) return;
-    const mount = document.getElementById('lessons-ai-selector-mount');
-    if (!mount) return;
-    state.lessonsAiSelector = window.FlaptapAiSelector.create({
-      container: mount,
-      idPrefix: 'lessons-aisel',
-      persistenceKey: 'shadowing_review',
-      title: 'AI Verbatim Review Model',
-      compact: true,
-      showRunButton: false,
-      hideMetaChips: true,
-      fetcher: apiFetch,
-      onChange: () => {
-        persistShadowingReviewPrefs();
-      },
-    });
-    state.lessonsAiSelector.init();
   }
 
   function setLessonsSelectedFile(file) {
@@ -2811,11 +2793,6 @@
       applyUiLanguage(e.target.value);
     });
 
-    // Global AI Provider Keys button in Sidebar Footer
-    document.getElementById('sidebar-ai-keys-btn')?.addEventListener('click', () => {
-      window.FlaptapAiSelector?.openKeysManager?.(apiFetch);
-    });
-
     // Bind sticky dock scroll/resize observers + clickable progress pips
     lessonsStickyDock?.bind?.();
     vocabStickyDock?.bind?.();
@@ -2961,17 +2938,6 @@
         setSelectedShadowingPacing(nextPill.dataset.pacing);
         nextPill.focus();
       }
-    });
-
-    const aiModelToggleBtn = document.getElementById('lessons-ai-model-toggle');
-    const aiSelectorWrap = document.getElementById('lessons-ai-selector-wrap');
-    aiModelToggleBtn?.addEventListener('click', () => {
-      if (!aiSelectorWrap) return;
-      const open = aiSelectorWrap.hidden;
-      aiSelectorWrap.hidden = !open;
-      aiModelToggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      aiModelToggleBtn.classList.toggle('active', open);
-      if (open) initLessonsAiSelector();
     });
 
     lessonsPasteBtn?.addEventListener('click', async () => {
@@ -4211,7 +4177,7 @@
 
     document.getElementById('drawer-open-ai-keys-btn')?.addEventListener('click', () => {
       closeAccountDrawer();
-      window.FlaptapAiSelector?.openKeysManager?.(apiFetch);
+      switchSection('antigravity');
     });
     document.getElementById('drawer-open-history-btn')?.addEventListener('click', () => {
       closeAccountDrawer();

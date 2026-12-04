@@ -5,8 +5,8 @@ import * as os from 'os';
 import * as path from 'path';
 import { HistoryRepository, RequestIdentityScope } from '../../core/database/history.repository';
 import { SqliteService } from '../../core/database/sqlite.service';
-import { AiProvidersService } from '../ai-providers/ai-providers.service';
-import { ProviderChatMessage, ProviderImageAttachment } from '../ai-providers/ai-providers.types';
+import { AntigravityService } from '../antigravity/antigravity.service';
+import { AntigravityChatMessage, AntigravityImageAttachment } from '../antigravity/antigravity.types';
 import { MediaTranscriptionService } from '../american-extractor/sources/media-transcription.service';
 import { AiChatRepository } from './ai-chat.repository';
 import {
@@ -84,7 +84,7 @@ export class AiChatService {
     private readonly repo: AiChatRepository,
     private readonly sqlite: SqliteService,
     private readonly historyRepo: HistoryRepository,
-    private readonly aiProviders: AiProvidersService,
+    private readonly antigravity: AntigravityService,
     private readonly mediaTranscription: MediaTranscriptionService,
   ) {}
 
@@ -241,13 +241,13 @@ export class AiChatService {
   }
 
   private sanitizeImages(images?: AiChatImageInput[]): {
-    apiImages: ProviderImageAttachment[];
+    apiImages: AntigravityImageAttachment[];
     meta: AiChatImageMeta[];
   } {
     if (!Array.isArray(images) || images.length === 0) {
       return { apiImages: [], meta: [] };
     }
-    const apiImages: ProviderImageAttachment[] = [];
+    const apiImages: AntigravityImageAttachment[] = [];
     const meta: AiChatImageMeta[] = [];
 
     for (const img of images.slice(0, MAX_IMAGES)) {
@@ -556,12 +556,12 @@ export class AiChatService {
     priorMessages: AiChatMessage[],
     latestUserContent: string,
     latestQuote?: AiChatQuoteAttachment,
-    latestImages?: ProviderImageAttachment[],
+    latestImages?: AntigravityImageAttachment[],
     hydrated?: { contextType: AiChatContextType; contextLabel: string; sections: string[] },
     usePageContext = true,
-  ): ProviderChatMessage[] {
+  ): AntigravityChatMessage[] {
     const windowMsgs = priorMessages.slice(-16);
-    const out: ProviderChatMessage[] = [];
+    const out: AntigravityChatMessage[] = [];
 
     for (const m of windowMsgs) {
       let text = m.content;
@@ -648,9 +648,9 @@ export class AiChatService {
     if (content.length > MAX_MESSAGE_CHARS) {
       throw new BadRequestException(`Message is too long (max ${MAX_MESSAGE_CHARS} characters).`);
     }
-    if (!this.aiProviders.hasAnyConfiguredKey(userId)) {
+    if (!this.antigravity.isConfigured()) {
       throw new BadRequestException(
-        'No AI provider key is configured. Add an API key in AI Models to start chatting.',
+        'Google Antigravity CLI is unavailable. Check /antigravity.',
       );
     }
 
@@ -740,10 +740,8 @@ export class AiChatService {
     );
 
     const startedAt = Date.now();
-    const response = await this.aiProviders.executeChat(userId, {
-      keyId: dto.keyId,
-      model: dto.model,
-      variant: dto.variant || 'none',
+    let accumulated = '';
+    const response = await this.antigravity.executeChat(userId, {
       systemPrompt,
       userPrompt: content,
       messages,
@@ -752,10 +750,13 @@ export class AiChatService {
       json: false,
       timeoutMs: 90000,
       signal: hooks?.signal,
-      allowIntraKeyFailover: true,
-      allowPartialOnTimeout: true,
-      onContentDelta: hooks?.onDelta,
-      onReasoningDelta: hooks?.onReasoningDelta,
+      feature: 'ai-chat:send',
+      onDelta: hooks?.onDelta
+        ? (delta) => {
+            accumulated += delta;
+            hooks.onDelta?.(delta, accumulated);
+          }
+        : undefined,
     });
 
     const answer = String(response.content || '').trim();
@@ -767,12 +768,10 @@ export class AiChatService {
     const assistantMessage = this.repo.appendMessage(userId, thread.id, {
       role: 'assistant',
       content: answer,
-      reasoning: response.reasoning,
       modelName: response.modelUsed || '',
       providerName: response.providerName || '',
       variantUsed: response.variantUsed || '',
       executionTimeMs,
-      finishReason: response.finishReason,
     });
 
     const refreshedThread = this.repo.findThreadById(userId, thread.id)?.thread || thread;
@@ -792,7 +791,6 @@ export class AiChatService {
       modelUsed: response.modelUsed,
       variantUsed: response.variantUsed,
       executionTimeMs,
-      fallbackFrom: response.fallbackFrom,
     };
   }
 
@@ -804,8 +802,8 @@ export class AiChatService {
     nativeLanguage = 'ar',
     hooks?: StreamHooks,
   ): Promise<StreamResult> {
-    if (!this.aiProviders.hasAnyConfiguredKey(userId)) {
-      throw new BadRequestException('No AI provider key is configured.');
+    if (!this.antigravity.isConfigured()) {
+      throw new BadRequestException('Google Antigravity CLI is unavailable.');
     }
     const found = this.repo.findThreadById(userId, threadId);
     if (!found) {
@@ -866,10 +864,8 @@ export class AiChatService {
     );
 
     const startedAt = Date.now();
-    const response = await this.aiProviders.executeChat(userId, {
-      keyId: dto.keyId,
-      model: dto.model,
-      variant: dto.variant || 'none',
+    let regenAccumulated = '';
+    const response = await this.antigravity.executeChat(userId, {
       systemPrompt,
       userPrompt: targetUser.content,
       messages,
@@ -878,10 +874,13 @@ export class AiChatService {
       json: false,
       timeoutMs: 90000,
       signal: hooks?.signal,
-      allowIntraKeyFailover: true,
-      allowPartialOnTimeout: true,
-      onContentDelta: hooks?.onDelta,
-      onReasoningDelta: hooks?.onReasoningDelta,
+      feature: 'ai-chat:regenerate',
+      onDelta: hooks?.onDelta
+        ? (delta) => {
+            regenAccumulated += delta;
+            hooks.onDelta?.(delta, regenAccumulated);
+          }
+        : undefined,
     });
 
     const answer = String(response.content || '').trim();
@@ -893,12 +892,10 @@ export class AiChatService {
     const assistantMessage = this.repo.appendMessage(userId, threadId, {
       role: 'assistant',
       content: answer,
-      reasoning: response.reasoning,
       modelName: response.modelUsed || '',
       providerName: response.providerName || '',
       variantUsed: response.variantUsed || '',
       executionTimeMs,
-      finishReason: response.finishReason,
     });
 
     const refreshedThread = this.repo.findThreadById(userId, threadId)?.thread || found.thread;
@@ -909,7 +906,6 @@ export class AiChatService {
       modelUsed: response.modelUsed,
       variantUsed: response.variantUsed,
       executionTimeMs,
-      fallbackFrom: response.fallbackFrom,
     };
   }
 
@@ -982,10 +978,8 @@ export class AiChatService {
     );
 
     const startedAt = Date.now();
-    const response = await this.aiProviders.executeChat(userId, {
-      keyId: dto.keyId,
-      model: dto.model,
-      variant: dto.variant || 'none',
+    let editAccumulated = '';
+    const response = await this.antigravity.executeChat(userId, {
       systemPrompt,
       userPrompt: newContent,
       messages,
@@ -994,10 +988,13 @@ export class AiChatService {
       json: false,
       timeoutMs: 90000,
       signal: hooks?.signal,
-      allowIntraKeyFailover: true,
-      allowPartialOnTimeout: true,
-      onContentDelta: hooks?.onDelta,
-      onReasoningDelta: hooks?.onReasoningDelta,
+      feature: 'ai-chat:edit',
+      onDelta: hooks?.onDelta
+        ? (delta) => {
+            editAccumulated += delta;
+            hooks.onDelta?.(delta, editAccumulated);
+          }
+        : undefined,
     });
 
     const answer = String(response.content || '').trim();
@@ -1009,12 +1006,10 @@ export class AiChatService {
     const assistantMessage = this.repo.appendMessage(userId, threadId, {
       role: 'assistant',
       content: answer,
-      reasoning: response.reasoning,
       modelName: response.modelUsed || '',
       providerName: response.providerName || '',
       variantUsed: response.variantUsed || '',
       executionTimeMs,
-      finishReason: response.finishReason,
     });
 
     const refreshedThread = this.repo.findThreadById(userId, threadId)?.thread || found.thread;
@@ -1026,7 +1021,6 @@ export class AiChatService {
       modelUsed: response.modelUsed,
       variantUsed: response.variantUsed,
       executionTimeMs,
-      fallbackFrom: response.fallbackFrom,
     };
   }
 
@@ -1060,7 +1054,7 @@ export class AiChatService {
 
     const idx = found.messages.findIndex((m) => m.id === assistantMsgId);
     const slice = found.messages.slice(Math.max(0, idx - 12), idx + 1);
-    const messages: ProviderChatMessage[] = [
+    const messages: AntigravityChatMessage[] = [
       ...slice.map((m) => ({ role: m.role, content: m.content })),
       {
         role: 'user',
@@ -1070,10 +1064,8 @@ export class AiChatService {
     ];
 
     const startedAt = Date.now();
-    const response = await this.aiProviders.executeChat(userId, {
-      keyId: dto.keyId,
-      model: dto.model,
-      variant: dto.variant || 'none',
+    let contAccumulated = '';
+    const response = await this.antigravity.executeChat(userId, {
       systemPrompt,
       userPrompt: 'Continue your previous response.',
       messages,
@@ -1082,10 +1074,13 @@ export class AiChatService {
       json: false,
       timeoutMs: 75000,
       signal: hooks?.signal,
-      allowIntraKeyFailover: true,
-      allowPartialOnTimeout: true,
-      onContentDelta: hooks?.onDelta,
-      onReasoningDelta: hooks?.onReasoningDelta,
+      feature: 'ai-chat:continue',
+      onDelta: hooks?.onDelta
+        ? (delta) => {
+            contAccumulated += delta;
+            hooks.onDelta?.(delta, contAccumulated);
+          }
+        : undefined,
     });
 
     const addition = String(response.content || '').trim();
@@ -1102,7 +1097,7 @@ export class AiChatService {
         providerName: response.providerName || targetMsg.providerName,
         variantUsed: response.variantUsed || targetMsg.variantUsed,
         executionTimeMs: (targetMsg.executionTimeMs || 0) + executionTimeMs,
-        finishReason: response.finishReason || '',
+        finishReason: '',
       }) || { ...targetMsg, content: mergedContent };
 
     const refreshedThread = this.repo.findThreadById(userId, threadId)?.thread || found.thread;
@@ -1113,13 +1108,12 @@ export class AiChatService {
       modelUsed: response.modelUsed,
       variantUsed: response.variantUsed,
       executionTimeMs,
-      fallbackFrom: response.fallbackFrom,
     };
   }
 
   async transcribeAudio(
     file: { buffer: Buffer; mimetype?: string; originalname?: string },
-    userId?: string | null,
+    _userId?: string | null,
   ): Promise<{ text: string; engine: string }> {
     if (!file || !file.buffer || file.buffer.length < 512) {
       throw new BadRequestException('Audio recording is empty.');
@@ -1130,12 +1124,10 @@ export class AiChatService {
 
     try {
       fs.writeFileSync(tmpPath, file.buffer);
-      const cloudStt = this.aiProviders.resolvePreferredCloudSttKey(userId);
       const result = await this.mediaTranscription.transcribeFile(tmpPath, {
         force: true,
         skipCache: true,
         wordTimestamps: false,
-        cloudStt,
         allowLocalWhisper: false,
       });
       return {

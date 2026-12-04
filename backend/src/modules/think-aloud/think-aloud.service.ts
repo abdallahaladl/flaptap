@@ -9,8 +9,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { randomUUID } from 'crypto';
-import { AiClient } from '../../core/ai/ai.client';
-import { AiProvidersService } from '../ai-providers/ai-providers.service';
+import { AntigravityService } from '../antigravity/antigravity.service';
 import { MediaTranscriptionService } from '../american-extractor/sources/media-transcription.service';
 import {
   AUTOMATICITY_STAGES,
@@ -58,13 +57,12 @@ export class ThinkAloudService {
 
   constructor(
     private readonly repository: ThinkAloudRepository,
-    private readonly aiProviders: AiProvidersService,
-    private readonly aiClient: AiClient,
+    private readonly antigravity: AntigravityService,
     private readonly mediaTranscription: MediaTranscriptionService,
   ) {}
 
   getConfig() {
-    const summary = this.aiProviders.getDefaultSummary();
+    const cfg = this.antigravity.getConfig();
     return {
       modes: THINK_ALOUD_MODES,
       domains: THINK_ALOUD_DOMAINS,
@@ -72,7 +70,11 @@ export class ThinkAloudService {
       presets: Object.values(FOUR_THREE_TWO_PRESETS),
       stages: AUTOMATICITY_STAGES,
       builtInSpinesCount: BUILT_IN_SPINE_PACKS.length,
-      aiEngine: summary,
+      aiEngine: {
+        configured: this.antigravity.isConfigured(),
+        provider: 'Google Antigravity',
+        model: cfg.model || 'antigravity-default',
+      },
     };
   }
 
@@ -93,45 +95,19 @@ export class ThinkAloudService {
       timeoutMs?: number;
     },
   ): Promise<{ data: T; modelUsed: string }> {
-    const hasProviderKey = this.aiProviders.hasAnyConfiguredKey(userId);
-    if (hasProviderKey) {
-      const res = await this.aiProviders.executeChat(userId, {
-        keyId: opts.keyId,
-        model: opts.model,
-        variant: opts.variant,
-        systemPrompt: opts.systemPrompt,
-        userPrompt: opts.userPrompt,
-        temperature: opts.temperature ?? 0.35,
-        maxTokens: opts.maxTokens ?? 2600,
-        json: true,
-        timeoutMs: opts.timeoutMs ?? 45000,
-      });
-      return {
-        data: this.aiClient.parseJson<T>(res.content),
-        modelUsed: res.modelUsed || opts.model || 'ai-provider',
-      };
-    }
-
-    if (this.aiClient.isConfigured()) {
-      const res = await this.aiClient.chatJsonWithMeta<T>(
-        opts.systemPrompt,
-        opts.userPrompt,
-        {
-          temperature: opts.temperature ?? 0.35,
-          maxTokens: opts.maxTokens ?? 2600,
-          timeoutMs: opts.timeoutMs ?? 45000,
-          json: true,
-        },
-      );
-      return {
-        data: res.data,
-        modelUsed: res.modelUsed,
-      };
-    }
-
-    throw new ServiceUnavailableException(
-      'No AI provider key is configured. Add an API key under AI Models to run Think Aloud coaching.',
-    );
+    const res = await this.antigravity.executeChat(userId, {
+      systemPrompt: opts.systemPrompt,
+      userPrompt: opts.userPrompt,
+      temperature: opts.temperature ?? 0.35,
+      maxTokens: opts.maxTokens ?? 2600,
+      json: true,
+      timeoutMs: opts.timeoutMs ?? 45000,
+      feature: 'think-aloud',
+    });
+    return {
+      data: this.antigravity.parseJson<T>(res.content),
+      modelUsed: res.modelUsed || 'antigravity-default',
+    };
   }
 
   async generatePrompt(

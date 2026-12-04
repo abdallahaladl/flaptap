@@ -541,46 +541,12 @@
 
   function mountAiSelector() {
     const mount = document.getElementById('stx-ai-selector-mount');
-    if (!mount || !global.FlaptapAiSelector) return;
+    if (!mount || !global.FlaptapAntigravityLink) return;
     if (state.aiSelector && mount.children.length > 0) return;
-    state.aiSelector = global.FlaptapAiSelector.create({
-      container: mount,
-      idPrefix: 'stx-aisel',
-      persistenceKey: 'media_hub_studio',
-      title: 'AI Model',
-      compact: true,
-      showRunButton: false,
-      hideMetaChips: true,
-      preferredModels: ['gemini-4-argon', 'gpt-5.6-luna', 'gpt-6-luna'],
-      preferredVariants: ['high', 'medium'],
-      recommendedModel: 'gemini-4-argon',
-      fetcher: (url, opts) => bridge()?.apiFetch?.(url, opts),
-    });
-    state.aiSelector.init();
+    state.aiSelector = global.FlaptapAntigravityLink.mount(mount, { compact: true });
   }
 
   function resolveSelectedAiOptions() {
-    const sel = state.aiSelector?.getSelection?.();
-    if (sel && (sel.keyId || sel.model)) {
-      return {
-        keyId: sel.keyId || undefined,
-        model: sel.model || undefined,
-        variant: sel.variant || undefined,
-      };
-    }
-    try {
-      const raw =
-        localStorage.getItem('flaptap_aisel_media_hub_studio') ||
-        localStorage.getItem('flaptap_aisel_media_hub_extract');
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        return {
-          keyId: parsed.keyId || undefined,
-          model: parsed.model || undefined,
-          variant: parsed.variant || undefined,
-        };
-      }
-    } catch {}
     return {};
   }
 

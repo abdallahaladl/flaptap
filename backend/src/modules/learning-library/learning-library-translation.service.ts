@@ -9,7 +9,7 @@ import {
   buildSentenceTranslationGuidance,
   buildTermTranslationGuidance,
 } from '../../core/ai/translation-rules.util';
-import { AiProvidersService } from '../ai-providers/ai-providers.service';
+import { AntigravityService } from '../antigravity/antigravity.service';
 import { LearningLibraryRepository } from './learning-library.repository';
 import { LearningLibraryItem } from './learning-library.types';
 import { extractJsonBlock } from './utils/json-salvage.util';
@@ -34,7 +34,7 @@ export class LearningLibraryTranslationService {
 
   constructor(
     private readonly repository: LearningLibraryRepository,
-    private readonly aiProviders: AiProvidersService,
+    private readonly antigravity: AntigravityService,
   ) {}
 
   hasMissingTranslations(item: LearningLibraryItem, targetLanguageCode: string): boolean {
@@ -89,22 +89,11 @@ export class LearningLibraryTranslationService {
       return { items: existing, translatedCount: 0, targetLanguage: lang.tag };
     }
 
-    if (!this.aiProviders.hasAnyConfiguredKey(userId)) {
+    if (!this.antigravity.isConfigured()) {
       throw new ServiceUnavailableException(
-        'No AI provider API key is configured. Add one in API Keys manager or .env.',
+        'Google Antigravity CLI is not available on this host.',
       );
     }
-
-    const selection = await this.aiProviders.resolveExecutionSelection({
-      userId,
-      keyId: options.keyId,
-      model: options.model,
-    });
-
-    const variants = (selection.modelOption?.variants || []).map((v) => String(v.id).toLowerCase());
-    const fastVariant =
-      ['none', 'minimal', 'low', 'standard'].find((v) => variants.includes(v)) ||
-      selection.variantId;
 
     const termRule = buildTermTranslationGuidance(lang, {
       preserveSlots: true,
@@ -140,17 +129,14 @@ export class LearningLibraryTranslationService {
     ].join('\n');
 
     const maxTokens = Math.min(8192, Math.max(1800, pending.length * 420));
-    const res = await this.aiProviders.executeChat(userId, {
-      keyId: selection.key.id,
-      model: selection.modelId,
-      variant: fastVariant,
+    const res = await this.antigravity.executeChat(userId, {
       systemPrompt,
       userPrompt,
       temperature: 0.25,
       maxTokens,
       json: true,
       timeoutMs: 45000,
-      allowIntraKeyFailover: true,
+      feature: 'learning-library:translate',
     });
 
     const parsed = this.parseTranslationResponse(res.content);

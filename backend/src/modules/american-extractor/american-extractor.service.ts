@@ -8,7 +8,7 @@ import { randomUUID } from 'crypto';
 import { getLanguage } from '../../core/ai/languages';
 import { WordDefinitionResponse, WordLookupService } from '../../core/ai/word-lookup.service';
 import { HistoryRepository } from '../../core/database/history.repository';
-import { AiProvidersService } from '../ai-providers/ai-providers.service';
+import { AntigravityService } from '../antigravity/antigravity.service';
 import { SharedSourcesService } from '../shared-sources/shared-sources.service';
 import { AmericanExtractorRepository } from './american-extractor.repository';
 import {
@@ -104,7 +104,7 @@ export class AmericanExtractorService {
 
   constructor(
     private readonly resolver: SourceResolverService,
-    private readonly aiProviders: AiProvidersService,
+    private readonly antigravity: AntigravityService,
     private readonly wordLookup: WordLookupService,
     private readonly repository: AmericanExtractorRepository,
     private readonly historyRepo: HistoryRepository,
@@ -112,7 +112,7 @@ export class AmericanExtractorService {
   ) {}
 
   getConfig(): ExtractorConfig {
-    const summary = this.aiProviders.getDefaultSummary();
+    const cfg = this.antigravity.getConfig();
     return {
       categories: EXTRACTION_CATEGORIES_CATALOG.map((category) => ({ ...category })),
       focuses: EXTRACTION_FOCUSES.map((focus) => ({ ...focus })),
@@ -122,8 +122,8 @@ export class AmericanExtractorService {
       depths: EXTRACTION_DEPTHS.map((item) => ({ ...item })),
       studyGoals: EXTRACTION_GOALS.map((item) => ({ ...item })),
       orders: EXTRACTION_ORDERS.map((item) => ({ ...item })),
-      defaultModel: EXTRACTOR_PREFERRED_MODELS[0],
-      defaultVariant: EXTRACTOR_PREFERRED_VARIANTS[0],
+      defaultModel: cfg.model || 'antigravity-default',
+      defaultVariant: cfg.effort || '',
       maxUploadMb: MAX_UPLOAD_MB,
       maxImagesPerUpload: MAX_IMAGES_PER_EXTRACTION,
       maxImageMb: Math.round(MAX_IMAGE_BYTES / (1024 * 1024)),
@@ -133,7 +133,7 @@ export class AmericanExtractorService {
         '.mp3', '.m4a', '.wav', '.aac', '.flac', '.ogg', '.opus',
         '.mp4', '.mov', '.webm', '.mkv',
       ],
-      aiConfigured: summary.configured,
+      aiConfigured: this.antigravity.isConfigured(),
     };
   }
 
@@ -489,7 +489,7 @@ export class AmericanExtractorService {
       });
     }
 
-    const aiTarget = await this.resolveAiDefaults(userId, request);
+    const aiTarget = this.resolveAiDefaults(userId);
     throwIfAborted(hooks.signal);
 
     const emittedPreviewKeys = new Set<string>();
@@ -511,7 +511,7 @@ export class AmericanExtractorService {
           chunks.length > 1
             ? `Extracting phrases · Section ${chunkIndex + 1} of ${chunks.length}`
             : 'Extracting American English phrases',
-        detail: `Streaming from ${aiTarget.model || 'configured AI model'}`,
+        detail: `Streaming from ${aiTarget.model || 'Google Antigravity'}`,
         progress: basePct,
         chunkIndex: chunkIndex + 1,
         totalChunks: chunks.length,
@@ -535,11 +535,10 @@ export class AmericanExtractorService {
         order: order.id,
       });
 
-      const executePass = async (expanded: boolean) =>
-        this.aiProviders.executeChat(userId, {
-          keyId: aiTarget.keyId,
-          model: aiTarget.model,
-          variant: aiTarget.variant,
+      let accumulatedStream = '';
+      const executePass = async (expanded: boolean) => {
+        accumulatedStream = '';
+        return this.antigravity.executeChat(userId, {
           systemPrompt: prompt.systemPrompt,
           userPrompt: prompt.userPrompt,
           temperature: 0.2,
@@ -547,12 +546,12 @@ export class AmericanExtractorService {
           timeoutMs: 180000,
           json: true,
           signal: hooks.signal,
-          allowIntraKeyFailover: true,
-          allowPartialOnTimeout: true,
-          onContentDelta: hooks.onItemPreview
-            ? (_delta, accumulated) => {
+          feature: 'american-extractor:extract',
+          onDelta: hooks.onItemPreview
+            ? (delta) => {
+                accumulatedStream += delta;
                 const previews = extractCompletedItemsFromStream(
-                  accumulated,
+                  accumulatedStream,
                   emittedPreviewKeys,
                   chunkText,
                 );
@@ -562,6 +561,7 @@ export class AmericanExtractorService {
               }
             : undefined,
         });
+      };
 
       let aiResponse = await executePass(false);
       let parsed: any;
@@ -579,7 +579,6 @@ export class AmericanExtractorService {
       lastProviderName = aiResponse.providerName;
       lastModelUsed = aiResponse.modelUsed;
       lastVariantUsed = aiResponse.variantUsed || 'standard';
-      if (aiResponse.fallbackFrom) lastFallbackFrom = aiResponse.fallbackFrom;
 
       const chunkNormalized = normalizeExtraction({
         parsed,
@@ -642,14 +641,12 @@ export class AmericanExtractorService {
           .filter(Boolean)
           .slice(0, 4)
           .join(' | ');
-        const titleResp = await this.aiProviders.executeChat(userId, {
-          keyId: aiTarget.keyId,
-          model: aiTarget.model,
-          variant: 'none',
+        const titleResp = await this.antigravity.executeChat(userId, {
           temperature: 0.2,
           maxTokens: 64,
           timeoutMs: 25000,
           signal: hooks.signal,
+          feature: 'american-extractor:title',
           systemPrompt:
             'Generate ONE concise 3-8 word English title describing the shared topic across the combined excerpts. Never output filenames, file extensions, camera codes, quotes, or generic words like Screenshot or Image. Return ONLY the title.',
           userPrompt: [
@@ -968,44 +965,11 @@ export class AmericanExtractorService {
     });
   }
 
-  private async resolveAiDefaults(
-    userId: string,
-    request: ExtractRequest,
-  ): Promise<{ keyId?: string; model?: string; variant: string }> {
-    const keyId = String(request.keyId || '').trim() || undefined;
-    let model = String(request.model || '').trim() || undefined;
-    let variant = String(request.variant || '').trim() || undefined;
-
-    if (!model || !variant) {
-      const effectiveKeyId = keyId || this.aiProviders.getDefaultSummary(userId).keyId;
-      if (effectiveKeyId) {
-        const live = await this.aiProviders
-          .fetchModelsForKey(effectiveKeyId, userId)
-          .catch(() => null);
-        if (live?.fetchedLive && Array.isArray(live.models) && live.models.length > 0) {
-          if (!model) {
-            model =
-              EXTRACTOR_PREFERRED_MODELS.find((id) => live.models.some((m) => m.id === id)) ||
-              live.defaultModel ||
-              live.models[0].id;
-          }
-          if (!variant) {
-            const modelObj = live.models.find((m) => m.id === model);
-            const variants = modelObj?.variants || [];
-            variant =
-              EXTRACTOR_PREFERRED_VARIANTS.find((id) => variants.some((v) => v.id === id)) ||
-              modelObj?.defaultVariant ||
-              variants[0]?.id ||
-              'medium';
-          }
-        }
-      }
-    }
-
+  private resolveAiDefaults(userId: string): { model: string; variant: string } {
+    const cfg = this.antigravity.getConfig(userId);
     return {
-      keyId,
-      model,
-      variant: variant || EXTRACTOR_PREFERRED_VARIANTS[0],
+      model: cfg.model || 'antigravity-default',
+      variant: cfg.effort || '',
     };
   }
 }

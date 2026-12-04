@@ -1,7 +1,5 @@
 import { Module } from '@nestjs/common';
-import { AiClient } from '../../core/ai/ai.client';
 import { SqliteService } from '../../core/database/sqlite.service';
-import { AiProvidersModule } from '../ai-providers/ai-providers.module';
 import { AuthService } from '../auth/auth.service';
 import { SharedSourcesModule } from '../shared-sources/shared-sources.module';
 import { VocabularyService } from '../vocabulary/vocabulary.service';
@@ -13,12 +11,11 @@ import { ChannelsService } from './channels.service';
 import { ChannelsYoutubeService } from './channels.youtube.service';
 
 @Module({
-  imports: [AiProvidersModule, SharedSourcesModule],
+  imports: [SharedSourcesModule],
   controllers: [ChannelsController],
   providers: [
     SqliteService,
     AuthService,
-    AiClient,
     VocabularyService,
     ChannelsRepository,
     ChannelsDiscoveryService,

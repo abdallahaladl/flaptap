@@ -65,9 +65,9 @@ async function runE2E() {
       domainsJson.defaultDomainId === 'natural_american_english' &&
         Array.isArray(domainsJson.domains) &&
         domainsJson.domains.length >= 3 &&
-        domainsJson.aiEngine?.provider === 'OpenCode Go' &&
+        domainsJson.aiEngine?.provider === 'Google Antigravity' &&
         domainsJson.aiEngine?.configured === true,
-      `Exposes default domain "natural_american_english", ${domainsJson.domains?.length} extensible domains, and live OpenCode Go engine (${domainsJson.aiEngine?.model})`,
+      `Exposes default domain "natural_american_english", ${domainsJson.domains?.length} extensible domains, and live Google Antigravity engine (${domainsJson.aiEngine?.model})`,
     );
 
     const naeDomain = domainsJson.domains.find((d) => d.id === 'natural_american_english');
@@ -141,9 +141,9 @@ async function runE2E() {
     const authB = { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenB}` };
 
     // -------------------------------------------------------------------------
-    // PART 3: Live Parallel OpenCode Go Streaming & 20-Item Benchmark + Dedup
+    // PART 3: Live Parallel Google Antigravity Streaming & 20-Item Benchmark + Dedup
     // -------------------------------------------------------------------------
-    console.log('\n--- PART 3: Live 20-Item Parallel OpenCode Go Streaming & Deduplication ---');
+    console.log('\n--- PART 3: Live 20-Item Parallel Google Antigravity Streaming & Deduplication ---');
     const t20 = Date.now();
     const streamRes = await fetch(`${BASE_URL}/api/learning-library/generate/stream`, {
       method: 'POST',
@@ -187,7 +187,7 @@ async function runE2E() {
         gen1.success === true &&
         Array.isArray(gen1.items) &&
         gen1.items.length === 20,
-      `20/20 unique expressions streamed across ${chunkEvs.length} live SSE chunks via OpenCode Go in ${elapsed20Ms}ms`,
+      `20/20 unique expressions streamed across ${chunkEvs.length} live SSE chunks via Google Antigravity in ${elapsed20Ms}ms`,
     );
 
     const distinctCatsIn20 = new Set((gen1.items || []).map((i) => i.categoryId));
@@ -328,7 +328,7 @@ async function runE2E() {
     const progJson = await progRes.json();
     assert(
       progJson.items?.length === 3 && progJson.items.every((i) => i.domainId === 'programming_terminology'),
-      'Programming Terminology reused the exact same Direct OpenCode Go pipeline cleanly',
+      'Programming Terminology reused the exact same Google Antigravity pipeline cleanly',
     );
 
     // User B isolation check

@@ -1,9 +1,8 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
-import { AiClient } from '../../core/ai/ai.client';
 import { getLanguage, ResolvedLanguage } from '../../core/ai/languages';
 import { parseModelJsonObject } from '../../core/ai/parse-json.util';
 import { buildSentenceTranslationGuidance } from '../../core/ai/translation-rules.util';
-import { AiProvidersService } from '../ai-providers/ai-providers.service';
+import { AntigravityService } from '../antigravity/antigravity.service';
 import { TranscriptCue, TranscriptResult, TranscriptService, TimedWord } from '../tracks/media-hub/transcript.service';
 import { ChannelsRepository } from './channels.repository';
 import {
@@ -1257,8 +1256,7 @@ export class ChannelsReviewService {
 
   constructor(
     private readonly repo: ChannelsRepository,
-    private readonly aiProviders: AiProvidersService,
-    private readonly aiClient: AiClient,
+    private readonly antigravity: AntigravityService,
     @Optional()
     private readonly transcript: TranscriptService | null = null,
   ) {}
@@ -1376,20 +1374,14 @@ export class ChannelsReviewService {
     }
 
     const transcriptText = formatIndexedTranscriptForAi(transcript);
-    const geminiKeyId = this.aiProviders.findGeminiKeyId(userId) || undefined;
-    const effectiveKeyId = job.keyId || (!transcriptText ? geminiKeyId : undefined);
-    const availableKeys = this.aiProviders.listAvailableKeys(userId);
-    const activeKeyProfile = effectiveKeyId
-      ? availableKeys.find((k) => k.id === effectiveKeyId)
-      : availableKeys.find((k) => k.isDefault) || availableKeys[0];
 
-    if (!transcriptText && !geminiKeyId) {
+    if (!transcriptText) {
       this.repo.markVideoReviewStatus(
         userId,
         channelId,
         videoId,
         'failed',
-        'No English captions found for this video. Connect a Gemini API key in AI Models to analyze video directly, or add idioms manually.',
+        'No English captions found for this video. Add idioms manually or try a video with captions.',
       );
       return;
     }
@@ -1401,9 +1393,6 @@ export class ChannelsReviewService {
       'ar-eg';
     const lang = getLanguage(effectiveLangTag);
     const duration = Number(transcript?.duration_seconds) || video.durationSeconds || 0;
-    const canAttachYoutubeVideo =
-      Boolean(activeKeyProfile?.protocol === 'gemini') &&
-      (!transcriptText || (duration > 0 && duration <= 180));
 
     const extraction = await this.extractWithAi({
       userId,
@@ -1414,10 +1403,7 @@ export class ChannelsReviewService {
       transcriptText,
       durationSeconds: duration,
       existingWords: video.items.filter((i) => i.kind === 'word').map((i) => i.term),
-      keyId: effectiveKeyId,
-      model: job.model,
-      variant: job.variant,
-      useYoutubeVideo: !transcriptText ? Boolean(geminiKeyId) : canAttachYoutubeVideo,
+      useYoutubeVideo: false,
     });
 
     let resolved = resolveIdiomSegments(extraction.seeds, transcript, {
@@ -1439,10 +1425,6 @@ export class ChannelsReviewService {
             transcript,
             uncoveredBlocks,
             existingItems: resolved.items,
-            keyId: effectiveKeyId,
-            geminiKeyId,
-            model: job.model,
-            variant: job.variant,
             alreadyUsedYoutubeVideo: extraction.usedYoutubeVideo,
           });
           if (recovery.seeds.length > 0) {
@@ -1481,9 +1463,6 @@ export class ChannelsReviewService {
         userId,
         lang,
         items: finalSeeds,
-        keyId: effectiveKeyId,
-        model: job.model,
-        variant: job.variant,
       });
     }
 
@@ -1502,88 +1481,15 @@ export class ChannelsReviewService {
     maxTokens?: number;
     label: string;
   }): Promise<{ raw: string; usedYoutubeVideo: boolean }> {
-    let raw = '';
-    let usedYoutubeVideo = false;
-    let providerErr: Error | null = null;
-
-    if (params.keyId || this.aiProviders.hasAnyConfiguredKey(params.userId)) {
-      const keys = this.aiProviders.listAvailableKeys(params.userId);
-      const keyProtocolById = new Map(keys.map((k) => [k.id, k.protocol]));
-      const otherKeyIds = keys.map((k) => k.id).filter((id) => id !== params.keyId);
-      const attempts: Array<string | undefined> = params.keyId
-        ? [params.keyId, ...otherKeyIds]
-        : [undefined, ...otherKeyIds];
-
-      const tried = new Set<string>();
-      for (const keyId of attempts) {
-        const marker = keyId || '__default__';
-        if (tried.has(marker)) continue;
-        tried.add(marker);
-
-        const protocol = keyId ? keyProtocolById.get(keyId) : keys.find((k) => k.isDefault)?.protocol || keys[0]?.protocol;
-        const attachVideo = Boolean(params.youtubeUrl && protocol === 'gemini');
-
-        if (params.youtubeUrl && !attachVideo && !params.userPrompt.includes('Indexed Timed English Transcript')) {
-          continue;
-        }
-
-        try {
-          const res = await this.aiProviders.executeChat(params.userId, {
-            keyId,
-            model: keyId === params.keyId ? params.model : undefined,
-            variant: keyId === params.keyId ? params.variant : undefined,
-            youtubeUrl: attachVideo ? params.youtubeUrl : undefined,
-            systemPrompt: params.systemPrompt,
-            userPrompt: params.userPrompt,
-            temperature: params.temperature ?? 0.2,
-            maxTokens: params.maxTokens ?? 3200,
-            json: true,
-          });
-          raw = res.content;
-          usedYoutubeVideo = attachVideo;
-          break;
-        } catch (err: any) {
-          providerErr = err;
-          // If Gemini multimodal video fetch failed when we also have a transcript, immediately retry text-only
-          if (attachVideo && params.userPrompt.includes('Indexed Timed English Transcript')) {
-            try {
-              const retryRes = await this.aiProviders.executeChat(params.userId, {
-                keyId,
-                model: keyId === params.keyId ? params.model : undefined,
-                variant: keyId === params.keyId ? params.variant : undefined,
-                youtubeUrl: undefined,
-                systemPrompt: params.systemPrompt,
-                userPrompt: params.userPrompt,
-                temperature: params.temperature ?? 0.2,
-                maxTokens: params.maxTokens ?? 3200,
-                json: true,
-              });
-              raw = retryRes.content;
-              usedYoutubeVideo = false;
-              break;
-            } catch (textErr: any) {
-              providerErr = textErr;
-            }
-          }
-          this.logger.warn(
-            `AI call (${params.label}) via ${keyId || 'default key'} failed: ${providerErr?.message || err}`,
-          );
-        }
-      }
-    }
-
-    if (!raw && this.aiClient.isConfigured()) {
-      raw = await this.aiClient.chat(params.systemPrompt, params.userPrompt, {
-        json: true,
-        temperature: params.temperature ?? 0.2,
-        maxTokens: params.maxTokens ?? 3200,
-      });
-      usedYoutubeVideo = false;
-    } else if (!raw) {
-      throw providerErr || new Error('No AI key configured.');
-    }
-
-    return { raw, usedYoutubeVideo };
+    const res = await this.antigravity.executeChat(params.userId, {
+      systemPrompt: params.systemPrompt,
+      userPrompt: params.userPrompt,
+      temperature: params.temperature ?? 0.2,
+      maxTokens: params.maxTokens ?? 3200,
+      json: true,
+      feature: `channels:review:${params.label}`,
+    });
+    return { raw: res.content, usedYoutubeVideo: false };
   }
 
   private async extractWithAi(params: {

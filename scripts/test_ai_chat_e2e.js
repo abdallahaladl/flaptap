@@ -126,9 +126,9 @@ async function run() {
     assert(mdText.includes('# Master Flap-T & Reductions'), 'Markdown export missing title');
     console.log('✅ PASSED: Preferences, Thread CRUD, Pin/Rename/Search, Isolation & Export');
 
-    // 4. Live Streaming SSE Ask Check (handles both configured key & clean error if unconfigured)
-    const keysRes = await fetch(`${BASE_URL}/api/ai-providers/keys`, { headers: userA.headers }).then((r) => r.json());
-    const hasKeys = Array.isArray(keysRes?.keys) && keysRes.keys.length > 0;
+    // 4. Live Streaming SSE Ask Check (handles both configured Antigravity engine & clean error if unconfigured)
+    const statusRes = await fetch(`${BASE_URL}/api/antigravity/status`, { headers: userA.headers }).then((r) => r.json());
+    const hasKeys = Boolean(statusRes?.configured);
 
     const sseRes = await fetch(`${BASE_URL}/api/ai-chat/ask/stream`, {
       method: 'POST',

@@ -655,25 +655,28 @@
     }
 
     function mountAiSelector() {
-      if (local.aiSelector || !global.FlaptapAiSelector) return;
       const mount = el('aex-ai-selector-mount');
-      if (!mount) return;
+      if (!mount || local.aiMountReady) return;
+      local.aiMountReady = true;
 
-      local.aiSelector = global.FlaptapAiSelector.create({
-        container: mount,
-        idPrefix: 'aex-aisel',
-        persistenceKey: 'american_extractor_v2',
-        preferredModels: ['gpt-6-luna', 'gpt-5.6-luna'],
-        preferredVariants: ['medium', 'low', 'standard'],
-        compact: true,
-        hideMetaChips: true,
-        title: 'AI Model',
-        actionLabel: 'Extract Phrases',
-        footerHint: 'Press Enter to extract · Saved privately to Library',
-        fetcher: api.apiFetch,
-        onToast: showToast,
-        onRun: () => handleRun(),
-      });
+      mount.innerHTML = `
+        <div class="ll-source-footer" style="margin-top:12px;">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <span id="aex-ag-link-slot"></span>
+            <span class="ll-footer-hint">Press Enter to extract · Saved privately to Library</span>
+          </div>
+          <button type="button" class="btn-vox ll-generate-btn" id="aex-run-btn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+            <span>Extract Phrases</span>
+          </button>
+        </div>
+      `;
+
+      const linkSlot = el('aex-ag-link-slot');
+      if (linkSlot && global.FlaptapAntigravityLink) {
+        local.aiSelector = global.FlaptapAntigravityLink.mount(linkSlot, { compact: true });
+      }
+      el('aex-run-btn')?.addEventListener('click', () => handleRun());
     }
 
     function syncAiSummary() {
@@ -821,19 +824,14 @@
       if (!requireAuth(payload)) return;
       await global.FlaptapConfirm?.flushPending?.({ keepalive: false });
 
-      const selection = local.aiSelector?.getSelection?.() || {
-        keyId: '',
-        model: 'gpt-6-luna',
-        variant: 'medium',
-      };
-
       local.lastRunPayload = payload;
       local.running = true;
       local.streamedPreviews = [];
       local.abortController = new AbortController();
 
       startProgress(payload);
-      local.aiSelector?.setDisabled?.(true);
+      const runBtn = el('aex-run-btn');
+      if (runBtn) runBtn.disabled = true;
 
       const streamHandlers = {
         signal: local.abortController.signal,
@@ -867,9 +865,6 @@
             form.append('categories', JSON.stringify(payload.categories));
           }
           if (payload.force) form.append('force', 'true');
-          if (selection.keyId) form.append('keyId', selection.keyId);
-          if (selection.model) form.append('model', selection.model);
-          if (selection.variant) form.append('variant', selection.variant);
           response = await api.extractUploadStream(form, streamHandlers);
         } else {
           const normalizedUrl =
@@ -891,9 +886,6 @@
               studyGoal: payload.studyGoal,
               order: payload.order,
               force: payload.force || undefined,
-              keyId: selection.keyId || undefined,
-              model: selection.model || undefined,
-              variant: selection.variant || undefined,
             },
             streamHandlers,
           );
@@ -939,7 +931,8 @@
         local.running = false;
         local.abortController = null;
         stopProgress();
-        local.aiSelector?.setDisabled?.(false);
+        const runBtn = el('aex-run-btn');
+        if (runBtn) runBtn.disabled = false;
       }
     }
 
@@ -1427,9 +1420,10 @@
         }),
       );
 
-      if (local.aiSelector) {
-        await local.aiSelector.init();
-      }
+      local.unsubs.push(store.subscribe('language:changed', (code) => {
+        const s = el('aex-language-select');
+        if (s && s.value !== code) s.value = code;
+      }));
     }
 
     function onActivate(options = {}) {

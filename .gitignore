@@ -93,6 +93,7 @@ temp/
 data/transcripts/
 data/media/
 data/extractor-cache/
+data/antigravity-runtime/
 data/logs/
 data/*.pid
 data/.vault.key

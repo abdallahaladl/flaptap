@@ -12,7 +12,7 @@ import {
   SHARED_STUDY_GOALS,
 } from '../../core/ai/translation-rules.util';
 import { WordDefinitionResponse, WordLookupService } from '../../core/ai/word-lookup.service';
-import { AiProvidersService } from '../ai-providers/ai-providers.service';
+import { AntigravityService } from '../antigravity/antigravity.service';
 import { LearningDomainRegistry } from './domains/learning-domain.registry';
 import {
   ExistingDedupRow,
@@ -128,16 +128,16 @@ export class LearningLibraryService {
   constructor(
     private readonly domainRegistry: LearningDomainRegistry,
     private readonly repository: LearningLibraryRepository,
-    private readonly aiProviders: AiProvidersService,
+    private readonly antigravity: AntigravityService,
     private readonly wordLookup: WordLookupService,
   ) {}
 
   getEngineInfo(): LearningLibraryAiEngineInfo {
-    const summary = this.aiProviders.getDefaultSummary();
+    const cfg = this.antigravity.getConfig();
     return {
-      provider: summary.provider,
-      model: summary.model,
-      configured: summary.configured,
+      provider: 'Google Antigravity',
+      model: cfg.model || 'antigravity-default',
+      configured: this.antigravity.isConfigured(),
     };
   }
 
@@ -303,22 +303,15 @@ export class LearningLibraryService {
       );
     }
 
-    if (!this.aiProviders.hasAnyConfiguredKey(userId)) {
+    if (!this.antigravity.isConfigured()) {
       throw new ServiceUnavailableException(
-        'No AI provider API key is configured. Add one in API Keys manager or .env.',
+        'Google Antigravity CLI is not available on this host.',
       );
     }
 
-    const selection = await this.aiProviders
-      .resolveExecutionSelection({
-        userId,
-        keyId: dto.keyId,
-        model: dto.model,
-        variant: dto.variant || dto.thinking,
-      })
-      .catch((err: any) => {
-        throw new BadRequestException(err?.message || 'Invalid provider, model, or variant selection.');
-      });
+    const agConfig = this.antigravity.getConfig(userId);
+    const activeModel = agConfig.model || 'antigravity-default';
+    const activeEffort = agConfig.effort || '';
 
     const focusTopic = String(dto.focusTopic || '').trim().slice(0, 200);
     const preferredRegister = String(dto.register || '').trim().slice(0, 80);
@@ -332,7 +325,7 @@ export class LearningLibraryService {
     const batchId = `llb_${randomUUID().replace(/-/g, '').slice(0, 16)}`;
     const startedAtMs = Date.now();
     const nowIso = new Date().toISOString();
-    const primaryModel = selection.modelId;
+    const primaryModel = activeModel;
 
     const batch: LearningLibraryBatch = {
       id: batchId,
@@ -342,10 +335,10 @@ export class LearningLibraryService {
       requestedCount,
       generatedCount: 0,
       skippedDuplicatesCount: 0,
-      agentId: selection.key.id,
-      agentName: selection.key.providerName,
-      modelName: selection.modelId,
-      variantName: selection.variantId,
+      agentId: 'antigravity',
+      agentName: 'Google Antigravity',
+      modelName: activeModel,
+      variantName: activeEffort,
       executionTimeMs: 0,
       fallbackFrom: '',
       createdAt: nowIso,
@@ -358,8 +351,8 @@ export class LearningLibraryService {
       batchId,
       requestedCount,
       chunksPlanned: plans.length,
-      provider: selection.key.providerName,
-      model: selection.modelId,
+      provider: 'Google Antigravity',
+      model: activeModel,
     });
 
     const persistedItems: LearningLibraryItem[] = [];
@@ -436,20 +429,11 @@ export class LearningLibraryService {
     };
 
     const isHeavyTier = ['high', 'xhigh', 'max', 'on'].includes(
-      String(selection.variantId || '').toLowerCase(),
+      String(activeEffort || '').toLowerCase(),
     );
     const deadlineAt =
       startedAtMs + (isHeavyTier ? HEAVY_GENERATION_DEADLINE_MS : GENERATION_DEADLINE_MS);
-
-    // Rescue tier: used only to refill missing items after a heavy pass already
-    // burned the latency budget, so a stall never becomes a second long wait.
-    const rescueVariantId = (() => {
-      if (!isHeavyTier) return undefined;
-      const variants = (selection.modelOption?.variants || []).map((v) => String(v.id).toLowerCase());
-      const pick = ['none', 'minimal', 'low', 'standard'].find((id) => variants.includes(id));
-      if (pick) return pick;
-      return selection.modelId.includes('luna') ? 'none' : 'low';
-    })();
+    const rescueVariantId: string | undefined = undefined;
 
     // Extra headroom in Wave 1 costs a few output tokens but avoids a slow
     // sequential top-up roundtrip when the library already holds duplicates.
@@ -467,14 +451,10 @@ export class LearningLibraryService {
     ) => {
       if (callbacks?.signal?.aborted) return;
 
-      const effectiveVariantId = options?.variantId || selection.variantId;
-      const effectiveHeavy = ['high', 'xhigh', 'max', 'on'].includes(
-        String(effectiveVariantId || '').toLowerCase(),
-      );
       const requestTimeoutMs = Math.max(
         15000,
         Math.min(
-          options?.timeoutMs ?? (effectiveHeavy ? 105000 : 48000),
+          options?.timeoutMs ?? (isHeavyTier ? 105000 : 48000),
           deadlineAt - Date.now(),
         ),
       );
@@ -509,33 +489,28 @@ export class LearningLibraryService {
         MIN_OUTPUT_TOKENS,
         Math.min(
           MAX_OUTPUT_TOKENS,
-          effectiveHeavy
+          isHeavyTier
             ? Math.max(HEAVY_OUTPUT_TOKENS_FLOOR, contentTokenBudget + REASONING_HEADROOM_TOKENS)
             : contentTokenBudget + REASONING_HEADROOM_TOKENS,
         ),
       );
       const passPersistedStart = persistedItems.length;
 
-      const res = await this.aiProviders.executeChat(userId, {
-        keyId: selection.key.id,
-        model: selection.modelId,
-        variant: effectiveVariantId,
+      let accumulatedStream = '';
+      const res = await this.antigravity.executeChat(userId, {
         systemPrompt,
         userPrompt,
         temperature,
         maxTokens: proportionalMaxTokens,
         json: true,
-        // A slow upstream must fail at the first ceiling: never chain a second
-        // identical wait. Streamed items are already persisted by then.
         timeoutMs: requestTimeoutMs,
-        retryOnTimeout: false,
-        allowPartialOnTimeout: true,
         signal: callbacks?.signal,
-        allowIntraKeyFailover: dto.allowFallback !== false,
-        onContentDelta: (_delta, accumulated) => {
+        feature: `learning-library:${domainId}`,
+        onDelta: (delta) => {
+          accumulatedStream += delta;
           if (callbacks?.signal?.aborted || persistedItems.length >= requestedCount) return;
           const { items: completedNow, nextIndex } = extractCompletedItemsSince(
-            accumulated,
+            accumulatedStream,
             streamCursor,
           );
           streamCursor = nextIndex;
@@ -548,17 +523,13 @@ export class LearningLibraryService {
               plan.chunkIndex,
               totalChunksPlanned,
               completedNow,
-              selection.modelId,
+              activeModel,
               genCtx,
               false,
             );
           }
         },
       });
-
-      if (res.fallbackFrom && !fallbackFromNote) {
-        fallbackFromNote = res.fallbackFrom;
-      }
 
       if (callbacks?.signal?.aborted) return;
 
@@ -600,7 +571,7 @@ export class LearningLibraryService {
 
       this.logger.log(
         `Chunk #${plan.chunkIndex}: asked ${plan.askCount}, received ${parsedItems.length}, ` +
-          `saved ${persistedItems.length}/${requestedCount}${res.truncated ? ' (output hit max_tokens)' : ''}`,
+          `saved ${persistedItems.length}/${requestedCount}`,
       );
     };
 
@@ -636,8 +607,8 @@ export class LearningLibraryService {
       emptyWaves < 2
     ) {
       const remaining = requestedCount - persistedItems.length;
-      const useRescue = Boolean(rescueVariantId && rescueVariantId !== selection.variantId);
-      const requiredWindowMs = useRescue ? 26000 : isHeavyTier ? 60000 : 18000;
+      const useRescue = false;
+      const requiredWindowMs = isHeavyTier ? 60000 : 18000;
       if (deadlineAt - Date.now() < requiredWindowMs) break;
 
       // Ask one spare item on every refill: a single duplicate must not cost a
@@ -826,13 +797,14 @@ export class LearningLibraryService {
       ].join('\n');
       const lookupUsr = `Expression/Topic: "${title}"\nContext sentence: "${cleanContext}"\nWord: "${params.word}"\nTarget language & dialect: ${lang.displayLabel}`;
 
-      const execRes = await this.aiProviders.executeChat(userId, {
+      const execRes = await this.antigravity.executeChat(userId, {
         systemPrompt: lookupSys,
         userPrompt: lookupUsr,
         temperature: 0.15,
         maxTokens: 700,
         timeoutMs: 18000,
         json: true,
+        feature: 'learning-library:word-lookup',
       });
 
       const parsed = JSON.parse(extractJsonBlock(execRes.content));
