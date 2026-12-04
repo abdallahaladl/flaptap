@@ -9,7 +9,7 @@
 ## 1. Unified Google Antigravity Engine & Dedicated Control Center
 
 1. **Single Google Antigravity Backend (`AntigravityModule` + `AntigravityService`)**
-   - Every AI-powered feature (`Media Hub` AI Coach, Verbatim Review, Ask, Translations, Deep Tests, `Dialogues`, `Phonetics`, `Phrase Builder`, `Phrase Miner`, `Vision OCR`, `Think Aloud`, `Channels`, `AI Chat`, `WordLookupService`) runs strictly through [`AntigravityService`](file:///Users/abdallah/workspace/flaptap/backend/src/modules/antigravity/antigravity.service.ts).
+   - Every AI-powered feature (`Media Hub` AI Coach, Verbatim Review, Ask, Translations, Deep Tests, `Dialogues`, `Phonetics`, `Phrase Builder`, `Phrase Miner`, `Vision OCR`, `Think Aloud`, `Creator Radar`, `AI Chat`, `WordLookupService`) runs strictly through [`AntigravityService`](file:///Users/abdallah/workspace/flaptap/backend/src/modules/antigravity/antigravity.service.ts).
    - Live model discovery (`agy models`), reasoning effort tiers (`low`–`max`), Orchestrators, execution modes, custom agents (`agy agents`), live Google quotas (`agy usage`), MCP servers, plugins, CLI self-update (`agy update`), and official schema fields (`https://antigravity.google/schemas/v1/settings.json`) auto-sync dynamically with zero hardcoded model lists.
    - Never execute local ML/LLM/Whisper inference on the host device; Antigravity executes exclusively against Google's cloud backend inside an isolated runtime directory (`data/antigravity-runtime/`).
 2. **Dedicated Control Center (`/antigravity`) & Zero Inline Feature Controls**
@@ -79,7 +79,7 @@ Every AI agent modifying, renaming, or adding any workspace feature MUST follow 
 
 1. **Three-Pillar Scalable Category Architecture**
    - **Studio** *(Active Speaking & Drill Studios — sessions that open in `/studio`)*:
-     - `Media Hub` (`/`, `media-hub` — unified universal media ingest, upload, millisecond word playback, Deep Lexical Extract workbench, AI Verbatim Review, multi-speaker/ideas/raw views, Coach, translations & 7-format export) · `Dialogues` (`/dialogue`, `dialogue`) · `Phonetics` (`/pronunciation`, `pronunciation`)
+     - `Media Hub` (`/`, `media-hub` — unified universal media ingest, upload, millisecond word playback, Deep Lexical Extract workbench, AI Verbatim Review, multi-speaker/ideas/raw views, Coach, translations & 7-format export) · `Dialogues` (`/dialogue`, `dialogue`) · `Phonetics` (`/pronunciation`, `pronunciation`) · `Creator Radar` (`/radar`, `channels` — multi-platform creator feed queue, resizable 25/75 study player & unlimited-review Study Bank)
    - **Lab** *(Phrase Extraction & Phrase Authoring Tools)*:
      - `Phrase Miner` (`/extractor`, `american-extractor`) · `Phrase Builder` (`/library`, `learning-library`)
    - **Workspace** *(Personal Memory, Progress, Cache & System Control)*:

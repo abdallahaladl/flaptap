@@ -39,6 +39,7 @@ interface ReviewJob {
   model?: string;
   variant?: string;
   targetLanguage?: string;
+  manualTranscript?: string;
 }
 
 export interface RawAiReviewSeed extends ChannelReviewSeed {
@@ -59,6 +60,34 @@ export interface UncoveredSpeechBlock {
   endSec: number;
   cueCount: number;
   textSample: string;
+}
+
+/**
+ * Shorts Tracker translation contract: learners want the living, situational
+ * equivalent natives actually say — never a literal word-for-word calque — and
+ * genuinely different equivalents separated by a slash.
+ */
+export function buildShortsTrackerTranslationRules(lang: ResolvedLanguage): string[] {
+  const isEgyptian = lang.tag === 'ar-eg';
+  const isArabic = lang.code === 'ar';
+  return [
+    `- TARGET TRANSLATION LANGUAGE & DIALECT: ${lang.displayLabel}.`,
+    `- DIALECT VOICE & STYLE: ${lang.promptStyle}.`,
+    '- "translation": Give the REAL situational equivalent that native speakers actually say for this expression — translate the intended meaning, NEVER the individual words.',
+    '- ZERO LITERAL CALQUES: If a word-for-word rendering sounds stiff, foreign, or misses the idiom, discard it. Never output a dictionary gloss, a paraphrase sentence, or an explanation here — the "meaning" field carries the explanation.',
+    '- Keep "translation" as a drop-in spoken phrase that could replace the English expression in the same real-life situation.',
+    '- SELF-CHECK: Before returning, silently test each "translation" by asking whether a native speaker would say that exact phrase in the same situation; if it sounds like a word-for-word rendering, rewrite it.',
+    '- MULTIPLE EQUIVALENTS: When the expression genuinely has more than one common natural equivalent, list them separated by " / " (space slash space), most natural first — never commas, semicolons, or line breaks.',
+    ...(isEgyptian
+      ? [
+          '- CALIBRATION (Egyptian Arabic): "The joke\'s on you" -> "انقلب السحر على الساحر" (NEVER "المقلب عليك" or "المقلب طلع فيك"); "break a leg" -> "بالتوفيق / ربنا يوفقك" (never a literal leg rendering); "it\'s a piece of cake" -> "حاجة سهلة جدًا / زي شرب المية".',
+        ]
+      : isArabic
+        ? [
+            '- CALIBRATION (Arabic): "The joke\'s on you" -> "انقلب السحر على الساحر" (NEVER a literal rendering of "joke"); "break a leg" -> "بالتوفيق" (never a literal leg rendering); "it\'s a piece of cake" -> "في غاية السهولة / سهل جدًا".',
+          ]
+        : []),
+  ];
 }
 
 const WORD_RX = /[a-z0-9']+/g;
@@ -1273,7 +1302,7 @@ export class ChannelsReviewService {
     return this.repo.getVideoReviewItems(userId, channelId, videoId);
   }
 
-  /** Queues one completed Short (or explicit manual extraction) for AI idiom extraction. */
+  /** Queues an explicit AI idiom extraction for one Short. */
   public queueVideoReview(
     userId: string,
     channelId: string,
@@ -1303,12 +1332,13 @@ export class ChannelsReviewService {
       model: aiOpts?.model,
       variant: aiOpts?.variant,
       targetLanguage: aiOpts?.targetLanguage,
+      manualTranscript: aiOpts?.manualTranscript ? String(aiOpts.manualTranscript).trim() : undefined,
     });
     void this.drain();
     return true;
   }
 
-  /** Back-fills the Idiom Library for completed Shorts without valid AI items. */
+  /** Retries failed or interrupted AI extraction jobs. */
   public queuePendingForUser(
     userId: string,
     channelId = '',
@@ -1364,7 +1394,34 @@ export class ChannelsReviewService {
     this.repo.markVideoReviewStatus(userId, channelId, videoId, 'running');
 
     let transcript: TranscriptResult | null = null;
-    if (this.transcript) {
+    if (job.manualTranscript && job.manualTranscript.trim()) {
+      const rawLines = job.manualTranscript
+        .split(/\r?\n|(?<=[.!?])\s+/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+      const totalDur = Math.max(10, video.durationSeconds || rawLines.length * 4);
+      const step = totalDur / Math.max(1, rawLines.length);
+      const cues: TranscriptCue[] = rawLines.map((line, i) => ({
+        start: `${Math.floor((i * step) / 60)}:${((i * step) % 60).toFixed(2).padStart(5, '0')}`,
+        end: `${Math.floor(((i + 1) * step) / 60)}:${(((i + 1) * step) % 60).toFixed(2).padStart(5, '0')}`,
+        start_sec: roundSec(i * step),
+        end_sec: roundSec((i + 1) * step),
+        text: line,
+      }));
+      transcript = {
+        title: video.title,
+        creator: channel.title,
+        url: video.sourceUrl,
+        video_id: video.videoId || video.id,
+        duration_seconds: totalDur,
+        total_cues: cues.length,
+        chunks: [],
+        sentences: [],
+        cues,
+        timed_words: [],
+        full_raw_transcript: job.manualTranscript.trim(),
+      };
+    } else if (this.transcript) {
       try {
         transcript = await this.transcript.extract(video.sourceUrl);
       } catch (err: any) {
@@ -1381,7 +1438,7 @@ export class ChannelsReviewService {
         channelId,
         videoId,
         'failed',
-        'No English captions found for this video. Add idioms manually or try a video with captions.',
+        'No English captions found for this video. Paste a transcript or add idioms manually.',
       );
       return;
     }
@@ -1518,9 +1575,7 @@ export class ChannelsReviewService {
           '- "examples": 2 distinct everyday spoken American English sentences using the target item; leave "tr" as "".',
         ].join('\n')
       : [
-          `- TARGET TRANSLATION LANGUAGE & DIALECT: ${lang.displayLabel}.`,
-          `- DIALECT VOICE & STYLE: ${lang.promptStyle}.`,
-          `- "translation": Natural, idiomatic equivalent of the expression itself in ${lang.displayLabel} using the target dialect voice — NEVER leave this in English or copy "text" verbatim.`,
+          ...buildShortsTrackerTranslationRules(lang),
           `- "meaning": 1 crisp sentence explaining the nuance and tone in ${lang.displayLabel} (${lang.promptStyle}).`,
           `- "usage": 1 short practical sentence on when native speakers say it, written in ${lang.displayLabel} (${lang.promptStyle}).`,
           `- "focus": 1 concrete American pronunciation / connected-speech coaching tip written in ${lang.displayLabel} (${lang.promptStyle}), keeping IPA / English sound examples in Latin script.`,
@@ -1662,7 +1717,11 @@ export class ChannelsReviewService {
 
     const translationContract = isEnglishTarget
       ? '- Write "meaning", "usage", "focus" in English; leave "translation" and "examples[].tr" empty "".'
-      : `- Write "translation", "meaning", "usage", "focus", and "examples[].tr" strictly in ${lang.displayLabel} (${lang.promptStyle}). ${buildSentenceTranslationGuidance(lang, ['tr'])}`;
+      : [
+          ...buildShortsTrackerTranslationRules(lang),
+          `- Write "meaning", "usage", "focus", and "examples[].tr" strictly in ${lang.displayLabel} (${lang.promptStyle}).`,
+          buildSentenceTranslationGuidance(lang, ['tr']),
+        ].join('\n');
 
     const systemPrompt = [
       'You are an elite American English linguist & spoken-expression coach.',
@@ -1715,7 +1774,7 @@ export class ChannelsReviewService {
     try {
       const systemPrompt = [
         `You are an elite native translator working into ${lang.displayLabel}.`,
-        `TARGET DIALECT & STYLE: ${lang.promptStyle}.`,
+        ...buildShortsTrackerTranslationRules(lang),
         'Translate and localize every item’s "translation", "meaning", "usage", "focus", and "examples" ("tr") strictly into the target language and dialect.',
         'NEVER leave translations in English or copy English text verbatim. Keep IPA and English sound examples in Latin script inside "focus".',
         buildSentenceTranslationGuidance(lang, ['tr']),

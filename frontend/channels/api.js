@@ -28,8 +28,11 @@
     getReview(q = {}) {
       const qs = new URLSearchParams();
       if (q.channelId) qs.set('channelId', q.channelId);
+      if (q.platform && q.platform !== 'all') qs.set('platform', q.platform);
       if (q.kind && q.kind !== 'all') qs.set('kind', q.kind);
       if (q.mastery && q.mastery !== 'all') qs.set('mastery', q.mastery);
+      if (q.tier && q.tier !== 'all') qs.set('tier', q.tier);
+      if (q.favorite) qs.set('favorite', '1');
       if (q.due) qs.set('due', '1');
       if (q.sort) qs.set('sort', q.sort);
       if (q.q) qs.set('q', q.q);
@@ -41,6 +44,16 @@
     getReviewSummary: () => apiFetch(`${base}/review/summary`),
     extractPendingReviews: (channelId, aiOpts = {}) =>
       apiFetch(`${base}/review/extract-pending`, json('POST', { channelId, ...aiOpts })),
+    logReview: (itemId, body = {}) =>
+      apiFetch(`${base}/review/${enc(itemId)}/log-review`, json('POST', body)),
+    undoReview: (itemId) =>
+      apiFetch(`${base}/review/${enc(itemId)}/undo-review`, json('POST')),
+    updateReviewItem: (itemId, patch) =>
+      apiFetch(`${base}/review/${enc(itemId)}`, json('PATCH', patch)),
+    bulkReviewAction: (ids, action) =>
+      apiFetch(`${base}/review/bulk`, json('POST', { ids, action })),
+    quickAddReviewItem: (body) =>
+      apiFetch(`${base}/review/quick-add`, json('POST', body)),
     rateReviewItem: (itemId, rating) =>
       apiFetch(`${base}/review/${enc(itemId)}/mastery`, json('PATCH', { rating })),
     saveReviewItemToVault: (itemId) =>
@@ -75,5 +88,7 @@
       apiFetch(`${base}/${enc(id)}/videos/${enc(vid)}/review`, json('POST', { force: Boolean(force), ...aiOpts })),
     addManualVideoReview: (id, vid, body) =>
       apiFetch(`${base}/${enc(id)}/videos/${enc(vid)}/review/manual`, json('POST', body)),
+    saveVideoNotes: (id, vid, notes) =>
+      apiFetch(`${base}/${enc(id)}/videos/${enc(vid)}/notes`, json('PATCH', { notes })),
   };
 })(window);

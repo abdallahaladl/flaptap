@@ -14,6 +14,7 @@ const WORKSPACE_EXACT_PATHS = new Set<string>([
   '/media-hub',
   '/lessons',
   '/shadowing',
+  '/radar',
   '/channels',
   '/feeds',
   '/channel-feeds',
@@ -53,6 +54,7 @@ const WORKSPACE_EXACT_PATHS = new Set<string>([
 ]);
 
 const WORKSPACE_SUBROUTE_PREFIXES = [
+  '/radar/',
   '/channels/',
   '/feeds/',
   '/channel-feeds/',

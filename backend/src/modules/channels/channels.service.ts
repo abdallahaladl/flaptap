@@ -1,9 +1,10 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { SqliteService } from '../../core/database/sqlite.service';
 import { VocabularyService } from '../vocabulary/vocabulary.service';
 import { CHANNEL_CATEGORIES, STARTER_CHANNEL_PRESETS, SUPPORTED_CHANNEL_PLATFORMS } from './channels.catalog';
 import { ChannelsDiscoveryService } from './channels.discovery.service';
+import { ChannelsPlatformService } from './channels.platform.service';
 import { ChannelsRepository } from './channels.repository';
 import { ChannelsReviewService } from './channels.review.service';
 import { ChannelsYoutubeService, YoutubeShortRef } from './channels.youtube.service';
@@ -11,6 +12,7 @@ import {
   AddChannelVideosDto,
   AddVideoWordDto,
   AiExtractVideoWordsDto,
+  BulkReviewActionDto,
   ChannelReviewAiOptions,
   ChannelReviewItemKind,
   ChannelReviewMasteryRating,
@@ -18,8 +20,11 @@ import {
   ChannelSyncState,
   ChannelVideoDrillItem,
   CreateChannelDto,
+  LogReviewDto,
+  QuickAddReviewItemDto,
   ToggleVideoItemDto,
   UpdateChannelDto,
+  UpdateReviewItemDto,
 } from './channels.types';
 
 const AUTO_SYNC_RETRY_MS = 10 * 60 * 1000;
@@ -38,6 +43,8 @@ export class ChannelsService {
     private readonly sqlite: SqliteService,
     private readonly vocabulary: VocabularyService,
     private readonly review: ChannelsReviewService,
+    @Optional()
+    private readonly platformSvc: ChannelsPlatformService = new ChannelsPlatformService(),
   ) {}
 
   getConfig() {
@@ -138,6 +145,74 @@ export class ChannelsService {
     const deleted = this.repo.deleteReviewItem(userId, itemId);
     if (!deleted) throw new NotFoundException('Review item not found.');
     return { deleted: true, summary: this.review.getSummary(userId) };
+  }
+
+  logReviewItem(userId: string, itemId: string, dto: LogReviewDto = {}) {
+    const result = this.repo.logReviewItem(userId, itemId, dto);
+    if (!result) throw new NotFoundException('Review item not found.');
+    this.recordPracticeAndStreak(userId, result.item.videoId || itemId, 1);
+    return result;
+  }
+
+  undoReviewItem(userId: string, itemId: string) {
+    const result = this.repo.undoReviewItem(userId, itemId);
+    if (!result) throw new NotFoundException('Review item not found.');
+    return result;
+  }
+
+  updateReviewItem(userId: string, itemId: string, dto: UpdateReviewItemDto) {
+    const item = this.repo.updateReviewItem(userId, itemId, dto || {});
+    if (!item) throw new NotFoundException('Review item not found.');
+    return { item, summary: this.review.getSummary(userId) };
+  }
+
+  bulkReviewAction(userId: string, dto: BulkReviewActionDto) {
+    const allowed = ['log_review', 'favorite', 'unfavorite', 'delete'];
+    if (!allowed.includes(String(dto?.action || ''))) {
+      throw new BadRequestException('Invalid bulk review action.');
+    }
+    const res = this.repo.bulkReviewAction(userId, dto.ids || [], dto.action);
+    if (dto.action === 'log_review' && res.affected > 0) {
+      this.recordPracticeAndStreak(userId, 'study_bank_bulk', res.affected);
+    }
+    return res;
+  }
+
+  quickAddReviewItem(userId: string, dto: QuickAddReviewItemDto) {
+    const text = String(dto?.text || '').trim();
+    if (!text) throw new BadRequestException('An idiom or expression is required.');
+    let channelId = String(dto.channelId || '').trim();
+    let videoId = String(dto.videoId || '').trim();
+    if (!channelId || !videoId) {
+      const target = this.repo.findOrCreateQuickCaptureVideo(userId);
+      channelId = target.channelId;
+      videoId = target.videoId;
+    } else {
+      this.getVideo(userId, channelId, videoId);
+    }
+    const examples =
+      dto.exampleEn && dto.exampleEn.trim()
+        ? [{ en: dto.exampleEn.trim(), tr: String(dto.exampleTr || '').trim() }]
+        : [];
+    const item = this.repo.addManualReviewItem(userId, channelId, videoId, {
+      kind: dto.kind || 'idiom',
+      text,
+      ipa: String(dto.ipa || '').trim(),
+      meaning: String(dto.meaning || '').trim(),
+      translation: String(dto.translation || '').trim(),
+      userNote: String(dto.userNote || '').trim(),
+      examples,
+      startSec: Number(dto.startSec) || 0,
+      endSec: Number(dto.startSec) || 0,
+      source: 'manual',
+    });
+    return { item, summary: this.review.getSummary(userId) };
+  }
+
+  updateVideoNotes(userId: string, channelId: string, videoId: string, notes: string) {
+    const video = this.repo.updateVideoNotes(userId, channelId, videoId, notes);
+    if (!video) throw new NotFoundException('Video not found.');
+    return { video };
   }
 
   saveReviewItemToVault(userId: string, itemId: string) {
@@ -442,13 +517,23 @@ export class ChannelsService {
   private mapYoutubeShortsToEntries(shorts: YoutubeShortRef[], platform: string) {
     return this.discovery.parseVideosInput({
       defaultPlatform: platform || 'YouTube Shorts',
-      videos: shorts.map((s) => ({
-        sourceUrl: `https://www.youtube.com/shorts/${s.videoId}`,
-        title: s.title,
-        description: s.viewsText ? `${s.viewsText} · YouTube Short` : 'YouTube Short',
-        thumbnailUrl: s.thumbnailUrl,
-        durationSeconds: s.durationSeconds || 45,
-      })),
+      videos: shorts.map((s) => {
+        const isShort = s.isShort !== undefined ? s.isShort : /shorts/i.test(platform);
+        return {
+          sourceUrl: isShort
+            ? `https://www.youtube.com/shorts/${s.videoId}`
+            : `https://www.youtube.com/watch?v=${s.videoId}`,
+          title: s.title,
+          description: s.viewsText
+            ? `${s.viewsText} · ${isShort ? 'YouTube Short' : 'YouTube Video'}`
+            : isShort
+              ? 'YouTube Short'
+              : 'YouTube Video',
+          thumbnailUrl: s.thumbnailUrl,
+          durationSeconds: s.durationSeconds || (isShort ? 45 : 300),
+          isShort,
+        };
+      }),
     });
   }
 
@@ -458,6 +543,7 @@ export class ChannelsService {
       handle: dto.handle,
       sourceUrl: dto.sourceUrl,
       platform: dto.platform,
+      contentScope: dto.contentScope,
     });
     if (!identity.handle && !identity.title) {
       throw new BadRequestException('A channel name, @handle, or URL is required.');
@@ -481,20 +567,23 @@ export class ChannelsService {
     let resolvedTitle = dto.title?.trim() || '';
     let resolvedHandle = identity.handle;
     let resolvedAvatar = '';
+    let resolvedDescription = dto.description?.trim() || '';
     let newestFirstEntries = false;
 
     const isYoutubeTarget =
       /youtube/i.test(identity.platform) ||
       /youtube\.com|youtu\.be/i.test(identity.sourceUrl) ||
-      identity.handle.startsWith('@');
+      Boolean(identity.youtubePlaylistId);
 
     if (videos.length === 0 && isYoutubeTarget) {
       try {
-        const ytResolved = await this.youtube.resolveAndFetchShorts(
+        const ytResolved = await this.youtube.resolveAndFetchChannelContent(
           {
             channelId: identity.youtubeChannelId,
             handle: identity.handle,
             sourceUrl: identity.sourceUrl,
+            playlistId: identity.youtubePlaylistId,
+            contentScope: identity.contentScope,
           },
           2,
         );
@@ -510,12 +599,47 @@ export class ChannelsService {
             newestFirstEntries = true;
           }
         }
-      } catch (err: any) {
+      } catch {
         // Non-fatal: fall through to RSS / empty channel with retryable sync
       }
     }
 
-    if (videos.length === 0) {
+    if (videos.length === 0 && identity.contentScope === 'feed' && identity.sourceUrl) {
+      const rss = await this.platformSvc.fetchRssFeed(identity.sourceUrl);
+      if (rss.title && !resolvedTitle) resolvedTitle = rss.title;
+      if (rss.avatarUrl && !resolvedAvatar) resolvedAvatar = rss.avatarUrl;
+      if (rss.description && !resolvedDescription) resolvedDescription = rss.description;
+      if (rss.entries.length > 0) {
+        videos = this.discovery.parseVideosInput({
+          defaultPlatform: identity.platform,
+          videos: rss.entries,
+        });
+        newestFirstEntries = true;
+      }
+    }
+
+    if (
+      videos.length === 0 &&
+      !isYoutubeTarget &&
+      identity.platform !== 'Custom' &&
+      identity.sourceUrl &&
+      /^https?:\/\//i.test(identity.sourceUrl)
+    ) {
+      const discovered = await this.platformSvc.discoverWithYtDlp(identity.sourceUrl, identity.platform, 36);
+      if (discovered.title && !resolvedTitle) resolvedTitle = discovered.title;
+      if (discovered.handle && !dto.handle) resolvedHandle = discovered.handle;
+      if (discovered.avatarUrl && !resolvedAvatar) resolvedAvatar = discovered.avatarUrl;
+      if (discovered.description && !resolvedDescription) resolvedDescription = discovered.description;
+      if (discovered.entries.length > 0) {
+        videos = this.discovery.parseVideosInput({
+          defaultPlatform: identity.platform,
+          videos: discovered.entries,
+        });
+        newestFirstEntries = true;
+      }
+    }
+
+    if (videos.length === 0 && isYoutubeTarget) {
       videos = await this.discovery.tryDiscoverLiveChannelFeed(identity);
     }
 
@@ -527,9 +651,10 @@ export class ChannelsService {
       sourceUrl: identity.sourceUrl,
       avatarUrl: resolvedAvatar,
       category: dto.category,
-      description: dto.description,
+      description: resolvedDescription,
       targetLanguage: dto.targetLanguage,
       queueDirection: dto.queueDirection,
+      contentScope: identity.contentScope,
       youtubeChannelId,
       shortsContinuation,
       hasMoreShorts,
@@ -545,11 +670,49 @@ export class ChannelsService {
     const meta = this.repo.getChannelSyncMeta(userId, channelId);
     if (!meta) throw new NotFoundException('Channel not found.');
 
-    const resolved = await this.youtube.resolveAndFetchShorts(
+    if (meta.contentScope === 'feed' && meta.sourceUrl) {
+      const rss = await this.platformSvc.fetchRssFeed(meta.sourceUrl);
+      const entries = this.discovery.parseVideosInput({
+        defaultPlatform: meta.platform,
+        videos: rss.entries,
+      });
+      const { addedCount } = this.repo.insertVideosIntoChannel(userId, channelId, entries, 'newer');
+      this.repo.updateChannelSyncMeta(userId, channelId, {
+        avatarUrl: rss.avatarUrl || undefined,
+        fullSyncCompleted: true,
+        hasMoreShorts: false,
+      });
+      return {
+        addedCount,
+        channel: { ...this.repo.getChannelDetail(userId, channelId)!, sync: this.getSyncState(channelId) },
+      };
+    }
+
+    const isYoutubeTarget = /youtube/i.test(meta.platform) || /youtube\.com|youtu\.be/i.test(meta.sourceUrl);
+    if (!isYoutubeTarget && meta.platform !== 'Custom' && meta.sourceUrl) {
+      const discovered = await this.platformSvc.discoverWithYtDlp(meta.sourceUrl, meta.platform, 40);
+      const entries = this.discovery.parseVideosInput({
+        defaultPlatform: meta.platform,
+        videos: discovered.entries,
+      });
+      const { addedCount } = this.repo.insertVideosIntoChannel(userId, channelId, entries, 'newer');
+      this.repo.updateChannelSyncMeta(userId, channelId, {
+        avatarUrl: discovered.avatarUrl || undefined,
+        fullSyncCompleted: true,
+        hasMoreShorts: false,
+      });
+      return {
+        addedCount,
+        channel: { ...this.repo.getChannelDetail(userId, channelId)!, sync: this.getSyncState(channelId) },
+      };
+    }
+
+    const resolved = await this.youtube.resolveAndFetchChannelContent(
       {
         channelId: meta.youtubeChannelId,
         handle: meta.handle,
         sourceUrl: meta.sourceUrl,
+        contentScope: meta.contentScope,
       },
       1,
     );
@@ -737,23 +900,13 @@ export class ChannelsService {
       }),
     );
     if (!res) throw new NotFoundException('Video not found.');
-    let reviewQueued = false;
     if (res.transitionedToDone) {
       this.recordPracticeAndStreak(userId, videoId, res.video.totalItems);
-      reviewQueued = this.review.queueVideoReview(userId, channelId, videoId, false, {
-        keyId: dto.keyId,
-        model: dto.model,
-        variant: dto.variant,
-        targetLanguage: dto.targetLanguage,
-      });
     }
     return {
-      video: {
-        ...res.video,
-        reviewStatus: reviewQueued ? ('pending' as ChannelReviewStatus) : res.video.reviewStatus,
-      },
+      video: res.video,
       transitionedToDone: res.transitionedToDone,
-      reviewQueued,
+      reviewQueued: false,
       channel: this.repo.getChannelDetail(userId, channelId, { limit: 1 })!,
     };
   }

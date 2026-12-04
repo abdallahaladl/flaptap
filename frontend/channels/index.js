@@ -1,7 +1,7 @@
 /* ==========================================================================
-   CHANNELS — FEATURE SHELL (channels/index.js)
-   YouTube Shorts unlimited queue tracker, animated completion controls,
-   YT.Player vertical Shorts player, and Idiom Library integration.
+   CREATOR RADAR — FEATURE SHELL (channels/index.js)
+   Multi-platform creator queue tracker, unified header, Follow Creator sheet,
+   25/75 resizable media study player, and Study Bank integration.
    ========================================================================== */
 (function (global) {
   'use strict';
@@ -29,17 +29,20 @@
     sync: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>',
     grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="9" rx="1.5"/><rect x="3" y="15" width="7" height="6" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/></svg>',
     list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>',
-    notes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
     audio: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h3l5 4V5L7 9H4Z"/><path d="M16 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>',
     shelf: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4v16H5zM12 4h3v16h-3z"/><path d="m16.5 5 3.5 1-3 14-3.5-1"/></svg>',
     bolt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></svg>',
     more: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
+    star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+    eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>',
+    radar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12 18.2 5.8"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>',
   };
 
   const st = {
     view: 'hub',
     surface: 'channels',
     viewMode: localStorage.getItem(VIEW_MODE_KEY) === 'list' ? 'list' : 'grid',
+    hubPlatformFilter: 'all',
     config: null,
     overview: null,
     detail: null,
@@ -50,6 +53,8 @@
     expanded: new Set(),
     menuOpen: false,
     sheetOpen: false,
+    sheetPlatform: 'Auto',
+    sheetScope: 'shorts',
     creating: false,
     syncing: false,
     syncPollTimer: null,
@@ -68,6 +73,9 @@
     playerIframeId: '',
     playerError: false,
     playerRate: 1.0,
+    playerLoop: false,
+    playerMediaPct: 0,
+    playerSideTab: 'expressions',
     playerAiOpen: false,
     playerDrawerOpen: false,
     pendingPlayUpNext: false,
@@ -80,25 +88,6 @@
   const user = () => global.FlaptapWorkspace?.getUser?.() || null;
   const toast = (m) => global.FlaptapWorkspace?.showToast?.(m);
   const nav = (id) => global.FlaptapRouter?.navigate('channels', { noteId: id || '' });
-
-  const playerYt = global.FlaptapChannelsYt?.createController?.() || null;
-  let playerAiSelector = null;
-
-  function syncActiveClipDom(clipId) {
-    st.activeClipId = clipId || '';
-    const host = document.getElementById('ch-player-host');
-    if (!host) return;
-    host.querySelectorAll('.ch-reel-line[data-review-id]').forEach((card) => {
-      card.classList.toggle('is-playing', Boolean(st.activeClipId && card.dataset.reviewId === st.activeClipId));
-    });
-    host.querySelectorAll('.ch-audio-btn[data-ch-hear]').forEach((btn) => {
-      btn.classList.toggle('is-playing', Boolean(st.activeClipId && btn.dataset.chHear === st.activeClipId));
-    });
-  }
-
-  playerYt?.setClipStateListener?.(({ playing, clipId }) => {
-    syncActiveClipDom(playing ? clipId : '');
-  });
 
   async function guarded(fn) {
     try {
@@ -116,9 +105,7 @@
   }
 
   function getAiSelection() {
-    return {
-      targetLanguage: getTranslationPref().tag,
-    };
+    return { targetLanguage: getTranslationPref().tag };
   }
 
   const reviewCtrl = global.FlaptapChannelsReview.createController({
@@ -132,12 +119,47 @@
         st.overview.reviewItemsCount = summary.totalItems;
         st.overview.reviewPendingVideos = summary.pendingVideos;
       }
+      const badge = document.getElementById('ch-nav-bank-count');
+      if (badge && summary) {
+        badge.textContent = String(summary.totalItems || 0);
+        badge.hidden = !summary.totalItems;
+      }
     },
     onVaultSaved: (itemId) => {
       if (itemId) st.vaultedIds.add(itemId);
     },
     onRenderMain: () => renderMain(),
     getAiSelection,
+  });
+
+  const playerCtrl = global.FlaptapChannelsPlayer.createController({
+    ICON,
+    toast,
+    guarded,
+    getDetail: () => st.detail,
+    getState: () => st,
+    getTranslationPref,
+    getAiSelection,
+    extractYtId,
+    cleanShortTitle,
+    thumbImgHtml,
+    statusChip,
+    loadVideoReview: (vid, opts) => loadVideoReview(vid, opts),
+    onAfterClose: () => renderMain(),
+    onStepPage: async (targetPage, pick) => {
+      await loadDetail(st.channelId, { pageOverride: targetPage, noScroll: true });
+      const updated = st.detail?.videos || [];
+      if (updated.length > 0) {
+        const picked = pick === 'last' ? updated[updated.length - 1] : updated[0];
+        st.playerVideoId = picked.id;
+        st.playerError = false;
+        st.activeClipId = '';
+        playerCtrl.render();
+        void loadVideoReview(st.playerVideoId);
+      }
+    },
+    onClick: (e) => onClick(e),
+    onSubmit: (e) => onSubmit(e),
   });
 
   /* ---------- Helpers ---------- */
@@ -148,7 +170,7 @@
       .replace(/\s+/g, ' ')
       .replace(/^[.\s·-]+|[.\s·-]+$/g, '')
       .trim();
-    return cleaned || String(title || 'Short').trim();
+    return cleaned || String(title || 'Video').trim();
   }
 
   function extractYtId(v) {
@@ -162,7 +184,10 @@
   function thumbUrlFor(v) {
     if (v?.thumbnailUrl && /^https?:\/\//i.test(v.thumbnailUrl)) return v.thumbnailUrl;
     const ytId = extractYtId(v);
-    return ytId ? `https://i.ytimg.com/vi/${ytId}/oar2.jpg` : '';
+    if (!ytId) return '';
+    return v?.isShort === false
+      ? `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`
+      : `https://i.ytimg.com/vi/${ytId}/oar2.jpg`;
   }
 
   function thumbImgHtml(v, cls = '') {
@@ -170,6 +195,31 @@
     const ytId = extractYtId(v);
     if (!src) return `<div class="ch-thumb-placeholder ${cls}">${ICON.play}</div>`;
     return `<img class="ch-thumb-img ${cls}" src="${esc(src)}" alt="${esc(cleanShortTitle(v.title))}" loading="lazy" decoding="async" data-ytid="${esc(ytId)}" data-fb="0" onerror="window.FlaptapChannels && window.FlaptapChannels._onThumbErr(this)">`;
+  }
+
+  function platformIcon(platform, size = 14) {
+    const sp = global.FlaptapSourceProviders;
+    if (!sp) return '';
+    const p = String(platform || '').toLowerCase();
+    let key = 'web';
+    if (p.includes('youtube')) key = 'youtube';
+    else if (p.includes('tiktok')) key = 'tiktok';
+    else if (p.includes('instagram')) key = 'instagram';
+    else if (p === 'x' || p.includes('twitter')) key = 'x';
+    else if (p.includes('podcast') || p.includes('rss')) key = 'podcast';
+    else if (p.includes('vimeo')) key = 'vimeo';
+    else if (p.includes('ted')) key = 'ted';
+    else if (p.includes('soundcloud')) key = 'soundcloud';
+    else if (p.includes('substack')) key = 'substack';
+    else if (p.includes('custom')) key = 'media';
+    return sp.iconSvg(key, size);
+  }
+
+  function mediaUnitLabel(channel, plural = true) {
+    const p = String(channel?.platform || '').toLowerCase();
+    if (p.includes('podcast') || p.includes('rss')) return plural ? 'episodes' : 'episode';
+    if (p.includes('tiktok') || p.includes('instagram') || p.includes('shorts')) return plural ? 'clips' : 'clip';
+    return plural ? 'videos' : 'video';
   }
 
   function avatarHtml(c, cls = 'ch-avatar') {
@@ -180,7 +230,7 @@
     return `<div class="${cls}"><span>${letter}</span></div>`;
   }
 
-  function ring(pct, size = 64, color = 'var(--ap-blue)') {
+  function ring(pct, size = 56, color = 'var(--ap-blue)') {
     const r = (size - 8) / 2;
     const c = 2 * Math.PI * r;
     const off = c * (1 - Math.min(100, Math.max(0, pct)) / 100);
@@ -208,71 +258,59 @@
     return '<span class="ch-chip ch-chip-new">New</span>';
   }
 
-  function fmtTime(sec) {
-    return global.FlaptapChannelsReview.fmtTime(sec);
-  }
-
-  function fmtClipRange(startSec, endSec) {
-    return global.FlaptapChannelsReview.fmtClipRange(startSec, endSec);
-  }
-
-  function fmtExactTime(sec) {
-    return global.FlaptapChannelsReview.fmtExactTime(sec);
-  }
-
-  function kindLabel(kind) {
-    return global.FlaptapChannelsReview.kindLabel(kind);
-  }
-
   function syncBreadcrumb() {
     if (document.documentElement.getAttribute('data-active-section') !== 'channels') return;
     const crumbEl = document.getElementById('topbar-breadcrumb');
     if (!crumbEl) return;
-    const currentLabel =
-      st.surface === 'review'
-        ? 'Idiom Library'
-        : st.view === 'detail' && st.detail
-          ? st.detail.title
-          : '';
-
-    const nodes = crumbEl.querySelectorAll('.crumb-current, .crumb-parent-btn');
+    const last = crumbEl.querySelector('.crumb-current');
+    if (!last) return;
     if (st.surface === 'review') {
-      const last = crumbEl.querySelector('.crumb-current');
-      if (last) last.textContent = 'Idiom Library';
+      last.textContent = 'Study Bank';
     } else if (st.view === 'detail' && st.detail) {
-      const last = crumbEl.querySelector('.crumb-current');
-      if (last) last.textContent = st.detail.title;
-    } else if (nodes.length > 0 && !currentLabel) {
-      const last = crumbEl.querySelector('.crumb-current');
-      if (last) last.textContent = 'Channels';
+      last.textContent = st.detail.title;
+    } else {
+      last.textContent = 'Creator Radar';
     }
   }
 
-  function surfaceTabs() {
+  /* ---------- Unified Top Workspace Header ---------- */
+
+  function renderUnifiedHeader() {
     if (!user()) return '';
     const count = reviewCtrl.state.summary?.totalItems ?? st.overview?.reviewItemsCount ?? 0;
-    const due = reviewCtrl.state.summary?.dueCount ?? 0;
-    return `<div class="ch-top-nav">
-      <nav class="ch-surface-tabs" aria-label="Channels and Idiom Library">
-        <button type="button" class="${st.surface === 'channels' ? 'active' : ''}" data-ch-surface="channels">${ICON.grid}<span>Channels</span></button>
-        <button type="button" class="${st.surface === 'review' ? 'active' : ''}" data-ch-surface="review">${ICON.shelf}<span>Idiom Library</span>${count ? `<b>${count}</b>` : ''}</button>
-      </nav>
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+
+    return `<header class="ch-unified-header">
+      <div class="ch-unified-left">
+        <div class="ch-brand-title">
+          <span class="ch-brand-mark" aria-hidden="true">${ICON.radar}</span>
+          <div>
+            <h1>Creator Radar</h1>
+          </div>
+        </div>
+        <nav class="ch-surface-tabs" aria-label="Creator Radar views">
+          <button type="button" class="${st.surface === 'channels' ? 'active' : ''}" data-ch-surface="channels">
+            ${ICON.grid}<span>Creators</span>
+          </button>
+          <button type="button" class="${st.surface === 'review' ? 'active' : ''}" data-ch-surface="review">
+            ${ICON.shelf}<span>Study Bank</span>
+            <b id="ch-nav-bank-count" ${count ? '' : 'hidden'}>${count || 0}</b>
+          </button>
+        </nav>
+      </div>
+      <div class="ch-unified-right">
         <span id="ch-antigravity-link"></span>
         ${
-          count > 0 && st.surface === 'channels'
-            ? `<button type="button" class="ch-btn ch-btn-ghost ch-btn-sm ch-rapid-quick-btn" data-ch-act="hub-rapid">
-                ${ICON.bolt}<span>Rapid Review${due > 0 ? ` (${due} due)` : ''}</span>
-              </button>`
-            : ''
+          st.surface === 'channels'
+            ? `<button type="button" class="ch-btn ch-btn-primary ch-btn-sm" data-ch-act="open-sheet">${ICON.plus}<span>Follow Creator</span></button>`
+            : `<button type="button" class="ch-btn ch-btn-primary ch-btn-sm" data-ch-act="quick-sprint" ${count ? '' : 'disabled'}>${ICON.bolt}<span>Sprint</span></button>`
         }
       </div>
-    </div>`;
+    </header>`;
   }
 
   function syncLabel(sync) {
     if (!sync || sync.state === 'idle') return '';
-    if (sync.state === 'running') return 'Syncing full YouTube Shorts catalog…';
+    if (sync.state === 'running') return 'Syncing full creator catalog…';
     if (sync.state === 'done') return 'Full catalog synced';
     if (sync.state === 'paused') return sync.error || 'Sync paused — resumes automatically';
     if (sync.state === 'error') return sync.error || 'Sync needs a retry';
@@ -285,9 +323,9 @@
       if (!fullSyncCompleted && totalVideos > 0) {
         return `<div class="ch-sync-banner" id="ch-sync-banner" role="status">
           ${ICON.sync}
-          <span>More older Shorts may exist on YouTube.</span>
+          <span>More items may exist on this creator's feed.</span>
           <span class="ch-sync-count">${totalVideos} loaded</span>
-          <button type="button" class="ch-btn ch-btn-ghost ch-btn-sm" data-ch-act="sync">Pull all Shorts</button>
+          <button type="button" class="ch-btn ch-btn-ghost ch-btn-sm" data-ch-act="sync">Sync Feed</button>
         </div>`;
       }
       return '';
@@ -303,9 +341,9 @@
   }
 
   function authGate() {
-    return `<div class="ch-empty"><div class="ch-empty-orb">${ICON.play}</div>
-      <h2>Study YouTube Shorts &amp; master everyday idioms</h2>
-      <p>Sign in to import any YouTube channel's full Shorts catalog, track your queue, and drill every extracted idiom with audio and movie clips.</p>
+    return `<div class="ch-empty"><div class="ch-empty-orb">${ICON.radar}</div>
+      <h2>Follow any creator — master every expression</h2>
+      <p>Sign in to follow creators on YouTube, TikTok, Instagram, X, and Podcasts, track your watch queue, and drill every extracted idiom in your Study Bank.</p>
       <button class="ch-btn ch-btn-primary" data-ch-act="signin">Sign in to start</button></div>`;
   }
 
@@ -316,52 +354,62 @@
     if (!o) return `<div class="ch-loading"><span class="ch-spinner"></span></div>`;
     const spot = o.upNextSpotlight;
 
-    const header = `<header class="ch-hero">
-      <div class="ch-hero-copy">
-        <span class="ch-eyebrow">Studio</span>
-        <h1>Channels</h1>
-        <p>Paste a YouTube channel once — Flaptap pulls every Short, resumes at Up Next, and builds your personal Idiom Library.</p>
-      </div>
-      <div class="ch-hero-stats">
-        ${ring(o.overallCompletionPct, 82)}
+    const overviewStrip = `<div class="ch-hub-strip">
+      <div class="ch-hub-strip-stats">
+        ${ring(o.overallCompletionPct, 58)}
         <dl>
-          <div><dt>Done</dt><dd>${o.completedVideos}<small>/${o.totalVideos}</small></dd></div>
+          <div><dt>Completed</dt><dd>${o.completedVideos}<small>/${o.totalVideos}</small></dd></div>
           <div><dt>Remaining</dt><dd>${o.remainingVideos}</dd></div>
-          <div><dt>Idioms</dt><dd>${o.reviewItemsCount || 0}</dd></div>
+          <div><dt>Study Bank</dt><dd>${o.reviewItemsCount || 0}</dd></div>
         </dl>
       </div>
-      <button class="ch-btn ch-btn-primary" data-ch-act="open-sheet">${ICON.plus}<span>Add channel</span></button>
-    </header>`;
+      ${
+        spot
+          ? `<div class="ch-hub-upnext" style="--ch-accent:${esc(spot.channelAccentColor)}">
+              <button type="button" class="ch-hub-upnext-thumb" data-ch-act="watch-spot" data-channel="${esc(spot.channelId)}" data-video="${esc(spot.video.id)}">
+                ${thumbImgHtml(spot.video)}
+                <span class="ch-spot-play">${ICON.play}</span>
+              </button>
+              <div class="ch-hub-upnext-copy">
+                <span class="ch-spot-badge-inline">Up next · ${esc(spot.channelTitle)} #${spot.video.queueOrderNumber}</span>
+                <strong dir="auto">${esc(cleanShortTitle(spot.video.title))}</strong>
+              </div>
+              <button type="button" class="ch-btn ch-btn-primary ch-btn-sm" data-ch-act="watch-spot" data-channel="${esc(spot.channelId)}" data-video="${esc(spot.video.id)}">${ICON.play}<span>Watch</span></button>
+            </div>`
+          : ''
+      }
+    </div>`;
 
-    const spotlight = spot
-      ? `<section class="ch-spot" style="--ch-accent:${esc(spot.channelAccentColor)}">
-          <div class="ch-spot-body">
-            <div class="ch-spot-meta"><span class="ch-spot-badge">Up next</span><span>${esc(spot.channelTitle)} · #${spot.video.queueOrderNumber} of ${spot.channelTotalVideos}</span></div>
-            <h2 dir="auto" style="text-align:start">${esc(cleanShortTitle(spot.video.title))}</h2>
-            <p>${esc(spot.video.description || 'Ready to watch and shadow.')}</p>
-            <div class="ch-spot-actions">
-              <button class="ch-btn ch-btn-primary" data-ch-act="watch-spot" data-channel="${esc(spot.channelId)}" data-video="${esc(spot.video.id)}">${ICON.play}<span>Watch Up Next</span></button>
-              <button class="ch-btn ch-btn-ghost" data-ch-act="resume" data-channel="${esc(spot.channelId)}">Open channel</button>
-            </div>
-          </div>
-          <button type="button" class="ch-spot-thumb" data-ch-act="watch-spot" data-channel="${esc(spot.channelId)}" data-video="${esc(spot.video.id)}" aria-label="Watch ${esc(cleanShortTitle(spot.video.title))}">
-            ${thumbImgHtml(spot.video)}
-            <span class="ch-spot-play">${ICON.play}</span>
-          </button>
-        </section>`
-      : '';
+    const platforms = Array.from(new Set((o.channels || []).map((c) => c.platform).filter(Boolean)));
+    const platformFilterBar =
+      platforms.length > 1
+        ? `<div class="ch-platform-pills">
+            <button type="button" class="ch-pill-toggle ${st.hubPlatformFilter === 'all' ? 'active' : ''}" data-ch-hub-platform="all">All (${o.channels.length})</button>
+            ${platforms
+              .map(
+                (p) =>
+                  `<button type="button" class="ch-pill-toggle ${st.hubPlatformFilter === p ? 'active' : ''}" data-ch-hub-platform="${esc(p)}">${platformIcon(p, 13)}<span>${esc(p)}</span></button>`,
+              )
+              .join('')}
+          </div>`
+        : '';
 
     const pulling = o.channels.filter((c) => c.sync?.state === 'running').length;
     const pullNote = pulling
-      ? `<div class="ch-hub-sync-note" id="ch-hub-sync-note"><span class="ch-btn-spin"></span><span>Syncing Shorts catalog for ${pulling} channel${pulling === 1 ? '' : 's'}…</span></div>`
+      ? `<div class="ch-hub-sync-note" id="ch-hub-sync-note"><span class="ch-btn-spin"></span><span>Syncing feed for ${pulling} creator${pulling === 1 ? '' : 's'}…</span></div>`
       : '';
 
-    const cards = o.channels.length
-      ? o.channels.map(channelCard).join('')
-      : `<div class="ch-empty ch-empty-inline"><h2>Add your first YouTube channel</h2><p>Paste any channel link or @handle — Flaptap pulls all Shorts automatically.</p>
-          <button class="ch-btn ch-btn-primary" data-ch-act="open-sheet">${ICON.plus}<span>Add channel</span></button></div>`;
+    const filteredChannels =
+      st.hubPlatformFilter === 'all'
+        ? o.channels
+        : o.channels.filter((c) => c.platform === st.hubPlatformFilter);
 
-    return `${header}${pullNote}${spotlight}<section class="ch-grid" aria-label="Your channels">${cards}</section>`;
+    const cards = filteredChannels.length
+      ? filteredChannels.map(channelCard).join('')
+      : `<div class="ch-empty ch-empty-inline"><h2>Follow your first creator</h2><p>Paste a YouTube, TikTok, Instagram, X, or Podcast RSS link — Creator Radar organizes the feed and Study Bank automatically.</p>
+          <button class="ch-btn ch-btn-primary" data-ch-act="open-sheet">${ICON.plus}<span>Follow Creator</span></button></div>`;
+
+    return `${overviewStrip}${platformFilterBar}${pullNote}<section class="ch-grid" aria-label="Followed creators">${cards}</section>`;
   }
 
   function channelCard(c) {
@@ -370,30 +418,33 @@
     return `<article class="ch-card" style="--ch-accent:${esc(c.accentColor)}" data-ch-open="${esc(c.id)}" tabindex="0" role="link" aria-label="Open ${esc(c.title)}">
       <div class="ch-card-top">
         ${avatarHtml(c)}
-        <div class="ch-card-title"><h3>${esc(c.title)}</h3><span>${esc(c.handle)} · ${esc(c.platform)}</span></div>
-        ${ring(s.completionPct, 52, c.accentColor)}
+        <div class="ch-card-title">
+          <h3>${esc(c.title)}</h3>
+          <span class="ch-card-plat">${platformIcon(c.platform, 12)}<span>${esc(c.handle)} · ${esc(c.platform)}</span></span>
+        </div>
+        ${ring(s.completionPct, 50, c.accentColor)}
       </div>
       ${queueMap(c.queueMap, c.accentColor)}
-      <div class="ch-card-stats"><span><b>${s.completedVideos}</b>/${s.totalVideos} done</span><span>${s.remainingVideos} remaining</span><span>${s.completionPct}%</span></div>
+      <div class="ch-card-stats"><span><b>${s.completedVideos}</b>/${s.totalVideos} done</span><span>${s.remainingVideos} left</span><span>${s.completionPct}%</span></div>
       ${
         c.sync && c.sync.state === 'running'
-          ? `<div class="ch-card-sync"><span class="ch-btn-spin"></span><span>Syncing Shorts · ${c.stats.totalVideos} loaded</span></div>`
+          ? `<div class="ch-card-sync"><span class="ch-btn-spin"></span><span>Syncing · ${c.stats.totalVideos} loaded</span></div>`
           : ''
       }
       ${
         next
           ? `<div class="ch-next">
-              <div class="ch-next-thumb">${thumbImgHtml(next)}</div>
+              <div class="ch-next-thumb ${next.isShort === false ? 'is-land' : ''}">${thumbImgHtml(next)}</div>
               <div class="ch-next-info"><small>Up next · #${next.queueOrderNumber}</small><strong dir="auto">${esc(cleanShortTitle(next.title))}</strong></div>
             </div>`
-          : `<div class="ch-next ch-next-done"><div class="ch-next-info"><strong>${s.totalVideos ? 'All Shorts completed' : 'No Shorts synced yet — open to sync'}</strong></div></div>`
+          : `<div class="ch-next ch-next-done"><div class="ch-next-info"><strong>${s.totalVideos ? `All ${mediaUnitLabel(c)} completed` : 'No items synced yet — open to sync'}</strong></div></div>`
       }
       <div class="ch-card-actions">
         <div class="ch-card-btns">
           <button class="ch-btn ch-btn-primary ch-btn-sm" data-ch-act="resume" data-channel="${esc(c.id)}">${next ? 'Continue' : 'Open'}</button>
           ${next ? `<button class="ch-btn ch-btn-ghost ch-btn-sm" data-ch-act="watch-spot" data-channel="${esc(c.id)}" data-video="${esc(next.id)}">${ICON.play}<span>Watch</span></button>` : ''}
         </div>
-        <button class="ch-icon-btn ${c.isPinned ? 'is-on' : ''}" data-ch-act="pin" data-channel="${esc(c.id)}" aria-label="Pin channel" title="Pin">${ICON.pin}</button>
+        <button class="ch-icon-btn ${c.isPinned ? 'is-on' : ''}" data-ch-act="pin" data-channel="${esc(c.id)}" aria-label="Pin creator" title="Pin">${ICON.pin}</button>
       </div>
     </article>`;
   }
@@ -419,31 +470,27 @@
     const pageBtns = [];
     let prev = 0;
     for (const n of pages) {
-      if (prev && n - prev > 1) {
-        pageBtns.push('<span class="ch-page-ellipsis">…</span>');
-      }
-      pageBtns.push(
-        `<button type="button" class="ch-page-btn ${n === cur ? 'active' : ''}" data-ch-page="${n}">${n}</button>`,
-      );
+      if (prev && n - prev > 1) pageBtns.push('<span class="ch-page-ellipsis">…</span>');
+      pageBtns.push(`<button type="button" class="ch-page-btn ${n === cur ? 'active' : ''}" data-ch-page="${n}">${n}</button>`);
       prev = n;
     }
 
-    return `<nav class="ch-pagination" aria-label="Shorts pages">
-      <span class="ch-page-info">Showing <b>${startNum}–${endNum}</b> of <b>${p.totalFiltered}</b> Shorts</span>
+    return `<nav class="ch-pagination" aria-label="Creator feed pages">
+      <span class="ch-page-info">Showing <b>${startNum}–${endNum}</b> of <b>${p.totalFiltered}</b></span>
       <div class="ch-page-controls">
         <button type="button" class="ch-page-btn" data-ch-page="${cur - 1}" ${cur <= 1 ? 'disabled' : ''}>Prev</button>
         ${pageBtns.join('')}
         <button type="button" class="ch-page-btn" data-ch-page="${cur + 1}" ${cur >= total ? 'disabled' : ''}>Next</button>
         ${
           p.upNextPage && p.upNextPage !== cur && upNextQueueNumber
-            ? `<button type="button" class="ch-btn ch-btn-ghost ch-btn-sm" data-ch-page="${p.upNextPage}">Go to Up Next (#${upNextQueueNumber})</button>`
+            ? `<button type="button" class="ch-btn ch-btn-ghost ch-btn-sm" data-ch-page="${p.upNextPage}">Up Next (#${upNextQueueNumber})</button>`
             : ''
         }
       </div>
     </nav>`;
   }
 
-  /* ---------- Channel Detail ---------- */
+  /* ---------- Creator Detail ---------- */
 
   function renderDetail() {
     const d = st.detail;
@@ -455,56 +502,53 @@
       { id: 'progress', label: `In progress (${s.inProgressVideos})` },
       { id: 'done', label: `Done (${s.completedVideos})` },
     ]
-      .map(
-        (f) =>
-          `<button class="ch-tab ${st.filter === f.id ? 'active' : ''}" data-ch-filter="${f.id}">${esc(f.label)}</button>`,
-      )
+      .map((f) => `<button class="ch-tab ${st.filter === f.id ? 'active' : ''}" data-ch-filter="${f.id}">${esc(f.label)}</button>`)
       .join('');
 
+    const hasLandscape = d.videos.some((v) => v.isShort === false);
     const bodyHtml = !d.videos.length
-      ? `<div class="ch-empty ch-empty-inline"><h2>No Shorts found here</h2><p>${
+      ? `<div class="ch-empty ch-empty-inline"><h2>No ${mediaUnitLabel(d)} found here</h2><p>${
           s.totalVideos === 0
-            ? 'Click Sync Shorts to pull Shorts from this channel, or add links manually.'
+            ? 'Click Sync Feed to pull items from this creator, or add links manually.'
             : 'Try another filter or clear your search.'
         }</p></div>`
       : st.viewMode === 'grid'
-        ? `<div class="ch-shorts-grid">${d.videos.map(shortGridCard).join('')}</div>`
+        ? `<div class="ch-shorts-grid ${hasLandscape ? 'has-landscape' : ''}">${d.videos.map(shortGridCard).join('')}</div>`
         : `<div class="ch-list">${d.videos.map(videoRow).join('')}</div>`;
 
     const isRunning = st.syncing || d.sync?.state === 'running';
 
     return `<div style="--ch-accent:${esc(d.accentColor)}">
-      <button class="ch-back" data-ch-act="hub">${ICON.back}<span>All channels</span></button>
+      <button class="ch-back" data-ch-act="hub">${ICON.back}<span>All creators</span></button>
       <header class="ch-hero ch-hero-detail">
         <div class="ch-hero-channel">
           ${avatarHtml(d, 'ch-avatar ch-avatar-lg')}
           <div class="ch-hero-copy">
-            <span class="ch-eyebrow">${esc(d.platform)} · ${esc(d.handle)}</span>
+            <span class="ch-eyebrow">${platformIcon(d.platform, 12)} ${esc(d.platform)} · ${esc(d.handle)}</span>
             <h1>${esc(d.title)}</h1>
-            <p><b>${s.completedVideos}</b> of <b>${s.totalVideos}</b> Shorts complete · ${s.remainingVideos} remaining · ${s.completionPct}%</p>
+            <p><b>${s.completedVideos}</b> of <b>${s.totalVideos}</b> ${mediaUnitLabel(d)} complete · ${s.remainingVideos} remaining · ${s.completionPct}%</p>
           </div>
         </div>
-        <div class="ch-hero-stats">${ring(s.completionPct, 82, d.accentColor)}</div>
+        <div class="ch-hero-stats">${ring(s.completionPct, 74, d.accentColor)}</div>
         <div class="ch-hero-tools">
           ${d.upNextVideo ? `<button class="ch-btn ch-btn-primary ch-btn-sm" data-ch-act="play-upnext">${ICON.play}<span>Watch Up Next (#${d.upNextVideo.queueOrderNumber})</span></button>` : ''}
-          ${d.reviewItemCount > 0 ? `<button class="ch-btn ch-btn-ghost ch-btn-sm" data-ch-act="open-shelf" data-channel="${esc(d.id)}">${ICON.shelf}<span>Idioms (${d.reviewItemCount})</span></button>` : ''}
-          ${d.reviewItemCount > 0 ? `<button class="ch-btn ch-btn-ghost ch-btn-sm" data-ch-act="channel-rapid" data-channel="${esc(d.id)}">${ICON.bolt}<span>Rapid Review</span></button>` : ''}
+          ${d.reviewItemCount > 0 ? `<button class="ch-btn ch-btn-ghost ch-btn-sm" data-ch-act="open-shelf" data-channel="${esc(d.id)}">${ICON.shelf}<span>Study Bank (${d.reviewItemCount})</span></button>` : ''}
           <button class="ch-btn ch-btn-ghost ch-btn-sm" data-ch-act="sync" ${isRunning ? 'disabled' : ''}>
-            ${isRunning ? '<span class="ch-btn-spin"></span><span>Syncing…</span>' : `${ICON.sync}<span>Sync Shorts</span>`}
+            ${isRunning ? '<span class="ch-btn-spin"></span><span>Syncing…</span>' : `${ICON.sync}<span>Sync Feed</span>`}
           </button>
           <div class="ch-seg-toggle" role="group" aria-label="View layout">
-            <button type="button" class="${st.viewMode === 'grid' ? 'active' : ''}" data-ch-viewmode="grid" title="Shorts grid">${ICON.grid}<span>Shorts</span></button>
-            <button type="button" class="${st.viewMode === 'list' ? 'active' : ''}" data-ch-viewmode="list" title="Checklist">${ICON.list}<span>Checklist</span></button>
+            <button type="button" class="${st.viewMode === 'grid' ? 'active' : ''}" data-ch-viewmode="grid">${ICON.grid}<span>Cards</span></button>
+            <button type="button" class="${st.viewMode === 'list' ? 'active' : ''}" data-ch-viewmode="list">${ICON.list}<span>List</span></button>
           </div>
           <button class="ch-btn ch-btn-ghost ch-btn-sm" data-ch-act="direction">${d.queueDirection === 'newest_first' ? 'Newest → Oldest' : 'Oldest → Newest'}</button>
           <div class="ch-menu-wrap">
-            <button type="button" class="ch-icon-btn" data-ch-act="toggle-menu" aria-expanded="${st.menuOpen}" aria-label="More channel options" title="More options">${ICON.more}</button>
+            <button type="button" class="ch-icon-btn" data-ch-act="toggle-menu" aria-expanded="${st.menuOpen}" aria-label="More options">${ICON.more}</button>
             ${
               st.menuOpen
                 ? `<div class="ch-menu-pop" role="menu">
-                    <button type="button" role="menuitem" data-ch-act="add-videos">${ICON.plus}<span>Add video links</span></button>
+                    <button type="button" role="menuitem" data-ch-act="add-videos">${ICON.plus}<span>Add links</span></button>
                     <button type="button" role="menuitem" data-ch-act="reset">${ICON.reset}<span>Reset progress</span></button>
-                    <button type="button" role="menuitem" class="is-danger" data-ch-act="delete-channel">${ICON.trash}<span>Delete channel</span></button>
+                    <button type="button" role="menuitem" class="is-danger" data-ch-act="delete-channel">${ICON.trash}<span>Delete creator</span></button>
                   </div>`
                 : ''
             }
@@ -515,7 +559,7 @@
       ${queueMap(d.queueMap, d.accentColor)}
       <div class="ch-toolbar">
         <div class="ch-tabs" role="tablist">${filters}</div>
-        <input class="ch-search" type="search" placeholder="Search Shorts or idioms" value="${esc(st.q)}" data-ch-search aria-label="Search Shorts">
+        <input class="ch-search" type="search" placeholder="Search titles or idioms" value="${esc(st.q)}" data-ch-search aria-label="Search creator items">
       </div>
       ${bodyHtml}
       ${renderPagination(d.pagination, d.upNextVideo?.queueOrderNumber)}
@@ -527,8 +571,9 @@
     const justDone = st.lastDoneId === v.id;
     const preview = Array.isArray(v.reviewPreview) ? v.reviewPreview : [];
     const titleText = cleanShortTitle(v.title);
+    const landscapeCls = v.isShort === false ? 'is-landscape' : '';
 
-    return `<article class="ch-short-card is-${v.status} ${v.isUpNext ? 'is-upnext' : ''} ${justDone ? 'just-done' : ''}" data-video="${esc(v.id)}">
+    return `<article class="ch-short-card ${landscapeCls} is-${v.status} ${v.isUpNext ? 'is-upnext' : ''} ${justDone ? 'just-done' : ''}" data-video="${esc(v.id)}">
       <div class="ch-short-poster" data-ch-play="${esc(v.id)}" role="button" tabindex="0" aria-label="Watch ${esc(titleText)}">
         ${thumbImgHtml(v)}
         <div class="ch-short-grad"></div>
@@ -537,28 +582,24 @@
             <span class="ch-short-num">#${v.queueOrderNumber}</span>
             ${v.isUpNext ? '<span class="ch-chip ch-chip-next">Up next</span>' : ''}
           </div>
-          <button type="button" class="ch-orb-done ${isDone ? 'is-done' : ''} ${justDone ? 'is-burst' : ''}" data-ch-quick-done="${esc(v.id)}" aria-pressed="${isDone}" title="${isDone ? 'Completed (tap to undo)' : 'Mark Short complete'}" aria-label="${isDone ? 'Completed' : 'Mark complete'}">
+          <button type="button" class="ch-orb-done ${isDone ? 'is-done' : ''} ${justDone ? 'is-burst' : ''}" data-ch-quick-done="${esc(v.id)}" aria-pressed="${isDone}" title="${isDone ? 'Completed' : 'Mark complete'}">
             ${ICON.check}
           </button>
         </div>
         <div class="ch-short-play-center">${ICON.play}</div>
         <div class="ch-short-overlay-title">
-          ${
-            preview.length
-              ? `<div class="ch-short-idiom-pills">${preview.slice(0, 2).map((p) => `<span dir="ltr">${esc(p)}</span>`).join('')}</div>`
-              : ''
-          }
+          ${preview.length ? `<div class="ch-short-idiom-pills">${preview.slice(0, 2).map((p) => `<span dir="ltr">${esc(p)}</span>`).join('')}</div>` : ''}
           <strong dir="auto">${esc(titleText)}</strong>
           <small>${
-            isDone
-              ? v.reviewCount
-                ? `${v.reviewCount} idiom${v.reviewCount === 1 ? '' : 's'} saved`
-                : v.reviewStatus === 'running' || v.reviewStatus === 'pending'
-                  ? 'Extracting idioms…'
-                  : 'Done'
-              : v.isUpNext
-                ? 'Ready to study'
-                : 'Tap to watch'
+            v.reviewCount
+              ? `${v.reviewCount} expression${v.reviewCount === 1 ? '' : 's'}`
+              : v.reviewStatus === 'running' || v.reviewStatus === 'pending'
+                ? 'Extracting…'
+                : isDone
+                  ? 'Done'
+                  : v.isUpNext
+                    ? 'Ready to study'
+                    : 'Tap to open'
           }</small>
         </div>
       </div>
@@ -573,9 +614,7 @@
 
     return `<article class="ch-video is-${v.status} ${v.isUpNext ? 'is-upnext' : ''} ${st.lastDoneId === v.id ? 'just-done' : ''}" data-video="${esc(v.id)}">
       <div class="ch-video-head-wrap">
-        <button type="button" class="ch-orb-done ch-orb-done-row ${isDone ? 'is-done' : ''}" data-ch-quick-done="${esc(v.id)}" aria-pressed="${isDone}" title="${isDone ? 'Completed' : 'Mark complete'}" aria-label="${isDone ? 'Completed' : 'Mark complete'}">
-          ${ICON.check}
-        </button>
+        <button type="button" class="ch-orb-done ch-orb-done-row ${isDone ? 'is-done' : ''}" data-ch-quick-done="${esc(v.id)}" aria-pressed="${isDone}" title="${isDone ? 'Completed' : 'Mark complete'}">${ICON.check}</button>
         <button type="button" class="ch-video-play-thumb" data-ch-play="${esc(v.id)}" aria-label="Play ${esc(titleText)}">
           ${thumbImgHtml(v)}
           <span class="ch-mini-play">${ICON.play}</span>
@@ -584,600 +623,116 @@
           <span class="ch-order">#${v.queueOrderNumber}</span>
           <span class="ch-video-main">
             <strong dir="auto">${esc(titleText)}</strong>
-            <small>${
-              preview.length
-                ? preview.join(' · ')
-                : isDone
-                  ? 'Done'
-                  : 'Tap to expand or watch'
-            }</small>
+            <small>${preview.length ? preview.join(' · ') : isDone ? 'Done' : 'Tap to expand or watch'}</small>
           </span>
           ${statusChip(v.status, v.isUpNext)}
         </button>
       </div>
-      ${open ? videoBody(v) : ''}
-    </article>`;
-  }
-
-  function videoBody(v) {
-    return `<div class="ch-video-body">
-      <div class="ch-video-actions">
-        <button class="ch-btn ch-btn-primary ch-btn-sm" data-ch-play="${esc(v.id)}">${ICON.play}<span>Watch &amp; Study</span></button>
-        <button class="ch-btn ch-btn-ghost ch-btn-sm" data-ch-act="review-extract" data-video="${esc(v.id)}" data-force="1">${ICON.sparkle}<span>Extract Idioms with AI</span></button>
-        <a class="ch-btn ch-btn-ghost ch-btn-sm" href="${esc(v.sourceUrl)}" target="_blank" rel="noopener">${ICON.ext}<span>YouTube</span></a>
-        <button class="ch-icon-btn ch-danger" data-ch-act="delete-video" data-video="${esc(v.id)}" aria-label="Delete video">${ICON.trash}</button>
-      </div>
-    </div>`;
-  }
-
-  /* ---------- Vertical Shorts Player ---------- */
-
-  function currentPlayerIndex() {
-    if (!st.detail?.videos?.length) return -1;
-    return st.detail.videos.findIndex((v) => v.id === st.playerVideoId);
-  }
-
-  function openPlayer(videoId) {
-    const list = st.detail?.videos || [];
-    const target = list.find((v) => v.id === videoId) || st.detail?.upNextVideo || list[0];
-    if (!target) return toast('No Shorts to play yet.');
-    st.playerOpen = true;
-    st.playerVideoId = target.id;
-    st.playerError = false;
-    st.playerDrawerOpen = false;
-    st.activeClipId = '';
-    document.body.classList.add('ch-player-lock');
-    renderPlayer();
-    void loadVideoReview(target.id);
-  }
-
-  function closePlayer() {
-    if (!st.playerOpen) return;
-    st.playerOpen = false;
-    st.playerVideoId = '';
-    st.playerIframeId = '';
-    st.playerError = false;
-    st.playerDrawerOpen = false;
-    st.activeClipId = '';
-    if (st.videoReview.timer) clearTimeout(st.videoReview.timer);
-    st.videoReview = { videoId: '', status: '', items: [], error: '', loading: false, timer: null };
-    playerYt?.destroy();
-    speech?.stop();
-    document.body.classList.remove('ch-player-lock');
-    const host = document.getElementById('ch-player-host');
-    if (host) host.innerHTML = '';
-    renderMain();
-  }
-
-  function mountPlayerVideo(v, seekOpts = {}) {
-    const slot = document.getElementById('ch-player-iframe-slot');
-    if (!slot) return;
-    const ytId = extractYtId(v);
-    if (!ytId || st.playerError) {
-      slot.innerHTML = `<div class="ch-reel-fallback">
-        ${thumbImgHtml(v)}
-        <div class="ch-reel-fallback-card">
-          <p>${st.playerError ? 'YouTube restricted inline playback for this Short.' : 'External Short link'}</p>
-          <a class="ch-btn ch-btn-primary" href="${esc(v.sourceUrl)}" target="_blank" rel="noopener">${ICON.ext}<span>Watch on YouTube</span></a>
-        </div>
-      </div>`;
-      return;
-    }
-    if (playerYt) {
-      void playerYt.mount(slot, ytId, {
-        startSec: Number(seekOpts.startSec) || 0,
-        endSec: Number(seekOpts.endSec) || 0,
-        clipId: seekOpts.clipId || null,
-        autoplay: true,
-        rate: st.playerRate,
-        onError: () => {
-          st.playerError = true;
-          mountPlayerVideo(v);
-        },
-      });
-    }
-  }
-
-  function seekPlayerTo(startSec, endSec = 0, clipId = '') {
-    const v = st.detail?.videos?.find((x) => x.id === st.playerVideoId);
-    if (!v) return;
-    if (playerYt && playerYt.seekAndPlay(startSec, endSec, { clipId })) return;
-    mountPlayerVideo(v, { startSec, endSec, clipId });
-  }
-
-  function mountPlayerAiSelectorIfNeeded() {
-    if (!st.playerAiOpen) return;
-    const langSel = document.getElementById('ch-player-lang-select');
-    const dialectSel = document.getElementById('ch-player-dialect-select');
-    const resetBtn = document.getElementById('ch-player-lang-reset');
-    const scopeBadge = document.getElementById('ch-player-lang-scope');
-    if (langSel && global.FlaptapTranslationPrefs && langSel.dataset.chBound !== '1') {
-      langSel.dataset.chBound = '1';
-      void global.FlaptapTranslationPrefs.ensureCatalog?.().then(() => {
-        global.FlaptapTranslationPrefs.populateDualSelects({
-          langSelect: langSel,
-          dialectSelect: dialectSel,
-          resetBtn,
-          scopeBadge,
-          featureId: 'channels',
-        });
-      });
-      global.FlaptapTranslationPrefs.bindDualSelects({
-        langSelect: langSel,
-        dialectSelect: dialectSel,
-        resetBtn,
-        scopeBadge,
-        featureId: 'channels',
-        onChange: () => {
-          const pill = document.getElementById('ch-player-lang-pill');
-          if (pill) pill.textContent = getTranslationPref().shortLabel;
-        },
-      });
-    }
-
-    const slot = document.getElementById('ch-player-ai-slot');
-    if (!slot || !global.FlaptapAntigravityLink) return;
-    if (!slot.dataset.mounted) {
-      slot.dataset.mounted = '1';
-      playerAiSelector = global.FlaptapAntigravityLink.mount(slot, { compact: true });
-    }
-  }
-
-  function refreshPlayerSide() {
-    if (!st.playerOpen || !st.detail) return;
-    const host = document.getElementById('ch-player-host');
-    if (!host) return;
-    const list = st.detail.videos || [];
-    const idx = Math.max(0, currentPlayerIndex());
-    const v = list[idx];
-    if (!v) return;
-    const side = host.querySelector('#ch-player-side');
-    const rail = host.querySelector('#ch-player-rail');
-    if (side) {
-      const prevScroll = side.scrollTop;
-      side.innerHTML = buildPlayerSideHtml(v, idx, st.detail.stats.totalVideos);
-      side.scrollTop = prevScroll;
-      mountPlayerAiSelectorIfNeeded();
-      syncActiveClipDom(st.activeClipId);
-    }
-    if (rail) rail.innerHTML = buildPlayerRailHtml(v, idx, list);
-  }
-
-  function refreshPlayerRailOnly() {
-    if (!st.playerOpen || !st.detail) return;
-    const host = document.getElementById('ch-player-host');
-    if (!host) return;
-    const list = st.detail.videos || [];
-    const idx = Math.max(0, currentPlayerIndex());
-    const v = list[idx];
-    if (!v) return;
-    const rail = host.querySelector('#ch-player-rail');
-    if (rail) rail.innerHTML = buildPlayerRailHtml(v, idx, list);
-  }
-
-  function reviewSignature(status, error, items) {
-    const ids = (items || []).map((x) => `${x.id}:${x.startSec}:${x.endSec}:${x.translation || ''}`).join('|');
-    return `${status || ''}::${error || ''}::${ids}`;
-  }
-
-  async function loadVideoReview(videoId, opts = {}) {
-    if (!st.channelId || !videoId) return;
-    if (st.videoReview.timer) clearTimeout(st.videoReview.timer);
-    const polls = Number(opts.polls) || 0;
-    const silent = Boolean(opts.silent);
-
-    if (!silent) {
-      st.videoReview = {
-        videoId,
-        status: st.videoReview.videoId === videoId ? st.videoReview.status : 'loading',
-        items: st.videoReview.videoId === videoId ? st.videoReview.items : [],
-        error: '',
-        loading: true,
-        timer: null,
-      };
-      refreshPlayerSide();
-    }
-
-    const res = await guarded(() => api.getVideoReview(st.channelId, videoId));
-    if (st.videoReview.videoId !== videoId) return;
-    if (!res) {
-      if (st.videoReview.loading) {
-        st.videoReview.loading = false;
-        refreshPlayerSide();
-      }
-      return;
-    }
-
-    const prevSig = reviewSignature(st.videoReview.status, st.videoReview.error, st.videoReview.items);
-    const nextSig = reviewSignature(res.status, res.error, res.items);
-    const hadReadyItemsBefore = st.videoReview.items.length > 0 && st.videoReview.status === 'ready';
-
-    st.videoReview = {
-      videoId,
-      status: res.status || '',
-      items: res.items || [],
-      error: res.error || '',
-      loading: false,
-      timer: null,
-    };
-
-    if (res.status === 'ready' && res.items?.length && polls > 0 && !hadReadyItemsBefore) {
-      st.freshAnimateVideoId = videoId;
-      toast(`${res.items.length} idiom${res.items.length === 1 ? '' : 's'} extracted.`);
-      if (st.detail) {
-        const vid = st.detail.videos.find((x) => x.id === videoId);
-        if (vid) {
-          vid.reviewStatus = 'ready';
-          vid.reviewCount = res.items.length;
-          vid.reviewPreview = res.items.slice(0, 3).map((x) => x.text);
-        }
-      }
-    }
-
-    if (!silent || prevSig !== nextSig) {
-      refreshPlayerSide();
-      if (st.freshAnimateVideoId === videoId) {
-        setTimeout(() => {
-          if (st.freshAnimateVideoId === videoId) st.freshAnimateVideoId = '';
-        }, 700);
-      }
-    }
-
-    if ((res.status === 'pending' || res.status === 'running' || res.status === 'loading') && polls < 45) {
-      st.videoReview.timer = setTimeout(() => loadVideoReview(videoId, { polls: polls + 1, silent: true }), 2400);
-    }
-  }
-
-  function stepPlayer(delta) {
-    const list = st.detail?.videos || [];
-    const idx = currentPlayerIndex();
-    if (idx < 0) return;
-    const nextIdx = idx + delta;
-    if (nextIdx >= 0 && nextIdx < list.length) {
-      st.playerVideoId = list[nextIdx].id;
-      st.playerError = false;
-      st.activeClipId = '';
-      renderPlayer();
-      void loadVideoReview(st.playerVideoId);
-      return;
-    }
-
-    const p = st.detail?.pagination;
-    if (delta > 0 && p && p.page < p.totalPages) {
-      void loadDetail(st.channelId, { pageOverride: p.page + 1 }).then(() => {
-        const updated = st.detail?.videos || [];
-        if (updated.length > 0) {
-          st.playerVideoId = updated[0].id;
-          st.playerError = false;
-          st.activeClipId = '';
-          renderPlayer();
-          void loadVideoReview(st.playerVideoId);
-        }
-      });
-    } else if (delta < 0 && p && p.page > 1) {
-      void loadDetail(st.channelId, { pageOverride: p.page - 1 }).then(() => {
-        const updated = st.detail?.videos || [];
-        if (updated.length > 0) {
-          st.playerVideoId = updated[updated.length - 1].id;
-          st.playerError = false;
-          st.activeClipId = '';
-          renderPlayer();
-          void loadVideoReview(st.playerVideoId);
-        }
-      });
-    } else {
-      toast(delta < 0 ? 'Already at the first Short.' : 'You reached the end of this channel.');
-    }
-  }
-
-  function ensurePlayerHost() {
-    let host = document.getElementById('ch-player-host');
-    if (!host) {
-      host = document.createElement('div');
-      host.id = 'ch-player-host';
-      host.className = 'ch-host';
-      host.addEventListener('click', onClick);
-      host.addEventListener('submit', onSubmit);
-      bindPlayerGestures(host);
-      document.body.appendChild(host);
-    }
-    return host;
-  }
-
-  function buildPlayerSideHtml(v, idx, total) {
-    const isDone = v.status === 'done';
-    const review = st.videoReview.videoId === v.id ? st.videoReview : null;
-    const items = review?.items || [];
-    const status = review?.status || v.reviewStatus || '';
-    const extracting = status === 'pending' || status === 'running';
-    const langPref = getTranslationPref();
-
-    return `<div class="ch-reel-side-head">
-        <div>
-          <span class="ch-eyebrow">#${v.queueOrderNumber} of ${total} · ${isDone ? 'Completed' : v.isUpNext ? 'Up next' : 'Studying'}</span>
-          <h2 dir="auto">${esc(cleanShortTitle(v.title))}</h2>
-        </div>
-        <div class="ch-reel-side-head-actions">
-          <button type="button" id="ch-player-lang-pill" class="ch-lang-badge" data-ch-act="toggle-player-ai" title="Translation language & AI model">${esc(langPref.shortLabel)}</button>
-          <button type="button" class="ch-icon-btn ch-icon-btn-sm ${st.playerAiOpen ? 'is-on' : ''}" data-ch-act="toggle-player-ai" title="AI Model &amp; Translation Language" aria-label="AI Model &amp; Translation Language">${ICON.sparkle}</button>
-          <button type="button" class="ch-icon-btn ch-drawer-close-btn" data-ch-act="player-drawer" aria-label="Close drawer" title="Close">${ICON.close}</button>
-        </div>
-      </div>
-
       ${
-        st.playerAiOpen
-          ? `<div class="ch-ai-drawer ch-settings-panel">
-              <div class="ch-lang-drawer">
-                <div class="ch-lang-drawer-head">
-                  <span>Translation language &amp; dialect</span>
-                  <span id="ch-player-lang-scope" class="ch-lang-scope"></span>
-                  <button type="button" id="ch-player-lang-reset" class="tp-reset-btn tp-reset-btn--inline" hidden>Use Global</button>
-                </div>
-                <div class="tp-dual-row">
-                  <select id="ch-player-lang-select" class="ch-select-sm" aria-label="Translation language"></select>
-                  <select id="ch-player-dialect-select" class="ch-select-sm tp-dialect-select" aria-label="Translation dialect"></select>
-                </div>
-              </div>
-              <div id="ch-player-ai-slot"></div>
-            </div>`
+        open
+          ? `<div class="ch-video-body"><div class="ch-video-actions">
+              <button class="ch-btn ch-btn-primary ch-btn-sm" data-ch-play="${esc(v.id)}">${ICON.play}<span>Study Player</span></button>
+              <a class="ch-btn ch-btn-ghost ch-btn-sm" href="${esc(v.sourceUrl)}" target="_blank" rel="noopener">${ICON.ext}<span>Open Original</span></a>
+              <button class="ch-icon-btn ch-danger" data-ch-act="delete-video" data-video="${esc(v.id)}" aria-label="Delete">${ICON.trash}</button>
+            </div></div>`
           : ''
       }
-
-      <div class="ch-reel-shelf">
-        <div class="ch-reel-shelf-head">
-          <span>${ICON.shelf}<b>Extracted Idioms (${items.length})</b></span>
-          <button type="button" class="ch-btn ch-btn-ghost ch-btn-sm" data-ch-act="review-extract" data-video="${esc(v.id)}" data-force="1" ${extracting ? 'disabled' : ''}>
-            ${extracting ? '<span class="ch-btn-spin"></span><span>Extracting…</span>' : `${ICON.sparkle}<span>${items.length ? 'Refresh AI' : 'Extract AI'}</span>`}
-          </button>
-        </div>
-        ${playerReviewHtml(v, review)}
-      </div>
-
-      <details class="ch-addword-details ch-reel-addword">
-        <summary>+ Add idiom manually</summary>
-        <form class="ch-addword-manual" data-ch-add-manual="${esc(v.id)}">
-          <input name="text" placeholder="Idiom or expression (e.g. Bite the bullet)" required aria-label="English idiom">
-          <input name="translation" placeholder="${esc(langPref.displayLabel)} translation" aria-label="Translation">
-          <input name="exampleEn" placeholder="Example sentence (optional)" aria-label="Example sentence">
-          <button class="ch-btn ch-btn-primary ch-btn-sm" type="submit">${ICON.plus}<span>Save to Idiom Library</span></button>
-        </form>
-      </details>`;
-  }
-
-  function renderSkeletonCards() {
-    return `<div class="ch-skeleton-list" aria-hidden="true">
-      <div class="ch-skeleton-card"><span class="ch-sk-line is-short"></span><span class="ch-sk-line is-title"></span><span class="ch-sk-line is-body"></span><span class="ch-sk-line is-sub"></span></div>
-      <div class="ch-skeleton-card"><span class="ch-sk-line is-short"></span><span class="ch-sk-line is-title"></span><span class="ch-sk-line is-body"></span><span class="ch-sk-line is-sub"></span></div>
-      <div class="ch-skeleton-card"><span class="ch-sk-line is-short"></span><span class="ch-sk-line is-title"></span><span class="ch-sk-line is-body"></span><span class="ch-sk-line is-sub"></span></div>
-    </div>`;
-  }
-
-  function playerReviewHtml(v, review) {
-    const status = review?.status || v.reviewStatus || '';
-    const items = review?.items || [];
-    const extracting = status === 'pending' || status === 'running';
-    const langPref = getTranslationPref();
-
-    if (items.length) {
-      const freshCls = st.freshAnimateVideoId === v.id ? 'is-fresh' : '';
-      const refreshBanner = extracting
-        ? `<div class="ch-reel-refresh-bar"><span class="ch-btn-spin"></span><span>Re-analyzing &amp; translating into ${esc(langPref.displayLabel)}…</span></div>`
-        : '';
-
-      return `${refreshBanner}<div class="ch-reel-lines ${extracting ? 'is-refreshing' : ''}">${items
-        .map((item, idx) => {
-          const examples = Array.isArray(item.examples) ? item.examples : [];
-          const isPlaying = Boolean(st.activeClipId && st.activeClipId === item.id);
-          const isSaved = st.vaultedIds.has(item.id);
-          const rangeLabel = fmtClipRange(item.startSec, item.endSec);
-          const exactTitle =
-            item.endSec > item.startSec
-              ? `Play clip (${fmtExactTime(item.startSec)} – ${fmtExactTime(item.endSec)})`
-              : 'Jump to movie clip';
-
-          return `<article class="ch-reel-line ${freshCls} ${isPlaying ? 'is-playing' : ''}" data-review-id="${esc(item.id)}" style="--ch-stagger:${Math.min(idx, 8)}">
-            <div class="ch-reel-line-top">
-              <div class="ch-review-badges">
-                <span class="ch-kind-chip is-${esc(item.kind)}">${esc(kindLabel(item.kind))}</span>
-                ${item.register ? `<span class="ch-reg-chip">${esc(item.register)}</span>` : ''}
-              </div>
-              <div class="ch-reel-line-btns">
-                <button type="button" class="ch-speak-pill" data-ch-speak-text="${esc(item.text)}" title="Pronounce idiom">${ICON.audio}<span>Speak</span></button>
-                <button type="button" class="ch-audio-btn ${isPlaying ? 'is-playing' : ''}" data-ch-hear="${esc(item.id)}" title="${esc(exactTitle)}">${ICON.play}<span>${esc(rangeLabel)}</span></button>
-                <button type="button" class="ch-icon-btn ch-icon-btn-xs ${isSaved ? 'is-saved' : ''}" data-ch-review-vault="${esc(item.id)}" title="${isSaved ? 'Saved to Vocabulary' : 'Save to Vocabulary'}" aria-label="Save to Vocabulary">${isSaved ? ICON.check : ICON.plus}</button>
-              </div>
-            </div>
-            <strong dir="ltr">${esc(item.text)}</strong>
-            ${item.ipa ? `<span class="ch-review-ipa" dir="ltr">${esc(item.ipa)}</span>` : ''}
-            ${
-              item.translation || item.meaning
-                ? `<div class="ch-reel-meaning-box">
-                    ${item.translation ? `<p class="ch-tr" dir="auto">${esc(item.translation)}</p>` : ''}
-                    ${item.meaning ? `<p class="ch-meaning" dir="auto">${esc(item.meaning)}</p>` : ''}
-                  </div>`
-                : ''
-            }
-            ${
-              examples.length
-                ? `<div class="ch-reel-examples">
-                    ${examples
-                      .map(
-                        (ex) => `<div class="ch-example-row is-compact">
-                          <button type="button" class="ch-example-speak" data-ch-speak-text="${esc(ex.en)}" title="Pronounce example">${ICON.audio}</button>
-                          <div class="ch-example-copy">
-                            <span class="ch-example-en" dir="ltr">${esc(ex.en)}</span>
-                            ${ex.tr ? `<span class="ch-example-tr" dir="auto">${esc(ex.tr)}</span>` : ''}
-                          </div>
-                        </div>`,
-                      )
-                      .join('')}
-                  </div>`
-                : ''
-            }
-            ${item.focusTip ? `<p class="ch-review-focus" dir="auto">${ICON.sparkle}<span>${esc(item.focusTip)}</span></p>` : ''}
-          </article>`;
-        })
-        .join('')}</div>`;
-    }
-    if (review?.loading || extracting) {
-      return `<div class="ch-reel-shelf-loading"><span class="ch-btn-spin"></span><span>Analyzing this video &amp; translating into ${esc(langPref.displayLabel)}…</span></div>${renderSkeletonCards()}`;
-    }
-    if (status === 'failed') {
-      return `<div class="ch-reel-shelf-empty is-error"><p>${esc(review?.error || 'Could not extract idioms from this Short.')}</p><button type="button" class="ch-btn ch-btn-ghost ch-btn-sm" data-ch-act="review-extract" data-video="${esc(v.id)}" data-force="1">Retry with AI</button></div>`;
-    }
-    return `<div class="ch-reel-shelf-empty"><p>Press <b>D</b>, tap <b>Complete</b>, or click <b>Extract AI</b> to extract idioms in ${esc(langPref.displayLabel)}.</p></div>`;
-  }
-
-  function buildPlayerRailHtml(v, idx) {
-    const isDone = v.status === 'done';
-    const justDone = st.lastDoneId === v.id;
-    const review = st.videoReview.videoId === v.id ? st.videoReview : null;
-    const status = review?.status || v.reviewStatus || '';
-    const extracting = status === 'pending' || status === 'running';
-    const itemsCount = review?.items?.length || v.reviewCount || 0;
-
-    return `<button type="button" class="ch-rail-btn" data-ch-act="player-prev" ${idx <= 0 && (st.detail?.pagination?.page || 1) <= 1 ? 'disabled' : ''} title="Previous Short (Up / K)" aria-label="Previous Short">${ICON.up}</button>
-      <button type="button" class="ch-rail-orb ${isDone ? 'is-done' : ''} ${justDone ? 'is-burst' : ''} ${extracting ? 'is-extracting' : ''}" data-ch-act="check-all" data-video="${esc(v.id)}" aria-pressed="${isDone}" title="${isDone ? 'Completed — click to undo (D)' : 'Mark Short complete & extract idioms (D)'}" aria-label="${isDone ? 'Completed' : 'Mark complete'}">
-        <span class="ch-rail-orb-ring"></span>
-        ${ICON.check}
-      </button>
-      <span class="ch-rail-orb-label">${extracting ? 'AI…' : isDone ? 'Done' : 'Complete'}</span>
-      <button type="button" class="ch-rail-btn ch-rail-next-done" data-ch-act="player-done-next" data-video="${esc(v.id)}" title="Complete &amp; jump to next Short" aria-label="Done and next">${ICON.down}<span>Next</span></button>
-      <button type="button" class="ch-rail-btn ${st.playerRate < 1 ? 'is-active' : ''}" data-ch-act="player-rate" title="Toggle playback speed (0.75x / 1x)"><span>${st.playerRate < 1 ? '0.75×' : '1.0×'}</span></button>
-      <button type="button" class="ch-rail-btn ch-rail-drawer-btn" data-ch-act="player-drawer" title="Idioms &amp; examples" aria-label="Idioms">${ICON.shelf}<span>${itemsCount}</span></button>
-      <a class="ch-rail-btn" href="${esc(v.sourceUrl)}" target="_blank" rel="noopener" title="Open on YouTube" aria-label="Open on YouTube">${ICON.ext}</a>`;
-  }
-
-  function renderPlayer() {
-    const host = ensurePlayerHost();
-    if (!st.playerOpen || !st.detail) {
-      playerYt?.destroy();
-      host.innerHTML = '';
-      return;
-    }
-    const list = st.detail.videos || [];
-    const idx = Math.max(0, currentPlayerIndex());
-    const v = list[idx];
-    if (!v) return closePlayer();
-
-    const s = st.detail.stats;
-    const sameVideoMounted =
-      st.playerIframeId === v.id && host.querySelector('#ch-player-iframe-slot');
-
-    if (sameVideoMounted) {
-      const side = host.querySelector('#ch-player-side');
-      const rail = host.querySelector('#ch-player-rail');
-      const topStats = host.querySelector('#ch-player-top-stats');
-      const drawer = host.querySelector('#ch-player-shell');
-      if (side) {
-        side.innerHTML = buildPlayerSideHtml(v, idx, s.totalVideos);
-        mountPlayerAiSelectorIfNeeded();
-      }
-      if (rail) rail.innerHTML = buildPlayerRailHtml(v, idx);
-      if (topStats) {
-        topStats.innerHTML = `<span><b>${s.completedVideos}</b>/${s.totalVideos} done (${s.completionPct}%)</span>${statusChip(v.status, v.isUpNext)}`;
-      }
-      if (drawer) drawer.classList.toggle('is-drawer-open', st.playerDrawerOpen);
-      return;
-    }
-
-    st.playerIframeId = v.id;
-    host.innerHTML = `<div id="ch-player-shell" class="ch-player-overlay ${st.playerDrawerOpen ? 'is-drawer-open' : ''}" role="dialog" aria-modal="true" aria-label="Shorts player">
-      <header class="ch-player-top">
-        <button type="button" class="ch-btn ch-btn-ghost ch-btn-sm" data-ch-act="close-player">${ICON.back}<span>Back to grid</span></button>
-        <div class="ch-player-title">
-          <strong>${esc(st.detail.title)}</strong>
-          <span>#${v.queueOrderNumber} · <bdi dir="auto">${esc(cleanShortTitle(v.title))}</bdi></span>
-        </div>
-        <div id="ch-player-top-stats" class="ch-player-top-stats">
-          <span><b>${s.completedVideos}</b>/${s.totalVideos} done (${s.completionPct}%)</span>
-          ${statusChip(v.status, v.isUpNext)}
-        </div>
-      </header>
-      <div class="ch-player-body">
-        <div class="ch-reel-stage">
-          <div id="ch-player-iframe-slot" class="ch-reel-frame"></div>
-          <div id="ch-player-rail" class="ch-reel-rail">${buildPlayerRailHtml(v, idx)}</div>
-        </div>
-        <div class="ch-drawer-backdrop" data-ch-act="player-drawer" aria-hidden="true"></div>
-        <aside id="ch-player-side" class="ch-reel-side">${buildPlayerSideHtml(v, idx, s.totalVideos)}</aside>
-      </div>
-    </div>`;
-
-    mountPlayerVideo(v);
-    mountPlayerAiSelectorIfNeeded();
-  }
-
-  function bindPlayerGestures(host) {
-    let touchY = 0;
-    let touchInSide = false;
-    host.addEventListener(
-      'touchstart',
-      (e) => {
-        if (!st.playerOpen || e.touches.length !== 1) return;
-        touchY = e.touches[0].clientY;
-        touchInSide = Boolean(e.target.closest?.('#ch-player-side'));
-      },
-      { passive: true },
-    );
-    host.addEventListener(
-      'touchend',
-      (e) => {
-        if (!st.playerOpen || touchInSide || !e.changedTouches?.length) return;
-        const dy = e.changedTouches[0].clientY - touchY;
-        if (dy < -60) stepPlayer(1);
-        else if (dy > 60) stepPlayer(-1);
-      },
-      { passive: true },
-    );
+    </article>`;
   }
 
   /* ---------- Modal Sheets ---------- */
 
+  function detectUrlBadge(raw) {
+    const val = String(raw || '').trim().toLowerCase();
+    if (!val) return st.sheetPlatform === 'Auto' ? 'Auto-detects YouTube, TikTok, Instagram, Podcast RSS, X, Vimeo & more' : `Selected: ${st.sheetPlatform}`;
+    if (val.includes('tiktok.com')) return 'Detected: TikTok Creator / Video';
+    if (val.includes('instagram.com') || val.includes('instagr.am')) return 'Detected: Instagram Reels / Profile';
+    if (val.includes('youtube.com/shorts') || (val.startsWith('@') && st.sheetPlatform === 'Auto')) return 'Detected: YouTube Shorts';
+    if (val.includes('list=')) return 'Detected: YouTube Playlist';
+    if (val.includes('youtube.com/videos')) return 'Detected: YouTube Channel Videos';
+    if (val.includes('youtube.com') || val.includes('youtu.be')) return 'Detected: YouTube Channel';
+    if (val.includes('x.com') || val.includes('twitter.com')) return 'Detected: X / Video Thread';
+    if (val.includes('vimeo.com')) return 'Detected: Vimeo Creator';
+    if (val.includes('twitch.tv')) return 'Detected: Twitch Channel';
+    if (/\.(rss|xml)|\/feed|substack\.com|transistor\.fm|buzzsprout\.com|podcasts\.apple\.com/.test(val)) return 'Detected: Podcast RSS / Audio Feed';
+    return 'Detected: Web Creator / Custom Collection';
+  }
+
   function renderSheet() {
     if (!st.sheetOpen) return '';
     if (st.sheetOpen === 'videos') {
-      return `<div class="ch-sheet-wrap" data-ch-act="close-sheet"><div class="ch-sheet" role="dialog" aria-label="Add video links" data-stop>
-        <h2>Add video links</h2><p class="ch-muted">Paste one link per line (YouTube Shorts, TikTok, or Instagram Reels).</p>
+      return `<div class="ch-sheet-wrap" data-ch-act="close-sheet"><div class="ch-sheet" role="dialog" aria-label="Add links" data-stop>
+        <h2>Add links to queue</h2><p class="ch-muted">Paste one link per line (YouTube, TikTok, Instagram Reels, X, Vimeo, or direct media).</p>
         <textarea id="ch-add-urls" rows="5" placeholder="https://www.youtube.com/shorts/…"></textarea>
-        <div class="ch-sheet-actions"><button class="ch-btn ch-btn-ghost" data-ch-act="close-sheet">Cancel</button><button class="ch-btn ch-btn-primary" data-ch-act="submit-videos">Add videos</button></div></div></div>`;
+        <div class="ch-sheet-actions"><button class="ch-btn ch-btn-ghost" data-ch-act="close-sheet">Cancel</button><button class="ch-btn ch-btn-primary" data-ch-act="submit-videos">Add items</button></div></div></div>`;
     }
+
     const presets = (st.config?.presets || [])
       .map(
         (p) => `<button class="ch-preset" style="--ch-accent:${esc(p.accentColor)}" data-ch-preset="${esc(p.id)}">
-          <strong>${esc(p.title)}</strong><small>${esc(p.platform)} · ${esc(p.badge)}</small><span>${esc(p.description)}</span></button>`,
+          <strong>${esc(p.title)}</strong><small>${platformIcon(p.platform, 11)} ${esc(p.platform)} · ${esc(p.badge)}</small><span>${esc(p.description)}</span></button>`,
       )
       .join('');
     const cats = (st.config?.categories || [])
       .map((c) => `<option value="${esc(c.id)}">${esc(c.label || c.id)}</option>`)
       .join('');
-    return `<div class="ch-sheet-wrap" data-ch-act="close-sheet"><div class="ch-sheet ch-sheet-wide" role="dialog" aria-label="Add channel" data-stop>
-      <h2>Add channel</h2>
-      <p class="ch-muted">Paste any YouTube channel link or @handle — Flaptap syncs its entire Shorts catalog automatically.</p>
+    const platChoices = ['Auto', 'YouTube Shorts', 'YouTube', 'TikTok', 'Instagram', 'Podcast RSS', 'X', 'Vimeo', 'Custom'];
+
+    return `<div class="ch-sheet-wrap" data-ch-act="close-sheet"><div class="ch-sheet ch-sheet-wide" role="dialog" aria-label="Follow Creator" data-stop>
+      <h2>Follow a Creator</h2>
+      <p class="ch-muted">Works with YouTube Shorts &amp; Videos, Playlists, TikTok, Instagram Reels, X, Vimeo, Twitch, and Podcast RSS feeds.</p>
+      <div class="ch-plat-choices">
+        ${platChoices
+          .map(
+            (p) =>
+              `<button type="button" class="ch-pill-toggle ${st.sheetPlatform === p ? 'active' : ''}" data-ch-sheet-plat="${esc(p)}">${p === 'Auto' ? '' : platformIcon(p, 12)}<span>${esc(p)}</span></button>`,
+          )
+          .join('')}
+      </div>
       <form id="ch-create-form" class="ch-form">
-        <input name="sourceUrl" placeholder="https://www.youtube.com/@Mohammed_Ebrahim78/shorts or @handle" aria-label="Channel link or handle" required>
+        <input name="sourceUrl" id="ch-create-url-input" placeholder="Paste creator URL, @handle, playlist, or Podcast RSS link…" aria-label="Creator URL or handle" required>
+        <div id="ch-create-detect-badge" class="ch-detect-badge">${esc(detectUrlBadge(''))}</div>
         <div class="ch-form-row">
           <select name="category" aria-label="Category">${cats}</select>
           <select name="queueDirection" aria-label="Order">
-            <option value="newest_first" selected>Newest → Oldest (default)</option>
+            <option value="newest_first" selected>Newest → Oldest</option>
             <option value="oldest_first">Oldest → Newest</option>
           </select>
         </div>
+        ${
+          st.sheetPlatform === 'Auto' || st.sheetPlatform.includes('YouTube')
+            ? `<div class="ch-scope-row">
+                <span>YouTube scope:</span>
+                <div class="ch-seg-toggle">
+                  ${[
+                    { id: 'shorts', label: 'Shorts' },
+                    { id: 'videos', label: 'Full Videos' },
+                    { id: 'all', label: 'Both' },
+                  ]
+                    .map(
+                      (sc) =>
+                        `<button type="button" class="${st.sheetScope === sc.id ? 'active' : ''}" data-ch-sheet-scope="${sc.id}">${sc.label}</button>`,
+                    )
+                    .join('')}
+                </div>
+              </div>`
+            : ''
+        }
         <details class="ch-advanced">
           <summary>Optional: custom title or manual links</summary>
           <div class="ch-advanced-body">
             <input name="title" placeholder="Custom display name (optional)" aria-label="Display name">
-            <textarea name="batchUrlsText" rows="3" placeholder="Leave empty for automatic full YouTube Shorts sync" aria-label="Video links"></textarea>
+            <textarea name="batchUrlsText" rows="3" placeholder="Paste specific video/episode links one per line (optional)" aria-label="Manual links"></textarea>
           </div>
         </details>
         <div class="ch-sheet-actions">
           <button type="button" class="ch-btn ch-btn-ghost" data-ch-act="close-sheet">Cancel</button>
           <button class="ch-btn ch-btn-primary" type="submit" ${st.creating ? 'disabled' : ''}>
-            ${st.creating ? '<span class="ch-btn-spin"></span><span>Importing Shorts…</span>' : 'Add &amp; Sync All Shorts'}
+            ${st.creating ? '<span class="ch-btn-spin"></span><span>Importing Feed…</span>' : 'Follow &amp; Sync'}
           </button>
         </div>
       </form>
-      <h3 class="ch-sub">Or start with a built-in channel</h3>
+      <h3 class="ch-sub">Starter Creator Feeds</h3>
       <div class="ch-presets">${presets}</div>
     </div></div>`;
   }
@@ -1198,7 +753,7 @@
           : st.view === 'detail'
             ? renderDetail()
             : renderHub();
-      html = `${surfaceTabs()}${body}`;
+      html = `${renderUnifiedHeader()}${body}`;
     }
     el.innerHTML = html;
 
@@ -1209,12 +764,19 @@
       host.className = 'ch-host';
       host.addEventListener('click', onClick);
       host.addEventListener('submit', onSubmit);
+      host.addEventListener('input', (e) => {
+        if (e.target.id === 'ch-create-url-input') {
+          const badge = document.getElementById('ch-create-detect-badge');
+          if (badge) badge.textContent = detectUrlBadge(e.target.value);
+        }
+      });
       document.body.appendChild(host);
     }
     host.innerHTML = renderSheet();
     syncBreadcrumb();
     reviewCtrl.observeSentinel();
     reviewCtrl.mountAiSelectorIfNeeded();
+    reviewCtrl.mountDeckClipIfOpen();
     const chAgSlot = document.getElementById('ch-antigravity-link');
     if (chAgSlot && global.FlaptapAntigravityLink) {
       global.FlaptapAntigravityLink.mount(chAgSlot, { compact: true });
@@ -1223,7 +785,7 @@
 
   function render() {
     renderMain();
-    if (st.playerOpen) renderPlayer();
+    if (st.playerOpen) playerCtrl.render();
   }
 
   function scrollToUpNext(highlight = true, force = false) {
@@ -1232,9 +794,7 @@
       if (!target) return;
       const rect = target.getBoundingClientRect();
       const inView = rect.top >= 60 && rect.bottom <= window.innerHeight - 20;
-      if (!inView || force) {
-        target.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      }
+      if (!inView || force) target.scrollIntoView({ block: 'center', behavior: 'smooth' });
       if (highlight) {
         target.classList.add('is-spotlight-pulse');
         setTimeout(() => target.classList.remove('is-spotlight-pulse'), 1400);
@@ -1262,12 +822,8 @@
       } else {
         st.detail.sync = res.sync;
         const banner = document.getElementById('ch-sync-banner');
-        if (banner) {
-          const countEl = banner.querySelector('.ch-sync-count');
-          if (countEl) {
-            countEl.textContent = `${res.totalVideos} loaded${res.sync.pagesFetched ? ` · ${res.sync.pagesFetched} pages` : ''}`;
-          }
-        }
+        const countEl = banner?.querySelector('.ch-sync-count');
+        if (countEl) countEl.textContent = `${res.totalVideos} loaded${res.sync.pagesFetched ? ` · ${res.sync.pagesFetched} pages` : ''}`;
         scheduleSyncPoll();
       }
     }, 3000);
@@ -1277,7 +833,7 @@
     stopSyncPolling();
     st.surface = 'channels';
     st.view = 'hub';
-    closePlayer();
+    playerCtrl.close();
     if (!user()) return render();
     if (!st.config) {
       const cfg = await guarded(() => api.getConfig());
@@ -1285,7 +841,7 @@
     }
     const res = await guarded(() => api.getOverview());
     if (res?.overview) st.overview = res.overview;
-    else if (!st.overview) st.error = 'Could not load your channels.';
+    else if (!st.overview) st.error = 'Could not load your creators.';
     render();
   }
 
@@ -1314,32 +870,41 @@
       }),
     );
     if (!res?.channel) {
-      st.error = 'Channel not found.';
+      st.error = 'Creator feed not found.';
       return render();
     }
     st.detail = res.channel;
     st.page = res.channel.pagination.page;
     render();
 
-    if (res.channel.sync?.state === 'running') {
-      scheduleSyncPoll();
-    } else {
-      stopSyncPolling();
-    }
+    if (res.channel.sync?.state === 'running') scheduleSyncPoll();
+    else stopSyncPolling();
 
     if (st.pendingPlayUpNext) {
       const targetId = typeof st.pendingPlayUpNext === 'string' ? st.pendingPlayUpNext : '';
       st.pendingPlayUpNext = false;
-      openPlayer(targetId);
+      playerCtrl.open(targetId);
       return;
     }
-    if (!opts.noScroll && (first || opts.scrollUpNext)) {
-      scrollToUpNext(true, Boolean(opts.scrollUpNext));
+    if (!opts.noScroll && (first || opts.scrollUpNext)) scrollToUpNext(true, Boolean(opts.scrollUpNext));
+  }
+
+  async function loadBank() {
+    stopSyncPolling();
+    st.surface = 'review';
+    playerCtrl.close();
+    renderMain();
+    if (user() && !reviewCtrl.state.loaded) {
+      await reviewCtrl.load({ reset: true });
     }
   }
 
   async function init(routeState) {
     bind();
+    if (routeState?.subview === 'bank') {
+      await loadBank();
+      return;
+    }
     const id = routeState?.subview === 'detail' ? routeState.noteId : '';
     if (id) await loadDetail(id);
     else await loadHub();
@@ -1350,18 +915,11 @@
   }
 
   async function toggleItem(videoId, body, opts = {}) {
-    const aiSel = getAiSelection();
-    const res = await guarded(() =>
-      api.toggleItem(st.channelId, videoId, {
-        ...body,
-        ...aiSel,
-      }),
-    );
+    const res = await guarded(() => api.toggleItem(st.channelId, videoId, body));
     if (!res) return null;
     if (res.transitionedToDone) {
       st.lastDoneId = videoId;
-      reviewCtrl.state.pendingRequested = false;
-      toast('Short completed — AI is extracting its idioms.');
+      toast('Marked complete.');
       global.FlaptapWorkspace?.refreshStats?.();
     }
     await loadDetail(st.channelId, {
@@ -1369,15 +927,84 @@
       noScroll: !res.transitionedToDone || st.playerOpen || opts.scroll === false,
       scrollUpNext: res.transitionedToDone && !st.playerOpen && opts.scroll !== false,
     });
-    if (st.playerOpen && st.playerVideoId === videoId) {
-      void loadVideoReview(videoId, { polls: res.transitionedToDone ? 1 : 0, silent: !res.transitionedToDone });
-    }
     setTimeout(() => {
-      if (st.lastDoneId === videoId) {
-        st.lastDoneId = '';
-      }
+      if (st.lastDoneId === videoId) st.lastDoneId = '';
     }, 900);
     return res;
+  }
+
+  function reviewSignature(status, error, items) {
+    const ids = (items || []).map((x) => `${x.id}:${x.startSec}:${x.endSec}:${x.reviewCount || 1}:${x.translation || ''}`).join('|');
+    return `${status || ''}::${error || ''}::${ids}`;
+  }
+
+  async function loadVideoReview(videoId, opts = {}) {
+    if (!st.channelId || !videoId) return;
+    if (st.videoReview.timer) clearTimeout(st.videoReview.timer);
+    const polls = Number(opts.polls) || 0;
+    const silent = Boolean(opts.silent);
+
+    if (!silent) {
+      st.videoReview = {
+        videoId,
+        status: st.videoReview.videoId === videoId ? st.videoReview.status : 'loading',
+        items: st.videoReview.videoId === videoId ? st.videoReview.items : [],
+        error: '',
+        loading: true,
+        timer: null,
+      };
+      playerCtrl.refreshSide();
+    }
+
+    const res = await guarded(() => api.getVideoReview(st.channelId, videoId));
+    if (st.videoReview.videoId !== videoId) return;
+    if (!res) {
+      if (st.videoReview.loading) {
+        st.videoReview.loading = false;
+        playerCtrl.refreshSide();
+      }
+      return;
+    }
+
+    const prevSig = reviewSignature(st.videoReview.status, st.videoReview.error, st.videoReview.items);
+    const nextSig = reviewSignature(res.status, res.error, res.items);
+    const hadReadyItemsBefore = st.videoReview.items.length > 0 && st.videoReview.status === 'ready';
+
+    st.videoReview = {
+      videoId,
+      status: res.status || '',
+      items: res.items || [],
+      error: res.error || '',
+      loading: false,
+      timer: null,
+    };
+
+    if (res.status === 'ready' && res.items?.length && polls > 0 && !hadReadyItemsBefore) {
+      st.freshAnimateVideoId = videoId;
+      toast(`${res.items.length} expression${res.items.length === 1 ? '' : 's'} extracted (1×).`);
+      reviewCtrl.state.loaded = false;
+      if (st.detail) {
+        const vid = st.detail.videos.find((x) => x.id === videoId);
+        if (vid) {
+          vid.reviewStatus = 'ready';
+          vid.reviewCount = res.items.length;
+          vid.reviewPreview = res.items.slice(0, 3).map((x) => x.text);
+        }
+      }
+    }
+
+    if (!silent || prevSig !== nextSig) {
+      playerCtrl.refreshSide();
+      if (st.freshAnimateVideoId === videoId) {
+        setTimeout(() => {
+          if (st.freshAnimateVideoId === videoId) st.freshAnimateVideoId = '';
+        }, 700);
+      }
+    }
+
+    if ((res.status === 'pending' || res.status === 'running' || res.status === 'loading') && polls < 45) {
+      st.videoReview.timer = setTimeout(() => loadVideoReview(videoId, { polls: polls + 1, silent: true }), 2400);
+    }
   }
 
   /* ---------- Events ---------- */
@@ -1388,11 +1015,8 @@
     bound = true;
     const el = root();
     el.addEventListener('click', onClick);
-    el.addEventListener('change', (e) => {
-      if (e.target.matches?.('[data-ch-review-mastery]')) {
-        reviewCtrl.state.mastery = e.target.value || 'all';
-        void reviewCtrl.load({ reset: true });
-      }
+    el.addEventListener('change', async (e) => {
+      if (await reviewCtrl.handleChange(e)) return;
     });
     el.addEventListener('keydown', (e) => {
       if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-ch-open]')) {
@@ -1400,7 +1024,7 @@
         nav(e.target.dataset.chOpen);
       } else if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-ch-play]')) {
         e.preventDefault();
-        openPlayer(e.target.dataset.chPlay);
+        playerCtrl.open(e.target.dataset.chPlay);
       }
     });
     el.addEventListener('submit', onSubmit);
@@ -1442,17 +1066,23 @@
       if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
       if (e.key === 'Escape') {
         e.preventDefault();
-        closePlayer();
+        playerCtrl.close();
       } else if (e.key === 'ArrowDown' || e.key === 'j' || e.key === 'J') {
         e.preventDefault();
-        stepPlayer(1);
+        playerCtrl.step(1);
       } else if (e.key === 'ArrowUp' || e.key === 'k' || e.key === 'K') {
         e.preventDefault();
-        stepPlayer(-1);
+        playerCtrl.step(-1);
       } else if (e.key === 'd' || e.key === 'D') {
         e.preventDefault();
         const v = st.detail?.videos?.find((x) => x.id === st.playerVideoId);
         if (v) toggleItem(v.id, { checkAll: v.status !== 'done' });
+      } else if (e.key === '[') {
+        e.preventDefault();
+        playerCtrl.applySplitWidth((st.playerMediaPct || 25) - 3, true);
+      } else if (e.key === ']') {
+        e.preventDefault();
+        playerCtrl.applySplitWidth((st.playerMediaPct || 25) + 3, true);
       }
     });
 
@@ -1469,26 +1099,11 @@
       st.overview = null;
       st.detail = null;
       reviewCtrl.reset();
-      closePlayer();
+      playerCtrl.close();
     });
     global.addEventListener('flaptap:translation-prefs-changed', () => {
       const pill = document.getElementById('ch-player-lang-pill');
       if (pill) pill.textContent = getTranslationPref().shortLabel;
-      if (st.playerOpen && st.playerAiOpen) {
-        const langSel = document.getElementById('ch-player-lang-select');
-        const dialectSel = document.getElementById('ch-player-dialect-select');
-        const resetBtn = document.getElementById('ch-player-lang-reset');
-        const scopeBadge = document.getElementById('ch-player-lang-scope');
-        if (langSel && global.FlaptapTranslationPrefs) {
-          global.FlaptapTranslationPrefs.populateDualSelects({
-            langSelect: langSel,
-            dialectSelect: dialectSel,
-            resetBtn,
-            scopeBadge,
-            featureId: 'channels',
-          });
-        }
-      }
       if (st.surface === 'review' && document.documentElement.getAttribute('data-active-section') === 'channels') {
         renderMain();
       }
@@ -1499,11 +1114,12 @@
   async function onClick(e) {
     const t = e.target;
 
-    // Close open overflow menu if clicking outside it
     if (st.menuOpen && !t.closest('.ch-menu-wrap')) {
       st.menuOpen = false;
       renderMain();
     }
+
+    if (playerCtrl.handleClick(e)) return;
 
     const actEl = t.closest('[data-ch-act]');
     const act = actEl?.dataset.chAct;
@@ -1513,6 +1129,24 @@
       if (actEl.classList.contains('ch-sheet-wrap') && t.closest('[data-stop]')) return;
       st.sheetOpen = false;
       return render();
+    }
+
+    const sheetPlat = t.closest('[data-ch-sheet-plat]');
+    if (sheetPlat) {
+      st.sheetPlatform = sheetPlat.dataset.chSheetPlat || 'Auto';
+      return renderMain();
+    }
+
+    const sheetScope = t.closest('[data-ch-sheet-scope]');
+    if (sheetScope) {
+      st.sheetScope = sheetScope.dataset.chSheetScope || 'shorts';
+      return renderMain();
+    }
+
+    const hubPlat = t.closest('[data-ch-hub-platform]');
+    if (hubPlat) {
+      st.hubPlatformFilter = hubPlat.dataset.chHubPlatform || 'all';
+      return renderMain();
     }
 
     const preset = t.closest('[data-ch-preset]');
@@ -1575,14 +1209,9 @@
     if (surfaceEl) {
       const nextSurface = surfaceEl.dataset.chSurface === 'review' ? 'review' : 'channels';
       if (nextSurface === 'review') {
-        st.surface = 'review';
-        renderMain();
-        if (!reviewCtrl.state.loaded) void reviewCtrl.load({ reset: true });
+        global.FlaptapRouter?.navigate?.('channels', { subview: 'bank' });
       } else {
-        st.surface = 'channels';
-        renderMain();
-        if (st.view === 'detail' && !st.detail && st.channelId) void loadDetail(st.channelId);
-        else if (st.view === 'hub' && !st.overview) void loadHub();
+        global.FlaptapRouter?.navigate?.('channels', { noteId: '' });
       }
       return;
     }
@@ -1590,28 +1219,40 @@
     const hearEl = t.closest('[data-ch-hear]');
     if (hearEl) {
       const id = hearEl.dataset.chHear;
-      const item =
-        st.videoReview.items.find((i) => i.id === id) ||
-        reviewCtrl.findItem(id);
+      const item = st.videoReview.items.find((i) => i.id === id) || reviewCtrl.findItem(id);
       if (!item) return;
       if (st.playerOpen && item.videoId === st.playerVideoId) {
-        if (playerYt?.isPlayingClip?.(item.id)) {
-          playerYt.pause();
-        } else {
-          seekPlayerTo(item.startSec || 0, item.endSec || 0, item.id);
-        }
+        if (playerCtrl.isPlayingClip(item.id)) playerCtrl.pauseMedia();
+        else playerCtrl.seekTo(item.startSec || 0, item.endSec || 0, item.id);
       } else {
         reviewCtrl.openMiniPlayer(item);
       }
       return;
     }
 
+    // Intercept review check inside player too so st.videoReview.items stays synced
+    const logBtn = t.closest('[data-ch-log-review]');
+    if (logBtn && st.playerOpen) {
+      e.stopPropagation();
+      const id = logBtn.dataset.chLogReview;
+      const inPlayer = st.videoReview.items.find((i) => i.id === id);
+      if (inPlayer) {
+        const nextCount = Math.max(1, Number(inPlayer.reviewCount) || 1) + 1;
+        inPlayer.reviewCount = nextCount;
+        global.FlaptapReviewCounter?.animateIncrement?.(logBtn, nextCount);
+        const res = await guarded(() => api.logReview(id, {}));
+        if (res?.item) {
+          Object.assign(inPlayer, res.item);
+          reviewCtrl.state.loaded = false;
+        }
+        return;
+      }
+    }
+
     if (await reviewCtrl.handleClick(e)) return;
 
     const playEl = t.closest('[data-ch-play]');
-    if (playEl) {
-      return openPlayer(playEl.dataset.chPlay);
-    }
+    if (playEl) return playerCtrl.open(playEl.dataset.chPlay);
 
     const open = t.closest('[data-ch-open]');
     if (open && !t.closest('button, a')) return nav(open.dataset.chOpen);
@@ -1637,8 +1278,8 @@
     switch (act) {
       case 'signin':
         return global.FlaptapWorkspace?.requireAuthBeforeAction?.(
-          { type: 'navigate', href: '/channels' },
-          'Sign in to track your Shorts and idioms.',
+          { type: 'navigate', href: '/radar' },
+          'Sign in to open Creator Radar.',
         );
       case 'retry':
         return st.view === 'detail' ? loadDetail(st.channelId) : loadHub();
@@ -1660,47 +1301,38 @@
         st.pendingPlayUpNext = videoId || true;
         return nav(chId);
       case 'play-upnext':
-        return openPlayer(st.detail?.upNextVideo?.id || '');
+        return playerCtrl.open(st.detail?.upNextVideo?.id || '');
       case 'close-player':
-        return closePlayer();
+        return playerCtrl.close();
       case 'player-prev':
-        return stepPlayer(-1);
-      case 'player-rate':
-        st.playerRate = st.playerRate < 1 ? 1.0 : 0.75;
-        playerYt?.setRate(st.playerRate);
-        return refreshPlayerRailOnly();
+        return playerCtrl.step(-1);
       case 'toggle-player-ai':
         st.playerAiOpen = !st.playerAiOpen;
-        return refreshPlayerSide();
+        return playerCtrl.refreshSide();
       case 'player-drawer':
         st.playerDrawerOpen = !st.playerDrawerOpen;
-        return renderPlayer();
+        return playerCtrl.render();
       case 'player-done-next': {
         const v = st.detail?.videos?.find((x) => x.id === videoId);
-        if (v && v.status !== 'done') {
-          await toggleItem(videoId, { checkAll: true }, { scroll: false });
-        }
-        return stepPlayer(1);
+        if (v && v.status !== 'done') await toggleItem(videoId, { checkAll: true }, { scroll: false });
+        return playerCtrl.step(1);
       }
       case 'open-shelf':
-        st.surface = 'review';
         reviewCtrl.state.channelId = chId || '';
         reviewCtrl.state.kind = 'all';
         reviewCtrl.state.q = '';
-        reviewCtrl.state.pendingRequested = false;
+        reviewCtrl.state.loaded = false;
+        global.FlaptapRouter?.navigate?.('channels', { subview: 'bank' });
+        return;
+      case 'quick-sprint':
+        reviewCtrl.state.viewMode = 'sprint';
         renderMain();
-        return reviewCtrl.load({ reset: true });
-      case 'hub-rapid':
-        return reviewCtrl.startRapidReview({ dueOnly: true });
-      case 'channel-rapid':
-        return reviewCtrl.startRapidReview({ channelId: chId, dueOnly: true });
+        return;
       case 'review-extract': {
         const force = actEl.dataset.force === '1';
-        const res = await guarded(() =>
-          api.extractVideoReview(st.channelId, videoId, force, getAiSelection()),
-        );
+        const res = await guarded(() => api.extractVideoReview(st.channelId, videoId, force, getAiSelection()));
         if (res?.queued) {
-          toast('Extracting idioms with AI…');
+          toast('Extracting expressions with AI…');
           void loadVideoReview(videoId, { polls: 1 });
         } else {
           void loadVideoReview(videoId, { polls: 0 });
@@ -1718,9 +1350,7 @@
       }
       case 'direction': {
         const next = st.detail.queueDirection === 'newest_first' ? 'oldest_first' : 'newest_first';
-        if (await guarded(() => api.updateChannel(st.channelId, { queueDirection: next }))) {
-          return refreshDetail();
-        }
+        if (await guarded(() => api.updateChannel(st.channelId, { queueDirection: next }))) return refreshDetail();
         return;
       }
       case 'sync': {
@@ -1729,7 +1359,7 @@
         const r = await guarded(() => api.syncChannel(st.channelId));
         st.syncing = false;
         if (r) {
-          toast(r.addedCount ? `Added ${r.addedCount} new Shorts.` : 'Syncing full Shorts catalog…');
+          toast(r.addedCount ? `Added ${r.addedCount} new items.` : 'Syncing creator feed…');
           await refreshDetail({ noScroll: true });
         } else {
           renderMain();
@@ -1738,7 +1368,7 @@
       }
       case 'reset':
         st.menuOpen = false;
-        if (confirm('Reset progress for all Shorts in this channel?')) {
+        if (confirm('Reset progress for all items in this creator feed?')) {
           if (await guarded(() => api.resetChannel(st.channelId))) {
             toast('Progress reset.');
             return refreshDetail();
@@ -1749,13 +1379,13 @@
         st.menuOpen = false;
         if (confirm(`Delete "${st.detail.title}"?`)) {
           if (await guarded(() => api.deleteChannel(st.channelId))) {
-            toast('Channel removed.');
+            toast('Creator removed.');
             return nav('');
           }
         }
         return renderMain();
       case 'delete-video':
-        if (confirm('Remove this Short?')) {
+        if (confirm('Remove this item?')) {
           if (await guarded(() => api.deleteVideo(st.channelId, videoId))) return refreshDetail({ noScroll: true });
         }
         return;
@@ -1764,7 +1394,7 @@
         const r = await guarded(() => api.addVideos(st.channelId, txt));
         if (r) {
           st.sheetOpen = false;
-          toast(`Added ${r.addedCount} video(s).`);
+          toast(`Added ${r.addedCount} item(s).`);
           return refreshDetail({ noScroll: true });
         }
         return;
@@ -1773,6 +1403,8 @@
   }
 
   async function onSubmit(e) {
+    if (await reviewCtrl.handleSubmit(e)) return;
+
     if (e.target.id === 'ch-create-form') {
       e.preventDefault();
       if (st.creating) return;
@@ -1783,6 +1415,8 @@
         api.createChannel({
           sourceUrl: fd.get('sourceUrl'),
           title: fd.get('title'),
+          platform: st.sheetPlatform && st.sheetPlatform !== 'Auto' ? st.sheetPlatform : undefined,
+          contentScope: st.sheetScope || 'shorts',
           category: fd.get('category'),
           queueDirection: fd.get('queueDirection'),
           batchUrlsText: fd.get('batchUrlsText'),
@@ -1792,10 +1426,31 @@
       st.creating = false;
       if (res?.channel) {
         st.sheetOpen = false;
-        toast(`${res.channel.title} added — syncing all Shorts.`);
+        toast(`${res.channel.title} added to Creator Radar.`);
         return nav(res.channel.id);
       }
       return renderMain();
+    }
+
+    const transcriptForm = e.target.closest('[data-ch-manual-transcript]');
+    if (transcriptForm) {
+      e.preventDefault();
+      const videoId = transcriptForm.dataset.chManualTranscript;
+      const fd = new FormData(transcriptForm);
+      const manualTranscript = String(fd.get('manualTranscript') || '').trim();
+      if (!manualTranscript) return;
+      const res = await guarded(() =>
+        api.extractVideoReview(st.channelId, videoId, true, {
+          ...getAiSelection(),
+          manualTranscript,
+        }),
+      );
+      if (res?.queued) {
+        st.playerSideTab = 'expressions';
+        toast('Extracting idioms from pasted transcript…');
+        void loadVideoReview(videoId, { polls: 1 });
+      }
+      return;
     }
 
     const manualForm = e.target.closest('[data-ch-add-manual]');
@@ -1810,12 +1465,14 @@
           text,
           translation: String(fd.get('translation') || '').trim(),
           exampleEn: String(fd.get('exampleEn') || '').trim(),
+          startSec: Number(fd.get('startSec')) || 0,
           kind: 'idiom',
         }),
       );
       if (res?.item) {
-        toast(`Saved "${text}" to your Idiom Library.`);
+        toast(`Saved "${text}" (1×) to Study Bank.`);
         manualForm.reset();
+        reviewCtrl.state.loaded = false;
         await loadVideoReview(videoId, { polls: 0 });
       }
     }
@@ -1839,7 +1496,7 @@
 
   function deactivate() {
     stopSyncPolling();
-    closePlayer();
+    playerCtrl.close();
     reviewCtrl.closeMiniPlayer();
     reviewCtrl.closeRapid();
   }

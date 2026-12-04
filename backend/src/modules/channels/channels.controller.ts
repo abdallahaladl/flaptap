@@ -7,11 +7,15 @@ import {
   AddChannelVideosDto,
   AddVideoWordDto,
   AiExtractVideoWordsDto,
+  BulkReviewActionDto,
   ChannelReviewItemKind,
   ChannelReviewMasteryRating,
   CreateChannelDto,
+  LogReviewDto,
+  QuickAddReviewItemDto,
   ToggleVideoItemDto,
   UpdateChannelDto,
+  UpdateReviewItemDto,
 } from './channels.types';
 
 @Controller('api/channels')
@@ -54,8 +58,11 @@ export class ChannelsController {
   @Get('review')
   review(
     @Query('channelId') channelId: string,
+    @Query('platform') platform: string,
     @Query('kind') kind: string,
     @Query('mastery') mastery: string,
+    @Query('tier') tier: string,
+    @Query('favorite') favorite: string,
     @Query('due') due: string,
     @Query('sort') sort: string,
     @Query('q') q: string,
@@ -67,10 +74,13 @@ export class ChannelsController {
       success: true,
       ...this.channels.listReview(this.uid(req), {
         channelId,
+        platform,
         kind,
         mastery,
+        tier,
+        favorite,
         due,
-        sort,
+        sort: sort || 'least_reviewed',
         q,
         page: page ? Number(page) : undefined,
         limit: limit ? Number(limit) : undefined,
@@ -103,6 +113,54 @@ export class ChannelsController {
         variant: body?.variant,
         targetLanguage: body?.targetLanguage,
       }),
+    };
+  }
+
+  @Post('review/bulk')
+  bulkReviewAction(@Body() body: BulkReviewActionDto, @Req() req: Request) {
+    return {
+      success: true,
+      ...this.channels.bulkReviewAction(this.uid(req), body),
+    };
+  }
+
+  @Post('review/quick-add')
+  quickAddReviewItem(@Body() body: QuickAddReviewItemDto, @Req() req: Request) {
+    return {
+      success: true,
+      ...this.channels.quickAddReviewItem(this.uid(req), body),
+    };
+  }
+
+  @Post('review/:itemId/log-review')
+  logReviewItem(
+    @Param('itemId') itemId: string,
+    @Body() body: LogReviewDto,
+    @Req() req: Request,
+  ) {
+    return {
+      success: true,
+      ...this.channels.logReviewItem(this.uid(req), itemId, body || {}),
+    };
+  }
+
+  @Post('review/:itemId/undo-review')
+  undoReviewItem(@Param('itemId') itemId: string, @Req() req: Request) {
+    return {
+      success: true,
+      ...this.channels.undoReviewItem(this.uid(req), itemId),
+    };
+  }
+
+  @Patch('review/:itemId')
+  updateReviewItem(
+    @Param('itemId') itemId: string,
+    @Body() body: UpdateReviewItemDto,
+    @Req() req: Request,
+  ) {
+    return {
+      success: true,
+      ...this.channels.updateReviewItem(this.uid(req), itemId, body || {}),
     };
   }
 
@@ -206,6 +264,7 @@ export class ChannelsController {
       model?: string;
       variant?: string;
       targetLanguage?: string;
+      manualTranscript?: string;
     },
     @Req() req: Request,
   ) {
@@ -216,7 +275,21 @@ export class ChannelsController {
         model: body?.model,
         variant: body?.variant,
         targetLanguage: body?.targetLanguage,
+        manualTranscript: body?.manualTranscript,
       }),
+    };
+  }
+
+  @Patch(':id/videos/:videoId/notes')
+  updateVideoNotes(
+    @Param('id') id: string,
+    @Param('videoId') videoId: string,
+    @Body() body: { notes?: string },
+    @Req() req: Request,
+  ) {
+    return {
+      success: true,
+      ...this.channels.updateVideoNotes(this.uid(req), id, videoId, String(body?.notes ?? '')),
     };
   }
 

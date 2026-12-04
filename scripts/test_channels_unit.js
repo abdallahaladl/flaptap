@@ -7,6 +7,7 @@
  *    newest-first ordering, `sync` ('newer') top insertion, `load-more` ('older') bottom insertion,
  *    strict child-derived video & channel completion, `upNextVideo` jump-including pagination,
  *    and strict user_id isolation
+ *  - Completion updates status only and never queues AI extraction
  *  - `frontend-routes.ts` route resolution for /channels and /channels/:id
  */
 
@@ -21,9 +22,17 @@ const distRoot = path.resolve(__dirname, '../backend/dist');
 
 const {
   parseShortsPage,
+  parseYoutubeVideosPage,
+  uploadsPlaylistBrowseId,
+  playlistBrowseId,
   extractChannelMetaFromHtml,
   extractInitialDataFromHtml,
 } = require(path.join(distRoot, 'modules/channels/channels.youtube.service.js'));
+
+const {
+  parseRssFeedXml,
+  parseYtDlpFlatPlaylistJson,
+} = require(path.join(distRoot, 'modules/channels/channels.platform.service.js'));
 
 const {
   isWorkspacePagePath,
@@ -34,6 +43,10 @@ const { SqliteService } = require(path.join(distRoot, 'core/database/sqlite.serv
 const { ChannelsRepository } = require(path.join(
   distRoot,
   'modules/channels/channels.repository.js',
+));
+const { ChannelsService } = require(path.join(
+  distRoot,
+  'modules/channels/channels.service.js',
 ));
 const { ChannelsDiscoveryService } = require(path.join(
   distRoot,
@@ -46,12 +59,25 @@ const {
   findUncoveredSpeechBlocks,
   needsLanguageRepair,
   formatIndexedTranscriptForAi,
+  buildShortsTrackerTranslationRules,
 } = require(path.join(distRoot, 'modules/channels/channels.review.service.js'));
 
 let passed = 0;
 function test(name, fn) {
   try {
     fn();
+    passed++;
+    console.log(`✅ PASSED: ${name}`);
+  } catch (err) {
+    console.error(`❌ FAILED: ${name}`);
+    console.error(err);
+    process.exit(1);
+  }
+}
+
+async function testAsync(name, fn) {
+  try {
+    await fn();
     passed++;
     console.log(`✅ PASSED: ${name}`);
   } catch (err) {
@@ -430,6 +456,35 @@ test('needsLanguageRepair detects English leaks for ar-eg and passes valid trans
   );
 });
 
+test('Shorts Tracker translation contract enforces living equivalents, never literal calques, slash-separated', () => {
+  const egRules = buildShortsTrackerTranslationRules({
+    code: 'ar',
+    tag: 'ar-eg',
+    displayLabel: 'Arabic (Egyptian)',
+    promptStyle: 'Natural Egyptian Arabic',
+  }).join('\n');
+
+  assert.ok(egRules.includes('NEVER the individual words'));
+  assert.ok(egRules.includes('ZERO LITERAL CALQUES'));
+  assert.ok(egRules.includes('" / "'));
+  assert.ok(egRules.includes('CALIBRATION (Egyptian Arabic)'));
+  assert.ok(egRules.includes('انقلب السحر على الساحر'));
+  assert.ok(egRules.includes('بالتوفيق / ربنا يوفقك'));
+
+  const msaRules = buildShortsTrackerTranslationRules({
+    code: 'ar',
+    tag: 'ar-msa',
+    displayLabel: 'Arabic (Modern Standard)',
+    promptStyle: 'Clear modern standard Arabic',
+  }).join('\n');
+
+  assert.ok(msaRules.includes('ZERO LITERAL CALQUES'));
+  assert.ok(msaRules.includes('" / "'));
+  assert.ok(msaRules.includes('CALIBRATION (Arabic)'));
+  assert.ok(msaRules.includes('انقلب السحر على الساحر'));
+  assert.ok(msaRules.includes('في غاية السهولة / سهل جدًا'));
+});
+
 test('findUncoveredSpeechBlocks & resolveIdiomSegments recover ASR-garbled brchiRagDi0 opening (Nighty night -> 99.)', () => {
   const transcript = {
     duration_seconds: 22,
@@ -540,11 +595,99 @@ test('extractChannelMetaFromHtml & extractInitialDataFromHtml parse channel meta
   assert.strictEqual(data.ok, true);
 });
 
-test('frontend-routes resolves /channels, /channels/:id, and /feeds to index.html', () => {
+test('frontend-routes resolves /radar, /radar/bank, /radar/:id, /channels, /channels/:id, and /feeds to index.html', () => {
+  assert.strictEqual(isWorkspacePagePath('/radar'), true);
+  assert.strictEqual(isWorkspacePagePath('/radar/bank'), true);
+  assert.strictEqual(isWorkspacePagePath('/radar/ch_123'), true);
+  assert.strictEqual(resolveFrontendEntryFile('/radar/bank'), 'index.html');
   assert.strictEqual(isWorkspacePagePath('/channels'), true);
   assert.strictEqual(isWorkspacePagePath('/channels/ch_123'), true);
   assert.strictEqual(isWorkspacePagePath('/feeds'), true);
   assert.strictEqual(resolveFrontendEntryFile('/channels/ch_123'), 'index.html');
+});
+
+test('Multi-platform discovery & offline RSS/YouTube/yt-dlp parsers work cleanly without network', () => {
+  const d = new ChannelsDiscoveryService(null, null);
+
+  const ytPl = d.parseChannelIdentity({ sourceUrl: 'https://www.youtube.com/playlist?list=PLabc12345' });
+  assert.strictEqual(ytPl.platform, 'YouTube Playlist');
+  assert.strictEqual(ytPl.contentScope, 'playlist');
+  assert.strictEqual(playlistBrowseId('PLabc12345'), 'VLPLabc12345');
+  assert.strictEqual(uploadsPlaylistBrowseId('UC1234567890123456789012'), 'VLUU1234567890123456789012');
+
+  const ytVid = d.parseChannelIdentity({ sourceUrl: 'https://www.youtube.com/@mkbhd/videos' });
+  assert.strictEqual(ytVid.platform, 'YouTube');
+  assert.strictEqual(ytVid.contentScope, 'videos');
+
+  const tt = d.parseChannelIdentity({ sourceUrl: 'https://www.tiktok.com/@englishwithlucy' });
+  assert.strictEqual(tt.platform, 'TikTok');
+  assert.strictEqual(tt.handle, '@englishwithlucy');
+
+  const ig = d.parseChannelIdentity({ sourceUrl: 'https://www.instagram.com/bbclearningenglish/' });
+  assert.strictEqual(ig.platform, 'Instagram');
+
+  const x = d.parseChannelIdentity({ sourceUrl: 'https://x.com/merriamwebster' });
+  assert.strictEqual(x.platform, 'X');
+
+  const rss = d.parseChannelIdentity({ sourceUrl: 'https://feeds.simplecast.com/54nAGcIl' });
+  assert.strictEqual(rss.platform, 'Podcast RSS');
+  assert.strictEqual(rss.contentScope, 'feed');
+
+  const ytPage = parseYoutubeVideosPage({
+    contents: {
+      twoColumnBrowseResultsRenderer: {
+        tabs: [
+          {
+            tabRenderer: {
+              selected: true,
+              content: {
+                richGridRenderer: {
+                  contents: [
+                    {
+                      richItemRenderer: {
+                        content: {
+                          videoRenderer: {
+                            videoId: 'dQw4w9WgXcQ',
+                            title: { runs: [{ text: 'Long form video test' }] },
+                            lengthText: { simpleText: '12:34' },
+                            publishedTimeText: { simpleText: '2 days ago' },
+                          },
+                        },
+                      },
+                    },
+                  ],
+                },
+              },
+            },
+          },
+        ],
+      },
+    },
+  });
+  assert.strictEqual(ytPage.shorts.length, 1);
+  assert.strictEqual(ytPage.shorts[0].videoId, 'dQw4w9WgXcQ');
+  assert.strictEqual(ytPage.shorts[0].isShort, false);
+
+  const rssParsed = parseRssFeedXml(
+    `<?xml version="1.0"?><rss><channel><title>Tech Daily</title><description>Show</description><item><title>Ep 1</title><enclosure url="https://cdn.example.com/ep1.mp3" type="audio/mpeg"/><itunes:duration>15:30</itunes:duration></item></channel></rss>`,
+    'https://cdn.example.com/feed.xml',
+  );
+  assert.strictEqual(rssParsed.title, 'Tech Daily');
+  assert.strictEqual(rssParsed.entries.length, 1);
+  assert.strictEqual(rssParsed.entries[0].durationSeconds, 930);
+
+  const ytdlpParsed = parseYtDlpFlatPlaylistJson(
+    JSON.stringify({
+      title: 'TikTok Creator',
+      uploader: 'Creator',
+      entries: [
+        { id: '999', webpage_url: 'https://www.tiktok.com/@creator/video/999', title: 'Clip one', duration: 42 },
+      ],
+    }),
+    'TikTok',
+  );
+  assert.strictEqual(ytdlpParsed.entries.length, 1);
+  assert.strictEqual(ytdlpParsed.entries[0].isShort, true);
 });
 
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaptap-channels-test-'));
@@ -689,7 +832,7 @@ try {
 
     const rated = repo.rateReviewItem('u1', lib.items[0].id, 'easy');
     assert.strictEqual(rated.masteryLevel, 3);
-    assert.strictEqual(rated.reviewCount, 1);
+    assert.strictEqual(rated.reviewCount, 2);
     assert.strictEqual(repo.getReviewSummary('u1').masteredCount, 1);
 
     // User 2 cannot read User 1's channel or rate User 1's review item
@@ -709,9 +852,164 @@ try {
     );
   });
 
+  test('Completing a Short updates status only and never queues AI extraction', () => {
+    const detail = repo.getChannelDetail('u1', createdChannelId, { limit: 96 });
+    const target = detail.videos.find((v) => v.status !== 'done');
+    assert.ok(target, 'Expected an incomplete Short for this regression check.');
+
+    let queueCalls = 0;
+    const reviewStub = {
+      queueVideoReview() {
+        queueCalls += 1;
+        return true;
+      },
+    };
+    const service = new ChannelsService(repo, discovery, {}, sqlite, {}, reviewStub);
+    const res = service.toggleItem('u1', createdChannelId, target.id, { checkAll: true });
+
+    assert.strictEqual(res.transitionedToDone, true);
+    assert.strictEqual(res.reviewQueued, false);
+    assert.strictEqual(queueCalls, 0);
+    assert.strictEqual(res.video.status, 'done');
+  });
+
+  test('Creator Radar Study Bank: default 1x, non-done visibility, unlimited logReview/undo, least-reviewed sort, bulk & quick-add', () => {
+    const detail = repo.getChannelDetail('u1', createdChannelId, { limit: 96 });
+    const pendingVid = detail.videos.find((v) => v.status !== 'done');
+    assert.ok(pendingVid, 'Expected an in-progress/pending video');
+
+    // Replace items on a NON-DONE video: items must STILL appear in Study Bank starting at reviewCount = 1!
+    repo.replaceVideoReviewItems('u1', createdChannelId, pendingVid.id, [
+      {
+        kind: 'idiom',
+        text: 'Break the ice',
+        ipa: '/breɪk ði aɪs/',
+        translation: 'اكسر الجليد',
+        meaning: 'Make people feel relaxed at the start.',
+        register: 'everyday',
+        examples: [{ en: 'A quick joke helps break the ice.', tr: 'نكتة سريعة بتكسر الجليد.' }],
+      },
+      {
+        kind: 'vocab',
+        text: 'Swamped',
+        translation: 'مضغوط جداً',
+        meaning: 'Overwhelmed with work.',
+        examples: [],
+      },
+    ]);
+
+    const bankAll = repo.listReview('u1', { sort: 'least_reviewed' });
+    const breakIce = bankAll.items.find((i) => i.text === 'Break the ice');
+    const swamped = bankAll.items.find((i) => i.text === 'Swamped');
+    assert.ok(breakIce && swamped, 'Items from non-done videos must appear in Study Bank immediately');
+    assert.strictEqual(breakIce.reviewCount, 1);
+    assert.strictEqual(swamped.reviewCount, 1);
+
+    // Log review increments counter cleanly (1 -> 2 -> 3)
+    const logged1 = repo.logReviewItem('u1', swamped.id, { delta: 1 });
+    assert.strictEqual(logged1.item.reviewCount, 2);
+    const logged2 = repo.logReviewItem('u1', swamped.id, { delta: 1 });
+    assert.strictEqual(logged2.item.reviewCount, 3);
+
+    // Undo decrements by 1 (3 -> 2)
+    const undone = repo.undoReviewItem('u1', swamped.id);
+    assert.strictEqual(undone.item.reviewCount, 2);
+
+    // Least-reviewed-first puts 1x items before 2x items
+    const sorted = repo.listReview('u1', { sort: 'least_reviewed' });
+    assert.strictEqual(sorted.items[0].reviewCount, 1);
+    const swampedIdx = sorted.items.findIndex((i) => i.id === swamped.id);
+    const breakIceIdx = sorted.items.findIndex((i) => i.id === breakIce.id);
+    assert.ok(breakIceIdx < swampedIdx, 'Lower review_count (1x) must appear before higher review_count (2x)');
+
+    // Re-extraction on matching text preserves existing reviewCount + userNote + isFavorite
+    const updatedItem = repo.updateReviewItem('u1', swamped.id, {
+      userNote: 'Always say I am swamped with work',
+      isFavorite: true,
+    });
+    assert.strictEqual(updatedItem.isFavorite, true);
+    assert.strictEqual(updatedItem.userNote, 'Always say I am swamped with work');
+
+    repo.replaceVideoReviewItems('u1', createdChannelId, pendingVid.id, [
+      { kind: 'vocab', text: 'Swamped', translation: 'مضغوط جداً', meaning: 'Very busy', examples: [] },
+    ]);
+    const afterReextract = repo.listReview('u1', { favorite: '1' }).items.find((i) => i.text === 'Swamped');
+    assert.ok(afterReextract);
+    assert.strictEqual(afterReextract.reviewCount, 2);
+    assert.strictEqual(afterReextract.isFavorite, true);
+
+    // Quick Capture + bulk log_review + video notes
+    const qc = repo.findOrCreateQuickCaptureVideo('u1');
+    const quickAdded = repo.addManualReviewItem('u1', qc.channelId, qc.videoId, {
+      kind: 'expression',
+      text: 'Cut to the chase',
+      translation: 'ادخل في الموضوع',
+    });
+    assert.strictEqual(quickAdded.reviewCount, 1);
+
+    const bulk = repo.bulkReviewAction('u1', [quickAdded.id], 'log_review');
+    assert.strictEqual(bulk.affected, 1);
+    const quickAfterBulk = repo.listReview('u1', {}).items.find((i) => i.id === quickAdded.id);
+    assert.strictEqual(quickAfterBulk.reviewCount, 2);
+
+    const savedNotes = repo.updateVideoNotes('u1', createdChannelId, pendingVid.id, 'Focus on linked vowels');
+    assert.strictEqual(savedNotes.notes, 'Focus on linked vowels');
+
+    // Summary parity check
+    const summary = repo.getReviewSummary('u1');
+    assert.ok(summary.minReviewCount >= 1);
+    assert.ok(summary.totalReviews >= summary.totalItems);
+  });
+
   sqlite.onModuleDestroy();
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 }
 
-console.log(`\n🎉 Channels unit tests passed (${passed} tests).\n`);
+(async () => {
+  await testAsync('ChannelsDiscoveryService.extractVideoTargetWordsWithAi enforces Shorts Tracker translation rules and preserves slash-separated output', async () => {
+    let captured = null;
+    const stubAntigravity = {
+      async executeChat(_uid, req) {
+        captured = req;
+        return {
+          content: JSON.stringify({
+            words: [
+              {
+                term: "The joke's on you",
+                ipa: '/ðə dʒoʊks ɑːn juː/',
+                partOfSpeech: 'idiom',
+                translation: 'انقلب السحر على الساحر / الضحكة رجعت عليك',
+                definition: 'Said when a trick or scheme backfires on the person who planned it.',
+                contextSentence: "You thought you fooled me, but the joke's on you.",
+                coachTip: 'Link "joke\'s on" smoothly with a soft /z/ into "on".',
+              },
+            ],
+          }),
+        };
+      },
+    };
+
+    const svc = new ChannelsDiscoveryService(stubAntigravity);
+    const words = await svc.extractVideoTargetWordsWithAi({
+      userId: 'u1',
+      videoTitle: "The joke's on you!",
+      videoDescription: 'Quick idiom clip',
+      channelTitle: 'Test Channel',
+      targetLanguage: 'ar-eg',
+      transcriptText: "You thought you fooled me, but the joke's on you.",
+    });
+
+    assert.ok(captured && typeof captured.systemPrompt === 'string');
+    assert.ok(captured.systemPrompt.includes('ZERO LITERAL CALQUES'));
+    assert.ok(captured.systemPrompt.includes('" / "'));
+    assert.ok(captured.systemPrompt.includes('انقلب السحر على الساحر'));
+    assert.strictEqual(words.length, 1);
+    assert.strictEqual(words[0].translation, 'انقلب السحر على الساحر / الضحكة رجعت عليك');
+  });
+
+  console.log(`\n🎉 Channels unit tests passed (${passed} tests).\n`);
+})().catch((err) => {
+  console.error('❌ Async test runner failed:', err);
+  process.exit(1);
+});

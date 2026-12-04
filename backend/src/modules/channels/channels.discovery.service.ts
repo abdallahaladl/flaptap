@@ -2,18 +2,19 @@ import { Injectable, Logger, Optional } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { getLanguage } from '../../core/ai/languages';
 import { parseModelJsonObject } from '../../core/ai/parse-json.util';
-import { buildTermTranslationGuidance } from '../../core/ai/translation-rules.util';
+import { buildShortsTrackerTranslationRules } from './channels.review.service';
 import { classifyMediaUrl, extractYoutubeId, isBlockedNetworkHost } from '../../core/media/media-url';
 import { TranscriptProviderGuard } from '../../core/media/transcript-provider-guard.service';
 import { AntigravityService } from '../antigravity/antigravity.service';
 import { buildDefaultStageItems } from './channels.catalog';
-import { ChannelVideoDrillItem } from './channels.types';
+import { ChannelContentScope, ChannelVideoDrillItem } from './channels.types';
 
 export interface ParsedChannelIdentity {
   handle: string;
   title: string;
   creator: string;
   platform: string;
+  contentScope: ChannelContentScope;
   sourceUrl: string;
   singleVideoUrl?: string;
   youtubeChannelId?: string;
@@ -49,12 +50,14 @@ export class ChannelsDiscoveryService {
     handle?: string;
     sourceUrl?: string;
     platform?: string;
+    contentScope?: ChannelContentScope;
   }): ParsedChannelIdentity {
     const rawUrl = String(input.sourceUrl || '').trim();
     const rawHandle = String(input.handle || '').trim();
     const rawTitle = String(input.title || '').trim();
 
     let detectedPlatform = String(input.platform || '').trim();
+    let contentScope: ChannelContentScope = input.contentScope || 'shorts';
     let handle = rawHandle;
     let title = rawTitle;
     let sourceUrl = rawUrl;
@@ -62,11 +65,34 @@ export class ChannelsDiscoveryService {
     let youtubeChannelId: string | undefined;
     let youtubePlaylistId: string | undefined;
 
-    // Handle bare @handle input inside sourceUrl field
+    // Handle bare @handle input inside sourceUrl field (respecting explicitly chosen platform)
     if (rawUrl.startsWith('@') && !rawUrl.includes('/')) {
       handle = handle || rawUrl;
-      sourceUrl = `https://www.youtube.com/${rawUrl}/shorts`;
-      detectedPlatform = detectedPlatform || 'YouTube Shorts';
+      const cleanH = rawUrl.replace(/^@/, '');
+      if (/tiktok/i.test(detectedPlatform)) {
+        sourceUrl = `https://www.tiktok.com/@${cleanH}`;
+        contentScope = 'shorts';
+      } else if (/instagram/i.test(detectedPlatform)) {
+        sourceUrl = `https://www.instagram.com/${cleanH}/`;
+        contentScope = 'shorts';
+      } else if (/^x$/i.test(detectedPlatform)) {
+        sourceUrl = `https://x.com/${cleanH}`;
+        contentScope = 'videos';
+      } else if (/twitch/i.test(detectedPlatform)) {
+        sourceUrl = `https://www.twitch.tv/${cleanH}`;
+        contentScope = 'videos';
+      } else if (/vimeo/i.test(detectedPlatform)) {
+        sourceUrl = `https://vimeo.com/${cleanH}`;
+        contentScope = 'videos';
+      } else if (detectedPlatform === 'YouTube' || input.contentScope === 'videos') {
+        sourceUrl = `https://www.youtube.com/@${cleanH}/videos`;
+        detectedPlatform = detectedPlatform || 'YouTube';
+        contentScope = input.contentScope || 'videos';
+      } else {
+        sourceUrl = `https://www.youtube.com/@${cleanH}/shorts`;
+        detectedPlatform = detectedPlatform || 'YouTube Shorts';
+        contentScope = input.contentScope || 'shorts';
+      }
     }
 
     if (sourceUrl && /^https?:\/\//i.test(sourceUrl)) {
@@ -74,6 +100,7 @@ export class ChannelsDiscoveryService {
         const parsed = new URL(sourceUrl);
         if (!isBlockedNetworkHost(parsed.hostname)) {
           const host = parsed.hostname.toLowerCase();
+          const pathLower = parsed.pathname.toLowerCase();
           const pathParts = parsed.pathname.split('/').filter(Boolean);
 
           const listParam = parsed.searchParams.get('list');
@@ -83,8 +110,21 @@ export class ChannelsDiscoveryService {
 
           if (host.includes('youtube.com') || host.includes('youtu.be')) {
             const ytVid = extractYoutubeId(sourceUrl);
-            const isShortsPath = parsed.pathname.toLowerCase().includes('/shorts');
-            detectedPlatform = detectedPlatform || (isShortsPath ? 'YouTube Shorts' : 'YouTube');
+            const isShortsPath = pathLower.includes('/shorts');
+            const isVideosPath = pathLower.includes('/videos');
+            if (youtubePlaylistId && !ytVid) {
+              detectedPlatform = detectedPlatform || 'YouTube Playlist';
+              if (!input.contentScope) contentScope = 'playlist';
+            } else if (isShortsPath) {
+              detectedPlatform = detectedPlatform || 'YouTube Shorts';
+              if (!input.contentScope) contentScope = 'shorts';
+            } else if (isVideosPath) {
+              detectedPlatform = detectedPlatform || 'YouTube';
+              if (!input.contentScope) contentScope = 'videos';
+            } else {
+              detectedPlatform = detectedPlatform || (input.contentScope === 'videos' ? 'YouTube' : 'YouTube Shorts');
+              if (!input.contentScope) contentScope = detectedPlatform === 'YouTube' ? 'videos' : 'shorts';
+            }
 
             const handlePart = pathParts.find((p) => p.startsWith('@'));
             if (handlePart && !handle) {
@@ -104,13 +144,15 @@ export class ChannelsDiscoveryService {
             }
           } else if (host.includes('tiktok.com')) {
             detectedPlatform = detectedPlatform || 'TikTok';
+            contentScope = 'shorts';
             const handlePart = pathParts.find((p) => p.startsWith('@'));
             if (handlePart && !handle) handle = decodeURIComponent(handlePart);
             if (pathParts.includes('video')) {
               singleVideoUrl = sourceUrl;
             }
-          } else if (host.includes('instagram.com')) {
+          } else if (host.includes('instagram.com') || host.includes('instagr.am')) {
             detectedPlatform = detectedPlatform || 'Instagram';
+            contentScope = 'shorts';
             if (['reel', 'reels', 'p'].includes((pathParts[0] || '').toLowerCase())) {
               singleVideoUrl = sourceUrl;
             } else if (pathParts[0] && !handle) {
@@ -118,12 +160,77 @@ export class ChannelsDiscoveryService {
             }
           } else if (host.includes('x.com') || host.includes('twitter.com')) {
             detectedPlatform = detectedPlatform || 'X';
+            contentScope = 'videos';
             if (pathParts[0] && !['i', 'home', 'explore', 'search'].includes(pathParts[0].toLowerCase())) {
               if (!handle) handle = `@${pathParts[0].replace(/^@/, '')}`;
             }
             if (pathParts.includes('status')) {
               singleVideoUrl = sourceUrl;
             }
+          } else if (host.includes('facebook.com') || host.includes('fb.watch') || host === 'fb.com') {
+            detectedPlatform = detectedPlatform || 'Facebook';
+            contentScope = pathLower.includes('reel') ? 'shorts' : 'videos';
+            if (pathParts[0] && !['watch', 'reel', 'share', 'video'].includes(pathParts[0].toLowerCase()) && !handle) {
+              handle = `@${pathParts[0].replace(/^@/, '')}`;
+            }
+            if (pathLower.includes('/reel/') || pathLower.includes('/videos/') || host.includes('fb.watch')) {
+              singleVideoUrl = sourceUrl;
+            }
+          } else if (host.includes('vimeo.com')) {
+            detectedPlatform = detectedPlatform || 'Vimeo';
+            contentScope = 'videos';
+            if (pathParts[0] && /^\d+$/.test(pathParts[0])) {
+              singleVideoUrl = sourceUrl;
+            } else if (pathParts[0] && !handle) {
+              handle = `@${pathParts[0].replace(/^@/, '')}`;
+            }
+          } else if (host.includes('twitch.tv')) {
+            detectedPlatform = detectedPlatform || 'Twitch';
+            contentScope = 'videos';
+            if (pathParts[0] && !['videos', 'directory'].includes(pathParts[0].toLowerCase()) && !handle) {
+              handle = `@${pathParts[0].replace(/^@/, '')}`;
+            }
+            if (pathLower.includes('/videos/') || pathLower.includes('/clip/')) {
+              singleVideoUrl = sourceUrl;
+            }
+          } else if (host.includes('ted.com')) {
+            detectedPlatform = detectedPlatform || 'TED';
+            contentScope = 'videos';
+            if (pathLower.includes('/talks/')) singleVideoUrl = sourceUrl;
+          } else if (host.includes('threads.net')) {
+            detectedPlatform = detectedPlatform || 'Threads';
+            contentScope = 'shorts';
+            const handlePart = pathParts.find((p) => p.startsWith('@'));
+            if (handlePart && !handle) handle = decodeURIComponent(handlePart);
+          } else if (host.includes('linkedin.com')) {
+            detectedPlatform = detectedPlatform || 'LinkedIn';
+            contentScope = 'videos';
+            if (pathParts[1] && !handle) handle = `@${pathParts[1].replace(/^@/, '')}`;
+          } else if (host.includes('soundcloud.com')) {
+            detectedPlatform = detectedPlatform || 'SoundCloud';
+            contentScope = 'feed';
+            if (pathParts[0] && !handle) handle = `@${pathParts[0].replace(/^@/, '')}`;
+          } else if (
+            /\.(rss|xml)(?:$|\?)/i.test(pathLower) ||
+            /\/(rss|feed)(\/|$)/i.test(pathLower) ||
+            host.includes('substack.com') ||
+            host.includes('transistor.fm') ||
+            host.includes('buzzsprout.com') ||
+            host.includes('podbean.com') ||
+            host.includes('libsyn.com') ||
+            host.includes('megaphone.fm') ||
+            host.includes('simplecast.com') ||
+            host.includes('anchor.fm') ||
+            host.includes('podcasts.apple.com')
+          ) {
+            detectedPlatform = detectedPlatform || 'Podcast RSS';
+            contentScope = 'feed';
+            if (!handle) {
+              handle = `@${host.replace(/^www\./, '').split('.')[0]}`;
+            }
+          } else if (!detectedPlatform) {
+            detectedPlatform = 'Custom';
+            contentScope = 'videos';
           }
         }
       } catch {
@@ -144,7 +251,7 @@ export class ChannelsDiscoveryService {
           .trim();
         title = title.charAt(0).toUpperCase() + title.slice(1);
       } else {
-        title = 'Creator Shorts Feed';
+        title = 'Creator Feed';
       }
     }
 
@@ -164,6 +271,7 @@ export class ChannelsDiscoveryService {
       title,
       creator: handle,
       platform: detectedPlatform,
+      contentScope,
       sourceUrl: sourceUrl || `https://www.youtube.com/${handle}/shorts`,
       singleVideoUrl,
       youtubeChannelId,
@@ -195,6 +303,7 @@ export class ChannelsDiscoveryService {
         thumbnailUrl?: string;
         durationSeconds?: number;
         publishedAt?: string;
+        isShort?: boolean;
         words?: Array<{
           term: string;
           ipa?: string;
@@ -218,6 +327,7 @@ export class ChannelsDiscoveryService {
       thumbnailUrl?: string;
       durationSeconds?: number;
       publishedAt?: string;
+      isShort?: boolean;
       words?: Array<{
         term: string;
         ipa?: string;
@@ -241,7 +351,9 @@ export class ChannelsDiscoveryService {
       if (ytId) {
         videoKey = ytId;
         videoId = ytId;
-        const isShorts = /\/shorts\//i.test(cleanUrl) || /shorts/i.test(platform);
+        const isShorts =
+          raw.isShort === true ||
+          (/\/shorts\//i.test(cleanUrl) || (raw.isShort !== false && /shorts/i.test(platform)));
         platform = isShorts ? 'YouTube Shorts' : 'YouTube';
         canonicalUrl = isShorts
           ? `https://www.youtube.com/shorts/${ytId}`
@@ -265,9 +377,11 @@ export class ChannelsDiscoveryService {
       seqOffset += 1;
 
       const isShort =
-        /\/shorts\//i.test(canonicalUrl) ||
-        /tiktok|instagram|reels|shorts/i.test(platform) ||
-        (Number(raw.durationSeconds) > 0 && Number(raw.durationSeconds) <= 95);
+        raw.isShort !== undefined
+          ? Boolean(raw.isShort)
+          : /\/shorts\//i.test(canonicalUrl) ||
+            /tiktok|instagram|reels|shorts/i.test(platform) ||
+            (Number(raw.durationSeconds) > 0 && Number(raw.durationSeconds) <= 95);
 
       const explicitThumb = String(raw.thumbnailUrl || '').trim();
       const thumbnailUrl = explicitThumb || (ytId
@@ -529,18 +643,19 @@ export class ChannelsDiscoveryService {
     }>
   > {
     const langCode = String(params.targetLanguage || 'ar').trim() || 'ar';
-    const langName = getLanguage(langCode).name;
-    const langRules = buildTermTranslationGuidance(getLanguage(langCode));
+    const lang = getLanguage(langCode);
+    const isEnglishTarget = lang.code === 'en';
 
     const systemPrompt = [
       'You are an elite American English accent & spoken vocabulary coach for on-camera content creators.',
       'Given a short-form video title, description, optional transcript, or user hint, extract 2 to 3 high-value American spoken words, phrasal verbs, or idioms taught or featured in this Short.',
-      langRules,
+      ...(isEnglishTarget
+        ? ['- "translation": Leave empty "" (or a brief 3-word plain English gloss).']
+        : buildShortsTrackerTranslationRules(lang)),
       'Return STRICT JSON ONLY with shape:',
       '{"words":[{"term":"...","ipa":"/.../","partOfSpeech":"...","translation":"...","definition":"...","contextSentence":"...","coachTip":"..."}]}',
       'Rules:',
       '- "ipa": General American IPA with Flap-T /ɾ/, glottal stop /ʔ/, and rhotic R where applicable.',
-      `- "translation": Natural, idiomatic ${langName} meaning.`,
       '- "coachTip": Concrete mouth mechanics, linking, or camera delivery tip in 1 concise sentence.',
     ].join('\n');
 

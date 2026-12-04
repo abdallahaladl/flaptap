@@ -48,9 +48,9 @@
     },
     channels: {
       section: 'channels',
-      path: '/channels',
-      aliases: ['/feeds', '/channel-feeds', '/shorts-feed', '/creator-feeds'],
-      title: 'Channels',
+      path: '/radar',
+      aliases: ['/channels', '/feeds', '/channel-feeds', '/shorts-feed', '/creator-feeds'],
+      title: 'Creator Radar',
       i18nKey: 'navChannels',
       group: 'Studio',
       groupI18nKey: 'navGroupStudio',
@@ -138,6 +138,8 @@
       return 'think-aloud';
     }
     if (
+      val === 'radar' ||
+      val === 'creator-radar' ||
       val === 'channels' ||
       val === 'feeds' ||
       val === 'channel-feeds' ||
@@ -305,17 +307,27 @@
       };
     }
 
-    // Sub-routes: Channels (/channels, /channels/:id)
-    const channelsPrefix = ['/channels/', '/feeds/', '/channel-feeds/', '/shorts-feed/', '/creator-feeds/'].find(
+    // Sub-routes: Creator Radar (/radar, /radar/bank, /radar/:id, plus legacy /channels*)
+    const channelsPrefix = ['/radar/', '/channels/', '/feeds/', '/channel-feeds/', '/shorts-feed/', '/creator-feeds/'].find(
       (pre) => pathname.startsWith(pre),
     );
     if (channelsPrefix) {
-      const channelId = decodeURIComponent(pathname.split('/').filter(Boolean)[1] || '');
+      const seg = decodeURIComponent(pathname.split('/').filter(Boolean)[1] || '');
+      if (seg === 'bank' || seg === 'review') {
+        return {
+          section: 'channels',
+          subview: 'bank',
+          domainId: '',
+          noteId: '',
+          searchParams: params,
+          canonicalizedFromQuery: false,
+        };
+      }
       return {
         section: 'channels',
-        subview: channelId ? 'detail' : '',
+        subview: seg ? 'detail' : '',
         domainId: '',
-        noteId: channelId,
+        noteId: seg,
         searchParams: params,
         canonicalizedFromQuery: false,
       };
@@ -421,7 +433,11 @@
         pathname = '/think';
       }
     } else if (section === 'channels') {
-      pathname = options.noteId ? `/channels/${encodeURIComponent(options.noteId)}` : '/channels';
+      if (options.subview === 'bank') {
+        pathname = '/radar/bank';
+      } else {
+        pathname = options.noteId ? `/radar/${encodeURIComponent(options.noteId)}` : '/radar';
+      }
     } else if (section === 'ai-chat') {
       if (options.noteId) {
         pathname = `/chat/${encodeURIComponent(options.noteId)}`;
@@ -473,6 +489,7 @@
       return '';
     }
     if (route.section === 'channels') {
+      if (route.subview === 'bank') return 'Study Bank';
       if (route.subview === 'detail') return 'Queue';
       return '';
     }
@@ -629,6 +646,7 @@
     '/think-aloud',
     '/spontaneous',
     '/thinking',
+    '/channels',
     '/feeds',
     '/channel-feeds',
     '/shorts-feed',

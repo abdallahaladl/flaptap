@@ -5,6 +5,7 @@ import { buildDefaultStageItems } from './channels.catalog';
 import { ParsedBatchVideoEntry } from './channels.discovery.service';
 import {
   ChannelCategory,
+  ChannelContentScope,
   ChannelFeedDetail,
   ChannelFeedSummary,
   ChannelQueueDirection,
@@ -23,6 +24,7 @@ import {
   ChannelVideoStatus,
   ChannelsOverview,
   GlobalQueueItem,
+  UpdateReviewItemDto,
 } from './channels.types';
 
 interface ChannelQueueLightRow {
@@ -344,6 +346,10 @@ export class ChannelsRepository {
     const channelId = String(row.id || '');
     const queueDirection: ChannelQueueDirection =
       row.queue_direction === 'oldest_first' ? 'oldest_first' : 'newest_first';
+    const contentScope: ChannelContentScope =
+      (['shorts', 'videos', 'all', 'playlist', 'feed'].includes(String(row.content_scope || ''))
+        ? String(row.content_scope)
+        : 'shorts') as ChannelContentScope;
     const lastPracticedVideoId = String(row.last_practiced_video_id || '');
 
     const { upNextVideo, queueMap, stats } = this.loadChannelSnapshot(
@@ -375,6 +381,7 @@ export class ChannelsRepository {
       description: String(row.description || ''),
       targetLanguage: String(row.target_language || 'ar'),
       queueDirection,
+      contentScope,
       isPinned: Number(row.is_pinned) === 1,
       status,
       stats,
@@ -450,6 +457,7 @@ export class ChannelsRepository {
       description?: string;
       targetLanguage?: string;
       queueDirection?: ChannelQueueDirection;
+      contentScope?: ChannelContentScope;
       youtubeChannelId?: string;
       shortsContinuation?: string;
       hasMoreShorts?: boolean;
@@ -461,17 +469,18 @@ export class ChannelsRepository {
     const now = new Date().toISOString();
     const queueDirection: ChannelQueueDirection =
       params.queueDirection === 'oldest_first' ? 'oldest_first' : 'newest_first';
+    const contentScope: ChannelContentScope = params.contentScope || 'shorts';
 
     this.sqlite.db
       .prepare(
         `INSERT INTO channel_feeds (
           id, user_id, preset_id, handle, title, creator, platform, source_url,
           avatar_url, accent_color, category, description, target_language,
-          queue_direction, is_pinned, total_videos, completed_videos,
+          queue_direction, content_scope, is_pinned, total_videos, completed_videos,
           in_progress_videos, total_drills, completed_drills,
           last_practiced_video_id, youtube_channel_id, shorts_continuation,
           has_more_shorts, last_synced_at, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0, 0, 0, '', ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0, 0, 0, '', ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         channelId,
@@ -488,6 +497,7 @@ export class ChannelsRepository {
         params.description || '',
         params.targetLanguage || 'ar',
         queueDirection,
+        contentScope,
         String(params.youtubeChannelId || ''),
         String(params.shortsContinuation || ''),
         params.hasMoreShorts ? 1 : 0,
@@ -607,6 +617,7 @@ export class ChannelsRepository {
     handle: string;
     sourceUrl: string;
     platform: string;
+    contentScope: ChannelContentScope;
     youtubeChannelId: string;
     shortsContinuation: string;
     hasMoreShorts: boolean;
@@ -614,16 +625,21 @@ export class ChannelsRepository {
   } | null {
     const row = this.sqlite.db
       .prepare(
-        `SELECT id, handle, source_url, platform, youtube_channel_id, shorts_continuation, has_more_shorts, full_sync_completed
+        `SELECT id, handle, source_url, platform, content_scope, youtube_channel_id, shorts_continuation, has_more_shorts, full_sync_completed
          FROM channel_feeds WHERE id = ? AND user_id = ? LIMIT 1`,
       )
       .get(channelId, userId) as Record<string, any> | undefined;
     if (!row) return null;
+    const contentScope: ChannelContentScope =
+      (['shorts', 'videos', 'all', 'playlist', 'feed'].includes(String(row.content_scope || ''))
+        ? String(row.content_scope)
+        : 'shorts') as ChannelContentScope;
     return {
       id: String(row.id),
       handle: String(row.handle || ''),
       sourceUrl: String(row.source_url || ''),
       platform: String(row.platform || 'YouTube Shorts'),
+      contentScope,
       youtubeChannelId: String(row.youtube_channel_id || ''),
       shortsContinuation: String(row.shorts_continuation || ''),
       hasMoreShorts: Number(row.has_more_shorts) === 1,
@@ -743,20 +759,14 @@ export class ChannelsRepository {
         `SELECT COUNT(*) AS total
          FROM channel_review_items ri
          JOIN channel_videos v ON v.id = ri.video_id
-         WHERE ri.user_id = ? AND v.status = 'done' AND ri.source != 'basic'`,
+         WHERE ri.user_id = ? AND ri.source != 'basic'`,
       )
       .get(userId) as { total?: number } | undefined;
     const reviewPendingAgg = this.sqlite.db
       .prepare(
         `SELECT COUNT(*) AS c FROM channel_videos v
          WHERE v.user_id = ? AND v.status = 'done'
-           AND (
-             v.review_status NOT IN ('ready', 'running', 'pending')
-             OR NOT EXISTS (
-               SELECT 1 FROM channel_review_items ri
-               WHERE ri.video_id = v.id AND ri.source != 'basic'
-             )
-           )`,
+           AND v.review_status IN ('pending', 'running')`,
       )
       .get(userId) as { c?: number } | undefined;
 
@@ -937,6 +947,7 @@ export class ChannelsRepository {
       category?: ChannelCategory;
       targetLanguage?: string;
       queueDirection?: ChannelQueueDirection;
+      contentScope?: ChannelContentScope;
       isPinned?: boolean;
       accentColor?: string;
     },
@@ -968,6 +979,12 @@ export class ChannelsRepository {
         : existing.queue_direction === 'oldest_first'
           ? 'oldest_first'
           : 'newest_first';
+    const contentScope: ChannelContentScope =
+      patch.contentScope !== undefined && ['shorts', 'videos', 'all', 'playlist', 'feed'].includes(patch.contentScope)
+        ? patch.contentScope
+        : ((['shorts', 'videos', 'all', 'playlist', 'feed'].includes(String(existing.content_scope || ''))
+            ? String(existing.content_scope)
+            : 'shorts') as ChannelContentScope);
     const isPinned =
       patch.isPinned !== undefined ? (patch.isPinned ? 1 : 0) : Number(existing.is_pinned) || 0;
     const accentColor =
@@ -980,7 +997,7 @@ export class ChannelsRepository {
       .prepare(
         `UPDATE channel_feeds
          SET title = ?, handle = ?, description = ?, category = ?,
-             target_language = ?, queue_direction = ?, is_pinned = ?,
+             target_language = ?, queue_direction = ?, content_scope = ?, is_pinned = ?,
              accent_color = ?, updated_at = ?
          WHERE id = ? AND user_id = ?`,
       )
@@ -991,6 +1008,7 @@ export class ChannelsRepository {
         category,
         targetLanguage,
         queueDirection,
+        contentScope,
         isPinned,
         accentColor,
         now,
@@ -1183,6 +1201,16 @@ export class ChannelsRepository {
     }
   }
 
+  private parseTagsJson(raw: unknown): string[] {
+    try {
+      const parsed = JSON.parse(String(raw || '[]'));
+      if (!Array.isArray(parsed)) return [];
+      return parsed.map((t) => String(t || '').trim()).filter(Boolean).slice(0, 10);
+    } catch {
+      return [];
+    }
+  }
+
   private mapReviewRow(row: Record<string, any>): ChannelReviewItem {
     return {
       id: String(row.id || ''),
@@ -1197,9 +1225,12 @@ export class ChannelsRepository {
       examples: this.parseExamplesJson(row.examples_json),
       register: String(row.register || ''),
       masteryLevel: Number(row.mastery_level) || 0,
-      reviewCount: Number(row.review_count) || 0,
+      reviewCount: Math.max(1, Number(row.review_count) || 1),
       lastReviewedAt: String(row.last_reviewed_at || ''),
       nextReviewAt: String(row.next_review_at || ''),
+      userNote: String(row.user_note || ''),
+      isFavorite: Number(row.is_favorite) === 1,
+      tags: this.parseTagsJson(row.tags_json),
       startSec: Number(row.start_sec) || 0,
       endSec: Number(row.end_sec) || 0,
       source: String(row.source || 'ai'),
@@ -1207,6 +1238,7 @@ export class ChannelsRepository {
       channelId: String(row.channel_id || ''),
       channelTitle: String(row.channel_title || 'Channel'),
       channelHandle: String(row.channel_handle || ''),
+      channelPlatform: String(row.channel_platform || 'YouTube Shorts'),
       channelAccentColor: String(row.accent_color || '#0071E3'),
       channelAvatarUrl: String(row.avatar_url || ''),
       videoId: String(row.video_id || ''),
@@ -1233,7 +1265,7 @@ export class ChannelsRepository {
         `SELECT ri.kind AS kind, COUNT(*) AS c
          FROM channel_review_items ri
          JOIN channel_videos v ON v.id = ri.video_id
-         WHERE ri.user_id = ? AND v.status = 'done' AND ri.source != 'basic'
+         WHERE ri.user_id = ? AND ri.source != 'basic'
          GROUP BY ri.kind`,
       )
       .all(userId) as Array<{ kind?: string; c?: number }>;
@@ -1247,40 +1279,82 @@ export class ChannelsRepository {
     }
 
     const nowIso = new Date().toISOString();
+    const todayPrefix = nowIso.slice(0, 10);
     const srsAgg = this.sqlite.db
       .prepare(
         `SELECT
            SUM(CASE WHEN ri.mastery_level >= 3 THEN 1 ELSE 0 END) AS mastered,
-           SUM(CASE WHEN ri.mastery_level < 3 AND (ri.next_review_at = '' OR ri.next_review_at <= ?) THEN 1 ELSE 0 END) AS due
+           SUM(CASE WHEN ri.mastery_level < 3 AND (ri.next_review_at = '' OR ri.next_review_at <= ?) THEN 1 ELSE 0 END) AS due,
+           COALESCE(SUM(CASE WHEN ri.review_count > 0 THEN ri.review_count ELSE 1 END), 0) AS total_reviews,
+           COALESCE(MIN(CASE WHEN ri.review_count > 0 THEN ri.review_count ELSE 1 END), 0) AS min_rc,
+           COALESCE(MAX(CASE WHEN ri.review_count > 0 THEN ri.review_count ELSE 1 END), 0) AS max_rc,
+           SUM(CASE WHEN ri.last_reviewed_at LIKE ? THEN 1 ELSE 0 END) AS reviewed_today,
+           SUM(CASE WHEN ri.is_favorite = 1 THEN 1 ELSE 0 END) AS favorites_count
          FROM channel_review_items ri
          JOIN channel_videos v ON v.id = ri.video_id
-         WHERE ri.user_id = ? AND v.status = 'done' AND ri.source != 'basic'`,
+         WHERE ri.user_id = ? AND ri.source != 'basic'`,
       )
-      .get(nowIso, userId) as { mastered?: number; due?: number } | undefined;
+      .get(nowIso, `${todayPrefix}%`, userId) as
+      | {
+          mastered?: number;
+          due?: number;
+          total_reviews?: number;
+          min_rc?: number;
+          max_rc?: number;
+          reviewed_today?: number;
+          favorites_count?: number;
+        }
+      | undefined;
+
+    const minReviewCount = totalItems > 0 ? Math.max(1, Number(srsAgg?.min_rc) || 1) : 0;
+    const maxReviewCount = totalItems > 0 ? Math.max(1, Number(srsAgg?.max_rc) || 1) : 0;
+    const totalReviews = Number(srsAgg?.total_reviews) || 0;
+    const avgReviewCount = totalItems > 0 ? Math.round((totalReviews / totalItems) * 10) / 10 : 0;
+
+    let lowestTierCount = 0;
+    if (totalItems > 0) {
+      const tierRow = this.sqlite.db
+        .prepare(
+          `SELECT COUNT(*) AS c
+           FROM channel_review_items ri
+           JOIN channel_videos v ON v.id = ri.video_id
+           WHERE ri.user_id = ? AND ri.source != 'basic'
+             AND (CASE WHEN ri.review_count > 0 THEN ri.review_count ELSE 1 END) = ?`,
+        )
+        .get(userId, minReviewCount) as { c?: number } | undefined;
+      lowestTierCount = Number(tierRow?.c) || 0;
+    }
 
     const videosAgg = this.sqlite.db
       .prepare(
         `SELECT COUNT(*) AS completed,
+                SUM(CASE WHEN review_status IN ('pending', 'running') THEN 1 ELSE 0 END) AS pending,
                 SUM(CASE WHEN review_status = 'ready' AND EXISTS (
                   SELECT 1 FROM channel_review_items ri WHERE ri.video_id = channel_videos.id AND ri.source != 'basic'
                 ) THEN 1 ELSE 0 END) AS prepared
          FROM channel_videos WHERE user_id = ? AND status = 'done'`,
       )
-      .get(userId) as { completed?: number; prepared?: number } | undefined;
+      .get(userId) as { completed?: number; pending?: number; prepared?: number } | undefined;
 
     const channelRows = this.sqlite.db
       .prepare(
-        `SELECT ch.id AS id, ch.title AS title, ch.handle AS handle,
+        `SELECT ch.id AS id, ch.title AS title, ch.handle AS handle, ch.platform AS platform,
                 ch.accent_color AS accent_color, ch.avatar_url AS avatar_url,
                 COUNT(ri.id) AS item_count
          FROM channel_review_items ri
          JOIN channel_videos v ON v.id = ri.video_id
          JOIN channel_feeds ch ON ch.id = ri.channel_id
-         WHERE ri.user_id = ? AND v.status = 'done' AND ri.source != 'basic' AND ch.user_id = ?
+         WHERE ri.user_id = ? AND ri.source != 'basic' AND ch.user_id = ?
          GROUP BY ch.id
          ORDER BY item_count DESC, ch.title ASC`,
       )
       .all(userId, userId) as Array<Record<string, any>>;
+
+    const platformMap = new Map<string, number>();
+    for (const r of channelRows) {
+      const plat = String(r.platform || 'YouTube Shorts');
+      platformMap.set(plat, (platformMap.get(plat) || 0) + (Number(r.item_count) || 0));
+    }
 
     const completedVideos = Number(videosAgg?.completed) || 0;
     const preparedVideos = Number(videosAgg?.prepared) || 0;
@@ -1289,14 +1363,25 @@ export class ChannelsRepository {
       totalItems,
       dueCount: Number(srsAgg?.due) || 0,
       masteredCount: Number(srsAgg?.mastered) || 0,
+      totalReviews,
+      minReviewCount,
+      maxReviewCount,
+      avgReviewCount,
+      lowestTierCount,
+      reviewedTodayCount: Number(srsAgg?.reviewed_today) || 0,
+      favoritesCount: Number(srsAgg?.favorites_count) || 0,
       byKind,
       completedVideos,
       preparedVideos,
-      pendingVideos: Math.max(0, completedVideos - preparedVideos),
+      pendingVideos: Number(videosAgg?.pending) || 0,
+      platforms: Array.from(platformMap.entries())
+        .map(([platform, itemCount]) => ({ platform, itemCount }))
+        .sort((a, b) => b.itemCount - a.itemCount),
       channels: channelRows.map((r) => ({
         id: String(r.id || ''),
         title: String(r.title || 'Channel'),
         handle: String(r.handle || ''),
+        platform: String(r.platform || 'YouTube Shorts'),
         accentColor: String(r.accent_color || '#0071E3'),
         avatarUrl: String(r.avatar_url || ''),
         itemCount: Number(r.item_count) || 0,
@@ -1308,8 +1393,11 @@ export class ChannelsRepository {
     userId: string,
     query: {
       channelId?: string;
+      platform?: string;
       kind?: string;
       mastery?: string;
+      tier?: string;
+      favorite?: boolean | string;
       due?: boolean | string;
       sort?: string;
       q?: string;
@@ -1317,7 +1405,7 @@ export class ChannelsRepository {
       limit?: number;
     } = {},
   ): ChannelReviewListResult {
-    const limit = Math.max(8, Math.min(100, Number(query.limit) || 36));
+    const limit = Math.max(8, Math.min(200, Number(query.limit) || 36));
     const requestedPage = Math.max(1, Number(query.page) || 1);
 
     const base = `WITH video_orders AS (
@@ -1335,17 +1423,19 @@ export class ChannelsRepository {
     ),
     base AS (
       SELECT ri.*,
+             (CASE WHEN ri.review_count > 0 THEN ri.review_count ELSE 1 END) AS effective_reviews,
              v.title AS video_title,
              v.source_url AS video_source_url,
              v.video_id AS youtube_video_id,
              v.duration_seconds AS video_duration_seconds,
              ch.title AS channel_title,
              ch.handle AS channel_handle,
+             ch.platform AS channel_platform,
              ch.accent_color AS accent_color,
              ch.avatar_url AS avatar_url,
              COALESCE(vo.queue_order, 1) AS queue_order
       FROM channel_review_items ri
-      JOIN channel_videos v ON v.id = ri.video_id AND v.status = 'done'
+      JOIN channel_videos v ON v.id = ri.video_id
       JOIN channel_feeds ch ON ch.id = ri.channel_id AND ch.user_id = ri.user_id
       LEFT JOIN video_orders vo ON vo.vid = v.id
       WHERE ri.user_id = ? AND ri.source != 'basic'
@@ -1358,6 +1448,12 @@ export class ChannelsRepository {
     if (channelId) {
       parts.push('channel_id = ?');
       params.push(channelId);
+    }
+
+    const platform = String(query.platform || '').trim().toLowerCase();
+    if (platform && platform !== 'all') {
+      parts.push('lower(channel_platform) = ?');
+      params.push(platform);
     }
 
     const kind = String(query.kind || '').trim().toLowerCase();
@@ -1375,6 +1471,24 @@ export class ChannelsRepository {
       params.push(nowIso);
     }
 
+    if (query.favorite === true || query.favorite === '1' || query.favorite === 'true') {
+      parts.push('is_favorite = 1');
+    }
+
+    const tier = String(query.tier || '').trim().toLowerCase();
+    if (tier === 'lowest') {
+      parts.push(
+        `effective_reviews = (SELECT COALESCE(MIN(CASE WHEN cri.review_count > 0 THEN cri.review_count ELSE 1 END), 1) FROM channel_review_items cri WHERE cri.user_id = ? AND cri.source != 'basic')`,
+      );
+      params.push(userId);
+    } else if (tier === '1') {
+      parts.push('effective_reviews = 1');
+    } else if (tier === '2_3') {
+      parts.push('effective_reviews BETWEEN 2 AND 3');
+    } else if (tier === '4_plus') {
+      parts.push('effective_reviews >= 4');
+    }
+
     const mastery = String(query.mastery || '').trim().toLowerCase();
     if (mastery === 'mastered') {
       parts.push('mastery_level >= 3');
@@ -1387,9 +1501,9 @@ export class ChannelsRepository {
       const like = `%${searchQ}%`;
       parts.push(
         `(lower(text) LIKE ? OR lower(meaning) LIKE ? OR lower(translation) LIKE ?
-          OR lower(examples_json) LIKE ? OR lower(video_title) LIKE ? OR lower(channel_title) LIKE ?)`,
+          OR lower(examples_json) LIKE ? OR lower(user_note) LIKE ? OR lower(video_title) LIKE ? OR lower(channel_title) LIKE ? OR lower(channel_platform) LIKE ?)`,
       );
-      params.push(like, like, like, like, like, like);
+      params.push(like, like, like, like, like, like, like, like);
     }
 
     const where = parts.length ? `WHERE ${parts.join(' AND ')}` : '';
@@ -1402,10 +1516,20 @@ export class ChannelsRepository {
     const page = Math.min(totalPages, requestedPage);
     const offset = (page - 1) * limit;
 
-    const orderBy =
-      query.sort === 'due'
-        ? 'ORDER BY mastery_level ASC, next_review_at ASC, created_at DESC'
-        : 'ORDER BY created_at DESC, id DESC';
+    const sortKey = String(query.sort || 'least_reviewed').trim().toLowerCase();
+    let orderBy =
+      "ORDER BY effective_reviews ASC, CASE WHEN last_reviewed_at = '' THEN created_at ELSE last_reviewed_at END ASC, created_at ASC, id ASC";
+    if (sortKey === 'most_reviewed') {
+      orderBy = 'ORDER BY effective_reviews DESC, last_reviewed_at DESC, created_at DESC';
+    } else if (sortKey === 'recent') {
+      orderBy = 'ORDER BY created_at DESC, id DESC';
+    } else if (sortKey === 'oldest_reviewed') {
+      orderBy = "ORDER BY CASE WHEN last_reviewed_at = '' THEN '0' ELSE last_reviewed_at END ASC, effective_reviews ASC";
+    } else if (sortKey === 'alpha') {
+      orderBy = 'ORDER BY lower(text) ASC, id ASC';
+    } else if (sortKey === 'due') {
+      orderBy = 'ORDER BY mastery_level ASC, effective_reviews ASC, next_review_at ASC, created_at DESC';
+    }
 
     const rows = this.sqlite.db
       .prepare(`${base} SELECT * FROM base ${where} ${orderBy} LIMIT ? OFFSET ?`)
@@ -1437,7 +1561,7 @@ export class ChannelsRepository {
       .prepare(
         `SELECT ri.*, v.title AS video_title, v.source_url AS video_source_url,
                 v.video_id AS youtube_video_id, v.duration_seconds AS video_duration_seconds,
-                ch.title AS channel_title, ch.handle AS channel_handle,
+                ch.title AS channel_title, ch.handle AS channel_handle, ch.platform AS channel_platform,
                 ch.accent_color AS accent_color, ch.avatar_url AS avatar_url,
                 (SELECT COUNT(*) FROM channel_videos cv
                   WHERE cv.channel_id = v.channel_id
@@ -1473,17 +1597,42 @@ export class ChannelsRepository {
          id, user_id, channel_id, video_id, kind, text, ipa, meaning, translation,
          usage_note, focus_tip, context_sentence, examples_json, register,
          mastery_level, review_count, last_reviewed_at, next_review_at,
+         user_note, is_favorite, tags_json,
          start_sec, end_sec, source, created_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, '', '', ?, ?, ?, ?)`,
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
+
+    const normKey = (t: string) => String(t || '').trim().toLowerCase().replace(/[.!?,"“”]+$/g, '').replace(/\s+/g, ' ');
 
     this.sqlite.db.exec('BEGIN IMMEDIATE');
     try {
+      const existingRows = this.sqlite.db
+        .prepare(
+          `SELECT text, mastery_level, review_count, last_reviewed_at, next_review_at, user_note, is_favorite, tags_json
+           FROM channel_review_items WHERE video_id = ? AND user_id = ? AND source != 'manual'`,
+        )
+        .all(videoId, userId) as Array<Record<string, any>>;
+
+      const preserved = new Map<string, Record<string, any>>();
+      for (const ex of existingRows) {
+        const k = normKey(String(ex.text || ''));
+        if (k && !preserved.has(k)) preserved.set(k, ex);
+      }
+
       this.sqlite.db
         .prepare("DELETE FROM channel_review_items WHERE video_id = ? AND user_id = ? AND source != 'manual'")
         .run(videoId, userId);
 
       for (const item of items) {
+        const prev = preserved.get(normKey(item.text));
+        const reviewCount = prev ? Math.max(1, Number(prev.review_count) || 1) : 1;
+        const masteryLevel = prev ? Number(prev.mastery_level) || 0 : 0;
+        const lastReviewedAt = prev ? String(prev.last_reviewed_at || '') : now;
+        const nextReviewAt = prev ? String(prev.next_review_at || '') : '';
+        const userNote = prev ? String(prev.user_note || '') : String(item.userNote || '');
+        const isFavorite = prev ? (Number(prev.is_favorite) === 1 ? 1 : 0) : item.isFavorite ? 1 : 0;
+        const tagsJson = prev ? String(prev.tags_json || '[]') : JSON.stringify(item.tags || []);
+
         insert.run(
           `cri_${uuidv4()}`,
           userId,
@@ -1499,6 +1648,13 @@ export class ChannelsRepository {
           item.contextSentence || '',
           JSON.stringify(Array.isArray(item.examples) ? item.examples : []),
           item.register || '',
+          masteryLevel,
+          reviewCount,
+          lastReviewedAt,
+          nextReviewAt,
+          userNote,
+          isFavorite,
+          tagsJson,
           Math.round(Math.max(0, Number(item.startSec) || 0) * 1000) / 1000,
           Math.round(Math.max(0, Number(item.endSec) || 0) * 1000) / 1000,
           item.source || 'ai',
@@ -1539,8 +1695,9 @@ export class ChannelsRepository {
            id, user_id, channel_id, video_id, kind, text, ipa, meaning, translation,
            usage_note, focus_tip, context_sentence, examples_json, register,
            mastery_level, review_count, last_reviewed_at, next_review_at,
+           user_note, is_favorite, tags_json,
            start_sec, end_sec, source, created_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, '', '', ?, ?, 'manual', ?)`,
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1, ?, '', ?, ?, ?, ?, ?, 'manual', ?)`,
       )
       .run(
         id,
@@ -1557,6 +1714,10 @@ export class ChannelsRepository {
         seed.contextSentence || '',
         JSON.stringify(Array.isArray(seed.examples) ? seed.examples : []),
         seed.register || 'everyday',
+        now,
+        seed.userNote || '',
+        seed.isFavorite ? 1 : 0,
+        JSON.stringify(Array.isArray(seed.tags) ? seed.tags : []),
         Math.max(0, Number(seed.startSec) || 0),
         Math.max(0, Number(seed.endSec) || 0),
         now,
@@ -1577,7 +1738,7 @@ export class ChannelsRepository {
       .prepare(
         `SELECT ri.*, v.title AS video_title, v.source_url AS video_source_url,
                 v.video_id AS youtube_video_id, v.duration_seconds AS video_duration_seconds,
-                ch.title AS channel_title, ch.handle AS channel_handle,
+                ch.title AS channel_title, ch.handle AS channel_handle, ch.platform AS channel_platform,
                 ch.accent_color AS accent_color, ch.avatar_url AS avatar_url,
                 1 AS queue_order
          FROM channel_review_items ri
@@ -1620,7 +1781,7 @@ export class ChannelsRepository {
     }
 
     const nextReviewAt = delayMs > 0 ? new Date(nowMs + delayMs).toISOString() : nowIso;
-    const nextCount = (Number(existing.review_count) || 0) + 1;
+    const nextCount = Math.max(1, Number(existing.review_count) || 1) + 1;
 
     this.sqlite.db
       .prepare(
@@ -1631,6 +1792,280 @@ export class ChannelsRepository {
       .run(nextLevel, nextCount, nowIso, nextReviewAt, itemId, userId);
 
     return this.getReviewItemById(userId, itemId);
+  }
+
+  public logReviewItem(
+    userId: string,
+    itemId: string,
+    opts: { delta?: number; rating?: ChannelReviewMasteryRating } = {},
+  ): {
+    item: ChannelReviewItem;
+    summary: ChannelReviewSummary;
+    tierLeveledUp: boolean;
+    previousMinReviewCount: number;
+  } | null {
+    const existing = this.sqlite.db
+      .prepare('SELECT id, mastery_level, review_count FROM channel_review_items WHERE id = ? AND user_id = ? LIMIT 1')
+      .get(itemId, userId) as { id: string; mastery_level?: number; review_count?: number } | undefined;
+    if (!existing) return null;
+
+    const prevMinRow = this.sqlite.db
+      .prepare(
+        `SELECT COALESCE(MIN(CASE WHEN review_count > 0 THEN review_count ELSE 1 END), 1) AS m
+         FROM channel_review_items WHERE user_id = ? AND source != 'basic'`,
+      )
+      .get(userId) as { m?: number } | undefined;
+    const previousMinReviewCount = Math.max(1, Number(prevMinRow?.m) || 1);
+
+    const delta = Math.max(1, Math.min(10, Math.floor(Number(opts.delta) || 1)));
+    const currentCount = Math.max(1, Number(existing.review_count) || 1);
+    const nextCount = currentCount + delta;
+    const prevLevel = Number(existing.mastery_level) || 0;
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+
+    let nextLevel = prevLevel;
+    let nextReviewAt = '';
+    if (opts.rating === 'again') {
+      nextLevel = 0;
+      nextReviewAt = nowIso;
+    } else if (opts.rating === 'hard') {
+      nextLevel = Math.max(1, prevLevel);
+      nextReviewAt = new Date(nowMs + 12 * 3600 * 1000).toISOString();
+    } else if (opts.rating === 'good') {
+      nextLevel = Math.min(3, Math.max(2, prevLevel + 1));
+      nextReviewAt = new Date(nowMs + 3 * 86400 * 1000).toISOString();
+    } else if (opts.rating === 'easy') {
+      nextLevel = 3;
+      nextReviewAt = new Date(nowMs + 10 * 86400 * 1000).toISOString();
+    } else {
+      const autoLevel = nextCount >= 5 ? 3 : nextCount >= 3 ? 2 : 1;
+      nextLevel = Math.min(3, Math.max(prevLevel, autoLevel));
+      nextReviewAt = new Date(nowMs + (nextCount >= 4 ? 7 : 2) * 86400 * 1000).toISOString();
+    }
+
+    this.sqlite.db
+      .prepare(
+        `UPDATE channel_review_items
+         SET review_count = ?, mastery_level = ?, last_reviewed_at = ?, next_review_at = ?
+         WHERE id = ? AND user_id = ?`,
+      )
+      .run(nextCount, nextLevel, nowIso, nextReviewAt, itemId, userId);
+
+    const item = this.getReviewItemById(userId, itemId)!;
+    const summary = this.getReviewSummary(userId);
+    const tierLeveledUp = summary.totalItems > 0 && summary.minReviewCount > previousMinReviewCount;
+
+    return { item, summary, tierLeveledUp, previousMinReviewCount };
+  }
+
+  public undoReviewItem(userId: string, itemId: string): { item: ChannelReviewItem; summary: ChannelReviewSummary } | null {
+    const existing = this.sqlite.db
+      .prepare('SELECT id, review_count FROM channel_review_items WHERE id = ? AND user_id = ? LIMIT 1')
+      .get(itemId, userId) as { id: string; review_count?: number } | undefined;
+    if (!existing) return null;
+
+    const currentCount = Math.max(1, Number(existing.review_count) || 1);
+    const nextCount = Math.max(1, currentCount - 1);
+
+    this.sqlite.db
+      .prepare(`UPDATE channel_review_items SET review_count = ? WHERE id = ? AND user_id = ?`)
+      .run(nextCount, itemId, userId);
+
+    return {
+      item: this.getReviewItemById(userId, itemId)!,
+      summary: this.getReviewSummary(userId),
+    };
+  }
+
+  public updateReviewItem(
+    userId: string,
+    itemId: string,
+    patch: UpdateReviewItemDto,
+  ): ChannelReviewItem | null {
+    const existing = this.sqlite.db
+      .prepare('SELECT * FROM channel_review_items WHERE id = ? AND user_id = ? LIMIT 1')
+      .get(itemId, userId) as Record<string, any> | undefined;
+    if (!existing) return null;
+
+    const text = patch.text !== undefined ? String(patch.text).trim() || String(existing.text) : String(existing.text);
+    const kind = patch.kind !== undefined ? String(patch.kind).trim() : String(existing.kind);
+    const ipa = patch.ipa !== undefined ? String(patch.ipa).trim() : String(existing.ipa || '');
+    const translation = patch.translation !== undefined ? String(patch.translation).trim() : String(existing.translation || '');
+    const meaning = patch.meaning !== undefined ? String(patch.meaning).trim() : String(existing.meaning || '');
+    const usageNote = patch.usageNote !== undefined ? String(patch.usageNote).trim() : String(existing.usage_note || '');
+    const focusTip = patch.focusTip !== undefined ? String(patch.focusTip).trim() : String(existing.focus_tip || '');
+    const userNote = patch.userNote !== undefined ? String(patch.userNote).trim() : String(existing.user_note || '');
+    const isFavorite = patch.isFavorite !== undefined ? (patch.isFavorite ? 1 : 0) : Number(existing.is_favorite) || 0;
+    const reviewCount =
+      patch.reviewCount !== undefined && Number.isFinite(Number(patch.reviewCount))
+        ? Math.max(1, Math.floor(Number(patch.reviewCount)))
+        : Math.max(1, Number(existing.review_count) || 1);
+    const examplesJson =
+      patch.examples !== undefined
+        ? JSON.stringify(
+            (Array.isArray(patch.examples) ? patch.examples : [])
+              .map((ex) => ({ en: String(ex?.en || '').trim(), tr: String(ex?.tr || '').trim() }))
+              .filter((ex) => ex.en.length > 0)
+              .slice(0, 4),
+          )
+        : String(existing.examples_json || '[]');
+    const tagsJson =
+      patch.tags !== undefined
+        ? JSON.stringify((Array.isArray(patch.tags) ? patch.tags : []).map((t) => String(t).trim()).filter(Boolean).slice(0, 10))
+        : String(existing.tags_json || '[]');
+
+    this.sqlite.db
+      .prepare(
+        `UPDATE channel_review_items
+         SET kind = ?, text = ?, ipa = ?, translation = ?, meaning = ?,
+             usage_note = ?, focus_tip = ?, user_note = ?, is_favorite = ?,
+             review_count = ?, examples_json = ?, tags_json = ?
+         WHERE id = ? AND user_id = ?`,
+      )
+      .run(
+        kind,
+        text,
+        ipa,
+        translation,
+        meaning,
+        usageNote,
+        focusTip,
+        userNote,
+        isFavorite,
+        reviewCount,
+        examplesJson,
+        tagsJson,
+        itemId,
+        userId,
+      );
+
+    return this.getReviewItemById(userId, itemId);
+  }
+
+  public bulkReviewAction(
+    userId: string,
+    ids: string[],
+    action: 'log_review' | 'favorite' | 'unfavorite' | 'delete',
+  ): { affected: number; summary: ChannelReviewSummary } {
+    const cleanIds = Array.from(new Set((Array.isArray(ids) ? ids : []).map((x) => String(x || '').trim()).filter(Boolean)));
+    if (cleanIds.length === 0) {
+      return { affected: 0, summary: this.getReviewSummary(userId) };
+    }
+    const placeholders = cleanIds.map(() => '?').join(',');
+    const nowIso = new Date().toISOString();
+    let changes = 0;
+
+    if (action === 'log_review') {
+      const res = this.sqlite.db
+        .prepare(
+          `UPDATE channel_review_items
+           SET review_count = (CASE WHEN review_count > 0 THEN review_count ELSE 1 END) + 1,
+               last_reviewed_at = ?
+           WHERE user_id = ? AND id IN (${placeholders})`,
+        )
+        .run(nowIso, userId, ...cleanIds);
+      changes = Number(res.changes) || 0;
+    } else if (action === 'favorite' || action === 'unfavorite') {
+      const favVal = action === 'favorite' ? 1 : 0;
+      const res = this.sqlite.db
+        .prepare(
+          `UPDATE channel_review_items SET is_favorite = ? WHERE user_id = ? AND id IN (${placeholders})`,
+        )
+        .run(favVal, userId, ...cleanIds);
+      changes = Number(res.changes) || 0;
+    } else if (action === 'delete') {
+      const res = this.sqlite.db
+        .prepare(`DELETE FROM channel_review_items WHERE user_id = ? AND id IN (${placeholders})`)
+        .run(userId, ...cleanIds);
+      changes = Number(res.changes) || 0;
+    }
+
+    return { affected: changes, summary: this.getReviewSummary(userId) };
+  }
+
+  public findOrCreateQuickCaptureVideo(userId: string): { channelId: string; videoId: string } {
+    const existingFeed = this.sqlite.db
+      .prepare(`SELECT id FROM channel_feeds WHERE user_id = ? AND preset_id = 'quick_captures' LIMIT 1`)
+      .get(userId) as { id?: string } | undefined;
+
+    let channelId = existingFeed?.id ? String(existingFeed.id) : '';
+    if (!channelId) {
+      const created = this.createChannel(userId, {
+        presetId: 'quick_captures',
+        handle: '@QuickCaptures',
+        title: 'Quick Captures',
+        creator: 'Personal Notes',
+        platform: 'Custom',
+        sourceUrl: '',
+        accentColor: '#0071E3',
+        category: 'vocabulary',
+        description: 'Standalone idioms and expressions captured directly in Study Bank.',
+        contentScope: 'feed',
+        videos: [
+          {
+            videoKey: 'quick_capture_box',
+            videoId: 'quick_capture_box',
+            sourceUrl: 'https://flaptap.local/quick-captures',
+            platform: 'Custom',
+            isShort: false,
+            title: 'Standalone Study Captures',
+            description: 'Expressions added directly from Study Bank.',
+            thumbnailUrl: '',
+            durationSeconds: 30,
+            publishedAt: new Date().toISOString(),
+            items: [],
+          },
+        ],
+      });
+      channelId = created.id;
+    }
+
+    const existingVid = this.sqlite.db
+      .prepare(`SELECT id FROM channel_videos WHERE user_id = ? AND channel_id = ? LIMIT 1`)
+      .get(userId, channelId) as { id?: string } | undefined;
+
+    let videoId = existingVid?.id ? String(existingVid.id) : '';
+    if (!videoId) {
+      this.insertVideosIntoChannel(userId, channelId, [
+        {
+          videoKey: 'quick_capture_box',
+          videoId: 'quick_capture_box',
+          sourceUrl: 'https://flaptap.local/quick-captures',
+          platform: 'Custom',
+          isShort: false,
+          title: 'Standalone Study Captures',
+          description: 'Expressions added directly from Study Bank.',
+          thumbnailUrl: '',
+          durationSeconds: 30,
+          publishedAt: new Date().toISOString(),
+          items: [],
+        },
+      ]);
+      const insertedVid = this.sqlite.db
+        .prepare(`SELECT id FROM channel_videos WHERE user_id = ? AND channel_id = ? LIMIT 1`)
+        .get(userId, channelId) as { id?: string } | undefined;
+      videoId = String(insertedVid?.id || '');
+    }
+
+    return { channelId, videoId };
+  }
+
+  public updateVideoNotes(
+    userId: string,
+    channelId: string,
+    videoId: string,
+    notes: string,
+  ): ChannelVideoRecord | null {
+    const existing = this.getVideoById(userId, channelId, videoId);
+    if (!existing) return null;
+    const now = new Date().toISOString();
+    this.sqlite.db
+      .prepare(
+        `UPDATE channel_videos SET notes = ?, updated_at = ? WHERE id = ? AND channel_id = ? AND user_id = ?`,
+      )
+      .run(String(notes || ''), now, videoId, channelId, userId);
+    return this.getVideoById(userId, channelId, videoId);
   }
 
   public deleteReviewItem(userId: string, itemId: string): boolean {
@@ -1665,10 +2100,13 @@ export class ChannelsRepository {
         `SELECT v.channel_id, v.id, v.title FROM channel_videos v
          WHERE v.user_id = ? AND v.status = 'done'
            AND (
-             v.review_status NOT IN ('ready', 'running', 'pending')
-             OR NOT EXISTS (
-               SELECT 1 FROM channel_review_items ri
-               WHERE ri.video_id = v.id AND ri.source != 'basic'
+             v.review_status IN ('pending', 'running', 'failed')
+             OR (
+               v.review_status = 'ready'
+               AND NOT EXISTS (
+                 SELECT 1 FROM channel_review_items ri
+                 WHERE ri.video_id = v.id AND ri.source != 'basic'
+               )
              )
            )
            ${channelId ? 'AND v.channel_id = ?' : ''}

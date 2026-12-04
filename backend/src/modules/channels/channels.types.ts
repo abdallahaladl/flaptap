@@ -1,5 +1,7 @@
 export type ChannelQueueDirection = 'newest_first' | 'oldest_first';
 
+export type ChannelContentScope = 'shorts' | 'videos' | 'all' | 'playlist' | 'feed';
+
 export type ChannelVideoStatus = 'new' | 'progress' | 'done';
 
 export type ChannelReviewItemKind =
@@ -48,6 +50,9 @@ export interface ChannelReviewItem {
   reviewCount: number;
   lastReviewedAt: string;
   nextReviewAt: string;
+  userNote: string;
+  isFavorite: boolean;
+  tags: string[];
   startSec: number;
   endSec: number;
   source: string;
@@ -55,6 +60,7 @@ export interface ChannelReviewItem {
   channelId: string;
   channelTitle: string;
   channelHandle: string;
+  channelPlatform: string;
   channelAccentColor: string;
   channelAvatarUrl: string;
   videoId: string;
@@ -76,6 +82,9 @@ export interface ChannelReviewSeed {
   contextSentence?: string;
   examples?: ChannelReviewExample[];
   register?: string;
+  userNote?: string;
+  isFavorite?: boolean;
+  tags?: string[];
   startSec?: number;
   endSec?: number;
   source?: string;
@@ -85,14 +94,25 @@ export interface ChannelReviewSummary {
   totalItems: number;
   dueCount: number;
   masteredCount: number;
+  totalReviews: number;
+  minReviewCount: number;
+  maxReviewCount: number;
+  avgReviewCount: number;
+  lowestTierCount: number;
+  reviewedTodayCount: number;
+  favoritesCount: number;
   byKind: Record<ChannelReviewItemKind, number>;
   completedVideos: number;
+  /** Completed Shorts that already have AI review items. */
   preparedVideos: number;
+  /** Extraction jobs currently pending or running. */
   pendingVideos: number;
+  platforms: Array<{ platform: string; itemCount: number }>;
   channels: Array<{
     id: string;
     title: string;
     handle: string;
+    platform: string;
     accentColor: string;
     avatarUrl: string;
     itemCount: number;
@@ -209,6 +229,7 @@ export interface ChannelFeedSummary {
   description: string;
   targetLanguage: string;
   queueDirection: ChannelQueueDirection;
+  contentScope: ChannelContentScope;
   isPinned: boolean;
   status: ChannelVideoStatus;
   stats: ChannelStats;
@@ -315,6 +336,7 @@ export interface CreateChannelDto {
   description?: string;
   targetLanguage?: string;
   queueDirection?: ChannelQueueDirection;
+  contentScope?: ChannelContentScope;
   accentColor?: string;
   presetId?: string;
   batchUrlsText?: string;
@@ -343,6 +365,7 @@ export interface UpdateChannelDto {
   category?: ChannelCategory;
   targetLanguage?: string;
   queueDirection?: ChannelQueueDirection;
+  contentScope?: ChannelContentScope;
   isPinned?: boolean;
   accentColor?: string;
 }
@@ -372,6 +395,46 @@ export interface ChannelReviewAiOptions {
   model?: string;
   variant?: string;
   targetLanguage?: string;
+  manualTranscript?: string;
+}
+
+export interface LogReviewDto {
+  delta?: number;
+  rating?: ChannelReviewMasteryRating;
+}
+
+export interface UpdateReviewItemDto {
+  text?: string;
+  kind?: ChannelReviewItemKind;
+  ipa?: string;
+  translation?: string;
+  meaning?: string;
+  usageNote?: string;
+  focusTip?: string;
+  userNote?: string;
+  isFavorite?: boolean;
+  tags?: string[];
+  reviewCount?: number;
+  examples?: ChannelReviewExample[];
+}
+
+export interface BulkReviewActionDto {
+  ids: string[];
+  action: 'log_review' | 'favorite' | 'unfavorite' | 'delete';
+}
+
+export interface QuickAddReviewItemDto {
+  channelId?: string;
+  videoId?: string;
+  text: string;
+  kind?: ChannelReviewItemKind;
+  translation?: string;
+  meaning?: string;
+  ipa?: string;
+  exampleEn?: string;
+  exampleTr?: string;
+  userNote?: string;
+  startSec?: number;
 }
 
 export interface ToggleVideoItemDto {

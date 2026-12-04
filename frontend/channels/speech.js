@@ -176,6 +176,7 @@
     let pendingSeek = null;
     let activeClip = null;
     let clipStateListener = null;
+    let loopClip = false;
 
     function notifyClipState(playing, clipId) {
       if (typeof clipStateListener === 'function') {
@@ -233,6 +234,16 @@
 
           const stopMargin = Math.min(0.12, 0.035 * (Number(currentRate) || 1));
           if (t >= activeClip.endSec - stopMargin) {
+            if (loopClip) {
+              try {
+                player.seekTo(activeClip.startSec, true);
+                if (typeof player.playVideo === 'function') player.playVideo();
+                activeClip.seekIssuedAt = performance.now();
+                activeClip.enteredWindow = false;
+              } catch {}
+              rafId = requestAnimationFrame(tick);
+              return;
+            }
             try {
               if (typeof player.pauseVideo === 'function') player.pauseVideo();
             } catch {}
@@ -418,12 +429,32 @@
       return Boolean(activeClip && clipId && activeClip.id === clipId);
     }
 
+    function setLoop(enabled) {
+      loopClip = Boolean(enabled);
+    }
+
+    function getLoop() {
+      return loopClip;
+    }
+
+    function getCurrentTime() {
+      if (!player || !ready || typeof player.getCurrentTime !== 'function') return 0;
+      try {
+        return Number(player.getCurrentTime()) || 0;
+      } catch {
+        return 0;
+      }
+    }
+
     return {
       mount,
       seekAndPlay,
       pause,
       stopClipWatch: () => clearClipWatch(true),
       setRate,
+      setLoop,
+      getLoop,
+      getCurrentTime,
       setClipStateListener,
       isPlayingClip,
       destroy,
@@ -431,8 +462,119 @@
     };
   }
 
+  function createHtmlMediaController() {
+    let mediaEl = null;
+    let activeClip = null;
+    let loopClip = false;
+    let clipStateListener = null;
+    let currentRate = 1.0;
+
+    function notify(playing, clipId) {
+      if (typeof clipStateListener === 'function') {
+        try {
+          clipStateListener({ playing: Boolean(playing), clipId: clipId || null });
+        } catch {}
+      }
+    }
+
+    function onTimeUpdate() {
+      if (!mediaEl || !activeClip || !(activeClip.endSec > activeClip.startSec)) return;
+      if (mediaEl.currentTime >= activeClip.endSec - 0.04) {
+        if (loopClip) {
+          mediaEl.currentTime = activeClip.startSec;
+          void mediaEl.play().catch(() => {});
+        } else {
+          mediaEl.pause();
+          activeClip = null;
+          notify(false, null);
+        }
+      }
+    }
+
+    function destroy() {
+      if (mediaEl) {
+        mediaEl.removeEventListener('timeupdate', onTimeUpdate);
+        try {
+          mediaEl.pause();
+          mediaEl.removeAttribute('src');
+          mediaEl.load();
+        } catch {}
+        mediaEl = null;
+      }
+      activeClip = null;
+      notify(false, null);
+    }
+
+    function mount(slotEl, srcUrl, opts = {}) {
+      destroy();
+      if (!slotEl || !srcUrl) return false;
+      const isAudio = Boolean(opts.isAudio) || /\.(mp3|m4a|wav|ogg|opus|aac|flac)(?:$|\?)/i.test(srcUrl);
+      const el = document.createElement(isAudio ? 'audio' : 'video');
+      el.className = isAudio ? 'ch-html-audio' : 'ch-html-video';
+      el.controls = true;
+      el.playsInline = true;
+      el.preload = 'metadata';
+      el.src = srcUrl;
+      currentRate = Number(opts.rate) || 1.0;
+      el.playbackRate = currentRate;
+      el.addEventListener('timeupdate', onTimeUpdate);
+      el.addEventListener('error', () => {
+        if (typeof opts.onError === 'function') opts.onError();
+      });
+      slotEl.replaceChildren(el);
+      mediaEl = el;
+      const start = Math.max(0, Number(opts.startSec) || 0);
+      const end = Math.max(0, Number(opts.endSec) || 0);
+      if (start > 0 || end > start) {
+        seekAndPlay(start, end, { clipId: opts.clipId });
+      }
+      return true;
+    }
+
+    function seekAndPlay(startSec, endSec = 0, opts = {}) {
+      if (!mediaEl) return false;
+      const start = Math.max(0, Number(startSec) || 0);
+      const end = Math.max(0, Number(endSec) || 0);
+      mediaEl.currentTime = start;
+      void mediaEl.play().catch(() => {});
+      if (end > start) {
+        activeClip = { id: opts.clipId || null, startSec: start, endSec: end };
+        notify(true, activeClip.id);
+      } else {
+        activeClip = null;
+        notify(false, null);
+      }
+      return true;
+    }
+
+    return {
+      mount,
+      seekAndPlay,
+      pause: () => {
+        activeClip = null;
+        mediaEl?.pause();
+        notify(false, null);
+      },
+      setRate: (rate) => {
+        currentRate = Number(rate) || 1;
+        if (mediaEl) mediaEl.playbackRate = currentRate;
+      },
+      setLoop: (enabled) => {
+        loopClip = Boolean(enabled);
+      },
+      getLoop: () => loopClip,
+      getCurrentTime: () => (mediaEl ? Number(mediaEl.currentTime) || 0 : 0),
+      setClipStateListener: (fn) => {
+        clipStateListener = typeof fn === 'function' ? fn : null;
+      },
+      isPlayingClip: (clipId) => Boolean(activeClip && clipId && activeClip.id === clipId),
+      destroy,
+    };
+  }
+
   global.FlaptapChannelsYt = {
     createController: createPlayerController,
+    createHtmlMediaController,
     ensureYtApi,
   };
 })(window);

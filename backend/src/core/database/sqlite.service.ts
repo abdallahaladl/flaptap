@@ -575,15 +575,28 @@ export class SqliteService implements OnModuleDestroy {
     this.ensureColumn('channel_feeds', 'shorts_continuation', "TEXT NOT NULL DEFAULT ''");
     this.ensureColumn('channel_feeds', 'has_more_shorts', 'INTEGER NOT NULL DEFAULT 0');
     this.ensureColumn('channel_feeds', 'full_sync_completed', 'INTEGER NOT NULL DEFAULT 0');
+    this.ensureColumn('channel_feeds', 'content_scope', "TEXT NOT NULL DEFAULT 'shorts'");
     this.ensureColumn('channel_videos', 'review_status', "TEXT NOT NULL DEFAULT ''");
     this.ensureColumn('channel_videos', 'reviewed_at', "TEXT NOT NULL DEFAULT ''");
     this.ensureColumn('channel_videos', 'review_error', "TEXT NOT NULL DEFAULT ''");
     this.ensureColumn('channel_review_items', 'examples_json', "TEXT NOT NULL DEFAULT '[]'");
     this.ensureColumn('channel_review_items', 'register', "TEXT NOT NULL DEFAULT ''");
     this.ensureColumn('channel_review_items', 'mastery_level', 'INTEGER NOT NULL DEFAULT 0');
-    this.ensureColumn('channel_review_items', 'review_count', 'INTEGER NOT NULL DEFAULT 0');
+    this.ensureColumn('channel_review_items', 'review_count', 'INTEGER NOT NULL DEFAULT 1');
     this.ensureColumn('channel_review_items', 'last_reviewed_at', "TEXT NOT NULL DEFAULT ''");
     this.ensureColumn('channel_review_items', 'next_review_at', "TEXT NOT NULL DEFAULT ''");
+    this.ensureColumn('channel_review_items', 'user_note', "TEXT NOT NULL DEFAULT ''");
+    this.ensureColumn('channel_review_items', 'is_favorite', 'INTEGER NOT NULL DEFAULT 0');
+    this.ensureColumn('channel_review_items', 'tags_json', "TEXT NOT NULL DEFAULT '[]'");
+
+    this.db.exec(`
+      UPDATE channel_review_items
+      SET review_count = 1
+      WHERE review_count IS NULL OR review_count <= 0;
+
+      CREATE INDEX IF NOT EXISTS idx_channel_review_balance
+      ON channel_review_items(user_id, review_count ASC, last_reviewed_at ASC);
+    `);
 
     this.db.exec(`
       CREATE INDEX IF NOT EXISTS idx_aex_notes_user_hash
