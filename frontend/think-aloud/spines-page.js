@@ -31,10 +31,10 @@
     }
 
     function mountAiSelector() {
-      if (local.aiSelector || !global.FlaptapAntigravityLink) return;
+      if (local.aiSelector || !global.FlaptapAiEngines) return;
       const mount = el('ta-spine-ai-mount');
       if (!mount) return;
-      local.aiSelector = global.FlaptapAntigravityLink.mount(mount, { compact: true });
+      local.aiSelector = global.FlaptapAiEngines.mount(mount);
     }
 
     async function loadSpines() {

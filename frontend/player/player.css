@@ -1,0 +1,246 @@
+/* ==========================================================================
+   FLAPTAP PLAYER
+   The picture and its control bar. One bar serves every layout: the timeline
+   on top, listening controls on the left, practice and display on the right.
+   ========================================================================== */
+
+/* ---- Picture ----
+   The provider draws its title, share button and logo at the edges of its own
+   frame. The frame is taller than the picture, so those edges fall outside the
+   clipped box and only the video shows. Needs the real ratio (--ratio) to
+   never cut into the picture; without it the frame simply fills the box. */
+
+#video-zoom-viewport { container-type: size; }
+
+#video-zoom-viewport[data-ratio] #video-zoom-stage iframe {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: min(100cqw, 100cqh * var(--ratio));
+  max-width: none;
+  height: calc(min(100cqw / var(--ratio), 100cqh) + 320px);
+  max-height: none;
+  translate: -50% -50%;
+}
+
+.player-poster {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: #000;
+  cursor: pointer;
+}
+
+.player-poster[hidden] { display: none; }
+
+.player-poster img {
+  grid-area: 1 / 1;
+  width: min(100cqw, 100cqh * var(--ratio, 1.7778));
+  height: min(100cqw / var(--ratio, 1.7778), 100cqh);
+  object-fit: cover;
+}
+
+.player-poster-play {
+  grid-area: 1 / 1;
+  display: grid;
+  place-items: center;
+  width: clamp(52px, 14cqh, 84px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+  color: #111;
+  transition: transform 0.2s var(--ap-bounce);
+}
+
+.player-poster-play svg { width: 42%; height: 42%; transform: translateX(6%); }
+.player-poster:hover .player-poster-play { transform: scale(1.07); }
+.player-poster:active .player-poster-play { transform: scale(0.96); }
+.player-poster:focus-visible .player-poster-play { outline: 3px solid var(--ap-blue); outline-offset: 4px; }
+
+/* ---- Bar ---- */
+
+.studio-body .studio-media-console {
+  --pb-ink: var(--ap-text-primary);
+  --pb-quiet: var(--ap-text-secondary);
+  --pb-fill: var(--ap-fill-subtle);
+  --pb-hover: var(--ap-fill);
+  --pb-track: var(--ap-fill-hover);
+  --pb-accent: var(--ap-blue);
+  container: player / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 14px 10px;
+  overflow: visible;
+  border: 0;
+  border-radius: 22px;
+  background: var(--ap-surface);
+  box-shadow: 0 0 0 1px var(--ap-border), var(--ap-shadow-card);
+}
+
+.studio-timeline-bar { display: flex; align-items: center; gap: 10px; }
+.studio-timeline-bar[hidden] { display: none; }
+
+.studio-scrub-track { position: relative; flex: 1; height: 16px; cursor: pointer; touch-action: none; }
+.studio-scrub-track::before,
+.studio-scrub-fill { content: ""; position: absolute; top: 6px; left: 0; height: 4px; border-radius: 4px; transition: height 0.14s, top 0.14s; }
+.studio-scrub-track::before { width: 100%; background: var(--pb-track); }
+.studio-scrub-fill { background: var(--pb-accent); pointer-events: none; }
+.studio-scrub-track:is(:hover, :focus-visible)::before,
+.studio-scrub-track:is(:hover, :focus-visible) .studio-scrub-fill { top: 5px; height: 6px; }
+
+.studio-scrub-thumb {
+  position: absolute;
+  top: 1px;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  border-radius: 50%;
+  background: var(--pb-accent);
+  box-shadow: 0 0 0 2.5px var(--ap-surface), 0 1px 4px rgba(0, 0, 0, 0.3);
+  transform: scale(0.72);
+  transition: transform 0.14s var(--ap-ease);
+  pointer-events: none;
+}
+
+.studio-scrub-track:is(:hover, :focus-visible) .studio-scrub-thumb { transform: none; }
+.studio-scrub-track:focus-visible { outline: 2px solid var(--ap-blue); outline-offset: 3px; border-radius: 8px; }
+
+.studio-scrub-tooltip {
+  position: absolute;
+  z-index: 2;
+  bottom: 20px;
+  padding: 5px 9px;
+  border-radius: 9px;
+  background: #1d1d1f;
+  color: #fff;
+  font: 500 11.5px/1 var(--ap-font-text);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.studio-control-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pb-side { display: flex; align-items: center; gap: 2px; min-width: 0; }
+
+/* ---- Buttons: round, filled glyphs, one tint for "on" ---- */
+
+.studio-body .scb-btn {
+  --size: 38px;
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: var(--size);
+  height: var(--size);
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--pb-ink);
+  font: 600 13px/1 var(--ap-font-text);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, transform 0.15s var(--ap-ease);
+}
+
+.studio-body .scb-btn[hidden],
+.studio-body .scb-btn [hidden] { display: none; }
+.studio-body .scb-btn svg { flex: none; width: 20px; height: 20px; }
+.studio-body .scb-btn:hover { background: var(--pb-hover); }
+.studio-body .scb-btn:active { transform: scale(0.92); }
+.studio-body .scb-btn:disabled { opacity: 0.35; pointer-events: none; }
+.studio-body .scb-btn:focus-visible { outline: 2px solid var(--ap-blue); outline-offset: 2px; }
+.studio-body .scb-btn.is-open { background: var(--pb-hover); }
+
+.studio-body .scb-btn:is(.active, .is-custom, [aria-pressed="true"]):not(.scb-btn--primary, .recording) { background: var(--pb-on, var(--ap-blue-wash)); color: var(--pb-on-ink, var(--ap-blue)); }
+
+.studio-body .scb-btn--primary { --size: 44px; margin: 0 4px; background: var(--ap-blue); color: #fff; }
+.studio-body .scb-btn--primary:hover { background: var(--ap-blue-hover); transform: scale(1.05); }
+.studio-body .scb-btn--primary:active { transform: scale(0.95); }
+.studio-body .scb-btn--primary svg { width: 22px; height: 22px; }
+.studio-body #deck-play-icon { transform: translateX(1px); }
+
+/* `hidden` does nothing on an SVG, so the button's own state picks the glyph. */
+.studio-body .is-playing > :is(#deck-play-icon, .fvp-play-icon, .fcmp-play-icon),
+.studio-body :not(.is-playing) > :is(#deck-pause-icon, .fvp-pause-icon, .fcmp-pause-icon) { display: none; }
+
+.studio-body .pb-record.recording { background: var(--ap-red-solid); color: #fff; }
+.pb-dot { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--ap-red-solid); box-shadow: 0 0 0 2px var(--ap-surface); }
+
+.pb-speed { display: flex; align-items: center; margin-inline-end: 4px; border-radius: 999px; background: var(--pb-fill); }
+.studio-body .pb-speed .pb-step { --size: 34px; }
+.studio-body .pb-speed .pb-step svg { width: 14px; height: 14px; }
+.studio-body .pb-speed .pb-speed-value { min-width: 46px; font-variant-numeric: tabular-nums; }
+.studio-body .pb-speed .pb-speed-value.is-custom { background: none; }
+
+.pb-zoom { display: flex; gap: 2px; }
+.pb-zoom[hidden] { display: none; }
+.studio-body .pb-zoom-level.is-custom { padding: 0 12px 0 10px; }
+.pb-zoom-level:not(.is-custom) span { display: none; }
+.pb-sep { flex: none; width: 1px; height: 20px; margin: 0 6px; background: var(--pb-track); }
+
+.pb-volume { display: flex; align-items: center; }
+.pb-range { width: 0; height: 20px; margin: 0; opacity: 0; appearance: none; background: none; cursor: pointer; transition: width 0.2s var(--ap-ease), opacity 0.2s, margin 0.2s; }
+.pb-volume:is(:hover, :focus-within) .pb-range { width: 72px; margin-inline: 4px 8px; opacity: 1; }
+.pb-range::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: linear-gradient(to right, var(--pb-ink) var(--fill, 100%), var(--pb-track) 0); }
+.pb-range::-webkit-slider-thumb { width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; appearance: none; background: var(--pb-ink); }
+.pb-range::-moz-range-track { height: 4px; border-radius: 4px; background: var(--pb-track); }
+.pb-range::-moz-range-progress { height: 4px; border-radius: 4px; background: var(--pb-ink); }
+.pb-range::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--pb-ink); }
+
+.studio-body .studio-ms-clock { padding-inline: 8px 4px; color: var(--pb-ink); font: 500 13px/1 var(--ap-font-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.studio-ms-clock * { font: inherit; }
+.clock-total { color: var(--pb-quiet); }
+
+.studio-clip-readout { overflow: hidden; max-width: 160px; color: var(--pb-quiet); font: 500 12px/1.3 var(--ap-font-text); text-overflow: ellipsis; white-space: nowrap; }
+.studio-body :is(.studio-define-pill, .studio-video-toggle-pill) { height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--ap-blue-wash); color: var(--ap-blue); font: 600 12.5px/1 var(--ap-font-text); white-space: nowrap; cursor: pointer; }
+.studio-body :is(.studio-define-pill, .studio-video-toggle-pill, .studio-clip-readout)[hidden] { display: none; }
+
+.studio-body .studio-media-console :is(.studio-shadow-pause-bar, .rec-live-floating) { margin: 0; padding: 6px 2px; border: 0; background: none; }
+
+/* A narrow bar keeps what a learner reaches for most; the rest is in the settings menu or on the keyboard. */
+@container player (max-width: 860px) { .clock-total, .studio-clip-readout { display: none; } }
+@container player (max-width: 800px) { html[data-cinema] .studio-ms-clock { display: none; } }
+@container player (max-width: 660px) { .studio-ms-clock, .pb-zoom-level:not(.is-custom), .pb-sep { display: none !important; } }
+@container player (max-width: 560px) { .pb-volume, .pb-speed .pb-step { display: none !important; } }
+@container player (max-width: 480px) {
+  .pb-replay { display: none !important; }
+  .studio-control-bar { gap: 2px; }
+  .pb-side { gap: 0; }
+  .studio-body .scb-btn:not(.scb-btn--primary) { --size: 36px; }
+}
+@container player (max-width: 420px) { .pb-mouth { display: none !important; } }
+
+@media (max-width: 768px) { .pb-full { display: none !important; } }
+
+/* ---- Reading: no docked picture, the bar stays at the foot of the text ---- */
+
+@media (min-width: 769px) and (min-height: 551px) {
+  .studio-body .studio-workspace:is([data-layout="minimal"], [data-layout="reader-only"], [data-video-hidden="1"][data-has-video="1"]) {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: minmax(0, 1fr) auto !important;
+    gap: 10px !important;
+  }
+
+  .studio-body .studio-workspace:is([data-layout="minimal"], [data-layout="reader-only"], [data-video-hidden="1"][data-has-video="1"]) .studio-media-console:not(.is-console-in-pip, .is-console-floating) {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: center;
+    width: min(980px, 100%);
+  }
+
+  .studio-body .studio-workspace:is([data-layout="minimal"], [data-layout="reader-only"], [data-video-hidden="1"]) .live-lines-slot { display: none; }
+}
+
+/* Collapsed (only while the bar floats): play and the timeline. */
+.studio-media-console.is-console-collapsed .studio-control-bar { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-body .scb-btn, .player-poster-play, .pb-range, .studio-scrub-thumb { transition: none; }
+}

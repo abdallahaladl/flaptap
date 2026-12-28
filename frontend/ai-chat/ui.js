@@ -6,7 +6,7 @@
    - Resizable Docked Drawer / Expanded Theater Modal (#ft-ai-drawer)
    - Full-Page Workspace Host (#ft-ai-fullpage-host on /chat)
    - Conversations Sidebar, Slash Commands, Image Attachments, Voice,
-     Google Antigravity Shortcut, Personas, Settings, and Rich Markdown Feed.
+     AI Engine Switcher, Personas, Settings, and Rich Markdown Feed.
    ========================================================================== */
 
 (function (global) {
@@ -160,15 +160,15 @@
         <aside id="ft-ai-sidebar" class="ft-ai-sidebar" aria-label="AI Conversations History">
           <div class="ft-ai-sidebar-top">
             <button type="button" id="ft-ai-new-chat-btn" class="ft-ai-new-chat-btn">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+              <svg width="14" height="14" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#plus"></use></svg>
               <span>New Chat</span>
             </button>
             <button type="button" id="ft-ai-sidebar-close-btn" class="ft-ai-icon-btn ft-ai-sidebar-close" aria-label="Close history sidebar">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+              <svg width="14" height="14" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#x"></use></svg>
             </button>
           </div>
           <div class="ft-ai-search-wrap">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+            <svg width="13" height="13" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#search"></use></svg>
             <input type="search" id="ft-ai-thread-search" class="ft-ai-thread-search" placeholder="Search chats…" aria-label="Search conversations" />
           </div>
           <div id="ft-ai-thread-list" class="ft-ai-thread-list"></div>
@@ -187,10 +187,10 @@
             <span class="ft-ai-drag-pill" aria-hidden="true"></span>
             <div class="ft-ai-head-left">
               <button type="button" id="ft-ai-sidebar-toggle-btn" class="ft-ai-icon-btn" aria-label="Toggle conversations history" title="Conversations">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"></rect><line x1="9" y1="4" x2="9" y2="20"></line></svg>
+                <svg width="15" height="15" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#panel-right"></use></svg>
               </button>
               <button type="button" id="ft-ai-quick-new-btn" class="ft-ai-icon-btn" aria-label="New chat" title="New Chat">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>
+                <svg width="15" height="15" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#pencil"></use></svg>
               </button>
               <h2 id="ft-ai-title" class="ft-ai-title">Flaptap AI</h2>
             </div>
@@ -199,19 +199,19 @@
               <button type="button" id="ft-ai-mode-btn" class="ft-ai-pill-btn ft-ai-mode-btn ft-ai-desktop-only" aria-expanded="false" aria-controls="ft-ai-mode-popover" title="Switch AI Chat display mode (Split, Floating, Overlay, Theater, Full Page)">
                 <span id="ft-ai-mode-btn-icon" class="ft-ai-mode-btn-icon" aria-hidden="true"></span>
                 <span id="ft-ai-mode-btn-label">Split</span>
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                <svg width="10" height="10" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#chevron-down"></use></svg>
               </button>
 
               <button type="button" id="ft-ai-settings-btn" class="ft-ai-icon-btn" aria-expanded="false" aria-label="AI Controls &amp; Persona" title="Persona, Style &amp; Instructions">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="2" y1="14" x2="6" y2="14"></line><line x1="10" y1="8" x2="14" y2="8"></line><line x1="18" y1="16" x2="22" y2="16"></line></svg>
+                <svg width="15" height="15" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#sliders"></use></svg>
               </button>
 
               <button type="button" id="ft-ai-export-btn" class="ft-ai-icon-btn" aria-label="Export conversation" title="Export Markdown (.md)">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                <svg width="14" height="14" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#download"></use></svg>
               </button>
 
               <button type="button" id="ft-ai-close-btn" class="ft-ai-icon-btn ft-ai-close-btn" aria-label="Close AI Chat" title="Close (Esc)">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                <svg width="15" height="15" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#x"></use></svg>
               </button>
             </div>
           </header>
@@ -221,12 +221,12 @@
             <button type="button" id="ft-ai-ctx-pill" class="ft-ai-ctx-pill" aria-expanded="false" aria-controls="ft-ai-ctx-popover" title="Inspect or toggle active workspace context">
               <span class="ft-ai-ctx-dot" aria-hidden="true"></span>
               <span id="ft-ai-ctx-pill-text">AI Mentor</span>
-              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+              <svg width="10" height="10" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#chevron-down"></use></svg>
             </button>
 
-            <button type="button" id="ft-ai-model-btn" class="ft-ai-pill-btn ft-ai-model-chip" title="Open Google Antigravity Control Center">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path></svg>
-              <span id="ft-ai-model-pill-label">Antigravity</span>
+            <button type="button" id="ft-ai-model-btn" class="ft-ai-pill-btn ft-ai-model-chip" title="Change the AI engine">
+              <svg width="12" height="12" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#wand"></use></svg>
+              <span id="ft-ai-model-pill-label">AI engine</span>
             </button>
           </div>
 
@@ -302,7 +302,7 @@
           </div>
 
           <button type="button" id="ft-ai-scroll-bottom-btn" class="ft-ai-scroll-bottom" hidden aria-label="Scroll to latest message">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+            <svg width="14" height="14" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#arrow-down"></use></svg>
           </button>
 
           <!-- Floating Glass Composer Dock -->
@@ -335,26 +335,26 @@
                 <div class="ft-ai-composer-left">
                   <input type="file" id="ft-ai-image-file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden />
                   <button type="button" id="ft-ai-attach-btn" class="ft-ai-tool-btn" title="Attach image or screenshot (or paste Cmd+V)" aria-label="Attach image">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><path d="m21 15-5-5L5 21"></path></svg>
+                    <svg width="15" height="15" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#image"></use></svg>
                   </button>
                   <button type="button" id="ft-ai-slash-btn" class="ft-ai-tool-btn" title="Slash commands (/)" aria-label="Insert slash command">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="15" y1="4" x2="9" y2="20"></line></svg>
                   </button>
                   <button type="button" id="ft-ai-persona-chip" class="ft-ai-persona-chip" aria-expanded="false" aria-controls="ft-ai-persona-popover" title="Switch AI Persona">
                     <span id="ft-ai-persona-chip-text">Mentor</span>
-                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                    <svg width="10" height="10" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#chevron-down"></use></svg>
                   </button>
                 </div>
                 <div class="ft-ai-composer-right">
                   <button type="button" id="ft-ai-voice-lang" class="ft-ai-voice-lang" title="Switch voice dictation language (Auto / EN / AR)">Auto</button>
                   <button type="button" id="ft-ai-mic-btn" class="ft-ai-tool-btn ft-ai-mic-btn" aria-pressed="false" aria-label="Speak your question" title="Voice input">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" x2="12" y1="19" y2="22"></line></svg>
+                    <svg width="15" height="15" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#mic"></use></svg>
                   </button>
                   <button type="button" id="ft-ai-send-btn" class="ft-ai-send-btn" aria-label="Send message" title="Send (Enter)">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>
+                    <svg width="14" height="14" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#arrow-up"></use></svg>
                   </button>
                   <button type="button" id="ft-ai-stop-btn" class="ft-ai-stop-btn" hidden aria-label="Stop generating" title="Stop generating">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2.5"></rect></svg>
+                    <svg width="12" height="12" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#square"></use></svg>
                   </button>
                 </div>
               </div>
@@ -372,10 +372,7 @@
 
   function ensureAiSelector() {
     const lbl = el('ft-ai-model-pill-label');
-    const st = global.FlaptapAntigravityLink?.getCachedStatus?.();
-    if (lbl) {
-      lbl.textContent = st?.activeModelLabel || st?.activeModel || 'Antigravity';
-    }
+    if (lbl) lbl.textContent = global.FlaptapAiEngines?.label() || 'AI engine';
     Store().state.handlers.getActiveModelSelection = () => ({});
   }
 
@@ -722,7 +719,7 @@
             </span>
             ${
               p.id === active
-                ? `<svg class="ft-ai-persona-pop-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>`
+                ? `<svg class="ft-ai-persona-pop-check" width="14" height="14" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#check"></use></svg>`
                 : ''
             }
           </button>`,
@@ -844,10 +841,10 @@
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="${t.isPinned ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"></path><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"></path></svg>
               </button>
               <button type="button" class="ft-ai-thread-act" data-rename-thread="${escapeHtml(t.id)}" title="Rename" aria-label="Rename conversation">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path></svg>
+                <svg width="12" height="12" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#pencil"></use></svg>
               </button>
               <button type="button" class="ft-ai-thread-act is-danger" data-delete-thread="${escapeHtml(t.id)}" title="Delete" aria-label="Delete conversation">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path></svg>
+                <svg width="12" height="12" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#trash"></use></svg>
               </button>
             </div>
           </div>
@@ -879,7 +876,7 @@
               ${
                 hasMs && s.handlers.playRange
                   ? `<button type="button" class="ft-ai-quote-hear" id="ft-ai-play-quote-btn" title="Hear excerpt">
-                      <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+                      <svg width="10" height="10" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#play"></use></svg>
                       <span>Hear</span>
                     </button>`
                   : ''
@@ -927,7 +924,7 @@
           <button type="button" class="ft-ai-empty-card" data-ai-starter="${escapeHtml(c.prompt)}">
             <span class="ft-ai-empty-card-head">
               <span class="ft-ai-empty-card-title" dir="auto">${escapeHtml(c.label)}</span>
-              <svg class="ft-ai-empty-card-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+              <svg class="ft-ai-empty-card-arrow" width="12" height="12" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#arrow-right"></use></svg>
             </span>
             <span class="ft-ai-empty-card-sub" dir="auto">${escapeHtml(c.prompt)}</span>
           </button>`,
@@ -985,7 +982,7 @@
                 <span class="ft-ai-msg-quote-text" dir="auto">“${escapeHtml(q.text)}”</span>
                 ${
                   hasMs && s.handlers.playRange
-                    ? `<button type="button" class="ft-ai-msg-quote-play" data-ai-play-start="${(q.startMs / 1000).toFixed(3)}" data-ai-play-end="${(q.endMs / 1000).toFixed(3)}" title="Hear excerpt"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg></button>`
+                    ? `<button type="button" class="ft-ai-msg-quote-play" data-ai-play-start="${(q.startMs / 1000).toFixed(3)}" data-ai-play-end="${(q.endMs / 1000).toFixed(3)}" title="Hear excerpt"><svg width="10" height="10" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#play"></use></svg></button>`
                     : ''
                 }
               </div>`
@@ -1018,10 +1015,10 @@
                 !s.streaming && !String(m.id).startsWith('tmp_')
                   ? `<div class="ft-ai-msg-tools ft-ai-msg-tools--user">
                       <button type="button" class="ft-ai-msg-tool" data-ai-edit-id="${escapeHtml(m.id)}" title="Edit &amp; resend">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path></svg>
+                        <svg width="12" height="12" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#pencil"></use></svg>
                       </button>
                       <button type="button" class="ft-ai-msg-tool" data-ai-copy-id="${escapeHtml(m.id)}" title="Copy">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                        <svg width="12" height="12" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#copy"></use></svg>
                       </button>
                     </div>`
                   : ''
@@ -1034,7 +1031,7 @@
           ? `
             <details class="ft-ai-reasoning"${isStreamingThis && !m.content ? ' open' : ''}>
               <summary>
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a7 7 0 0 1 7 7c0 2.4-1.2 4.5-3 5.7V17a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-2.3C6.2 13.5 5 11.4 5 9a7 7 0 0 1 7-7z"></path></svg>
+                <svg width="12" height="12" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#lightbulb"></use></svg>
                 <span>Thought process</span>
               </summary>
               <div class="ft-ai-reasoning-body" dir="auto">${escapeHtml(m.reasoning)}</div>
@@ -1062,22 +1059,22 @@
                     <span class="ft-ai-msg-meta ltr-num">${escapeHtml(metaBits.join(' · '))}</span>
                     <div class="ft-ai-msg-tools">
                       <button type="button" class="ft-ai-msg-tool" data-ai-copy-id="${escapeHtml(m.id)}" title="Copy answer">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                        <svg width="12" height="12" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#copy"></use></svg>
                       </button>
                       <button type="button" class="ft-ai-msg-tool" data-ai-speak-id="${escapeHtml(m.id)}" title="Read aloud">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+                        <svg width="12" height="12" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#volume-2"></use></svg>
                       </button>
                       ${
                         !String(m.id).startsWith('tmp_')
                           ? `<button type="button" class="ft-ai-msg-tool" data-ai-regen-id="${escapeHtml(m.id)}" title="Regenerate response">
-                              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg>
+                              <svg width="12" height="12" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#refresh"></use></svg>
                             </button>`
                           : ''
                       }
                       ${
                         isLastAsst && !String(m.id).startsWith('tmp_')
                           ? `<button type="button" class="ft-ai-msg-tool" data-ai-continue-id="${escapeHtml(m.id)}" title="Continue generating">
-                              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="13 17 18 12 13 7"></polyline><polyline points="6 17 11 12 6 7"></polyline></svg>
+                              <svg width="12" height="12" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#fast-forward"></use></svg>
                             </button>`
                           : ''
                       }
@@ -1194,7 +1191,7 @@
     if (btn._copyTimer) clearTimeout(btn._copyTimer);
     btn.classList.add('is-copied');
     const checkSvg =
-      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+      '<svg width="12" height="12" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#check"></use></svg>';
     btn.innerHTML = labelText ? `${checkSvg}<span>${escapeHtml(labelText)}</span>` : checkSvg;
     btn._copyTimer = setTimeout(() => {
       btn.classList.remove('is-copied');
@@ -1286,10 +1283,11 @@
       }, 200);
     });
 
-    el('ft-ai-model-btn')?.addEventListener('click', () => {
+    el('ft-ai-model-btn')?.addEventListener('click', (e) => {
       closeAllPopovers();
-      global.FlaptapAntigravityLink?.openControlCenter?.();
+      global.FlaptapAiEngines?.openSwitcher(e.currentTarget);
     });
+    global.addEventListener('flaptap:ai-engine-changed', ensureAiSelector);
 
     el('ft-ai-settings-btn')?.addEventListener('click', () => {
       const s = Store().state;

@@ -56,6 +56,9 @@ const { LearningLibraryRepository } = require(
 const { ThinkAloudRepository } = require(
   path.join(distRoot, 'modules/think-aloud/think-aloud.repository.js'),
 );
+const { LensRepository } = require(
+  path.join(distRoot, 'modules/tracks/media-hub/lenses/lens.repository.js'),
+);
 const { VocabularyService } = require(
   path.join(distRoot, 'modules/vocabulary/vocabulary.service.js'),
 );
@@ -122,6 +125,7 @@ function buildHarness() {
   const agSync = new AntigravitySyncService(agRunner);
   const antigravityService = new AntigravityService(agRunner, agRepo, agSync);
   const auditLog = new AuditLogRepository(sqlite);
+  const lenses = new LensRepository(sqlite);
   const lifecycle = new DataLifecycleService(
     sqlite,
     historyRepo,
@@ -131,6 +135,7 @@ function buildHarness() {
     mediaTranscription,
     antigravityService,
     auditLog,
+    lenses,
   );
   const shadowingService = new MediaHubService(
     historyRepo,
@@ -162,6 +167,7 @@ function buildHarness() {
     antigravityService,
     auditLog,
     lifecycle,
+    lenses,
     shadowingService,
     extractorRepo,
     libraryRepo,
@@ -887,6 +893,10 @@ test('6. Workspace Factory Reset & Account deletion external artifact cleanup ke
     h.historyRepo.create(makeLessonInput({ id: 'ws_b1', track: 'media_hub' }), { userId: 'user_b' });
     h.vocabService.save({ term: 'resilient', definition: 'bouncing back' }, { userId: 'user_a' });
 
+    const lensRows = (table, userId) =>
+      h.sqlite.db.prepare(`SELECT COUNT(*) AS cnt FROM ${table} WHERE user_id = ?`).get(userId).cnt;
+    ['user_a', 'user_b'].forEach((id) => h.lenses.setKnownTerm(id, 'deploy', true));
+
     assert.throws(
       () => h.lifecycle.resetWorkspace('user_a', { confirmPhrase: 'nope' }),
       /Type RESET/,
@@ -903,6 +913,9 @@ test('6. Workspace Factory Reset & Account deletion external artifact cleanup ke
     assert.strictEqual(h.auditLog.count('user_a'), 1);
     assert.strictEqual(h.historyRepo.findSummaries(undefined, { userId: 'user_a' }).length, 0);
     assert.strictEqual(h.vocabService.list({ userId: 'user_a' }).length, 0);
+
+    assert.strictEqual(lensRows('lens_known_terms', 'user_a'), 0);
+    assert.strictEqual(lensRows('lens_known_terms', 'user_b'), 1);
 
     // Auth account + session + Antigravity config preserved
     const userRow = h.sqlite.db.prepare('SELECT id FROM users WHERE id = ?').get('user_a');

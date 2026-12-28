@@ -195,6 +195,8 @@ async function bootstrap() {
     express.static(frontendPath, {
       maxAge: 0,
       etag: true,
+      // Some pages share their name with a script folder; the page address must not gain a slash.
+      redirect: false,
       setHeaders: (res, filePath) => {
         if (filePath.endsWith('manifest.json') || filePath.endsWith('.webmanifest')) {
           res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
@@ -229,7 +231,7 @@ async function bootstrap() {
   const host = process.env.HOST || '0.0.0.0';
   await app.listen(port, host);
   logger.log(`🚀 Flaptap online: http://localhost:${port} (Same Wi-Fi LAN: http://${getLanIp()}:${port})`);
-  logger.log('🧠 AI Engine: Google Antigravity (Control Center at /antigravity)');
+  logger.log('🧠 AI engines: choose and configure at /ai-engines');
 
   const shutdown = async (signal: string) => {
     logger.log(`${signal} received: closing Flaptap cleanly...`);

@@ -315,6 +315,33 @@ export class SqliteService implements OnModuleDestroy {
       CREATE INDEX IF NOT EXISTS idx_antigravity_runs_user_created
         ON antigravity_run_logs(user_id, created_at DESC);
 
+      CREATE TABLE IF NOT EXISTS ai_engine_state (
+        user_id TEXT PRIMARY KEY,
+        active_engine_id TEXT NOT NULL DEFAULT 'antigravity',
+        speed TEXT NOT NULL DEFAULT 'custom',
+        fallback_json TEXT NOT NULL DEFAULT '[]',
+        routes_json TEXT NOT NULL DEFAULT '{}',
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS ai_engine_profiles (
+        user_id TEXT NOT NULL,
+        engine_id TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        label TEXT NOT NULL DEFAULT '',
+        provider_id TEXT NOT NULL DEFAULT '',
+        base_url TEXT NOT NULL DEFAULT '',
+        format TEXT NOT NULL DEFAULT 'openai-chat',
+        auth_style TEXT NOT NULL DEFAULT 'bearer',
+        secret_enc TEXT NOT NULL DEFAULT '',
+        secret_mask TEXT NOT NULL DEFAULT '',
+        allow_private INTEGER NOT NULL DEFAULT 0,
+        settings_json TEXT NOT NULL DEFAULT '{}',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (user_id, engine_id)
+      );
+
       CREATE TABLE IF NOT EXISTS think_aloud_sessions (
         id TEXT PRIMARY KEY,
         user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -576,6 +603,7 @@ export class SqliteService implements OnModuleDestroy {
     this.ensureColumn('channel_feeds', 'has_more_shorts', 'INTEGER NOT NULL DEFAULT 0');
     this.ensureColumn('channel_feeds', 'full_sync_completed', 'INTEGER NOT NULL DEFAULT 0');
     this.ensureColumn('channel_feeds', 'content_scope', "TEXT NOT NULL DEFAULT 'shorts'");
+    this.ensureColumn('channel_videos', 'origin', "TEXT NOT NULL DEFAULT 'source'");
     this.ensureColumn('channel_videos', 'review_status', "TEXT NOT NULL DEFAULT ''");
     this.ensureColumn('channel_videos', 'reviewed_at', "TEXT NOT NULL DEFAULT ''");
     this.ensureColumn('channel_videos', 'review_error', "TEXT NOT NULL DEFAULT ''");
@@ -583,6 +611,9 @@ export class SqliteService implements OnModuleDestroy {
     this.ensureColumn('channel_review_items', 'register', "TEXT NOT NULL DEFAULT ''");
     this.ensureColumn('channel_review_items', 'mastery_level', 'INTEGER NOT NULL DEFAULT 0');
     this.ensureColumn('channel_review_items', 'review_count', 'INTEGER NOT NULL DEFAULT 1');
+    this.ensureColumn('antigravity_run_logs', 'engine_id', "TEXT NOT NULL DEFAULT 'antigravity'");
+    this.ensureColumn('antigravity_run_logs', 'engine_name', "TEXT NOT NULL DEFAULT 'Antigravity'");
+    this.ensureColumn('antigravity_run_logs', 'cost_usd', 'REAL');
     this.ensureColumn('channel_review_items', 'last_reviewed_at', "TEXT NOT NULL DEFAULT ''");
     this.ensureColumn('channel_review_items', 'next_review_at', "TEXT NOT NULL DEFAULT ''");
     this.ensureColumn('channel_review_items', 'user_note', "TEXT NOT NULL DEFAULT ''");

@@ -21,13 +21,13 @@
       navDialogue: 'Dialogues',
       navPronunciation: 'Phonetics',
       navThinkAloud: 'Think Aloud',
-      navChannels: 'Creator Radar',
+      navChannels: 'Study Radar',
       navExtractor: 'Phrase Miner',
       navLearningLibrary: 'Phrase Builder',
       navAiChat: 'AI Chat',
       navVocabulary: 'Vocabulary',
       navHistory: 'Activity',
-      navAntigravity: 'Antigravity',
+      navAiEngines: 'AI Engines',
       streakUnit: 'day streak',
       signIn: 'Sign in',
       createAccount: 'Create account',
@@ -196,13 +196,13 @@
       navDialogue: 'الحوارات',
       navPronunciation: 'الصوتيات',
       navThinkAloud: 'فكّر بصوت عالٍ',
-      navChannels: 'رادار المبدعين',
+      navChannels: 'رادار الدراسة',
       navExtractor: 'استخراج العبارات',
       navLearningLibrary: 'بناء العبارات',
       navAiChat: 'محادثة AI',
       navVocabulary: 'المفردات',
       navHistory: 'النشاط',
-      navAntigravity: 'Antigravity',
+      navAiEngines: 'محركات الذكاء',
       streakUnit: 'أيام متتالية',
       signIn: 'تسجيل الدخول',
       createAccount: 'إنشاء حساب',
@@ -315,13 +315,13 @@
       navDialogue: 'Diálogos',
       navPronunciation: 'Fonética',
       navThinkAloud: 'Think Aloud',
-      navChannels: 'Creator Radar',
+      navChannels: 'Study Radar',
       navExtractor: 'Extractor',
       navLearningLibrary: 'Creador',
       navAiChat: 'Chat IA',
       navVocabulary: 'Vocabulario',
       navHistory: 'Actividad',
-      navAntigravity: 'Antigravity',
+      navAiEngines: 'Motores IA',
       streakUnit: 'días seguidos',
       signIn: 'Iniciar sesión',
       createAccount: 'Crear cuenta',
@@ -349,13 +349,13 @@
       navDialogue: 'Dialogues',
       navPronunciation: 'Phonétique',
       navThinkAloud: 'Think Aloud',
-      navChannels: 'Creator Radar',
+      navChannels: 'Study Radar',
       navExtractor: 'Extracteur',
       navLearningLibrary: 'Générateur',
       navAiChat: 'Chat IA',
       navVocabulary: 'Vocabulaire',
       navHistory: 'Activité',
-      navAntigravity: 'Antigravity',
+      navAiEngines: 'Moteurs IA',
       streakUnit: 'jours de suite',
       signIn: 'Connexion',
       createAccount: 'Créer un compte',
@@ -383,13 +383,13 @@
       navDialogue: 'Dialoge',
       navPronunciation: 'Phonetik',
       navThinkAloud: 'Think Aloud',
-      navChannels: 'Creator Radar',
+      navChannels: 'Study Radar',
       navExtractor: 'Phrase Miner',
       navLearningLibrary: 'Phrase Builder',
       navAiChat: 'KI-Chat',
       navVocabulary: 'Vokabeln',
       navHistory: 'Aktivität',
-      navAntigravity: 'Antigravity',
+      navAiEngines: 'KI-Modelle',
       streakUnit: 'Tage Serie',
       signIn: 'Anmelden',
       createAccount: 'Konto erstellen',
@@ -417,13 +417,13 @@
       navDialogue: 'Diyaloglar',
       navPronunciation: 'Fonetik',
       navThinkAloud: 'Sesli Düşün',
-      navChannels: 'Creator Radar',
+      navChannels: 'Study Radar',
       navExtractor: 'İfade Çıkarıcı',
       navLearningLibrary: 'İfade Üretici',
       navAiChat: 'YZ Sohbet',
       navVocabulary: 'Kelimeler',
       navHistory: 'Etkinlik',
-      navAntigravity: 'Antigravity',
+      navAiEngines: 'AI Motorları',
       streakUnit: 'gün seri',
       signIn: 'Giriş yap',
       createAccount: 'Hesap oluştur',
@@ -843,7 +843,7 @@
       'ai-chat',
       'vocabulary',
       'history',
-      'antigravity',
+      'ai-engines',
       'american-extractor',
       'learning-library',
     ];
@@ -859,7 +859,7 @@
     document.body.classList.toggle('is-think-aloud-view', section === 'think-aloud');
     document.body.classList.toggle('is-channels-view', section === 'channels');
     document.body.classList.toggle('is-ai-chat-view', section === 'ai-chat');
-    document.body.classList.toggle('is-antigravity-view', section === 'antigravity');
+    document.body.classList.toggle('is-ai-engines-view', section === 'ai-engines');
     validSections.forEach((name) => {
       const panel = document.getElementById(`section-${name}`);
       if (panel) panel.hidden = name !== section;
@@ -881,16 +881,16 @@
     if (resolved === 'media-hub' || resolved === 'dialogue' || resolved === 'pronunciation') {
       renderLibrary();
       if (resolved === 'dialogue') {
-        const slot = document.getElementById('dialogue-antigravity-link');
-        if (slot && !slot.dataset.agMounted && window.FlaptapAntigravityLink) {
+        const slot = document.getElementById('dialogue-ai-engine-badge');
+        if (slot && !slot.dataset.agMounted && window.FlaptapAiEngines) {
           slot.dataset.agMounted = '1';
-          window.FlaptapAntigravityLink.mount(slot, { compact: true });
+          window.FlaptapAiEngines.mount(slot);
         }
       } else if (resolved === 'pronunciation') {
-        const slot = document.getElementById('pronunciation-antigravity-link');
-        if (slot && !slot.dataset.agMounted && window.FlaptapAntigravityLink) {
+        const slot = document.getElementById('pronunciation-ai-engine-badge');
+        if (slot && !slot.dataset.agMounted && window.FlaptapAiEngines) {
           slot.dataset.agMounted = '1';
-          window.FlaptapAntigravityLink.mount(slot, { compact: true });
+          window.FlaptapAiEngines.mount(slot);
         }
       }
     } else if (resolved === 'vocabulary') {
@@ -948,8 +948,8 @@
       await window.FlaptapChannels?.init?.(routeState);
     } else if (resolved === 'ai-chat') {
       window.FlaptapAiChat?.mountFullPage?.({ threadId: routeState?.noteId || '' });
-    } else if (resolved === 'antigravity') {
-      window.FlaptapAntigravityPage?.mount?.();
+    } else if (resolved === 'ai-engines') {
+      window.FlaptapAiEnginesPage?.init?.(routeState);
     }
     window.FlaptapAiChat?.notifyContextChanged?.();
   }
@@ -4177,7 +4177,7 @@
 
     document.getElementById('drawer-open-ai-keys-btn')?.addEventListener('click', () => {
       closeAccountDrawer();
-      switchSection('antigravity');
+      switchSection('ai-engines');
     });
     document.getElementById('drawer-open-history-btn')?.addEventListener('click', () => {
       closeAccountDrawer();

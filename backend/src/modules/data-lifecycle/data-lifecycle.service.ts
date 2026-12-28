@@ -12,6 +12,7 @@ import {
 } from '../shared-sources/shared-sources.service';
 import { markMediaHubTargetDeleted } from '../tracks/media-hub/media-hub.service';
 import { TranscriptService } from '../tracks/media-hub/transcript.service';
+import { LensRepository } from '../tracks/media-hub/lenses/lens.repository';
 import { AuditLogRepository } from './audit-log.repository';
 import {
   AuditEventRecord,
@@ -56,6 +57,7 @@ export class DataLifecycleService {
     private readonly mediaTranscription: MediaTranscriptionService,
     private readonly antigravity: AntigravityService,
     private readonly auditLog: AuditLogRepository,
+    private readonly lenses: LensRepository,
   ) {}
 
   getLifecycleSummary(userId: string): LifecycleSummary {
@@ -109,10 +111,9 @@ export class DataLifecycleService {
       userId,
     );
     const auditEvents = this.auditLog.count(userId);
-    const aiKeys = countQuery(
-      `SELECT COUNT(*) AS cnt FROM antigravity_config WHERE user_id = ?`,
-      userId,
-    );
+    const aiKeys =
+      countQuery(`SELECT COUNT(*) AS cnt FROM antigravity_config WHERE user_id = ?`, userId) +
+      countQuery(`SELECT COUNT(*) AS cnt FROM ai_engine_profiles WHERE user_id = ?`, userId);
 
     const usage = this.historyRepo.getUsageOverview({ userId });
     const lessonsBytes = Number(usage?.cacheOverview?.totalLessonsBytes) || 0;
@@ -1351,6 +1352,7 @@ export class DataLifecycleService {
     }
     if (includeVocabulary) {
       mergeCounts(purged, this.purgeAllVocabulary(userId, { skipAudit: true }).purged);
+      this.lenses.clearKnownTerms(userId);
     }
     if (includeSharedSources) {
       mergeCounts(purged, this.purgeAllSharedSources(userId, { skipAudit: true }).purged);
@@ -1373,6 +1375,7 @@ export class DataLifecycleService {
         )
         .run(userId);
       this.sqlite.db.prepare('DELETE FROM ai_chat_preferences WHERE user_id = ?').run(userId);
+      this.lenses.clearDefinitions(userId);
     }
     this.sqlite.db.prepare('DELETE FROM ai_chat_messages WHERE user_id = ?').run(userId);
     this.sqlite.db.prepare('DELETE FROM ai_chat_threads WHERE user_id = ?').run(userId);

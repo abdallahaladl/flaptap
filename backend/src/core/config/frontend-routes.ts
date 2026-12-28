@@ -15,6 +15,7 @@ const WORKSPACE_EXACT_PATHS = new Set<string>([
   '/lessons',
   '/shadowing',
   '/radar',
+  '/study-radar',
   '/channels',
   '/feeds',
   '/channel-feeds',
@@ -46,6 +47,8 @@ const WORKSPACE_EXACT_PATHS = new Set<string>([
   '/ai-chat',
   '/tutor',
   '/assistant',
+  '/ai-engines',
+  '/engines',
   '/antigravity',
   '/agent',
   '/antigravity-agent',
@@ -55,6 +58,7 @@ const WORKSPACE_EXACT_PATHS = new Set<string>([
 
 const WORKSPACE_SUBROUTE_PREFIXES = [
   '/radar/',
+  '/study-radar/',
   '/channels/',
   '/feeds/',
   '/channel-feeds/',
@@ -79,6 +83,7 @@ const WORKSPACE_SUBROUTE_PREFIXES = [
   '/ai-chat/',
   '/tutor/',
   '/assistant/',
+  '/ai-engines/',
   '/antigravity/',
 ];
 

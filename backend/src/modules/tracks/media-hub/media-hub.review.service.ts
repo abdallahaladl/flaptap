@@ -146,9 +146,7 @@ export class MediaHubReviewService {
     }
 
     if (!this.antigravity.isConfigured()) {
-      throw new BadRequestException(
-        'Google Antigravity CLI is unavailable. Check /antigravity.',
-      );
+      throw new BadRequestException(this.antigravity.unavailableMessage());
     }
 
     // Always send complete canonical sentences to AI Review (never fragmented pacing slices with fake periods)

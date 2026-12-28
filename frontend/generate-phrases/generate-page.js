@@ -4,7 +4,7 @@
    - Domain switcher inside Studio Card topbar (matching Link/Text/File in A2P)
    - Full-width Topic Focus input + Batch Size presets
    - Smart Defaults (Translate Language + Learner Level CEFR) + Fine-tune drawer
-   - Unified Google Antigravity Shortcut + bottom-right primary Generate CTA
+   - AI engine badge + bottom-right primary Generate CTA
    - 4-stage live SSE streaming progress card + live expression chips
    - Recent Expressions 3-card preview strip + Open Library link
    ========================================================================== */
@@ -224,10 +224,10 @@
     }
 
     function mountAiSelector() {
-      if (local.aiSelector || !global.FlaptapAntigravityLink) return;
+      if (local.aiSelector || !global.FlaptapAiEngines) return;
       const mount = el('ll-ai-selector-mount');
       if (!mount) return;
-      local.aiSelector = global.FlaptapAntigravityLink.mount(mount, { compact: true });
+      local.aiSelector = global.FlaptapAiEngines.mount(mount);
     }
 
     /* --------------------------------------------------------------------
@@ -490,9 +490,9 @@
       if (genBtn) genBtn.disabled = true;
       if (elapsedEl) elapsedEl.textContent = '0.0s';
 
-      const st = global.FlaptapAntigravityLink?.getCachedStatus?.();
-      const providerName = 'Google Antigravity';
-      const modelName = st?.activeModelLabel || st?.activeModel || 'Google Antigravity';
+      const engine = global.FlaptapAiEngines?.getStatus();
+      const providerName = engine?.name || 'AI engine';
+      const modelName = engine?.modelLabel || providerName;
       setProgressUi(
         8,
         `0 / ${countVal} saved`,

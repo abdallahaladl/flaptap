@@ -58,7 +58,7 @@ function buildInnertubeContext(clientVersion?: string) {
   };
 }
 
-function walk(node: unknown, visit: (obj: Record<string, any>) => void): void {
+export function walk(node: unknown, visit: (obj: Record<string, any>) => void): void {
   if (Array.isArray(node)) {
     for (const child of node) walk(child, visit);
     return;
@@ -69,7 +69,7 @@ function walk(node: unknown, visit: (obj: Record<string, any>) => void): void {
   }
 }
 
-function textOf(value: any): string {
+export function textOf(value: any): string {
   if (!value) return '';
   if (typeof value === 'string') return value;
   if (typeof value.simpleText === 'string') return value.simpleText;
@@ -206,7 +206,7 @@ export function parseShortsPage(json: unknown): ShortsPage {
   return { shorts, continuation };
 }
 
-function parseDurationText(raw: string): number {
+export function parseDurationText(raw: string): number {
   const parts = String(raw || '').trim().split(':').map((n) => Number(n));
   if (parts.some((n) => !Number.isFinite(n))) return 0;
   if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
@@ -509,11 +509,27 @@ export class ChannelsYoutubeService {
     };
   }
 
-  private browseUrl(): string {
+  private browseUrl(endpoint: 'browse' | 'next' = 'browse'): string {
     const key = this.innertubeCfg.apiKey
       ? `&key=${encodeURIComponent(this.innertubeCfg.apiKey)}`
       : '';
-    return `https://www.youtube.com/youtubei/v1/browse?prettyPrint=false${key}`;
+    return `https://www.youtube.com/youtubei/v1/${endpoint}?prettyPrint=false${key}`;
+  }
+
+  /** Guarded innertube POST. Every playlist and mix read goes through here. */
+  public postInnertube(
+    endpoint: 'browse' | 'next',
+    payload: Record<string, unknown>,
+    targetKey: string,
+  ): Promise<Response> {
+    return this.request(targetKey, (signal) =>
+      fetch(this.browseUrl(endpoint), {
+        method: 'POST',
+        signal,
+        headers: this.browseHeaders(),
+        body: JSON.stringify({ context: buildInnertubeContext(this.innertubeCfg.clientVersion), ...payload }),
+      }),
+    );
   }
 
   private browseHeaders(): Record<string, string> {
@@ -671,36 +687,19 @@ export class ChannelsYoutubeService {
   }
 
   /**
-   * Resolves a YouTube channel or playlist for any contentScope:
-   * 'shorts' (default), 'videos', 'all' (combined), or 'playlist'.
+   * Resolves a YouTube channel for a creator contentScope:
+   * 'shorts' (default), 'videos', or 'all' (combined).
    */
   public async resolveAndFetchChannelContent(
     input: {
       channelId?: string;
       handle?: string;
       sourceUrl?: string;
-      playlistId?: string;
       contentScope?: ChannelContentScope;
     },
     maxPages = 2,
   ): Promise<ResolvedYoutubeChannelShorts | null> {
     if (this.isLiveDisabled()) return null;
-
-    if (input.contentScope === 'playlist' && input.playlistId) {
-      const page = await this.fetchPlaylistPage(input.playlistId, '');
-      const items = page.shorts;
-      return {
-        meta: {
-          channelId: input.channelId || '',
-          title: input.handle ? input.handle.replace(/^@/, '') : 'YouTube Playlist',
-          avatarUrl: items[0]?.thumbnailUrl || '',
-          handle: input.handle || '@YouTubePlaylist',
-        },
-        shorts: items,
-        continuation: page.continuation,
-        hasMore: Boolean(page.continuation),
-      };
-    }
 
     if (input.contentScope === 'videos' || input.contentScope === 'all') {
       const videosUrl = this.buildChannelVideosUrl(input);

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CREATOR RADAR — STUDY BANK & ACTIVE RECALL ENGINE (channels/review.js)
+   STUDY RADAR — STUDY BANK & ACTIVE RECALL ENGINE (channels/review.js)
    Unlimited Review Counter (1x -> inf), Least-Reviewed-First Balancing,
    5 View Modes (Cards, List, Table, Deck, Sprint), Blur Recall Mask,
    Slide-Over Edit/Study Sheet, Quick Add, Export, and Fullscreen Rapid Mode.
@@ -260,9 +260,9 @@
         });
       }
       const slot = document.getElementById('ch-review-ai-slot');
-      if (slot && global.FlaptapAntigravityLink && !slot.dataset.mounted) {
+      if (slot && global.FlaptapAiEngines && !slot.dataset.mounted) {
         slot.dataset.mounted = '1';
-        global.FlaptapAntigravityLink.mount(slot, { compact: true });
+        global.FlaptapAiEngines.mount(slot);
       }
     }
 
@@ -626,7 +626,7 @@
       const dateStamp = new Date().toISOString().slice(0, 10);
 
       if (format === 'json') {
-        downloadTextFile(`creator-radar-bank-${dateStamp}.json`, JSON.stringify(items, null, 2), 'application/json');
+        downloadTextFile(`study-radar-bank-${dateStamp}.json`, JSON.stringify(items, null, 2), 'application/json');
       } else if (format === 'tsv') {
         const lines = items.map((it) => {
           const front = `${it.text}${it.ipa ? ` [${it.ipa}]` : ''}`.replace(/\t|\r?\n/g, ' ');
@@ -634,10 +634,10 @@
           const back = `${it.translation || it.meaning}${it.meaning && it.translation ? ` — ${it.meaning}` : ''}${ex}`.replace(/\t|\r?\n/g, ' ');
           return `${front}\t${back}\t${it.kind}`;
         });
-        downloadTextFile(`creator-radar-anki-${dateStamp}.tsv`, lines.join('\n'));
+        downloadTextFile(`study-radar-anki-${dateStamp}.tsv`, lines.join('\n'));
       } else if (format === 'csv') {
         const q = (s) => `"${String(s || '').replace(/"/g, '""')}"`;
-        const header = 'Expression,IPA,Kind,Translation,Meaning,Reviews,Creator,Platform,Example';
+        const header = 'Expression,IPA,Kind,Translation,Meaning,Reviews,Source,Platform,Example';
         const rows = items.map((it) =>
           [
             q(it.text),
@@ -651,17 +651,17 @@
             q(it.examples?.[0]?.en || ''),
           ].join(','),
         );
-        downloadTextFile(`creator-radar-bank-${dateStamp}.csv`, [header, ...rows].join('\n'), 'text/csv;charset=utf-8');
+        downloadTextFile(`study-radar-bank-${dateStamp}.csv`, [header, ...rows].join('\n'), 'text/csv;charset=utf-8');
       } else if (format === 'md') {
         const lines = [
-          `# Creator Radar — Study Bank (${dateStamp})`,
+          `# Study Radar — Study Bank (${dateStamp})`,
           '',
           ...items.map(
             (it) =>
               `- **${it.text}** ${it.ipa ? `\`${it.ipa}\`` : ''} · *${it.reviewCount || 1}×* — ${it.translation || it.meaning}${it.examples?.[0]?.en ? `\n  - "${it.examples[0].en}"` : ''}`,
           ),
         ];
-        downloadTextFile(`creator-radar-bank-${dateStamp}.md`, lines.join('\n'), 'text/markdown;charset=utf-8');
+        downloadTextFile(`study-radar-bank-${dateStamp}.md`, lines.join('\n'), 'text/markdown;charset=utf-8');
       }
       r.exportMenuOpen = false;
       toast(`Exported ${items.length} items (${format.toUpperCase()}).`);
@@ -794,8 +794,8 @@
           }
           ${
             channels.length > 0
-              ? `<select class="ch-select-sm" data-ch-bank-filter="channel" aria-label="Filter by creator">
-                  <option value="" ${!r.channelId ? 'selected' : ''}>All creators</option>
+              ? `<select class="ch-select-sm" data-ch-bank-filter="channel" aria-label="Filter by source">
+                  <option value="" ${!r.channelId ? 'selected' : ''}>All sources</option>
                   ${channels.map((c) => `<option value="${esc(c.id)}" ${r.channelId === c.id ? 'selected' : ''}>${esc(c.title)} (${c.itemCount})</option>`).join('')}
                 </select>`
               : ''
@@ -1296,11 +1296,11 @@
           <p>${
             summary && summary.totalItems > 0
               ? 'Try clearing filters or switching tiers.'
-              : 'Extract expressions from any video in Creator Radar or add your own directly.'
+              : 'Extract expressions from any video in Study Radar or add your own directly.'
           }</p>
           <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
             <button type="button" class="ch-btn ch-btn-primary" data-ch-act="open-quick-add">${ICON.plus}<span>Add Expression</span></button>
-            <button type="button" class="ch-btn ch-btn-ghost" data-ch-surface="channels">${ICON.grid}<span>Browse Creators</span></button>
+            <button type="button" class="ch-btn ch-btn-ghost" data-ch-surface="channels">${ICON.grid}<span>Browse Sources</span></button>
           </div>
         </div>`;
       } else if (r.viewMode === 'list') {

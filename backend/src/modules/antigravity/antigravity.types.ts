@@ -120,7 +120,11 @@ export interface AntigravityChatRequest {
   timeoutMs?: number;
   signal?: AbortSignal;
   feature?: string;
+  /** Denies every agent tool for this call. Use whenever the prompt carries user-written text. */
+  textOnly?: boolean;
   onDelta?: (chunk: string) => void;
+  /** Runs on this engine only, ignoring the person's choice and backups. Used by engine tests. */
+  engineId?: string;
 }
 
 export interface AntigravityTokenUsage {
@@ -135,17 +139,21 @@ export interface AntigravityChatResponse {
   content: string;
   structuredOutput?: unknown;
   modelUsed: string;
-  providerName: 'Google Antigravity';
+  providerName: string;
+  engineId?: string;
   effortUsed: string;
   conversationId?: string;
   durationMs: number;
   usage?: AntigravityTokenUsage;
+  costUsd?: number;
 }
 
 export interface AntigravityRunLogItem {
   id: string;
   userId: string;
   feature: string;
+  engineId?: string;
+  engineName?: string;
   model: string;
   effort: string;
   status: 'success' | 'error' | 'cancelled';
@@ -154,6 +162,7 @@ export interface AntigravityRunLogItem {
   outputTokens: number;
   thinkingTokens: number;
   cacheReadTokens: number;
+  costUsd?: number;
   errorMessage?: string;
   createdAt: string;
 }

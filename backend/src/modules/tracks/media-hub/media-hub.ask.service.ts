@@ -308,9 +308,7 @@ export class MediaHubAskService {
 
     const userId = scope?.userId || null;
     if (!this.antigravity.isConfigured()) {
-      throw new BadRequestException(
-        'Google Antigravity CLI is unavailable. Check /antigravity.',
-      );
+      throw new BadRequestException(this.antigravity.unavailableMessage());
     }
 
     const lesson = this.historyRepo.findById(lessonId, scope);

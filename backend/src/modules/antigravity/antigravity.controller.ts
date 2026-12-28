@@ -104,7 +104,7 @@ export class AntigravityController {
     const { userId } = requireAuthenticatedUser(req, this.authService);
     const parsedLimit = Number(limit) || 25;
     return {
-      runs: this.antigravity.listRecentRuns(userId, parsedLimit),
+      runs: this.antigravity.listRecentRuns(userId, parsedLimit, 'antigravity'),
     };
   }
 }

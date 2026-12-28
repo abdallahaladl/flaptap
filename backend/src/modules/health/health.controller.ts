@@ -45,7 +45,7 @@ export class HealthController {
 
     const python = this.checkPython();
     const isAiConfigured = this.antigravity ? this.antigravity.isConfigured() : false;
-    const activeCfg = this.antigravity?.getConfig(null);
+    const engine = this.antigravity?.activeEngine();
     const isHealthy = sqliteHealthy;
 
     const memory = process.memoryUsage();
@@ -70,9 +70,9 @@ export class HealthController {
           },
           ai: {
             status: isAiConfigured ? 'configured' : 'cli_missing',
-            engine: 'Google Antigravity',
-            model: activeCfg?.model || 'default',
-            effort: activeCfg?.effort || '',
+            engine: engine?.name || 'Google Antigravity',
+            model: engine?.model || 'default',
+            effort: engine?.effort || '',
           },
           transcript_guard: this.transcriptGuard?.getStatusSnapshot() || null,
         },

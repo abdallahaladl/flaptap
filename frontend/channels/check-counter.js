@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CREATOR RADAR — TACTILE UNLIMITED REVIEW CHECK COUNTER (check-counter.js)
+   STUDY RADAR — TACTILE UNLIMITED REVIEW CHECK COUNTER (check-counter.js)
    Apple-HIG Botanical Emerald check-counter button inspired by FlaptapCheck:
    - Starts at 1× when extracted/added and increments infinitely (1× -> 2× -> 3×...)
    - Plays Flaptap spring bounce + SVG stroke draw + halo ripple + floating +1 pop

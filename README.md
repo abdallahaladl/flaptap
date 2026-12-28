@@ -10,95 +10,75 @@ pinned: true
 
 # Flaptap — Spoken English Studio
 
-Master real-world spoken English from YouTube videos, custom dialogues, and articulatory pronunciation workouts with millisecond word precision, dynamic AI coaching, and spaced active-recall vocabulary.
+Learn real spoken American English from videos, playlists, generated dialogues and pronunciation workouts, with word-level timing and the AI engine you choose.
 
----
+## What it does
 
-## Key Capabilities
+**Studio**
+- **Media Hub** (`/`): open a video or upload, and practice it sentence by sentence with exact word timing. Translations, coaching and lenses run only when you ask for them.
+- **Dialogues** (`/dialogue`) and **Phonetics** (`/pronunciation`): generate realistic conversations and pronunciation workouts.
+- **Think Aloud** (`/think`): timed speaking practice.
+- **Study Radar** (`/radar`): follow creators, playlists and imported lists such as Watch Later as one study queue.
 
-- **Full-Sentence & Cohesive-Paragraph Precision:** Automatically segments YouTube JSON3 word timings into complete grammatical sentences (never cutting mid-sentence on caption cues) and groups complete sentences into logical editorial paragraphs.
-- **Five Instant Learning Modes (0ms Switch, Zero Reloads):**
-  1. **Shadow** — Sentence-by-sentence drilling with exact onset playback (`startSec` to `endSec - 12ms`), loop/auto-pause/continuous flow, `0.25x–2.00x` speed control, voice recorder comparison, and 170+ world-language translations.
-  2. **Read** — Vox/NYT-inspired long-form cohesive paragraphs with live playhead sentence tracking.
-  3. **Listen** — Interactive active-listening cloze dictation at Easy, Medium, and Hard levels.
-  4. **Coach** — 100% dynamic AI prosody brief, connected speech & Flap-T mouth mechanics, expressions/phrasal verbs, and contextual vocabulary grounded verbatim to video timestamps.
-  5. **Notes** — SQLite-persisted study notebook with 1-click Markdown (`.md`) study sheet export.
-- **Click-Any-Word Contextual Lookup & Vocabulary Vault:** Click any word in a transcript for an instant contextual definition, IPA, spoken pronunciation tip, and target-language translation, then save to your personal **Vocabulary Vault** with spaced-repetition flashcards.
-- **American English Extractor (`/extractor`):** Turn a YouTube or social video, audio URL/file, article, Markdown/text file, screenshot (multimodal OCR), pasted transcript, or an existing saved lesson into a persistent American English study map. The model extracts grounded idioms, slang, phrasal verbs, advanced vocabulary, collocations, connected speech, discourse markers, and patterns with General American IPA, spoken mechanics, usage nuance, US-tech notes, contextual translations, selectable-source lookup, and one-click Vocabulary saving. Dedicated `/extractor`, `/extractor/library`, and `/extractor/note/:id` routes preserve history and refresh state.
-- **Flexible Video Docking:** Switch seamlessly between **Side**, **Top**, and **Focus** video layouts without ever remounting the player or interrupting audio.
-- **Paper & Vox Editorial Design System:** Tactile cotton-paper Light Mode and matte-carbon Dark Mode, crisp SVG iconography, and multi-language interface (`EN`, `AR` RTL, `ES`, `FR`, `DE`, `TR`).
-- **Accounts, Google OAuth 2.0 & Strict Sign-In Gate:** All workspace tabs and tools are visible to visitors, while execution is gated behind authentication (`401 auth_required`) with automatic pending-action continuation right after sign-in. Supports real **Google OAuth 2.0 Authorization Code + PKCE (`S256`) & RS256 OIDC ID-token verification**, email/password accounts (`scrypt`), active device session management, password updates, and account deletion on Node's native `node:sqlite` (WAL mode).
-- **Full History, Caching & Usage Control Center:** Dedicated **History & Usage** workspace view with daily goal progress, per-lesson & global cache management (`Transcript`, `AI Coach`, `World Translations`, `Study Notes`), instant URL cache detection with optional cache bypass (`force: true`), bulk actions, practice activity timeline, and 1-click full JSON account export.
+**Lab**
+- **Phrase Miner** (`/extractor`): pull idioms, phrasal verbs and connected speech out of a video, article, file or screenshot.
+- **Phrase Builder** (`/library`): build phrase sets around a topic.
 
----
+**Workspace**
+- **AI Chat**, **Vocabulary** with spaced repetition, and **Activity** with progress, cache control and export.
 
-## Architecture
+**Player**: Theater, Mirror, Focus, Minimal and Cinema layouts share one player that never reloads. The interface is available in English, Arabic (RTL), Spanish, French, German and Turkish.
 
-```text
-flaptap/
-├── backend/                          # NestJS TypeScript API
-│   └── src/
-│       ├── core/
-│       │   ├── ai/                   # Single OpenCode Go transport + 170+ languages
-│       │   ├── config/               # Environment & skill helper paths
-│       │   ├── database/             # Native node:sqlite WAL engine + HistoryRepository
-│       │   └── linguistics/          # Full-sentence/paragraph segmenter + dynamic highlights
-│       ├── modules/
-│       │   ├── auth/                 # Register, login, sessions, preferences, guest claiming
-│       │   ├── vocabulary/           # Vocabulary Vault CRUD + SRS flashcard progression
-│       │   ├── tracks/shadowing/     # Video processing, dynamic AI Coach, word lookup, translation
-│       │   ├── tracks/street-talk/   # Custom spoken dialogue generator
-│       │   ├── tracks/phonetics/     # Custom articulatory pronunciation workout generator
-│       │   ├── american-extractor/   # Multi-source extraction, OCR, media speech-to-text, study maps
-│       │   ├── history/              # Scoped lesson summaries, notes persistence, stats
-│       │   └── languages/            # World-language catalog & AI health
-│       └── main.ts
-├── frontend/                         # Zero-framework Paper-Editorial Web App
-│   ├── index.html & app.js           # Workspace, generators, library, Vocabulary flashcards, Auth
-│   ├── studio.html & studio.js       # 5-mode learning studio, flexible video docking, word lookup
-│   ├── american-extractor.js/.css    # Dedicated multi-source American English Extractor feature
-│   └── styles.css & studio.css       # Light/Dark paper tokens, RTL/LTR layout
-├── skills/
-│   ├── american-accent-shadowing-skill/scripts/extract_transcript.py
-│   └── american-accent-shadowing-skill/scripts/transcribe_media.py
-└── scripts/
-    ├── test_production_e2e.js        # Comprehensive API + SQLite + AI + Puppeteer E2E suite
-    ├── test_american_extractor_e2e.js# Full extractor API, OCR, audio, and browser E2E suite
-    └── test_timing_extractor.py      # Offline JSON3 word-offset regression suite
-```
+## AI engines
 
----
+Every AI feature uses the engine picked on the **AI Engines** page (`/ai-engines`). Switching takes one click and applies from the next request.
 
-## Quick Start
+| Kind | Options |
+| --- | --- |
+| Agents on this computer | Antigravity (default), Claude Code, Codex, OpenCode |
+| API links | OpenRouter, OpenAI, Anthropic, Gemini and any provider with a compatible API |
 
-### 1. Prerequisites
-- **Node.js** `>= 22.5` (uses native `node:sqlite`)
-- **Python** `>= 3.9` with `youtube_transcript_api`, `yt-dlp`, and `faster-whisper`
+- Paste a key, a link, a code example or a provider name; Flaptap finds the format, checks the key and suggests a model.
+- Speed presets, per-feature engines, ordered backups and detailed settings are optional. No backup is used until you add one.
+- Keys are encrypted at rest and are never sent back to the browser.
 
-### 2. Environment
-Copy `.env.example` to `.env` and configure your OpenCode Go key:
+## Quick start
 
-```env
-PORT=3333
-HOST=0.0.0.0
-NODE_ENV=production
-
-OPENCODE_GO_API_KEY=your_opencode_go_api_key
-OPENCODE_GO_MODEL=deepseek-v4.1-flash
-OPENCODE_GO_BASE_URL=https://opencode.ai/inference/go/openai/v1
-
-# Optional: Real Google OAuth 2.0 + OIDC Sign-In
-GOOGLE_CLIENT_ID=your_google_client_id.apps.googleusercontent.com
-GOOGLE_CLIENT_SECRET=your_google_client_secret
-```
-
-### 3. Build, Run & Verify
+You need **Node.js 22.5 or newer** and **Python 3.11 or newer**.
 
 ```bash
+cd backend && npm install && cd ..
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+cp .env.example .env
 npm run build
 npm start
-
-# In a second terminal:
-npm run test:timing
-npm run test:e2e
 ```
+
+Open `http://localhost:3333`, create an account, then choose an engine on the AI Engines page.
+
+On macOS, `npm run prod:start`, `prod:restart` and `prod:status` run Flaptap as a background service. For servers there are a `Dockerfile`, `docker-compose.yml`, `render.yaml` and `fly.toml`; agents need to be installed on the host, so API links are the simplest choice there.
+
+## Project layout
+
+```text
+backend/src/core/       database, configuration, captions, sentence segmentation
+backend/src/modules/    one folder per feature; ai-engines and antigravity run all AI requests
+frontend/               plain HTML, CSS and JavaScript, one folder per feature
+skills/                 Python helpers for captions and audio
+scripts/                tests and maintenance scripts
+data/                   local database and caches (never committed)
+```
+
+`AGENTS.md` holds the rules for changing this codebase.
+
+## Tests
+
+```bash
+npm run test:ai-engines:unit
+npm run test:media-hub:unit
+npm run test:lenses:unit
+npm run test:channels:unit
+npm run test:timing
+```
+
+The unit suites run offline. `npm run test:e2e` needs a running server and a working AI engine.

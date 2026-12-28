@@ -89,10 +89,8 @@ export class LearningLibraryTranslationService {
       return { items: existing, translatedCount: 0, targetLanguage: lang.tag };
     }
 
-    if (!this.antigravity.isConfigured()) {
-      throw new ServiceUnavailableException(
-        'Google Antigravity CLI is not available on this host.',
-      );
+    if (!this.antigravity.isConfigured(userId)) {
+      throw new ServiceUnavailableException(this.antigravity.unavailableMessage(userId));
     }
 
     const termRule = buildTermTranslationGuidance(lang, {

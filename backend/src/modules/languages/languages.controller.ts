@@ -26,12 +26,13 @@ export class LanguagesController {
 
   @Get('ai-status')
   async aiStatus() {
+    const engine = this.ai.activeEngine();
     const status = await this.ai.getStatus();
     return {
-      configured: status.configured,
-      provider: 'Google Antigravity',
-      model: status.activeModel,
-      effort: status.activeEffort,
+      configured: this.ai.isConfigured(),
+      provider: engine.name,
+      model: engine.model,
+      effort: engine.effort,
       cliVersion: status.cliVersion,
     };
   }

@@ -297,7 +297,8 @@
       if (!YT || typeof YT.Player !== 'function') {
         const iframe = document.createElement('iframe');
         iframe.className = 'ch-yt-fallback-iframe';
-        iframe.src = `https://www.youtube.com/embed/${encodeURIComponent(ytId)}?autoplay=${autoplay}&playsinline=1&rel=0&modestbranding=1&start=${Math.floor(startSec)}`;
+        const loopParam = loopClip ? `&loop=1&playlist=${encodeURIComponent(ytId)}` : '';
+        iframe.src = `https://www.youtube.com/embed/${encodeURIComponent(ytId)}?autoplay=${autoplay}&playsinline=1&rel=0&modestbranding=1&start=${Math.floor(startSec)}${loopParam}`;
         iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
         iframe.allowFullscreen = true;
         iframe.referrerPolicy = 'strict-origin-when-cross-origin';
@@ -346,11 +347,29 @@
                 resolve(true);
               },
               onStateChange: (ev) => {
-                if (seq !== mountSeq || !activeClip) return;
+                if (seq !== mountSeq) return;
                 const state = ev?.data;
                 if (state === 0) {
-                  clearClipWatch(true);
-                } else if (state === 2 && performance.now() - activeClip.seekIssuedAt > 500) {
+                  if (!loopClip) {
+                    clearClipWatch(true);
+                    return;
+                  }
+                  const restart = activeClip && activeClip.endSec > activeClip.startSec
+                    ? activeClip.startSec
+                    : 0;
+                  try {
+                    player.seekTo(restart, true);
+                    if (typeof player.playVideo === 'function') player.playVideo();
+                  } catch {}
+                  if (activeClip) {
+                    activeClip.seekIssuedAt = performance.now();
+                    activeClip.enteredWindow = false;
+                    watchClipEnd();
+                  }
+                  return;
+                }
+                if (!activeClip) return;
+                if (state === 2 && performance.now() - activeClip.seekIssuedAt > 500) {
                   clearClipWatch(true);
                 }
               },
@@ -413,6 +432,74 @@
       }
     }
 
+    function isPlaying() {
+      if (!player || !ready || typeof player.getPlayerState !== 'function') return false;
+      try {
+        return player.getPlayerState() === 1;
+      } catch {
+        return false;
+      }
+    }
+
+    function play() {
+      if (!player || !ready || typeof player.playVideo !== 'function') return false;
+      try {
+        player.playVideo();
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    function togglePlay() {
+      if (!player || !ready) return null;
+      if (isPlaying()) {
+        try {
+          player.pauseVideo();
+        } catch {}
+        return false;
+      }
+      return play() ? true : null;
+    }
+
+    function getDuration() {
+      if (!player || !ready || typeof player.getDuration !== 'function') return 0;
+      try {
+        return Number(player.getDuration()) || 0;
+      } catch {
+        return 0;
+      }
+    }
+
+    // Relative seek used by the keyboard controls: clamps into the media window
+    // and cancels any active clip loop so manual seeking never fights the watcher.
+    function seekBy(deltaSec) {
+      if (!player || !ready || typeof player.seekTo !== 'function') return null;
+      const delta = Number(deltaSec) || 0;
+      const duration = getDuration();
+      const target = Math.max(0, getCurrentTime() + delta);
+      const clamped = duration > 0 ? Math.min(duration - 0.05, target) : target;
+      try {
+        clearClipWatch(true);
+        player.seekTo(clamped, true);
+        return clamped;
+      } catch {
+        return null;
+      }
+    }
+
+    function toggleMute() {
+      if (!player || !ready) return null;
+      try {
+        const muted = typeof player.isMuted === 'function' ? player.isMuted() : false;
+        if (muted) player.unMute();
+        else player.mute();
+        return !muted;
+      } catch {
+        return null;
+      }
+    }
+
     function setRate(rate) {
       currentRate = Number(rate) || 1;
       if (!player || !ready || typeof player.setPlaybackRate !== 'function') return;
@@ -450,11 +537,17 @@
       mount,
       seekAndPlay,
       pause,
+      play,
+      togglePlay,
+      isPlaying,
       stopClipWatch: () => clearClipWatch(true),
       setRate,
       setLoop,
       getLoop,
       getCurrentTime,
+      getDuration,
+      seekBy,
+      toggleMute,
       setClipStateListener,
       isPlayingClip,
       destroy,
@@ -491,9 +584,24 @@
       }
     }
 
+    function onEnded() {
+      if (!mediaEl) return;
+      if (!loopClip) {
+        activeClip = null;
+        notify(false, null);
+        return;
+      }
+      const restart = activeClip && activeClip.endSec > activeClip.startSec ? activeClip.startSec : 0;
+      try {
+        mediaEl.currentTime = restart;
+        void mediaEl.play().catch(() => {});
+      } catch {}
+    }
+
     function destroy() {
       if (mediaEl) {
         mediaEl.removeEventListener('timeupdate', onTimeUpdate);
+        mediaEl.removeEventListener('ended', onEnded);
         try {
           mediaEl.pause();
           mediaEl.removeAttribute('src');
@@ -518,6 +626,7 @@
       currentRate = Number(opts.rate) || 1.0;
       el.playbackRate = currentRate;
       el.addEventListener('timeupdate', onTimeUpdate);
+      el.addEventListener('ended', onEnded);
       el.addEventListener('error', () => {
         if (typeof opts.onError === 'function') opts.onError();
       });
@@ -555,6 +664,23 @@
         mediaEl?.pause();
         notify(false, null);
       },
+      play: () => {
+        if (!mediaEl) return false;
+        void mediaEl.play().catch(() => {});
+        return true;
+      },
+      togglePlay: () => {
+        if (!mediaEl) return null;
+        if (mediaEl.paused) {
+          void mediaEl.play().catch(() => {});
+          return true;
+        }
+        activeClip = null;
+        mediaEl.pause();
+        notify(false, null);
+        return false;
+      },
+      isPlaying: () => Boolean(mediaEl && !mediaEl.paused && !mediaEl.ended),
       setRate: (rate) => {
         currentRate = Number(rate) || 1;
         if (mediaEl) mediaEl.playbackRate = currentRate;
@@ -564,6 +690,27 @@
       },
       getLoop: () => loopClip,
       getCurrentTime: () => (mediaEl ? Number(mediaEl.currentTime) || 0 : 0),
+      getDuration: () => (mediaEl ? Number(mediaEl.duration) || 0 : 0),
+      seekBy: (deltaSec) => {
+        if (!mediaEl) return null;
+        const delta = Number(deltaSec) || 0;
+        const duration = Number(mediaEl.duration) || 0;
+        const target = Math.max(0, (Number(mediaEl.currentTime) || 0) + delta);
+        const clamped = duration > 0 ? Math.min(duration - 0.05, target) : target;
+        try {
+          activeClip = null;
+          notify(false, null);
+          mediaEl.currentTime = clamped;
+          return clamped;
+        } catch {
+          return null;
+        }
+      },
+      toggleMute: () => {
+        if (!mediaEl) return null;
+        mediaEl.muted = !mediaEl.muted;
+        return mediaEl.muted;
+      },
       setClipStateListener: (fn) => {
         clipStateListener = typeof fn === 'function' ? fn : null;
       },

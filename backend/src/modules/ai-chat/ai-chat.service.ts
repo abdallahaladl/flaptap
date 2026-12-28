@@ -648,10 +648,8 @@ export class AiChatService {
     if (content.length > MAX_MESSAGE_CHARS) {
       throw new BadRequestException(`Message is too long (max ${MAX_MESSAGE_CHARS} characters).`);
     }
-    if (!this.antigravity.isConfigured()) {
-      throw new BadRequestException(
-        'Google Antigravity CLI is unavailable. Check /antigravity.',
-      );
+    if (!this.antigravity.isConfigured(userId)) {
+      throw new BadRequestException(this.antigravity.unavailableMessage(userId));
     }
 
     const prefs = this.repo.getPreferences(userId);
@@ -802,8 +800,8 @@ export class AiChatService {
     nativeLanguage = 'ar',
     hooks?: StreamHooks,
   ): Promise<StreamResult> {
-    if (!this.antigravity.isConfigured()) {
-      throw new BadRequestException('Google Antigravity CLI is unavailable.');
+    if (!this.antigravity.isConfigured(userId)) {
+      throw new BadRequestException(this.antigravity.unavailableMessage(userId));
     }
     const found = this.repo.findThreadById(userId, threadId);
     if (!found) {

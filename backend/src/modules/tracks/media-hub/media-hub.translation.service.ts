@@ -296,6 +296,7 @@ export class MediaHubTranslationService {
       maxTokens: Math.min(6400, 500 + batch.length * 165),
       timeoutMs: 36000,
       json: true,
+      feature: 'media-hub:translate',
     });
 
     const dictionary =

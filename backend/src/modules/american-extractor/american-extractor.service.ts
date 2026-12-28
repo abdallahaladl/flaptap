@@ -112,7 +112,7 @@ export class AmericanExtractorService {
   ) {}
 
   getConfig(): ExtractorConfig {
-    const cfg = this.antigravity.getConfig();
+    const engine = this.antigravity.activeEngine(null, 'american-extractor');
     return {
       categories: EXTRACTION_CATEGORIES_CATALOG.map((category) => ({ ...category })),
       focuses: EXTRACTION_FOCUSES.map((focus) => ({ ...focus })),
@@ -122,8 +122,8 @@ export class AmericanExtractorService {
       depths: EXTRACTION_DEPTHS.map((item) => ({ ...item })),
       studyGoals: EXTRACTION_GOALS.map((item) => ({ ...item })),
       orders: EXTRACTION_ORDERS.map((item) => ({ ...item })),
-      defaultModel: cfg.model || 'antigravity-default',
-      defaultVariant: cfg.effort || '',
+      defaultModel: engine.model,
+      defaultVariant: engine.effort,
       maxUploadMb: MAX_UPLOAD_MB,
       maxImagesPerUpload: MAX_IMAGES_PER_EXTRACTION,
       maxImageMb: Math.round(MAX_IMAGE_BYTES / (1024 * 1024)),
@@ -511,7 +511,7 @@ export class AmericanExtractorService {
           chunks.length > 1
             ? `Extracting phrases · Section ${chunkIndex + 1} of ${chunks.length}`
             : 'Extracting American English phrases',
-        detail: `Streaming from ${aiTarget.model || 'Google Antigravity'}`,
+        detail: `Streaming from ${aiTarget.model || 'the AI engine'}`,
         progress: basePct,
         chunkIndex: chunkIndex + 1,
         totalChunks: chunks.length,
@@ -966,10 +966,7 @@ export class AmericanExtractorService {
   }
 
   private resolveAiDefaults(userId: string): { model: string; variant: string } {
-    const cfg = this.antigravity.getConfig(userId);
-    return {
-      model: cfg.model || 'antigravity-default',
-      variant: cfg.effort || '',
-    };
+    const engine = this.antigravity.activeEngine(userId, 'american-extractor');
+    return { model: engine.model, variant: engine.effort };
   }
 }

@@ -71,6 +71,7 @@
       return apiFetch(`${base}/${enc(id)}${s ? `?${s}` : ''}`);
     },
     createChannel: (payload) => apiFetch(base, json('POST', payload)),
+    importList: (payload) => apiFetch(`${base}/import`, json('POST', payload)),
     addPreset: (presetId) => apiFetch(`${base}/presets/${enc(presetId)}`, json('POST')),
     updateChannel: (id, patch) => apiFetch(`${base}/${enc(id)}`, json('PATCH', patch)),
     deleteChannel: (id) => apiFetch(`${base}/${enc(id)}`, { method: 'DELETE' }),

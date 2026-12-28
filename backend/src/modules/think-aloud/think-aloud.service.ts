@@ -62,7 +62,7 @@ export class ThinkAloudService {
   ) {}
 
   getConfig() {
-    const cfg = this.antigravity.getConfig();
+    const engine = this.antigravity.activeEngine(null, 'think-aloud');
     return {
       modes: THINK_ALOUD_MODES,
       domains: THINK_ALOUD_DOMAINS,
@@ -72,8 +72,8 @@ export class ThinkAloudService {
       builtInSpinesCount: BUILT_IN_SPINE_PACKS.length,
       aiEngine: {
         configured: this.antigravity.isConfigured(),
-        provider: 'Google Antigravity',
-        model: cfg.model || 'antigravity-default',
+        provider: engine.name,
+        model: engine.model,
       },
     };
   }
@@ -106,7 +106,7 @@ export class ThinkAloudService {
     });
     return {
       data: this.antigravity.parseJson<T>(res.content),
-      modelUsed: res.modelUsed || 'antigravity-default',
+      modelUsed: res.modelUsed,
     };
   }
 

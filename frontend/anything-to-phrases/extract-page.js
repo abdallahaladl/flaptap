@@ -673,8 +673,8 @@
       `;
 
       const linkSlot = el('aex-ag-link-slot');
-      if (linkSlot && global.FlaptapAntigravityLink) {
-        local.aiSelector = global.FlaptapAntigravityLink.mount(linkSlot, { compact: true });
+      if (linkSlot && global.FlaptapAiEngines) {
+        local.aiSelector = global.FlaptapAiEngines.mount(linkSlot);
       }
       el('aex-run-btn')?.addEventListener('click', () => handleRun());
     }

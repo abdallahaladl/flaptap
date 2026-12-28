@@ -15,11 +15,13 @@ import { MediaHubCoachGlossService } from './modules/tracks/media-hub/media-hub.
 import { MediaHubReviewService } from './modules/tracks/media-hub/media-hub.review.service';
 import { MediaHubAskService } from './modules/tracks/media-hub/media-hub.ask.service';
 import { MediaHubTestService } from './modules/tracks/media-hub/media-hub.test.service';
+import { LensModule } from './modules/tracks/media-hub/lenses/lens.module';
 import { StreetTalkController, StreetTalkService } from './modules/tracks/street-talk/street-talk.service';
 import { PhoneticsController, PhoneticsService } from './modules/tracks/phonetics/phonetics.service';
 import { HistoryController } from './modules/history/history.controller';
 import { LanguagesController } from './modules/languages/languages.controller';
 import { HealthController } from './modules/health/health.controller';
+import { AiEnginesModule } from './modules/ai-engines/ai-engines.module';
 import { AntigravityModule } from './modules/antigravity/antigravity.module';
 import { LearningLibraryModule } from './modules/learning-library/learning-library.module';
 import { AmericanExtractorModule } from './modules/american-extractor/american-extractor.module';
@@ -32,6 +34,7 @@ import { ChannelsModule } from './modules/channels/channels.module';
 @Module({
   imports: [
     SharedSourcesModule,
+    AiEnginesModule,
     AntigravityModule,
     AiChatModule,
     DataLifecycleModule,
@@ -39,6 +42,7 @@ import { ChannelsModule } from './modules/channels/channels.module';
     AmericanExtractorModule,
     ThinkAloudModule,
     ChannelsModule,
+    LensModule,
   ],
   controllers: [
     HealthController,

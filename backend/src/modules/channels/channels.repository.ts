@@ -3,6 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { SqliteService } from '../../core/database/sqlite.service';
 import { buildDefaultStageItems } from './channels.catalog';
 import { ParsedBatchVideoEntry } from './channels.discovery.service';
+import { describeSource, resolveContentScope } from './channels.lists';
 import {
   ChannelCategory,
   ChannelContentScope,
@@ -346,10 +347,8 @@ export class ChannelsRepository {
     const channelId = String(row.id || '');
     const queueDirection: ChannelQueueDirection =
       row.queue_direction === 'oldest_first' ? 'oldest_first' : 'newest_first';
-    const contentScope: ChannelContentScope =
-      (['shorts', 'videos', 'all', 'playlist', 'feed'].includes(String(row.content_scope || ''))
-        ? String(row.content_scope)
-        : 'shorts') as ChannelContentScope;
+    const contentScope = resolveContentScope(row.content_scope, String(row.platform || ''));
+    const source = describeSource(contentScope, String(row.source_url || ''));
     const lastPracticedVideoId = String(row.last_practiced_video_id || '');
 
     const { upNextVideo, queueMap, stats } = this.loadChannelSnapshot(
@@ -370,7 +369,7 @@ export class ChannelsRepository {
       id: channelId,
       userId,
       presetId: String(row.preset_id || ''),
-      handle: String(row.handle || '@Creator'),
+      handle: String(row.handle || (source.sourceKind === 'creator' ? '@Creator' : '')),
       title: String(row.title || 'Creator Channel'),
       creator: String(row.creator || row.handle || ''),
       platform: String(row.platform || 'YouTube Shorts'),
@@ -382,6 +381,7 @@ export class ChannelsRepository {
       targetLanguage: String(row.target_language || 'ar'),
       queueDirection,
       contentScope,
+      ...source,
       isPinned: Number(row.is_pinned) === 1,
       status,
       stats,
@@ -442,6 +442,17 @@ export class ChannelsRepository {
     return row ? this.buildChannelSummaryFromRow(row) : null;
   }
 
+  /** A list is identified by its canonical YouTube URL, so adding it twice reopens it. */
+  public findListBySourceUrl(userId: string, platform: string, sourceUrl: string): string {
+    if (!sourceUrl) return '';
+    const row = this.sqlite.db
+      .prepare(
+        'SELECT id FROM channel_feeds WHERE user_id = ? AND platform = ? AND source_url = ? LIMIT 1',
+      )
+      .get(userId, platform, sourceUrl) as { id?: string } | undefined;
+    return String(row?.id || '');
+  }
+
   public createChannel(
     userId: string,
     params: {
@@ -461,6 +472,7 @@ export class ChannelsRepository {
       youtubeChannelId?: string;
       shortsContinuation?: string;
       hasMoreShorts?: boolean;
+      fullSyncCompleted?: boolean;
       newestFirstEntries?: boolean;
       videos: ParsedBatchVideoEntry[];
     },
@@ -479,8 +491,8 @@ export class ChannelsRepository {
           queue_direction, content_scope, is_pinned, total_videos, completed_videos,
           in_progress_videos, total_drills, completed_drills,
           last_practiced_video_id, youtube_channel_id, shorts_continuation,
-          has_more_shorts, last_synced_at, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0, 0, 0, '', ?, ?, ?, ?, ?, ?)`,
+          has_more_shorts, full_sync_completed, last_synced_at, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0, 0, 0, '', ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         channelId,
@@ -501,6 +513,7 @@ export class ChannelsRepository {
         String(params.youtubeChannelId || ''),
         String(params.shortsContinuation || ''),
         params.hasMoreShorts ? 1 : 0,
+        params.fullSyncCompleted ? 1 : 0,
         now,
         now,
         now,
@@ -523,6 +536,7 @@ export class ChannelsRepository {
     channelId: string,
     entries: ParsedBatchVideoEntry[],
     placement: 'append' | 'newer' | 'older' = 'append',
+    origin: 'source' | 'manual' = 'source',
   ): { addedCount: number; skippedDuplicatesCount: number } {
     const checkStmt = this.sqlite.db.prepare(
       'SELECT id FROM channel_videos WHERE channel_id = ? AND video_key = ? LIMIT 1',
@@ -570,8 +584,8 @@ export class ChannelsRepository {
         is_short, position_index, title, description, thumbnail_url,
         duration_seconds, published_at, items_json, total_items,
         completed_items, status, notes, linked_lesson_id,
-        practiced_count, last_practiced_at, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', 0, '', ?, ?)`,
+        practiced_count, last_practiced_at, created_at, updated_at, origin
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', 0, '', ?, ?, ?)`,
     );
 
     for (const entry of freshEntries) {
@@ -599,6 +613,7 @@ export class ChannelsRepository {
         derived.status,
         now,
         now,
+        origin,
       );
 
       posCursor += posStep;
@@ -607,6 +622,79 @@ export class ChannelsRepository {
 
     this.recalculateChannelAggregates(userId, channelId);
     return { addedCount, skippedDuplicatesCount };
+  }
+
+  /**
+   * Makes a list follow the order of its source: `entries` first, in the given order,
+   * then everything the learner already had. Safe to call repeatedly.
+   *
+   * `prune` removes videos that left the source, but only untouched ones: anything with
+   * progress, notes, or saved expressions stays, and so do links the learner added.
+   */
+  public mirrorListOrder(
+    userId: string,
+    channelId: string,
+    entries: ParsedBatchVideoEntry[],
+    opts: { prune?: boolean } = {},
+  ): { addedCount: number; removedCount: number } {
+    const db = this.sqlite.db;
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const { addedCount } = this.insertVideosIntoChannel(userId, channelId, entries, 'append');
+
+      const rows = db
+        .prepare(
+          `SELECT id, video_key, position_index, title, origin,
+                  (status = 'new' AND practiced_count = 0 AND notes = '' AND review_status = ''
+                   AND NOT EXISTS (SELECT 1 FROM channel_review_items ri WHERE ri.video_id = channel_videos.id)
+                  ) AS untouched
+           FROM channel_videos WHERE user_id = ? AND channel_id = ?
+           ORDER BY position_index ASC, created_at ASC`,
+        )
+        .all(userId, channelId) as Array<Record<string, any>>;
+      const byKey = new Map(rows.map((row) => [String(row.video_key), row]));
+      const listed = new Set(entries.map((entry) => entry.videoKey));
+
+      const removeStmt = db.prepare('DELETE FROM channel_videos WHERE id = ? AND user_id = ?');
+      const leftovers: Array<Record<string, any>> = [];
+      let removedCount = 0;
+      for (const row of rows) {
+        if (listed.has(String(row.video_key))) continue;
+        if (opts.prune && row.origin === 'source' && Number(row.untouched) === 1) {
+          removeStmt.run(row.id, userId);
+          removedCount += 1;
+        } else {
+          leftovers.push(row);
+        }
+      }
+
+      const updateStmt = db.prepare(
+        `UPDATE channel_videos SET position_index = ?, title = ?, origin = ? WHERE id = ? AND user_id = ?`,
+      );
+      let position = 0;
+      const place = (row: Record<string, any>, title: string, origin: string) => {
+        position += 1;
+        if (Number(row.position_index) === position && row.title === title && row.origin === origin) return;
+        updateStmt.run(position, title, origin, row.id, userId);
+      };
+      const placed = new Set<string>();
+      for (const entry of entries) {
+        const row = byKey.get(entry.videoKey);
+        if (!row || placed.has(entry.videoKey)) continue;
+        placed.add(entry.videoKey);
+        // Imports without titles must not overwrite a title we already know.
+        const placeholder = entry.title.endsWith(`· ${entry.videoKey}`);
+        place(row, placeholder ? String(row.title) : entry.title, 'source');
+      }
+      for (const row of leftovers) place(row, String(row.title), String(row.origin));
+
+      if (removedCount > 0) this.recalculateChannelAggregates(userId, channelId);
+      db.exec('COMMIT');
+      return { addedCount, removedCount };
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
   }
 
   public getChannelSyncMeta(
@@ -622,18 +710,16 @@ export class ChannelsRepository {
     shortsContinuation: string;
     hasMoreShorts: boolean;
     fullSyncCompleted: boolean;
+    title: string;
   } | null {
     const row = this.sqlite.db
       .prepare(
-        `SELECT id, handle, source_url, platform, content_scope, youtube_channel_id, shorts_continuation, has_more_shorts, full_sync_completed
+        `SELECT id, title, handle, source_url, platform, content_scope, youtube_channel_id, shorts_continuation, has_more_shorts, full_sync_completed
          FROM channel_feeds WHERE id = ? AND user_id = ? LIMIT 1`,
       )
       .get(channelId, userId) as Record<string, any> | undefined;
     if (!row) return null;
-    const contentScope: ChannelContentScope =
-      (['shorts', 'videos', 'all', 'playlist', 'feed'].includes(String(row.content_scope || ''))
-        ? String(row.content_scope)
-        : 'shorts') as ChannelContentScope;
+    const contentScope = resolveContentScope(row.content_scope, String(row.platform || ''));
     return {
       id: String(row.id),
       handle: String(row.handle || ''),
@@ -644,6 +730,7 @@ export class ChannelsRepository {
       shortsContinuation: String(row.shorts_continuation || ''),
       hasMoreShorts: Number(row.has_more_shorts) === 1,
       fullSyncCompleted: Number(row.full_sync_completed) === 1,
+      title: String(row.title || ''),
     };
   }
 
@@ -979,12 +1066,10 @@ export class ChannelsRepository {
         : existing.queue_direction === 'oldest_first'
           ? 'oldest_first'
           : 'newest_first';
-    const contentScope: ChannelContentScope =
-      patch.contentScope !== undefined && ['shorts', 'videos', 'all', 'playlist', 'feed'].includes(patch.contentScope)
-        ? patch.contentScope
-        : ((['shorts', 'videos', 'all', 'playlist', 'feed'].includes(String(existing.content_scope || ''))
-            ? String(existing.content_scope)
-            : 'shorts') as ChannelContentScope);
+    const contentScope = resolveContentScope(
+      patch.contentScope !== undefined ? patch.contentScope : existing.content_scope,
+      String(existing.platform || ''),
+    );
     const isPinned =
       patch.isPinned !== undefined ? (patch.isPinned ? 1 : 0) : Number(existing.is_pinned) || 0;
     const accentColor =

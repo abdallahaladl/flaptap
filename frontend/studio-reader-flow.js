@@ -9,9 +9,9 @@
   'use strict';
 
   const BOOKMARK_ICON_SVG =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"></path></svg>';
+    '<svg aria-hidden="true" focusable="false"><use href="/icons-fill.svg#bookmark-add"></use></svg>';
   const BOOKMARK_FILLED_SVG =
-    '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"></path></svg>';
+    '<svg aria-hidden="true" focusable="false"><use href="/icons-fill.svg#bookmark"></use></svg>';
 
   const state = {
     lessonId: '',

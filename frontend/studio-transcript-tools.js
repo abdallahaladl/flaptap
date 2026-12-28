@@ -350,7 +350,7 @@
             return `
               <div class="studio-idea-sent-row" data-sentence-index="${s.index}">
                 <button type="button" class="sent-action-btn sent-icon-btn" data-play-sent="${s.index}" aria-label="Play sentence #${s.index}" title="Play sentence">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+                  <svg aria-hidden="true" focusable="false"><use href="/icons-fill.svg#play"></use></svg>
                 </button>
                 <div class="studio-idea-sent-body">${spkHtml}<span class="studio-idea-sent-text">${wordsHtml}</span></div>
               </div>

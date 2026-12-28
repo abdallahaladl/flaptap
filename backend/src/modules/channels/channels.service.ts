@@ -1,10 +1,21 @@
-import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional, UnprocessableEntityException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { SqliteService } from '../../core/database/sqlite.service';
 import { VocabularyService } from '../vocabulary/vocabulary.service';
 import { CHANNEL_CATEGORIES, STARTER_CHANNEL_PRESETS, SUPPORTED_CHANNEL_PLATFORMS } from './channels.catalog';
 import { ChannelsDiscoveryService } from './channels.discovery.service';
+import {
+  LIST_PLATFORM_IMPORTED,
+  LIST_PLATFORM_LIVE,
+  YoutubeListRef,
+  importedListUrl,
+  isSourcelessYoutubeLink,
+  listTypeLabel,
+  normalizeImportedListType,
+  parseYoutubeListRef,
+} from './channels.lists';
 import { ChannelsPlatformService } from './channels.platform.service';
+import { ChannelsPlaylistService, PlaylistSnapshot, personalListError } from './channels.playlist.service';
 import { ChannelsRepository } from './channels.repository';
 import { ChannelsReviewService } from './channels.review.service';
 import { ChannelsYoutubeService, YoutubeShortRef } from './channels.youtube.service';
@@ -16,10 +27,13 @@ import {
   ChannelReviewAiOptions,
   ChannelReviewItemKind,
   ChannelReviewMasteryRating,
+  ChannelListType,
   ChannelReviewStatus,
+  ChannelSourceKind,
   ChannelSyncState,
   ChannelVideoDrillItem,
   CreateChannelDto,
+  ImportListDto,
   LogReviewDto,
   QuickAddReviewItemDto,
   ToggleVideoItemDto,
@@ -29,6 +43,20 @@ import {
 
 const AUTO_SYNC_RETRY_MS = 10 * 60 * 1000;
 const SYNC_MAX_RUNTIME_MS = 20 * 60 * 1000;
+/** Followed playlists are re-read when opened after this long, so new saves show up by themselves. */
+const LIST_REFRESH_MS = 15 * 60 * 1000;
+const MAX_IMPORTED_VIDEOS = 5000;
+const YOUTUBE_VIDEO_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+
+interface AutoSyncCandidate {
+  id: string;
+  hasMoreShorts: boolean;
+  fullSyncCompleted: boolean;
+  youtubeChannelId: string;
+  sourceKind: ChannelSourceKind;
+  listType: ChannelListType | '';
+  lastSyncedAt: string;
+}
 
 @Injectable()
 export class ChannelsService {
@@ -45,6 +73,8 @@ export class ChannelsService {
     private readonly review: ChannelsReviewService,
     @Optional()
     private readonly platformSvc: ChannelsPlatformService = new ChannelsPlatformService(),
+    @Optional()
+    private readonly playlists: ChannelsPlaylistService = new ChannelsPlaylistService(youtube),
   ) {}
 
   getConfig() {
@@ -91,9 +121,7 @@ export class ChannelsService {
   ) {
     const detail = this.repo.getChannelDetail(userId, channelId, query);
     if (!detail) throw new NotFoundException('Channel not found.');
-    if (detail.hasMoreShorts || (!detail.fullSyncCompleted && detail.youtubeChannelId)) {
-      this.startFullSync(userId, channelId, { auto: true });
-    }
+    this.maybeAutoSync(userId, [detail]);
     return { ...detail, sync: this.getSyncState(channelId) };
   }
 
@@ -333,14 +361,21 @@ export class ChannelsService {
     return this.syncQueue.some((j) => j.channelId === channelId);
   }
 
-  private maybeAutoSync(
-    userId: string,
-    channels: Array<{ id: string; hasMoreShorts: boolean; fullSyncCompleted?: boolean; youtubeChannelId?: string }>,
-  ): void {
-    for (const channel of channels) {
-      if (!channel.hasMoreShorts && (channel.fullSyncCompleted || !channel.youtubeChannelId)) continue;
-      this.startFullSync(userId, channel.id, { auto: true });
+  private maybeAutoSync(userId: string, sources: AutoSyncCandidate[]): void {
+    for (const source of sources) {
+      if (this.needsAutoSync(source)) this.startFullSync(userId, source.id, { auto: true });
     }
+  }
+
+  private needsAutoSync(source: AutoSyncCandidate): boolean {
+    if (source.sourceKind === 'collection') return false;
+    if (source.sourceKind === 'playlist') {
+      if (!source.fullSyncCompleted) return true;
+      // A mix changes on every read, so it only grows when the learner asks for it.
+      if (source.listType === 'mix') return false;
+      return Date.now() - new Date(source.lastSyncedAt || 0).getTime() > LIST_REFRESH_MS;
+    }
+    return source.hasMoreShorts || (!source.fullSyncCompleted && Boolean(source.youtubeChannelId));
   }
 
   private updateSyncJob(
@@ -372,11 +407,81 @@ export class ChannelsService {
     try {
       while (this.syncQueue.length > 0) {
         const job = this.syncQueue.shift()!;
-        await this.runFullSync(job.userId, job.channelId);
+        const scope = this.repo.getChannelSyncMeta(job.userId, job.channelId)?.contentScope;
+        if (scope === 'playlist') await this.runPlaylistSync(job.userId, job.channelId);
+        else await this.runFullSync(job.userId, job.channelId);
       }
     } finally {
       this.syncDraining = false;
     }
+  }
+
+  /** Re-reads a followed playlist from the top and mirrors its order, additions, and removals. */
+  private async runPlaylistSync(userId: string, channelId: string): Promise<void> {
+    this.updateSyncJob(userId, channelId, { pagesFetched: 0, addedCount: 0, removedCount: 0 });
+    try {
+      const meta = this.repo.getChannelSyncMeta(userId, channelId);
+      const ref = parseYoutubeListRef(meta?.sourceUrl || '');
+      if (!meta || !ref) {
+        this.updateSyncJob(userId, channelId, {
+          state: 'error',
+          error: 'This playlist has no valid YouTube link. Remove it and add it again.',
+          hasMore: false,
+        });
+        return;
+      }
+
+      const before = this.repo.getChannelVideoCount(userId, channelId);
+      const snapshot = await this.playlists.fetch(ref, {
+        onPage: (items, pagesFetched) => {
+          this.repo.mirrorListOrder(userId, channelId, this.mapYoutubeShortsToEntries(items, LIST_PLATFORM_LIVE));
+          this.updateSyncJob(userId, channelId, { pagesFetched });
+        },
+      });
+      const removedCount = this.applyPlaylistSnapshot(userId, channelId, ref, snapshot);
+      const after = this.repo.getChannelVideoCount(userId, channelId);
+      this.updateSyncJob(userId, channelId, {
+        state: 'done',
+        addedCount: Math.max(0, after + removedCount - before),
+        removedCount,
+        hasMore: false,
+        error: '',
+      });
+    } catch (err: any) {
+      const retryable = Number(err?.status) !== 422;
+      const body = typeof err?.getResponse === 'function' ? err.getResponse() : null;
+      this.updateSyncJob(userId, channelId, {
+        state: retryable ? 'paused' : 'error',
+        error: String(body?.message || err?.message || 'Playlist sync failed.'),
+        hasMore: retryable,
+      });
+    }
+  }
+
+  /** Persists a finished read. Returns how many videos left the playlist. */
+  private applyPlaylistSnapshot(
+    userId: string,
+    channelId: string,
+    ref: YoutubeListRef,
+    snapshot: PlaylistSnapshot,
+  ): number {
+    const entries = this.mapYoutubeShortsToEntries(snapshot.items, LIST_PLATFORM_LIVE);
+    let removedCount = 0;
+    if (ref.access === 'mix') {
+      this.repo.insertVideosIntoChannel(userId, channelId, entries, 'append');
+    } else {
+      // YouTube's count includes hidden videos, so a small gap is normal. A large one means a
+      // truncated answer, and pruning on that would drop videos that are still in the playlist.
+      const looksWhole = snapshot.items.length >= snapshot.meta.totalCount / 2;
+      const prune = snapshot.complete && snapshot.items.length > 0 && looksWhole;
+      ({ removedCount } = this.repo.mirrorListOrder(userId, channelId, entries, { prune }));
+    }
+    this.repo.updateChannelSyncMeta(userId, channelId, {
+      avatarUrl: snapshot.items[0]?.thumbnailUrl,
+      hasMoreShorts: false,
+      fullSyncCompleted: true,
+    });
+    return removedCount;
   }
 
   /** Pulls every remaining page until YouTube has no continuation left. */
@@ -545,6 +650,7 @@ export class ChannelsService {
       platform: dto.platform,
       contentScope: dto.contentScope,
     });
+    if (identity.youtubeList) return this.followPlaylist(userId, identity.youtubeList, dto);
     if (!identity.handle && !identity.title) {
       throw new BadRequestException('A channel name, @handle, or URL is required.');
     }
@@ -561,6 +667,13 @@ export class ChannelsService {
       });
     }
 
+    if (!videos.length && !dto.handle?.trim() && isSourcelessYoutubeLink(dto.sourceUrl || '')) {
+      throw new UnprocessableEntityException({
+        code: 'unrecognized_link',
+        message: 'This YouTube link does not name a creator, playlist, or video. Copy it again and retry.',
+      });
+    }
+
     let youtubeChannelId = identity.youtubeChannelId || '';
     let shortsContinuation = '';
     let hasMoreShorts = false;
@@ -572,8 +685,7 @@ export class ChannelsService {
 
     const isYoutubeTarget =
       /youtube/i.test(identity.platform) ||
-      /youtube\.com|youtu\.be/i.test(identity.sourceUrl) ||
-      Boolean(identity.youtubePlaylistId);
+      /youtube\.com|youtu\.be/i.test(identity.sourceUrl);
 
     if (videos.length === 0 && isYoutubeTarget) {
       try {
@@ -582,7 +694,6 @@ export class ChannelsService {
             channelId: identity.youtubeChannelId,
             handle: identity.handle,
             sourceUrl: identity.sourceUrl,
-            playlistId: identity.youtubePlaylistId,
             contentScope: identity.contentScope,
           },
           2,
@@ -666,9 +777,115 @@ export class ChannelsService {
     return { ...channel, sync: this.getSyncState(channel.id) };
   }
 
+  /**
+   * Follows a YouTube list. The first read happens before anything is saved, so a private
+   * or mistyped playlist fails with a clear reason instead of leaving an empty source.
+   */
+  private async followPlaylist(userId: string, ref: YoutubeListRef, dto: CreateChannelDto) {
+    if (ref.access === 'personal') throw personalListError(ref);
+
+    const existingId = this.repo.findListBySourceUrl(userId, LIST_PLATFORM_LIVE, ref.canonicalUrl);
+    if (existingId) {
+      this.startFullSync(userId, existingId, { auto: true });
+      return {
+        ...this.repo.getChannelDetail(userId, existingId)!,
+        sync: this.getSyncState(existingId),
+        alreadyFollowed: true,
+      };
+    }
+
+    const snapshot = await this.playlists.fetch(ref, { maxPages: 1 });
+    const { meta } = snapshot;
+    const channel = this.repo.createChannel(userId, {
+      handle: meta.ownerHandle,
+      title: dto.title?.trim() || meta.title || `YouTube ${listTypeLabel(ref.listType)}`,
+      creator: meta.ownerName,
+      platform: LIST_PLATFORM_LIVE,
+      sourceUrl: ref.canonicalUrl,
+      avatarUrl: snapshot.items[0]?.thumbnailUrl || '',
+      category: dto.category,
+      description: dto.description?.trim() || meta.description,
+      targetLanguage: dto.targetLanguage,
+      queueDirection: dto.queueDirection || 'oldest_first',
+      contentScope: 'playlist',
+      hasMoreShorts: !snapshot.complete,
+      fullSyncCompleted: snapshot.complete,
+      videos: this.mapYoutubeShortsToEntries(snapshot.items, LIST_PLATFORM_LIVE),
+    });
+    if (!snapshot.complete) this.startFullSync(userId, channel.id, { auto: true });
+    return { ...channel, sync: this.getSyncState(channel.id) };
+  }
+
+  /**
+   * Saves a list the learner copied out of their own YouTube account (Watch Later, Liked,
+   * History, a private playlist). Importing again merges: new videos join in list order,
+   * nothing is removed, and progress is kept.
+   */
+  importList(userId: string, dto: ImportListDto) {
+    const requested = Array.isArray(dto?.videos) ? dto.videos.slice(0, MAX_IMPORTED_VIDEOS) : [];
+    const entries = this.discovery.parseVideosInput({
+      defaultPlatform: 'YouTube',
+      videos: requested
+        .filter((video) => YOUTUBE_VIDEO_ID_RE.test(String(video?.videoId || '')))
+        .map((video) => ({
+          sourceUrl: `https://www.youtube.com/${video.isShort ? 'shorts/' : 'watch?v='}${video.videoId}`,
+          title: String(video.title || '').slice(0, 300),
+          description: 'YouTube Video',
+          durationSeconds: Number(video.durationSeconds) || (video.isShort ? 45 : 300),
+          isShort: Boolean(video.isShort),
+        })),
+    });
+    if (!entries.length) throw new BadRequestException('No YouTube videos were found in that list.');
+
+    const listType = normalizeImportedListType(dto.listType);
+    const sourceUrl = importedListUrl(listType);
+    let channelId = String(dto.channelId || '');
+    if (channelId) {
+      const meta = this.repo.getChannelSyncMeta(userId, channelId);
+      if (!meta) throw new NotFoundException('List not found.');
+      if (meta.contentScope !== 'collection') {
+        throw new BadRequestException('Only imported lists can be updated this way.');
+      }
+    } else {
+      channelId = this.repo.findListBySourceUrl(userId, LIST_PLATFORM_IMPORTED, sourceUrl);
+    }
+
+    const created = !channelId;
+    if (created) {
+      channelId = this.repo.createChannel(userId, {
+        handle: '',
+        title: dto.title?.trim() || listTypeLabel(listType),
+        creator: '',
+        platform: LIST_PLATFORM_IMPORTED,
+        sourceUrl,
+        targetLanguage: dto.targetLanguage,
+        queueDirection: 'oldest_first',
+        contentScope: 'collection',
+        fullSyncCompleted: true,
+        videos: [],
+      }).id;
+    }
+
+    const { addedCount } = this.repo.mirrorListOrder(userId, channelId, entries);
+    this.repo.updateChannelSyncMeta(userId, channelId, { avatarUrl: entries[0].thumbnailUrl });
+    return {
+      created,
+      addedCount,
+      channel: { ...this.repo.getChannelDetail(userId, channelId)!, sync: this.getSyncState(channelId) },
+    };
+  }
+
   async syncChannel(userId: string, channelId: string) {
     const meta = this.repo.getChannelSyncMeta(userId, channelId);
     if (!meta) throw new NotFoundException('Channel not found.');
+
+    if (meta.contentScope === 'collection') {
+      throw new BadRequestException('Imported lists are updated by importing them again.');
+    }
+    if (meta.contentScope === 'playlist') {
+      const sync = this.startFullSync(userId, channelId);
+      return { addedCount: 0, channel: { ...this.repo.getChannelDetail(userId, channelId)!, sync } };
+    }
 
     if (meta.contentScope === 'feed' && meta.sourceUrl) {
       const rss = await this.platformSvc.fetchRssFeed(meta.sourceUrl);
@@ -756,6 +973,9 @@ export class ChannelsService {
   async loadMoreShorts(userId: string, channelId: string) {
     const meta = this.repo.getChannelSyncMeta(userId, channelId);
     if (!meta) throw new NotFoundException('Channel not found.');
+    if (meta.contentScope === 'playlist' || meta.contentScope === 'collection') {
+      throw new BadRequestException('Lists are always loaded in full.');
+    }
 
     let ytId = meta.youtubeChannelId;
     let token = meta.shortsContinuation;
@@ -872,7 +1092,7 @@ export class ChannelsService {
       defaultPlatform: channel.platform,
     });
     if (entries.length === 0) throw new BadRequestException('No valid video links found.');
-    const result = this.repo.insertVideosIntoChannel(userId, channelId, entries);
+    const result = this.repo.insertVideosIntoChannel(userId, channelId, entries, 'append', 'manual');
     return { ...result, channel: this.repo.getChannelDetail(userId, channelId)! };
   }
 

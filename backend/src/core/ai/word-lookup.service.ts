@@ -85,9 +85,7 @@ export class WordLookupService {
     }
 
     if (!this.ai.isConfigured()) {
-      throw new ServiceUnavailableException(
-        'Google Antigravity CLI is not available on this host.',
-      );
+      throw new ServiceUnavailableException(this.ai.unavailableMessage());
     }
 
     const scope: WordLookupScope =
@@ -119,6 +117,7 @@ export class WordLookupService {
       maxTokens: 700,
       timeoutMs: 14000,
       json: true,
+      feature: 'word-lookup',
     });
 
     const result: WordDefinitionResponse = {

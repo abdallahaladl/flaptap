@@ -49,8 +49,8 @@
     channels: {
       section: 'channels',
       path: '/radar',
-      aliases: ['/channels', '/feeds', '/channel-feeds', '/shorts-feed', '/creator-feeds'],
-      title: 'Creator Radar',
+      aliases: ['/study-radar', '/channels', '/feeds', '/channel-feeds', '/shorts-feed', '/creator-feeds'],
+      title: 'Study Radar',
       i18nKey: 'navChannels',
       group: 'Studio',
       groupI18nKey: 'navGroupStudio',
@@ -100,12 +100,12 @@
       group: 'Workspace',
       groupI18nKey: 'navGroupWorkspace',
     },
-    antigravity: {
-      section: 'antigravity',
-      path: '/antigravity',
-      aliases: ['/agent', '/antigravity-agent', '/ai-settings', '/ai-config'],
-      title: 'Antigravity',
-      i18nKey: 'navAntigravity',
+    'ai-engines': {
+      section: 'ai-engines',
+      path: '/ai-engines',
+      aliases: ['/engines', '/ai-settings', '/ai-config'],
+      title: 'AI Engines',
+      i18nKey: 'navAiEngines',
       group: 'Workspace',
       groupI18nKey: 'navGroupWorkspace',
     },
@@ -139,6 +139,7 @@
     }
     if (
       val === 'radar' ||
+      val === 'study-radar' ||
       val === 'creator-radar' ||
       val === 'channels' ||
       val === 'feeds' ||
@@ -164,13 +165,15 @@
     }
     if (val === 'activity' || val === 'history') return 'history';
     if (
+      val === 'ai-engines' ||
+      val === 'engines' ||
       val === 'antigravity' ||
       val === 'agent' ||
       val === 'antigravity-agent' ||
       val === 'ai-settings' ||
       val === 'ai-config'
     ) {
-      return 'antigravity';
+      return 'ai-engines';
     }
     if (val === 'chat' || val === 'ai' || val === 'ai-chat' || val === 'tutor' || val === 'assistant') {
       return 'ai-chat';
@@ -307,8 +310,8 @@
       };
     }
 
-    // Sub-routes: Creator Radar (/radar, /radar/bank, /radar/:id, plus legacy /channels*)
-    const channelsPrefix = ['/radar/', '/channels/', '/feeds/', '/channel-feeds/', '/shorts-feed/', '/creator-feeds/'].find(
+    // Sub-routes: Study Radar (/radar, /radar/bank, /radar/:id, plus legacy /channels*)
+    const channelsPrefix = ['/radar/', '/study-radar/', '/channels/', '/feeds/', '/channel-feeds/', '/shorts-feed/', '/creator-feeds/'].find(
       (pre) => pathname.startsWith(pre),
     );
     if (channelsPrefix) {
@@ -350,6 +353,20 @@
         noteId: threadId,
         searchParams: params,
         canonicalizedFromQuery: false,
+      };
+    }
+
+    // Sub-routes: AI Engines (/ai-engines/:engineId, plus the old Antigravity addresses)
+    const isOldAntigravity =
+      ['/antigravity', '/agent', '/antigravity-agent'].includes(pathname) || pathname.startsWith('/antigravity/');
+    if (pathname.startsWith('/ai-engines/') || isOldAntigravity) {
+      return {
+        section: 'ai-engines',
+        subview: 'detail',
+        domainId: '',
+        noteId: isOldAntigravity ? 'antigravity' : decodeURIComponent(pathname.split('/')[2] || ''),
+        searchParams: params,
+        canonicalizedFromQuery: isOldAntigravity,
       };
     }
 
@@ -444,6 +461,8 @@
       } else {
         pathname = '/chat';
       }
+    } else if (section === 'ai-engines') {
+      if (options.noteId) pathname = `/ai-engines/${encodeURIComponent(options.noteId)}`;
     } else if (section === 'vocabulary') {
       if (options.subview === 'flashcards') {
         nextParams.set('view', 'flashcards');
@@ -493,6 +512,7 @@
       if (route.subview === 'detail') return 'Queue';
       return '';
     }
+    if (route.section === 'ai-engines') return route.noteId ? 'Settings' : '';
     if (route.section === 'vocabulary') {
       if (route.subview === 'flashcards') return 'Flashcards';
       return '';
@@ -652,6 +672,9 @@
     '/shorts-feed',
     '/creator-feeds',
     '/activity',
+    '/engines',
+    '/ai-settings',
+    '/ai-config',
   ]);
 
   function canonicalizeInitialUrl() {

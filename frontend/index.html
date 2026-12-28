@@ -87,11 +87,11 @@
         else if (p === '/extractor' || p === '/miner' || p === '/phrase-miner' || p === '/american-extractor' || p === '/american-english' || p === '/phrases' || p.indexOf('/extractor/') === 0 || p.indexOf('/miner/') === 0 || p.indexOf('/phrase-miner/') === 0 || p.indexOf('/american-extractor/') === 0 || p.indexOf('/phrases/') === 0) sec = 'american-extractor';
         else if (p === '/library' || p === '/builder' || p === '/phrase-builder' || p === '/learning-library' || p.indexOf('/library/') === 0 || p.indexOf('/builder/') === 0 || p.indexOf('/phrase-builder/') === 0 || p.indexOf('/learning-library/') === 0) sec = 'learning-library';
         else if (p === '/think' || p === '/think-aloud' || p === '/spontaneous' || p === '/thinking' || p.indexOf('/think/') === 0 || p.indexOf('/think-aloud/') === 0 || p.indexOf('/spontaneous/') === 0 || p.indexOf('/thinking/') === 0) sec = 'think-aloud';
-        else if (p === '/radar' || p === '/channels' || p === '/feeds' || p === '/channel-feeds' || p === '/shorts-feed' || p === '/creator-feeds' || p.indexOf('/radar/') === 0 || p.indexOf('/channels/') === 0 || p.indexOf('/feeds/') === 0 || p.indexOf('/channel-feeds/') === 0 || p.indexOf('/shorts-feed/') === 0 || p.indexOf('/creator-feeds/') === 0) sec = 'channels';
+        else if (p === '/radar' || p === '/study-radar' || p === '/channels' || p === '/feeds' || p === '/channel-feeds' || p === '/shorts-feed' || p === '/creator-feeds' || p.indexOf('/radar/') === 0 || p.indexOf('/study-radar/') === 0 || p.indexOf('/channels/') === 0 || p.indexOf('/feeds/') === 0 || p.indexOf('/channel-feeds/') === 0 || p.indexOf('/shorts-feed/') === 0 || p.indexOf('/creator-feeds/') === 0) sec = 'channels';
         else if (p === '/chat' || p === '/ai' || p === '/ai-chat' || p === '/tutor' || p === '/assistant' || p.indexOf('/chat/') === 0 || p.indexOf('/ai/') === 0 || p.indexOf('/ai-chat/') === 0 || p.indexOf('/tutor/') === 0 || p.indexOf('/assistant/') === 0) sec = 'ai-chat';
         else if (p === '/vocabulary') sec = 'vocabulary';
         else if (p === '/history' || p === '/activity') sec = 'history';
-        else if (p === '/antigravity' || p === '/agent' || p === '/antigravity-agent' || p === '/ai-settings' || p === '/ai-config' || p.indexOf('/antigravity/') === 0) sec = 'antigravity';
+        else if (p === '/ai-engines' || p === '/engines' || p === '/antigravity' || p === '/agent' || p === '/antigravity-agent' || p === '/ai-settings' || p === '/ai-config' || p.indexOf('/ai-engines/') === 0 || p.indexOf('/antigravity/') === 0) sec = 'ai-engines';
         else if (p === '/' && qs.has('section')) {
           var q = (qs.get('section') || '').trim().toLowerCase();
           if (q === 'dialogue' || q === 'dialogues') sec = 'dialogue';
@@ -99,11 +99,11 @@
           else if (q === 'extractor' || q === 'miner' || q === 'phrase-miner' || q === 'american-extractor' || q === 'american-english' || q === 'phrases' || q === 'anything-to-phrases') sec = 'american-extractor';
           else if (q === 'library' || q === 'builder' || q === 'phrase-builder' || q === 'learning-library') sec = 'learning-library';
           else if (q === 'think' || q === 'think-aloud' || q === 'spontaneous' || q === 'thinking') sec = 'think-aloud';
-          else if (q === 'radar' || q === 'creator-radar' || q === 'channels' || q === 'feeds' || q === 'channel-feeds' || q === 'shorts-feed' || q === 'creator-feeds') sec = 'channels';
+          else if (q === 'radar' || q === 'study-radar' || q === 'creator-radar' || q === 'channels' || q === 'feeds' || q === 'channel-feeds' || q === 'shorts-feed' || q === 'creator-feeds') sec = 'channels';
           else if (q === 'chat' || q === 'ai' || q === 'ai-chat' || q === 'tutor' || q === 'assistant') sec = 'ai-chat';
           else if (q === 'vocabulary') sec = 'vocabulary';
           else if (q === 'history' || q === 'activity') sec = 'history';
-          else if (q === 'antigravity' || q === 'agent' || q === 'antigravity-agent' || q === 'ai-settings' || q === 'ai-config') sec = 'antigravity';
+          else if (q === 'ai-engines' || q === 'engines' || q === 'antigravity' || q === 'agent' || q === 'antigravity-agent' || q === 'ai-settings' || q === 'ai-config') sec = 'ai-engines';
         }
         window.__flaptapBootSection = sec;
         document.documentElement.setAttribute('data-active-section', sec);
@@ -128,6 +128,7 @@
   <link rel="stylesheet" href="/confirm-undo.css" />
   <link rel="stylesheet" href="/ai-chat.css" />
   <link rel="stylesheet" href="/antigravity.css" />
+  <link rel="stylesheet" href="/ai-engines.css" />
 </head>
 <body>
   <div class="app-shell">
@@ -228,7 +229,7 @@
             </span>
             <span class="sidebar-link-text" data-i18n="navThinkAloud">Think Aloud</span>
           </a>
-          <a href="/radar" class="sidebar-nav-link" data-route-section="channels" data-tooltip="Creator Radar" title="Creator Radar — Follow creators across platforms &amp; master every idiom">
+          <a href="/radar" class="sidebar-nav-link" data-route-section="channels" data-tooltip="Study Radar" title="Study Radar: creators, playlists, and saved lists in one study queue">
             <span class="sidebar-nav-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="12" r="9"></circle>
@@ -237,7 +238,7 @@
                 <circle cx="12" cy="12" r="1.2" fill="currentColor"></circle>
               </svg>
             </span>
-            <span class="sidebar-link-text" data-i18n="navChannels">Creator Radar</span>
+            <span class="sidebar-link-text" data-i18n="navChannels">Study Radar</span>
           </a>
         </div>
 
@@ -300,18 +301,18 @@
       </nav>
 
       <div class="sidebar-footer">
-        <a href="/antigravity" class="sidebar-nav-link sidebar-utility-btn" id="sidebar-antigravity-link" data-route-section="antigravity" data-tooltip="Antigravity" title="Google Antigravity Control Center">
+        <a href="/ai-engines" class="sidebar-nav-link sidebar-utility-btn" id="sidebar-ai-engine-link" data-route-section="ai-engines" data-tooltip="AI Engines" title="AI Engines — switch what answers your AI requests" aria-haspopup="dialog" aria-expanded="false">
           <span class="sidebar-nav-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="3"></circle>
               <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path>
             </svg>
           </span>
-          <span class="sidebar-link-text" style="min-width:0;flex:1;">
-            <span data-i18n="navAntigravity" style="display:block;">Antigravity</span>
-            <span class="ag-sidebar-model-sub" id="sidebar-antigravity-model">Google Antigravity</span>
+          <span class="sidebar-link-text ae-side-text">
+            <span data-i18n="navAiEngines">AI Engines</span>
+            <span class="ae-side-model" id="sidebar-ai-engine-model" dir="auto">Antigravity</span>
           </span>
-          <span class="ag-sidebar-status-dot" id="sidebar-antigravity-dot" aria-hidden="true"></span>
+          <span class="ae-side-dot" id="sidebar-ai-engine-dot" aria-hidden="true"></span>
         </a>
         <div class="sidebar-footer-meta">
           <span class="sidebar-edition-note" data-i18n="brandEdition">Flaptap Studio</span>
@@ -745,7 +746,7 @@
             <span class="section-count ltr-num" id="dialogue-count-label">0</span>
           </div>
           <div class="library-controls">
-            <span id="dialogue-antigravity-link" class="ag-feature-link-slot"></span>
+            <span id="dialogue-ai-engine-badge" class="ag-feature-link-slot"></span>
             <button type="button" class="icon-action is-danger" id="clear-dialogues-btn" hidden aria-label="Clear all dialogues" title="Clear all dialogues">
               <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#trash"></use></svg>
             </button>
@@ -828,7 +829,7 @@
             <span class="section-count ltr-num" id="pronunciation-count-label">0</span>
           </div>
           <div class="library-controls">
-            <span id="pronunciation-antigravity-link" class="ag-feature-link-slot"></span>
+            <span id="pronunciation-ai-engine-badge" class="ag-feature-link-slot"></span>
             <button type="button" class="icon-action is-danger" id="clear-pronunciation-btn" hidden aria-label="Clear all pronunciation workouts" title="Clear all pronunciation workouts">
               <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#trash"></use></svg>
             </button>
@@ -1293,9 +1294,9 @@
       </div>
     </section>
 
-    <!-- SECTION: GOOGLE ANTIGRAVITY CONTROL CENTER (/antigravity) -->
-    <section id="section-antigravity" hidden>
-      <div id="antigravity-root"></div>
+    <!-- SECTION: AI ENGINES (/ai-engines) -->
+    <section id="section-ai-engines" hidden>
+      <div id="ai-engines-root"></div>
     </section>
 
     <!-- SECTION 7: PHRASE MINER (3 ISOLATED PAGES UNDER ONE FEATURE LAYOUT) -->
@@ -2461,7 +2462,7 @@
     </section>
 
     <!-- SECTION 9: UNIVERSAL AI CHAT WORKSPACE (/chat) -->
-    <!-- SECTION: CREATOR RADAR — MULTI-PLATFORM FEED & STUDY BANK (/radar, /radar/bank, /radar/:id) -->
+    <!-- SECTION: STUDY RADAR — SOURCE QUEUES & STUDY BANK (/radar, /radar/bank, /radar/:id) -->
     <section id="section-channels" hidden>
       <div id="ch-root" class="ch-root"></div>
     </section>
@@ -2629,8 +2630,8 @@
           <div class="drawer-quick-links">
             <button type="button" class="drawer-action-card" id="drawer-open-ai-keys-btn">
               <div>
-                <strong>Google Antigravity Control Center</strong>
-                <span>Configure model, reasoning effort, Orchestrator, permissions &amp; quotas</span>
+                <strong>AI Engines</strong>
+                <span>Switch between agents and API links, and set models, speed and backups</span>
               </div>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
             </button>
@@ -2730,7 +2731,11 @@
   <script defer src="/celebration.js"></script>
   <script defer src="/word-lookup.js"></script>
   <script defer src="/router.js"></script>
-  <script defer src="/antigravity-badge.js"></script>
+  <script defer src="/ai-engines/switcher.js"></script>
+  <script defer src="/ai-engines/model-picker.js"></script>
+  <script defer src="/ai-engines/link-sheet.js"></script>
+  <script defer src="/ai-engines/engine-panel.js"></script>
+  <script defer src="/ai-engines/page.js"></script>
   <script defer src="/antigravity/index.js"></script>
   <script defer src="/shared-media-engine.js"></script>
   <script defer src="/anything-to-phrases/api.js"></script>
@@ -2760,6 +2765,8 @@
   <script defer src="/channels/check-counter.js"></script>
   <script defer src="/channels/review.js"></script>
   <script defer src="/channels/player.js"></script>
+  <script defer src="/channels/list-import.js"></script>
+  <script defer src="/channels/source-sheet.js"></script>
   <script defer src="/channels/index.js"></script>
   <script defer src="/ai-chat/api.js"></script>
   <script defer src="/ai-chat/markdown.js"></script>

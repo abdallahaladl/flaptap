@@ -2,20 +2,28 @@
 
 > **MANDATORY CONSTITUTIONAL LAW FOR FLAPTAP**
 >
-> Cognitive linguistic work is executed **only** by **Google Antigravity** (`AntigravityModule` / `AntigravityService`) — never via third-party AI providers, OpenCode, BYOK key managers, local ML/LLM models, or static regex wordlists. Application code handles deterministic plumbing: caption extraction, millisecond sentence/paragraph alignment, clean URL routing, SQLite persistence, authentication, and UI rendering.
+> Cognitive linguistic work is executed **only** through the **AI engine the user chose** (`AiEnginesModule` behind the `AntigravityService` facade): the agents Antigravity, Claude Code, Codex and OpenCode, or an API link to any provider. Never run local ML/LLM models or static regex wordlists. Application code handles deterministic plumbing: caption extraction, millisecond sentence/paragraph alignment, clean URL routing, SQLite persistence, authentication, and UI rendering.
 
 ---
 
-## 1. Unified Google Antigravity Engine & Dedicated Control Center
+## 1. AI Engines & Control Center
 
-1. **Single Google Antigravity Backend (`AntigravityModule` + `AntigravityService`)**
-   - Every AI-powered feature (`Media Hub` AI Coach, Verbatim Review, Ask, Translations, Deep Tests, `Dialogues`, `Phonetics`, `Phrase Builder`, `Phrase Miner`, `Vision OCR`, `Think Aloud`, `Creator Radar`, `AI Chat`, `WordLookupService`) runs strictly through [`AntigravityService`](file:///Users/abdallah/workspace/flaptap/backend/src/modules/antigravity/antigravity.service.ts).
-   - Live model discovery (`agy models`), reasoning effort tiers (`low`–`max`), Orchestrators, execution modes, custom agents (`agy agents`), live Google quotas (`agy usage`), MCP servers, plugins, CLI self-update (`agy update`), and official schema fields (`https://antigravity.google/schemas/v1/settings.json`) auto-sync dynamically with zero hardcoded model lists.
-   - Never execute local ML/LLM/Whisper inference on the host device; Antigravity executes exclusively against Google's cloud backend inside an isolated runtime directory (`data/antigravity-runtime/`).
-2. **Dedicated Control Center (`/antigravity`) & Zero Inline Feature Controls**
-   - All Antigravity settings (model, reasoning effort / thinking mode, Orchestrator, execution mode, tool permission policy, sandbox, slash-commands toggle, AI credits, verbosity, timeout, global system instructions, dynamic schema settings, MCP/plugin toggles) are configured ONLY on the dedicated `/antigravity` Control Center page ([`antigravity/index.js`](file:///Users/abdallah/workspace/flaptap/frontend/antigravity/index.js)).
-   - Individual features MUST NOT embed inline model/provider selectors; they mount only the quiet read-only shortcut badge [`FlaptapAntigravityLink`](file:///Users/abdallah/workspace/flaptap/frontend/antigravity-badge.js) that navigates straight to `/antigravity` on click.
-   - Connected speech, idioms, contextual vocabulary, prosody coaching, translations, dialogues, and phonetics workouts must remain 100% model-authored via engineered prompts.
+1. **One facade, many engines (`backend/src/modules/ai-engines/`)**
+   - Every AI feature calls [`AntigravityService`](file:///Users/abdallah/workspace/flaptap/backend/src/modules/antigravity/antigravity.service.ts) (`executeChat`, `chatJson`). It picks the engine for that person and feature, tries their backups in order, and logs each attempt. Features never talk to a program or provider themselves and never name an engine in prompts or errors; use `activeEngine()` and `unavailableMessage()`.
+   - **Agents** run as programs on the host with the user's own sign-in (`ai-engines.agents.service.ts`). **Links** are plain HTTPS in four wire formats: OpenAI Chat, OpenAI Responses, Anthropic Messages, Gemini (`ai-engines.http.service.ts`). An agent can also run on a link. Claude Code, Codex and OpenCode never load the user's personal rules, plugins or memory (`AGENTS.md`, `CLAUDE.md`), which would leak into answers.
+   - Antigravity is the default. Its models, quotas, MCP servers, plugins and schema settings sync live from `agy`; it runs inside `data/antigravity-runtime/`. A model it renames is replaced by a live one automatically.
+   - Models, thinking levels and defaults come from live lists and the public model catalog, never from hardcoded lists.
+2. **Money, keys and safety**
+   - Backups are empty until the user adds one. Never send a request to an engine the user did not choose.
+   - A streamed answer that already started is never repeated on another engine.
+   - Keys are encrypted at rest (`ai-engines.vault.ts`), never returned to the browser or written to logs, and never follow a link to another host. Private and loopback addresses work only from the computer that runs Flaptap.
+   - Requests carrying transcripts or other outside text run with `textOnly` (no tools).
+3. **Control Center (`/ai-engines`, `/ai-engines/:id`) and the switcher**
+   - All engine settings live on this page ([`frontend/ai-engines/`](file:///Users/abdallah/workspace/flaptap/frontend/ai-engines/)). `/ai-engines/antigravity` hosts Antigravity's own panel; the old `/antigravity` address redirects there.
+   - Features mount only the shared badge, `FlaptapAiEngines.mount(slot)`, which opens the one-click switcher. Never add a model or provider selector inside a feature.
+   - Switching applies from the next request, with no reload. Status and page data must never wait for a program to start.
+   - Tests use `scripts/fixtures/mock_ai_provider.js`, never a real account.
+4. Connected speech, idioms, contextual vocabulary, prosody coaching, translations, dialogues, and phonetics workouts must remain 100% model-authored via engineered prompts.
 
 ---
 
@@ -24,6 +32,7 @@
 | Feature | Owner | Contract |
 | :--- | :--- | :--- |
 | **Dynamic AI Coach & Word Lookup** | `MediaHubAnalysisService` | Verbatim-grounded Connected Speech (IPA + mouth mechanics), Expressions/Idioms, Key Vocabulary, Prosody Brief, and Contextual Word Definitions. |
+| **Lenses (Extraction)** | `LensService` (`media-hub/lenses/`) | User-editable extraction templates (tech terms, fillers, idioms, any custom idea) over a chosen part of a video. Every finding must match the transcript verbatim and carries its millisecond range. Finished ranges are stored per lens and never requested again. Levels and registers are display filters, never new AI calls. All lens requests run with `textOnly` (no tools). |
 | **World-Language Translation** | `MediaHubTranslationService` | Translate spoken English into 170+ languages (`ar` default). Standard register; preserve names and technical terms in Latin script (`<bdi class="tech-loanword" dir="ltr">` for RTL). |
 | **Dialogue Generation** | `StreetTalkService` | Author realistic spoken American dialogues with connected speech, expressions, and vocabulary. |
 | **Phonetics Workouts** | `PhoneticsService` | Author articulatory workouts with IPA, tongue/jaw mechanics, and spoken drill lines. |
@@ -69,9 +78,9 @@
 ## 4. UI Architecture, Sidebar Governance & Brand System
 
 - **Apple Liquid Glass & Tactile Design Tokens:** All styles consume [`design-tokens.css`](file:///Users/abdallah/workspace/flaptap/frontend/design-tokens.css) and [`apple-components.css`](file:///Users/abdallah/workspace/flaptap/frontend/apple-components.css) (`#F5F5F7` / `#FFFFFF` Light Mode, `#000000` / `#1C1C1E` OLED Dark Mode, `#0071E3` / `#0A84FF` accent).
-- **Editorial Polish:** 1.5–1.75px stroke SVG icons everywhere — zero emojis, zero demo chips under inputs, zero purple AI gradients.
+- **Editorial Polish:** 1.5–1.75px stroke SVG icons (`icons.svg`) across the workspace; the studio uses the filled set (`icons-fill.svg`, chosen by `<html data-icons="fill">`). Always go through `FlaptapIcon()` or a sprite `<use>` — zero emojis, zero demo chips under inputs, zero purple AI gradients.
 - **Localization & Bidi:** English (`en`, LTR) default UI with full `ar` (RTL), `es`, `fr`, `de`, `tr` support. Timestamp and IPA spans enforce `direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums`.
-- **Studio Docking & Modes:** **Theater** (`62%` video / `38%` canvas) and **Mirror** (`40%` canvas / `60%` video) are the two selectable desktop layouts; `reader-only` is reserved for the internal floating-video canvas. The 3 client-side modes (`Shadow` | `Listen` | `Notes`) switch in `0ms` without remounting the player. **Shadow is one unified transcript workspace**: `Drill` (sentence cards) and `Flow` (paragraphs / ideas / speakers / verbatim) are presentation surfaces, while `Translations`, `Coach` (prosody, connected speech, expressions) and `Lexicon` (A1–C2 words, idioms, structures, mounted in a drawer) are opt-in study layers. AI layers run strictly on explicit user action and hydrate from SQLite caches; no AI call fires on lesson open, surface switch, layer inspection, or drawer open.
+- **Studio Docking & Modes:** **Theater** (`62%` video / `38%` canvas), **Mirror** (`40%` canvas / `60%` video), **Focus** (one large sentence under the picture), **Minimal** (text only) and **Cinema** (`frontend/cinema/`: the picture fills the screen, always dark, never remounts the player; the transcript is a window that moves, resizes, docks beside the video, or shrinks to one line or an icon) are the selectable desktop layouts; `reader-only` is reserved for the internal floating-video canvas. The 3 client-side modes (`Shadow` | `Listen` | `Notes`) switch in `0ms` without remounting the player. **Shadow is one unified transcript workspace**: `Drill` (sentence cards) and `Flow` (paragraphs / ideas / speakers / verbatim) are presentation surfaces, while `Translations`, `Coach` (prosody, connected speech, expressions) and `Lexicon` (A1–C2 words, idioms, structures, mounted in a drawer) are opt-in study layers. AI layers run strictly on explicit user action and hydrate from SQLite caches; no AI call fires on lesson open, surface switch, layer inspection, or drawer open.
 
 ### Sidebar Taxonomy, Naming & Brand Governance Law (Mandatory & Scalable)
 
@@ -79,12 +88,12 @@ Every AI agent modifying, renaming, or adding any workspace feature MUST follow 
 
 1. **Three-Pillar Scalable Category Architecture**
    - **Studio** *(Active Speaking & Drill Studios — sessions that open in `/studio`)*:
-     - `Media Hub` (`/`, `media-hub` — unified universal media ingest, upload, millisecond word playback, Deep Lexical Extract workbench, AI Verbatim Review, multi-speaker/ideas/raw views, Coach, translations & 7-format export) · `Dialogues` (`/dialogue`, `dialogue`) · `Phonetics` (`/pronunciation`, `pronunciation`) · `Creator Radar` (`/radar`, `channels` — multi-platform creator feed queue, resizable 25/75 study player & unlimited-review Study Bank)
+     - `Media Hub` (`/`, `media-hub` — unified universal media ingest, upload, millisecond word playback, Deep Lexical Extract workbench, AI Verbatim Review, multi-speaker/ideas/raw views, Coach, translations & 7-format export) · `Dialogues` (`/dialogue`, `dialogue`) · `Phonetics` (`/pronunciation`, `pronunciation`) · `Study Radar` (`/radar`, `channels` — sequential study queue for creators, YouTube playlists/albums/mixes, and imported private lists such as Watch Later, resizable 25/75 study player & unlimited-review Study Bank)
    - **Lab** *(Phrase Extraction & Phrase Authoring Tools)*:
      - `Phrase Miner` (`/extractor`, `american-extractor`) · `Phrase Builder` (`/library`, `learning-library`)
    - **Workspace** *(Personal Memory, Progress, Cache & System Control)*:
      - `Vocabulary` (`/vocabulary`, `vocabulary`) · `Activity` (`/history`, `history`)
-   - **Footer Control Dock:** Global system utilities (`AI Models` modal trigger + rail shortcut hint).
+   - **Footer Control Dock:** `AI Engines` (`/ai-engines`; a click opens the switcher, Cmd-click opens the page) and the rail shortcut hint.
    - **Scaling Rule:** Place any new feature into the pillar matching its **primary user job** (`Studio` = live speaking practice, `Lab` = media/text processing & generation, `Workspace` = personal data, recall & settings). Only create a new category if a pillar grows beyond 4–5 items OR a feature introduces a fundamentally distinct domain (e.g., `Community` or `Curriculum`) with at least 2 sibling items — **never create a 1-item orphan group**.
 
 2. **Brand Naming Contract (Short, Expressive, Parallel)**
@@ -99,7 +108,7 @@ Every AI agent modifying, renaming, or adding any workspace feature MUST follow 
    - **Clean URL & Sub-Route Preservation:** All routes and sub-routes (`/feature`, `/feature/subview`, `/feature/:id`) MUST be registered in both [`frontend-routes.ts`](file:///Users/abdallah/workspace/flaptap/backend/src/core/config/frontend-routes.ts) and [`router.js`](file:///Users/abdallah/workspace/flaptap/frontend/router.js), preserving `docId`, `noteId`, and query params across refreshes and canonicalization. Always use root-relative asset paths (`/styles.css`, `/feature.js`).
 
 4. **Modular Feature Encapsulation & Minimal Topbar**
-   - Every feature lives in an isolated backend module (`backend/src/modules/<feature>/`) and isolated frontend module (`frontend/<feature>/`) talking to the shell solely via `FlaptapWorkspace`, `FlaptapRouter`, `FlaptapAiSelector`, and `FlaptapWordLookup` — never dump large feature code into `frontend/app.js`.
+   - Every feature lives in an isolated backend module (`backend/src/modules/<feature>/`) and isolated frontend module (`frontend/<feature>/`) talking to the shell solely via `FlaptapWorkspace`, `FlaptapRouter`, `FlaptapAiEngines`, and `FlaptapWordLookup` — never dump large feature code into `frontend/app.js`.
    - Primary navigation lives exclusively in `.app-sidebar`. Never add horizontal nav tabs into `.workspace-topbar` (reserved for mobile drawer trigger, contextual breadcrumb, and global utilities: streak, UI language, theme, install, account).
 
 ### Real Derived Completion Law
@@ -110,7 +119,7 @@ Every AI agent modifying, renaming, or adding any workspace feature MUST follow 
 ### Studio Layout Invariants
 
 - **Independent Dual-Pane Desktop Scrolling (`> 768px`):** `.studio-body` locks to `100dvh` (`overflow: hidden`); `.studio-deck` and `.studio-canvas` scroll independently (`overflow-y: auto; overscroll-behavior: contain`) with `window.scrollY === 0`. Mobile (`<= 768px`) reverts to single-column document flow.
-- **Desktop Mode Grid Symmetry:** Under `data-layout="theater"` / `data-layout="split-right"`, `.deck-controls-stack` uses a balanced 2-column grid (`grid-template-columns: 1fr 1fr; gap: 12px`): Row 1 (`Master Transport` + `Playback Speed`), Row 2 (`Voice Comparison` + `Sentence Flow`), Row 3 (`.translation-deck-panel`, `1 / -1`), Row 4 (`.shortcuts-strip`, `1 / -1`).
+- **One Player Bar:** `frontend/player/` owns the only playback bar. Every layout shows the same bar (`#studio-control-bar`: transport left, tools right) and hides what does not fit with container queries — never add a per-layout copy. It also covers the provider's own title and controls, so the top bar must keep the source name and link.
 
 ---
 
@@ -118,6 +127,6 @@ Every AI agent modifying, renaming, or adding any workspace feature MUST follow 
 
 - Typecheck & build: `npm run build` (`cd backend && npm run build`)
 - Offline timing unit suite: `npm run test:timing`
-- Feature unit suites: `npm run test:extractor:unit` · `npm run test:media-hub:unit`
+- Feature unit suites: `npm run test:extractor:unit` · `npm run test:media-hub:unit` · `npm run test:lenses:unit` · `npm run test:ai-engines:unit`
 - Full production E2E suite: `npm run test:e2e`
 - Never commit `.env`, API keys, `data/*.sqlite*`, or temporary artifacts.

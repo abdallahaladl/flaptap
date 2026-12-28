@@ -1,6 +1,8 @@
 /* ==========================================================================
-   CREATOR RADAR — 25% / 75% RESIZABLE MEDIA STUDY PLAYER (channels/player.js)
-   - Default 25% media / 75% study workspace with ALWAYS-VISIBLE drag resizer
+   STUDY RADAR — VIDEO-FIRST RESIZABLE STUDY PLAYER (channels/player.js)
+   - Video is the primary pane (never below 50%); the study panel on the right
+     is draggable from 0–50%, scrollable, and collapses into a slim edge rail
+   - Radial study-mode wheel for Expressions / Notes / Paste Transcript
    - Adaptive multi-platform embeds (YouTube, TikTok, Instagram, Vimeo, Podcast)
    - Expressions (with unlimited Review Check +1), Notes, Paste Transcript -> AI
    - Clip A/B looping, speed control (0.75x / 1x / 1.25x), Open in Media Hub
@@ -12,22 +14,75 @@
   const esc = U.escapeHtml;
   const api = global.FlaptapChannelsApi;
   const speech = global.FlaptapChannelsSpeech;
-  const WIDTH_STORAGE_KEY = 'flaptap_radar_media_width';
-  const DEFAULT_SPLIT_PCT = 25;
-  const MIN_SPLIT_PCT = 18;
-  const MAX_SPLIT_PCT = 65;
+  const WIDTH_STORAGE_KEY = 'flaptap_radar_side_width';
+  const RAIL_STORAGE_KEY = 'flaptap_radar_side_collapsed';
+  const DEFAULT_SIDE_PCT = 25;
+  const MAX_SIDE_PCT = 50;
+  const MIN_VIDEO_PCT = 50;
+  const SIDE_SNAP_PCT = 8;
+
+  const RATE_MIN = 0.25;
+  const RATE_MAX = 2;
+  const RATE_STEP = 0.25;
+  const RATE_OPTIONS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+  const SEEK_STEP_DEFAULT = 2;
+  const SEEK_STEP_MIN = 1;
+  const SEEK_STEP_MAX = 10;
+  const SEEK_FINE_SEC = 0.25;
+  const SEEK_JUMP_SEC = 10;
+  const SEEK_STEP_STORAGE_KEY = 'flaptap_radar_seek_step';
+
+  function formatRateValue(rate) {
+    const v = Math.min(RATE_MAX, Math.max(RATE_MIN, Math.round((Number(rate) || 1) * 100) / 100));
+    return `${Number.isInteger(v) ? v : v.toFixed(2).replace(/0$/, '')}×`;
+  }
+
+  function formatClock(sec) {
+    const total = Math.max(0, Math.floor(Number(sec) || 0));
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    return `${m}:${String(s).padStart(2, '0')}`;
+  }
 
   function loadSavedWidth() {
     try {
       const v = Number(localStorage.getItem(WIDTH_STORAGE_KEY));
-      if (Number.isFinite(v) && v >= MIN_SPLIT_PCT && v <= MAX_SPLIT_PCT) return v;
+      if (Number.isFinite(v) && v > SIDE_SNAP_PCT && v <= MAX_SIDE_PCT) return v;
     } catch {}
-    return DEFAULT_SPLIT_PCT;
+    return DEFAULT_SIDE_PCT;
   }
 
   function saveWidth(pct) {
     try {
       localStorage.setItem(WIDTH_STORAGE_KEY, String(pct));
+    } catch {}
+  }
+
+  function loadSavedRail() {
+    try {
+      return localStorage.getItem(RAIL_STORAGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  function saveRail(collapsed) {
+    try {
+      localStorage.setItem(RAIL_STORAGE_KEY, collapsed ? '1' : '0');
+    } catch {}
+  }
+
+  function loadSeekStep() {
+    try {
+      const v = Number(localStorage.getItem(SEEK_STEP_STORAGE_KEY));
+      if (Number.isFinite(v) && v >= SEEK_STEP_MIN && v <= SEEK_STEP_MAX) return Math.round(v);
+    } catch {}
+    return SEEK_STEP_DEFAULT;
+  }
+
+  function saveSeekStep(step) {
+    try {
+      localStorage.setItem(SEEK_STEP_STORAGE_KEY, String(step));
     } catch {}
   }
 
@@ -80,7 +135,8 @@
     const playerYt = global.FlaptapChannelsYt?.createController?.() || null;
     const htmlMedia = global.FlaptapChannelsYt?.createHtmlMediaController?.() || null;
 
-    let resizerBound = false;
+    let modeWheelSpinAt = 0;
+    let widthSaveTimer = null;
     let notesTimer = null;
     let notesSavedStatus = '';
 
@@ -113,19 +169,179 @@
       return detail.videos.findIndex((v) => v.id === st.playerVideoId);
     }
 
-    function applySplitWidth(pct, persist = false) {
-      const clamped = Math.max(MIN_SPLIT_PCT, Math.min(MAX_SPLIT_PCT, Math.round(pct * 10) / 10));
-      const st = getState();
-      st.playerMediaPct = clamped;
+    const CHEVRON_RIGHT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+    const CHEVRON_LEFT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>';
+
+    const SIDE_MODES = [
+      {
+        id: 'expressions',
+        label: 'Expressions',
+        icon: ICON.shelf,
+      },
+      {
+        id: 'notes',
+        label: 'Notes',
+        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h9l5 5V19a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19V4.5Z"/><path d="M14 4.5V10h5M8.5 13.5h7M8.5 17h4.5"/></svg>',
+      },
+      {
+        id: 'transcript',
+        label: 'Paste Transcript',
+        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 11h16M4 16h10M4 21h7"/></svg>',
+      },
+    ];
+
+    function sideModeIndex(mode) {
+      const idx = SIDE_MODES.findIndex((m) => m.id === mode);
+      return idx < 0 ? 0 : idx;
+    }
+
+    // The sidebar value is the share of the body the study side owns, divider
+    // included, so sidebar 25% + video 75% (capped at 50/50 to keep the video
+    // dominant).
+    function maxSidePct() {
+      return MAX_SIDE_PCT;
+    }
+
+    function paintSideWidth(pct) {
       const shell = document.getElementById('ch-player-shell');
-      if (shell) {
-        shell.style.setProperty('--ch-media-width', `${clamped}%`);
+      if (shell) shell.style.setProperty('--ch-side-width', `${pct}%`);
+      const resizer = document.getElementById('ch-split-resizer');
+      if (resizer) resizer.setAttribute('aria-valuenow', String(Math.round(pct)));
+    }
+
+    function setSideCollapsed(collapsed, persist = false) {
+      const st = getState();
+      st.playerSideCollapsed = collapsed;
+      const body = document.getElementById('ch-player-body');
+      if (body) body.classList.toggle('is-side-collapsed', collapsed);
+      const badge = document.getElementById('ch-split-badge');
+      if (badge && collapsed) badge.hidden = true;
+      if (persist) saveRail(collapsed);
+    }
+
+    function expandSide(persist = false) {
+      const st = getState();
+      const fallback = st.playerSideWidthPct > SIDE_SNAP_PCT ? st.playerSideWidthPct : DEFAULT_SIDE_PCT;
+      const pct = Math.min(maxSidePct(), Math.max(SIDE_SNAP_PCT + 2, st.playerSideLastWidthPct || fallback));
+      st.playerSideWidthPct = pct;
+      paintSideWidth(pct);
+      setSideCollapsed(false, persist);
+      if (persist) saveWidth(pct);
+      return pct;
+    }
+
+    function applySideWidth(pct, persist = false) {
+      const st = getState();
+      const clamped = Math.max(0, Math.min(maxSidePct(), Math.round(pct * 10) / 10));
+      st.playerSideWidthPct = clamped;
+      if (clamped > SIDE_SNAP_PCT) {
+        st.playerSideLastWidthPct = clamped;
+        scheduleSaveWidth(clamped);
       }
-      document.querySelectorAll('[data-ch-split-preset]').forEach((btn) => {
-        btn.classList.toggle('active', Math.abs(Number(btn.dataset.chSplitPreset) - clamped) < 1.5);
-      });
+      paintSideWidth(clamped);
+      if (persist && clamped <= SIDE_SNAP_PCT) {
+        setSideCollapsed(true, true);
+        return clamped;
+      }
+      setSideCollapsed(false, false);
       if (persist) saveWidth(clamped);
       return clamped;
+    }
+
+    function scheduleSaveWidth(pct) {
+      if (widthSaveTimer) clearTimeout(widthSaveTimer);
+      widthSaveTimer = setTimeout(() => {
+        widthSaveTimer = null;
+        saveWidth(pct);
+      }, 180);
+    }
+
+    // Persist the current split and collapse state immediately, so closing the
+    // player (or losing the pointer mid-drag) never loses the last width.
+    function flushPlayerSplit() {
+      if (widthSaveTimer) {
+        clearTimeout(widthSaveTimer);
+        widthSaveTimer = null;
+      }
+      const st = getState();
+      if (st.playerSideWidthPct > SIDE_SNAP_PCT) saveWidth(st.playerSideWidthPct);
+      if (st.playerSideCollapsed != null) saveRail(st.playerSideCollapsed);
+    }
+
+    function nudgeSidebar(delta) {
+      const st = getState();
+      if (st.playerSideCollapsed) {
+        if (delta > 0) expandSide(true);
+        return;
+      }
+      applySideWidth((st.playerSideWidthPct || DEFAULT_SIDE_PCT) + delta, true);
+    }
+
+    function buildModeWheelHtml(activeTab, itemsCount) {
+      const activeIdx = sideModeIndex(activeTab);
+      const active = SIDE_MODES[activeIdx];
+      const orbs = SIDE_MODES.map((mode, idx) => {
+        const isActive = idx === activeIdx;
+        const label = mode.id === 'expressions' ? `Expressions (${itemsCount})` : mode.label;
+        return `<button type="button" class="ch-mode-orb ${isActive ? 'is-active' : ''}" role="radio" aria-checked="${isActive}" aria-label="${esc(label)}" title="${esc(label)}" data-ch-player-tab="${mode.id}" style="--slot:${idx * 120}">
+          <span class="ch-mode-orb-face">${mode.icon}</span>
+        </button>`;
+      }).join('');
+      return `<div class="ch-mode-wheel" role="radiogroup" aria-label="Study panel mode" tabindex="0" data-wheel-active="${esc(active.id)}">
+        <span class="ch-mode-wheel-aura" aria-hidden="true"></span>
+        <span class="ch-mode-wheel-ring" aria-hidden="true"></span>
+        <span class="ch-mode-wheel-arc" aria-hidden="true" style="transform:rotate(${activeIdx * 120}deg)"></span>
+        <span class="ch-mode-wheel-notch" aria-hidden="true"></span>
+        ${orbs}
+        <button type="button" class="ch-mode-wheel-hub" data-ch-act="cycle-mode" aria-label="Next study panel mode" title="Cycle mode · Scroll the wheel">
+          <span class="ch-mode-wheel-hub-icon">${active.icon}</span>
+        </button>
+        <span class="ch-mode-wheel-caption" aria-live="polite">${esc(active.label)}${active.id === 'expressions' ? ` · ${itemsCount}` : ''}</span>
+      </div>`;
+    }
+
+    function selectSideMode(mode) {
+      const idx = SIDE_MODES.findIndex((m) => m.id === mode);
+      if (idx < 0) return;
+      const st = getState();
+      const from = sideModeIndex(st.playerSideTab || 'expressions');
+      if (st.playerSideTab === mode && !st.playerSideCollapsed) return;
+      st.playerSideTab = mode;
+      if (st.playerSideCollapsed) expandSide(true);
+      refreshSide({ wheelFrom: from, wheelTo: idx });
+    }
+
+    function cycleSideMode(dir = 1) {
+      const from = sideModeIndex(getState().playerSideTab || 'expressions');
+      const next = (from + (dir > 0 ? 1 : -1) + SIDE_MODES.length) % SIDE_MODES.length;
+      selectSideMode(SIDE_MODES[next].id);
+    }
+
+    function initModeWheel(root) {
+      const wheel = (root || document).querySelector?.('.ch-mode-wheel');
+      if (!wheel || wheel.dataset.bound === '1') return;
+      wheel.dataset.bound = '1';
+      wheel.addEventListener(
+        'wheel',
+        (e) => {
+          if (Math.abs(e.deltaY) < 2) return;
+          e.preventDefault();
+          const now = Date.now();
+          if (now - modeWheelSpinAt < 420) return;
+          modeWheelSpinAt = now;
+          cycleSideMode(e.deltaY > 0 ? 1 : -1);
+        },
+        { passive: false },
+      );
+      wheel.addEventListener('keydown', (e) => {
+        const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
+        if (!keys.includes(e.key)) return;
+        e.preventDefault();
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') cycleSideMode(1);
+        else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') cycleSideMode(-1);
+        else if (e.key === 'Home') selectSideMode(SIDE_MODES[0].id);
+        else selectSideMode(SIDE_MODES[SIDE_MODES.length - 1].id);
+      });
     }
 
     function initResizer() {
@@ -133,6 +349,17 @@
       const body = document.getElementById('ch-player-body');
       const badge = document.getElementById('ch-split-badge');
       if (!resizer || !body) return;
+
+      const expandBtn = document.getElementById('ch-side-expand');
+      if (expandBtn && expandBtn.dataset.bound !== '1') {
+        expandBtn.dataset.bound = '1';
+        expandBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          expandSide(true);
+        });
+      }
+
       if (resizer.dataset.bound === '1') return;
       resizer.dataset.bound = '1';
 
@@ -140,19 +367,23 @@
 
       const pctFromClientX = (clientX) => {
         const rect = body.getBoundingClientRect();
-        if (rect.width <= 0) return DEFAULT_SPLIT_PCT;
+        if (rect.width <= 0) return DEFAULT_SIDE_PCT;
         const isRtl = document.documentElement.getAttribute('dir') === 'rtl';
-        let pct = ((clientX - rect.left) / rect.width) * 100;
-        if (isRtl) pct = 100 - pct;
-        return Math.max(MIN_SPLIT_PCT, Math.min(MAX_SPLIT_PCT, Math.round(pct * 10) / 10));
+        const pct = isRtl
+          ? ((clientX - rect.left) / rect.width) * 100
+          : ((rect.right - clientX) / rect.width) * 100;
+        return Math.max(0, Math.min(maxSidePct(), Math.round(pct * 10) / 10));
       };
 
       const onMove = (e) => {
         if (!dragging) return;
-        const next = applySplitWidth(pctFromClientX(e.clientX), false);
+        const next = applySideWidth(pctFromClientX(e.clientX), false);
         if (badge) {
           badge.hidden = false;
-          badge.textContent = `${Math.round(next)}% / ${Math.round(100 - next)}%`;
+          badge.classList.toggle('is-snap', next <= SIDE_SNAP_PCT);
+          badge.textContent = next <= SIDE_SNAP_PCT
+            ? 'Release to hide panel'
+            : `${Math.round(100 - next)}% video · ${Math.round(next)}% panel`;
         }
       };
 
@@ -161,34 +392,46 @@
         dragging = false;
         document.body.classList.remove('is-ch-resizing');
         resizer.classList.remove('is-dragging');
-        if (badge) badge.hidden = true;
-        saveWidth(getState().playerMediaPct || DEFAULT_SPLIT_PCT);
+        if (badge) {
+          badge.hidden = true;
+          badge.classList.remove('is-snap');
+        }
+        const pct = getState().playerSideWidthPct || 0;
+        if (pct <= SIDE_SNAP_PCT) setSideCollapsed(true, true);
+        flushPlayerSplit();
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', endDrag);
         window.removeEventListener('pointercancel', endDrag);
+        window.removeEventListener('blur', endDrag);
       };
 
       resizer.addEventListener('pointerdown', (e) => {
         if (e.button !== 0) return;
+        if (e.target.closest('.ch-side-expand')) return;
         e.preventDefault();
+        if (getState().playerSideCollapsed) expandSide(false);
         dragging = true;
         document.body.classList.add('is-ch-resizing');
         resizer.classList.add('is-dragging');
+        try {
+          resizer.setPointerCapture(e.pointerId);
+        } catch {}
         window.addEventListener('pointermove', onMove);
         window.addEventListener('pointerup', endDrag);
         window.addEventListener('pointercancel', endDrag);
+        window.addEventListener('blur', endDrag);
       });
 
       resizer.addEventListener('dblclick', () => {
-        applySplitWidth(DEFAULT_SPLIT_PCT, true);
+        applySideWidth(DEFAULT_SIDE_PCT, true);
       });
 
       resizer.addEventListener('keydown', (e) => {
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
         e.preventDefault();
         const isRtl = document.documentElement.getAttribute('dir') === 'rtl';
-        const delta = (e.key === 'ArrowRight' ? 2 : -2) * (isRtl ? -1 : 1);
-        applySplitWidth((getState().playerMediaPct || DEFAULT_SPLIT_PCT) + delta, true);
+        const delta = (e.key === 'ArrowLeft' ? 3 : -3) * (isRtl ? -1 : 1);
+        nudgeSidebar(delta);
       });
     }
 
@@ -301,7 +544,7 @@
       slot.innerHTML = `<div class="ch-reel-fallback">
         ${thumbImgHtml(v)}
         <div class="ch-reel-fallback-card">
-          <p>${st.playerError ? 'Inline playback restricted by platform.' : 'External Creator Post'}</p>
+          <p>${st.playerError ? 'Inline playback restricted by platform.' : 'External post'}</p>
           <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
             <a class="ch-btn ch-btn-primary ch-btn-sm" href="${esc(v.sourceUrl)}" target="_blank" rel="noopener">${ICON.ext}<span>Open Source</span></a>
             <button type="button" class="ch-btn ch-btn-ghost ch-btn-sm" data-ch-act="open-in-studio" data-video="${esc(v.id)}">${ICON.sparkle}<span>Open in Studio</span></button>
@@ -337,12 +580,340 @@
 
     function cycleRate() {
       const st = getState();
-      const rates = [1.0, 0.75, 1.25];
-      const idx = rates.findIndex((r) => Math.abs(r - st.playerRate) < 0.05);
-      st.playerRate = rates[(idx + 1) % rates.length];
-      playerYt?.setRate?.(st.playerRate);
-      htmlMedia?.setRate?.(st.playerRate);
+      const next = st.playerRate >= RATE_MAX - 0.001 ? RATE_MIN : st.playerRate + RATE_STEP;
+      applyRate(next);
+    }
+
+    /* ---------- Playback transport ---------- */
+
+    let hudTimer = null;
+
+    function flashHud(label, hint = '', retry = true) {
+      const el = document.getElementById('ch-player-hud');
+      if (!el) {
+        // A re-render can swap the stage between the transport action and this
+        // paint, so retry once on the next tick.
+        if (retry) setTimeout(() => flashHud(label, hint, false), 60);
+        return;
+      }
+      el.innerHTML = `<span class="ch-hud-label">${esc(label)}</span>${hint ? `<span class="ch-hud-hint">${esc(hint)}</span>` : ''}`;
+      el.classList.remove('is-visible');
+      void el.offsetWidth;
+      el.classList.add('is-visible');
+      clearTimeout(hudTimer);
+      hudTimer = setTimeout(() => {
+        el.classList.remove('is-visible');
+        hudTimer = null;
+      }, 950);
+    }
+
+    function applyRate(nextRate, opts = {}) {
+      const st = getState();
+      // Number(0) is falsy: without an explicit finite check, stepping below
+      // 0.25 wrapped back up to 1× instead of holding at the minimum.
+      const requested = Number(nextRate);
+      const base = Number.isFinite(requested) ? requested : 1;
+      const snapped = Math.round(base / RATE_STEP) * RATE_STEP;
+      const clamped = Math.min(RATE_MAX, Math.max(RATE_MIN, snapped));
+      const value = Math.round(clamped * 100) / 100;
+      if (Math.abs(value - st.playerRate) < 0.001) {
+        flashHud(`${formatRateValue(value)}`, value >= RATE_MAX ? 'Fastest' : value <= RATE_MIN ? 'Slowest' : 'Playback speed');
+        return value;
+      }
+      st.playerRate = value;
+      playerYt?.setRate?.(value);
+      htmlMedia?.setRate?.(value);
       refreshRailOnly();
+      if (!opts.silent) {
+        flashHud(formatRateValue(value), value === 1 ? 'Normal speed' : 'Playback speed');
+      }
+      return value;
+    }
+
+    function nudgeRate(dir = 1) {
+      const st = getState();
+      return applyRate((Number(st.playerRate) || 1) + (dir > 0 ? RATE_STEP : -RATE_STEP));
+    }
+
+    function getSeekStep() {
+      const st = getState();
+      const v = Number(st.playerSeekStep);
+      if (!Number.isFinite(v) || v <= 0) return SEEK_STEP_DEFAULT;
+      return Math.min(SEEK_STEP_MAX, Math.max(SEEK_STEP_MIN, Math.round(v)));
+    }
+
+    function setSeekStep(next, opts = {}) {
+      const st = getState();
+      // Same falsy-zero trap as playback speed: stepping below 1s used to fall
+      // back to the 2s default instead of stopping at the minimum.
+      const requested = Number(next);
+      const base = Number.isFinite(requested) ? requested : SEEK_STEP_DEFAULT;
+      const value = Math.min(SEEK_STEP_MAX, Math.max(SEEK_STEP_MIN, Math.round(base)));
+      const changed = value !== getSeekStep();
+      st.playerSeekStep = value;
+      if (changed) saveSeekStep(value);
+      refreshRailOnly();
+      if (!opts.silent && changed) flashHud(`${value}s`, 'Seek step');
+      return value;
+    }
+
+    function getPlaybackDuration() {
+      return playerYt?.getDuration?.() || htmlMedia?.getDuration?.() || 0;
+    }
+
+    function seekRelative(seconds) {
+      const delta = Number(seconds) || 0;
+      if (!delta) return null;
+      let applied = null;
+      if (playerYt) applied = playerYt.seekBy?.(delta) ?? null;
+      if (applied == null && htmlMedia) applied = htmlMedia.seekBy?.(delta) ?? null;
+      if (applied == null) {
+        flashHud('Seeking unavailable', 'External player');
+        return null;
+      }
+      const duration = getPlaybackDuration();
+      const label = `${delta > 0 ? '+' : '−'}${Math.abs(delta)}s`;
+      flashHud(label, `${formatClock(applied)}${duration ? ` / ${formatClock(duration)}` : ''}`);
+      return applied;
+    }
+
+    function togglePlay() {
+      if (getState().playerError) return null;
+      let nowPlaying = null;
+      if (playerYt) nowPlaying = playerYt.togglePlay?.() ?? null;
+      if (nowPlaying == null && htmlMedia) nowPlaying = htmlMedia.togglePlay?.() ?? null;
+      if (nowPlaying == null) {
+        flashHud('Playback unavailable', 'External player');
+        return null;
+      }
+      flashHud(nowPlaying ? 'Playing' : 'Paused');
+      return nowPlaying;
+    }
+
+    function toggleMute() {
+      let muted = null;
+      if (playerYt) muted = playerYt.toggleMute?.() ?? null;
+      if (muted == null && htmlMedia) muted = htmlMedia.toggleMute?.() ?? null;
+      if (muted == null) {
+        flashHud('Audio unavailable', 'External player');
+        return null;
+      }
+      flashHud(muted ? 'Muted' : 'Sound on');
+      return muted;
+    }
+
+    function toggleFullscreen() {
+      const el = document.getElementById('ch-player-shell');
+      if (!el) return false;
+      const doc = document;
+      if (doc.fullscreenElement) {
+        void doc.exitFullscreen?.().catch?.(() => {});
+        return false;
+      }
+      const req = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (!req) {
+        flashHud('Fullscreen unavailable');
+        return false;
+      }
+      try {
+        const res = req.call(el);
+        if (res && typeof res.catch === 'function') res.catch(() => {});
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    /* ---------- Panel modes ---------- */
+
+    function toggleShortcuts(force) {
+      const st = getState();
+      const next = typeof force === 'boolean' ? force : !st.playerShortcuts;
+      st.playerShortcuts = next;
+      const sheet = document.getElementById('ch-shortcuts-sheet');
+      if (sheet) sheet.hidden = !next;
+      const btn = document.querySelector('[data-ch-act="player-shortcuts"]');
+      if (btn) btn.classList.toggle('is-active', next);
+      return next;
+    }
+
+    /* ---------- Keyboard focus guard ---------- */
+
+    // A focused YouTube iframe swallows every keydown (cross-origin frames do not
+    // bubble events), so the parent document reclaims focus right after any click
+    // lands inside the embedded player. The click still reaches YouTube, but the
+    // arrow keys keep driving our transport.
+    let focusGuardBound = false;
+
+    function isPlayerIframe(el) {
+      if (!el || el.tagName !== 'IFRAME') return false;
+      const host = document.getElementById('ch-player-host');
+      return Boolean(host && host.contains(el));
+    }
+
+    function reclaimKeyboardFocus() {
+      const active = document.activeElement;
+      if (!isPlayerIframe(active)) return false;
+      try {
+        active.blur();
+      } catch {}
+      const body = document.body;
+      if (!body.hasAttribute('tabindex')) body.setAttribute('tabindex', '-1');
+      try {
+        body.focus({ preventScroll: true });
+      } catch {}
+      return true;
+    }
+
+    function ensureFocusGuard() {
+      if (focusGuardBound) return;
+      focusGuardBound = true;
+      global.addEventListener('blur', () => {
+        if (!getState().playerOpen) return;
+        if (getState().playerMenu) setValueMenu('');
+        setTimeout(reclaimKeyboardFocus, 0);
+      });
+      document.addEventListener(
+        'focusin',
+        (e) => {
+          if (!getState().playerOpen) return;
+          if (isPlayerIframe(e.target)) setTimeout(reclaimKeyboardFocus, 0);
+        },
+        true,
+      );
+    }
+
+    function scheduleFocusReclaim() {
+      [0, 180, 700].forEach((ms) => setTimeout(() => {
+        if (getState().playerOpen) reclaimKeyboardFocus();
+      }, ms));
+    }
+
+    /* ---------- Keyboard transport map ---------- */
+
+    function handleKeydown(e) {
+      const handled = dispatchKey(e);
+      if (handled) e.preventDefault();
+      return handled;
+    }
+
+    function dispatchKey(e) {
+      const st = getState();
+      if (!st.playerOpen) return false;
+      if (e.defaultPrevented) return false;
+      if (e.metaKey || e.ctrlKey) return false;
+      const t = e.target;
+      if (t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return false;
+
+      const key = e.key;
+
+      if (key === 'Escape') {
+        if (st.playerMenu) {
+          setValueMenu('');
+          return true;
+        }
+        if (st.playerShortcuts) {
+          toggleShortcuts(false);
+          return true;
+        }
+        return false; // the host handler closes the player
+      }
+
+      // While a value spinner is open, arrows walk its options instead of the queue.
+      if (st.playerMenu && ['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(key)) {
+        const options = Array.from(document.querySelectorAll('.ch-value-menu .ch-value-option'));
+        if (options.length) {
+          const i = options.indexOf(document.activeElement);
+          let next = 0;
+          if (key === 'End') next = options.length - 1;
+          else if (key === 'Home') next = 0;
+          else if (i < 0) next = 0;
+          else next = (i + (key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
+          try {
+            options[next].focus({ preventScroll: true });
+          } catch {}
+          return true;
+        }
+      }
+
+      if (key === '?' || (key === '/' && e.shiftKey)) {
+        toggleShortcuts();
+        return true;
+      }
+
+      if (key === 'ArrowLeft' || key === 'ArrowRight') {
+        const dir = key === 'ArrowRight' ? 1 : -1;
+        const magnitude = e.altKey ? SEEK_JUMP_SEC : e.shiftKey ? SEEK_FINE_SEC : getSeekStep();
+        seekRelative(dir * magnitude);
+        return true;
+      }
+
+      if (key === 'ArrowUp' || key === 'ArrowDown' || key === 'k' || key === 'K' || key === 'j' || key === 'J') {
+        const dir = key === 'ArrowUp' || key === 'k' || key === 'K' ? -1 : 1;
+        step(dir);
+        return true;
+      }
+
+      if (key === ' ' || key === 'Spacebar' || key === 'p' || key === 'P') {
+        if ((key === ' ' || key === 'Spacebar') && t?.closest?.('button, a, [role="button"]')) return false;
+        togglePlay();
+        return true;
+      }
+
+      // Shift + . / Shift + , step playback speed by exactly 0.25.
+      if ((e.shiftKey && (key === '.' || key === '>')) || key === '+' || key === '=') {
+        nudgeRate(1);
+        return true;
+      }
+      if ((e.shiftKey && (key === ',' || key === '<')) || key === '-' || key === '_') {
+        nudgeRate(-1);
+        return true;
+      }
+
+      if (key === '0') {
+        applyRate(1);
+        return true;
+      }
+
+      if (key === 'r' || key === 'R') {
+        toggleLoop();
+        return true;
+      }
+
+      if (key === 'm' || key === 'M') {
+        toggleMute();
+        return true;
+      }
+
+      if (key === 'f' || key === 'F') {
+        toggleFullscreen();
+        return true;
+      }
+
+      if (key === 't' || key === 'T') {
+        cycleSideMode(1);
+        return true;
+      }
+
+      if (key === 'd' || key === 'D') {
+        const v = currentVideo();
+        if (v && typeof onToggleDone === 'function') {
+          onToggleDone(v.id, v.status !== 'done');
+          return true;
+        }
+        return false;
+      }
+
+      if (key === '[') {
+        nudgeSidebar(-3);
+        return true;
+      }
+      if (key === ']') {
+        nudgeSidebar(3);
+        return true;
+      }
+
+      return false;
     }
 
     function toggleLoop() {
@@ -351,6 +922,7 @@
       playerYt?.setLoop?.(st.playerLoop);
       htmlMedia?.setLoop?.(st.playerLoop);
       refreshRailOnly();
+      flashHud(st.playerLoop ? 'Loop on' : 'Loop off');
     }
 
     function mountAiSelectorIfNeeded() {
@@ -384,31 +956,155 @@
         });
       }
       const slot = document.getElementById('ch-player-ai-slot');
-      if (slot && global.FlaptapAntigravityLink && !slot.dataset.mounted) {
+      if (slot && global.FlaptapAiEngines && !slot.dataset.mounted) {
         slot.dataset.mounted = '1';
-        global.FlaptapAntigravityLink.mount(slot, { compact: true });
+        global.FlaptapAiEngines.mount(slot);
       }
     }
 
-    function buildDockHtml(v, idx) {
+    function buildDockHtml(v) {
       const st = getState();
-      const isDone = v.status === 'done';
-      const justDone = st.lastDoneId === v.id;
       const review = st.videoReview.videoId === v.id ? st.videoReview : null;
       const itemsCount = review?.items?.length || v.reviewCount || 0;
 
-      return `<div class="ch-dock-group">
-          <button type="button" class="ch-dock-btn" data-ch-act="player-prev" ${idx <= 0 && (getDetail()?.pagination?.page || 1) <= 1 ? 'disabled' : ''} title="Previous (Up / K)">${ICON.up}</button>
-          <button type="button" class="ch-dock-orb ${isDone ? 'is-done' : ''} ${justDone ? 'is-burst' : ''}" data-ch-act="check-all" data-video="${esc(v.id)}" aria-pressed="${isDone}" title="${isDone ? 'Completed (D)' : 'Mark complete (D)'}">${ICON.check}</button>
-          <button type="button" class="ch-dock-btn ch-dock-next" data-ch-act="player-done-next" data-video="${esc(v.id)}" title="Complete &amp; Next">${ICON.down}<span>Next</span></button>
-        </div>
-        <div class="ch-dock-group">
-          <button type="button" class="ch-dock-btn ${st.playerRate !== 1 ? 'is-active' : ''}" data-ch-act="player-rate" title="Cycle speed">${st.playerRate}×</button>
-          <button type="button" class="ch-dock-btn ${st.playerLoop ? 'is-active' : ''}" data-ch-act="player-loop" title="Loop active clip">${ICON.reset}<span>Loop</span></button>
-          <button type="button" class="ch-dock-btn ch-rail-drawer-btn" data-ch-act="player-drawer" title="Study panel">${ICON.shelf}<span>${itemsCount}</span></button>
-          <button type="button" class="ch-dock-btn" data-ch-act="open-in-studio" data-video="${esc(v.id)}" title="Open in Media Hub Studio">${ICON.sparkle}<span>Studio</span></button>
-          <a class="ch-dock-btn" href="${esc(v.sourceUrl)}" target="_blank" rel="noopener" title="Open original">${ICON.ext}</a>
+      return `<div class="ch-dock-cluster ch-dock-tools" role="group" aria-label="Study tools">
+          <button type="button" class="ch-dock-key ${st.playerLoop ? 'is-active' : ''}" data-ch-act="player-loop" aria-pressed="${Boolean(st.playerLoop)}" aria-label="Loop" title="Loop · R">${ICON.reset}</button>
+          <button type="button" class="ch-dock-key ch-dock-count ${st.playerDrawerOpen ? 'is-active' : ''}" data-ch-act="player-drawer" aria-label="Study panel" title="Study panel · T"><span class="ch-dock-count-icon">${ICON.shelf}</span><b>${itemsCount}</b></button>
+          <button type="button" class="ch-dock-key" data-ch-act="open-in-studio" data-video="${esc(v.id)}" aria-label="Open in Media Hub" title="Open in Media Hub">${ICON.sparkle}</button>
+          <button type="button" class="ch-dock-key ${st.playerShortcuts ? 'is-active' : ''}" data-ch-act="player-shortcuts" aria-label="Keyboard shortcuts" title="Keyboard shortcuts · ?">${ICON.keyboard}</button>
+          <a class="ch-dock-key" href="${esc(v.sourceUrl)}" target="_blank" rel="noopener" aria-label="Open original" title="Open original source">${ICON.ext}</a>
         </div>`;
+    }
+
+    /* ---------- Left value rail: speed · seek step (value circle + spinner) ---------- */
+
+    const SEEK_OPTIONS = Array.from({ length: SEEK_STEP_MAX - SEEK_STEP_MIN + 1 }, (_, i) => SEEK_STEP_MIN + i);
+    const MENU_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+
+    let menuDismissBound = false;
+
+    // Clicking anywhere outside a value pill dismisses its spinner without
+    // touching the player state.
+    function ensureMenuDismiss() {
+      if (menuDismissBound) return;
+      menuDismissBound = true;
+      document.addEventListener(
+        'mousedown',
+        (e) => {
+          if (!getState().playerMenu) return;
+          if (e.target?.closest?.('.ch-vrail-pill')) return;
+          setValueMenu('');
+        },
+        true,
+      );
+    }
+
+    function setValueMenu(kind) {
+      const st = getState();
+      const next = kind || '';
+      if ((st.playerMenu || '') === next) return;
+      st.playerMenu = next;
+      refreshRailOnly();
+      if (next) {
+        ensureMenuDismiss();
+        requestAnimationFrame(() => {
+          const menu = document.querySelector('.ch-value-menu');
+          const target = menu?.querySelector('.ch-value-option[aria-checked="true"]') || menu?.querySelector('.ch-value-option');
+          try {
+            target?.focus({ preventScroll: true });
+          } catch {}
+        });
+      }
+    }
+
+    function buildValueMenuHtml(kind) {
+      const st = getState();
+      if (st.playerMenu !== kind) return '';
+      const isRate = kind === 'rate';
+      const current = isRate ? Number(st.playerRate) || 1 : getSeekStep();
+      const options = isRate ? RATE_OPTIONS : SEEK_OPTIONS;
+      const label = isRate ? 'Playback speed' : 'Back / forward step';
+      return `<div class="ch-value-menu" role="menu" aria-label="${label}">
+        ${options
+          .map((option) => {
+            const selected = Math.abs(option - current) < 0.001;
+            const text = isRate ? formatRateValue(option) : `${option}s`;
+            return `<button type="button" role="menuitemradio" aria-checked="${selected}" class="ch-value-option${selected ? ' is-selected' : ''}" data-ch-act="${isRate ? 'rate-select' : 'seek-select'}" data-value="${option}" tabindex="${selected ? '0' : '-1'}">
+              <span>${text}</span>${selected ? MENU_CHECK : ''}
+            </button>`;
+          })
+          .join('')}
+      </div>`;
+    }
+
+    // Two vertical pills on the left edge: the circle shows the current value and
+    // opens the spinner; the glyph below names the control.
+    function buildValueRailHtml() {
+      const st = getState();
+      const rate = Number(st.playerRate) || 1;
+      const seek = getSeekStep();
+      const pill = (kind, value, active, icon, label) => `<div class="ch-vrail-pill${active ? ' is-active' : ''}${st.playerMenu === kind ? ' is-open' : ''}">
+          <button type="button" class="ch-vrail-badge" data-ch-act="${kind}-menu" aria-haspopup="menu" aria-expanded="${st.playerMenu === kind}" aria-label="${label}: ${value}. Choose a value">${value}</button>
+          <span class="ch-vrail-icon" aria-hidden="true">${icon}</span>
+          ${buildValueMenuHtml(kind)}
+        </div>`;
+      return `<div id="ch-value-rail" class="ch-vrail" role="group" aria-label="Playback values">
+        ${pill('rate', formatRateValue(rate), Math.abs(rate - 1) > 0.001, ICON.gauge, 'Playback speed')}
+        ${pill('seek', `${seek}s`, seek !== SEEK_STEP_DEFAULT, ICON.skip, 'Back / forward step')}
+      </div>`;
+    }
+
+    // Vertical queue rail pinned to the right of the video: up = previous clip,
+    // down = next clip (no completion), check = complete this clip and advance.
+    function buildQueueRailHtml(v, idx) {
+      const isDone = v.status === 'done';
+      const justDone = getState().lastDoneId === v.id;
+      const atFirst = idx <= 0 && (getDetail()?.pagination?.page || 1) <= 1;
+      return `<div id="ch-queue-rail" class="ch-qrail" role="group" aria-label="Queue controls">
+        <button type="button" class="ch-qrail-btn" data-ch-act="player-prev" ${atFirst ? 'disabled' : ''} aria-label="Previous video" title="Previous video · ↑">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5h8"/><path d="m6 14.5 6-6 6 6"/></svg>
+        </button>
+        <button type="button" class="ch-qrail-btn" data-ch-act="player-next" aria-label="Next video" title="Next video · ↓">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9.5 6 6 6-6"/><path d="M8 19.5h8"/></svg>
+        </button>
+        <button type="button" class="ch-qrail-btn ch-qrail-done ${isDone ? 'is-done' : ''} ${justDone ? 'is-burst' : ''}" data-ch-act="player-done-next" data-video="${esc(v.id)}" aria-pressed="${isDone}" aria-label="${isDone ? 'Completed — go to next video' : 'Mark complete and go to next video'}" title="${isDone ? 'Completed — go to next video' : 'Mark complete and go to next video'}">
+          ${ICON.check}
+        </button>
+      </div>`;
+    }
+
+    function buildShortcutsHtml() {
+      const seekStep = getSeekStep();
+      const rows = [
+        ['← / →', `Back / forward ${seekStep}s`],
+        ['Shift ← →', 'Nudge 0.25s'],
+        ['Alt ← →', 'Jump 10s'],
+        ['↑ / ↓', 'Previous / next video'],
+        ['Space', 'Play / pause'],
+        ['Shift . ,', 'Speed ±0.25'],
+        ['0', 'Normal speed'],
+        ['R', 'Loop'],
+        ['M', 'Mute'],
+        ['F', 'Fullscreen'],
+        ['T', 'Cycle study tab'],
+        ['D', 'Toggle complete'],
+        ['[ / ]', 'Panel width'],
+        ['Esc', 'Close player'],
+      ];
+      return `<div id="ch-shortcuts-sheet" class="ch-shortcuts-sheet" ${getState().playerShortcuts ? '' : 'hidden'} role="dialog" aria-modal="false" aria-label="Keyboard shortcuts">
+        <div class="ch-shortcuts-head">
+          <span>Keyboard</span>
+          <button type="button" class="ch-icon-btn ch-icon-btn-xs" data-ch-act="player-shortcuts" aria-label="Close shortcuts">${ICON.close}</button>
+        </div>
+        <div class="ch-shortcuts-grid">
+          ${rows
+            .map(
+              ([keys, desc]) =>
+                `<div class="ch-shortcut-row"><kbd>${esc(keys)}</kbd><span>${esc(desc)}</span></div>`,
+            )
+            .join('')}
+        </div>
+      </div>`;
     }
 
     function renderExpressionsTab(v, review) {
@@ -420,7 +1116,7 @@
 
       const headerBar = `<div class="ch-reel-shelf-head">
         <span>${ICON.shelf}<b>Extracted Expressions (${items.length})</b></span>
-        <div style="display:flex;gap:6px;align-items:center;">
+        <div class="ch-shelf-actions">
           <button type="button" class="ch-btn ch-btn-primary ch-btn-sm" data-ch-act="review-extract" data-video="${esc(v.id)}" data-force="1" ${extracting ? 'disabled' : ''}>
             ${extracting ? '<span class="ch-btn-spin"></span><span>Extracting…</span>' : `${ICON.sparkle}<span>${items.length ? 'Re-extract' : 'Extract with AI'}</span>`}
           </button>
@@ -530,7 +1226,7 @@
     function renderTranscriptTab(v, review) {
       const extracting = review?.status === 'pending' || review?.status === 'running';
       return `<div class="ch-player-transcript-pane">
-        <p class="ch-muted">For TikTok, Instagram, X, or captionless videos — paste spoken text or captions below and Antigravity AI will extract grounded idioms, IPA, and examples.</p>
+        <p class="ch-muted">For TikTok, Instagram, X, or captionless videos — paste spoken text or captions below and the AI will extract grounded idioms, IPA, and examples.</p>
         <form class="ch-form" data-ch-manual-transcript="${esc(v.id)}">
           <textarea name="manualTranscript" rows="8" placeholder="Paste the video transcript, captions, or spoken lines here..." required></textarea>
           <div class="ch-sheet-actions">
@@ -557,6 +1253,7 @@
           <div class="ch-reel-side-head-actions">
             <button type="button" id="ch-player-lang-pill" class="ch-lang-badge" data-ch-act="toggle-player-ai">${esc(langPref.shortLabel)}</button>
             <button type="button" class="ch-icon-btn ch-icon-btn-sm ${st.playerAiOpen ? 'is-on' : ''}" data-ch-act="toggle-player-ai" title="AI &amp; Translation">${ICON.sparkle}</button>
+            <button type="button" class="ch-icon-btn ch-player-collapse-btn" data-ch-act="collapse-side" aria-label="Hide study panel" title="Hide study panel">${CHEVRON_RIGHT}</button>
             <button type="button" class="ch-icon-btn ch-drawer-close-btn" data-ch-act="player-drawer" aria-label="Close drawer">${ICON.close}</button>
           </div>
         </div>
@@ -580,11 +1277,7 @@
             : ''
         }
 
-        <div class="ch-seg-toggle ch-player-side-tabs" role="tablist">
-          <button type="button" class="${activeTab === 'expressions' ? 'active' : ''}" data-ch-player-tab="expressions">Expressions (${itemsCount})</button>
-          <button type="button" class="${activeTab === 'notes' ? 'active' : ''}" data-ch-player-tab="notes">Notes</button>
-          <button type="button" class="${activeTab === 'transcript' ? 'active' : ''}" data-ch-player-tab="transcript">Paste Transcript</button>
-        </div>
+        ${buildModeWheelHtml(activeTab, itemsCount)}
 
         <div class="ch-reel-shelf">
           ${
@@ -597,7 +1290,7 @@
         </div>`;
     }
 
-    function refreshSide() {
+    function refreshSide(opts = {}) {
       const st = getState();
       const detail = getDetail();
       if (!st.playerOpen || !detail) return;
@@ -609,6 +1302,15 @@
         const prevScroll = side.scrollTop;
         side.innerHTML = buildSideHtml(v, detail.stats.totalVideos);
         side.scrollTop = prevScroll;
+        initModeWheel(side);
+        if (Number.isFinite(opts.wheelFrom) && Number.isFinite(opts.wheelTo) && opts.wheelFrom !== opts.wheelTo) {
+          const arc = side.querySelector('.ch-mode-wheel-arc');
+          if (arc) {
+            arc.style.transform = `rotate(${opts.wheelFrom * 120}deg)`;
+            void arc.offsetWidth;
+            arc.style.transform = `rotate(${opts.wheelTo * 120}deg)`;
+          }
+        }
         mountAiSelectorIfNeeded();
         syncActiveClipDom(st.activeClipId);
       }
@@ -621,8 +1323,13 @@
       if (!st.playerOpen || !detail) return;
       const idx = Math.max(0, currentIndex());
       const v = detail.videos?.[idx];
+      if (!v) return;
       const dock = document.getElementById('ch-player-rail');
-      if (dock && v) dock.innerHTML = buildDockHtml(v, idx);
+      if (dock) dock.innerHTML = buildDockHtml(v);
+      const rail = document.getElementById('ch-queue-rail');
+      if (rail) rail.innerHTML = buildQueueRailHtml(v, idx);
+      const values = document.getElementById('ch-value-rail');
+      if (values) values.outerHTML = buildValueRailHtml();
     }
 
     function render() {
@@ -641,7 +1348,9 @@
       const v = list[idx];
       if (!v) return close();
 
-      if (!st.playerMediaPct) st.playerMediaPct = loadSavedWidth();
+      if (!st.playerSideWidthPct) st.playerSideWidthPct = loadSavedWidth();
+      if (st.playerSideCollapsed == null) st.playerSideCollapsed = loadSavedRail();
+      if (!st.playerSeekStep) st.playerSeekStep = loadSeekStep();
       const s = detail.stats;
       const sameVideoMounted = st.playerIframeId === v.id && host.querySelector('#ch-player-iframe-slot');
 
@@ -658,33 +1367,36 @@
       st.playerIframeId = v.id;
       const isPortrait = v.isShort !== false && !/youtube$/i.test(v.platform || '');
       const aspectCls = isPortrait ? 'is-portrait' : 'is-landscape';
-      const curPct = st.playerMediaPct || DEFAULT_SPLIT_PCT;
+      const curPct = st.playerSideWidthPct || DEFAULT_SIDE_PCT;
+      const collapsed = Boolean(st.playerSideCollapsed);
 
-      host.innerHTML = `<div id="ch-player-shell" class="ch-player-overlay ${st.playerDrawerOpen ? 'is-drawer-open' : ''}" style="--ch-media-width:${curPct}%" role="dialog" aria-modal="true" aria-label="Creator Radar Studio Player">
+      host.innerHTML = `<div id="ch-player-shell" class="ch-player-overlay ${st.playerDrawerOpen ? 'is-drawer-open' : ''}" style="--ch-side-width:${curPct}%" role="dialog" aria-modal="true" aria-label="Study Radar Studio Player">
         <header class="ch-player-top">
           <button type="button" class="ch-btn ch-btn-ghost ch-btn-sm" data-ch-act="close-player">${ICON.back}<span>Back</span></button>
           <div class="ch-player-title">
             <strong>${esc(detail.title)}</strong>
             <span>#${v.queueOrderNumber} · <bdi dir="auto">${esc(cleanShortTitle(v.title))}</bdi></span>
           </div>
-          <div class="ch-split-presets" role="group" aria-label="Media pane width">
-            <button type="button" class="${Math.abs(curPct - 25) < 2 ? 'active' : ''}" data-ch-split-preset="25">25%</button>
-            <button type="button" class="${Math.abs(curPct - 40) < 2 ? 'active' : ''}" data-ch-split-preset="40">40%</button>
-            <button type="button" class="${Math.abs(curPct - 55) < 2 ? 'active' : ''}" data-ch-split-preset="55">55%</button>
-          </div>
           <div id="ch-player-top-stats" class="ch-player-top-stats">
             <span><b>${s.completedVideos}</b>/${s.totalVideos} (${s.completionPct}%)</span>
             ${statusChip(v.status, v.isUpNext)}
           </div>
         </header>
-        <div id="ch-player-body" class="ch-player-body">
+        <div id="ch-player-body" class="ch-player-body${collapsed ? ' is-side-collapsed' : ''}">
           <div class="ch-reel-stage">
-            <div id="ch-player-iframe-slot" class="ch-reel-frame ${aspectCls}"></div>
-            <div id="ch-player-rail" class="ch-reel-dock">${buildDockHtml(v, idx)}</div>
+            <div class="ch-video-column ${aspectCls}">
+              ${buildValueRailHtml()}
+              <div id="ch-player-iframe-slot" class="ch-reel-frame"></div>
+              ${buildQueueRailHtml(v, idx)}
+            </div>
+            <div id="ch-player-rail" class="ch-reel-dock">${buildDockHtml(v)}</div>
+            <div id="ch-player-hud" class="ch-player-hud" aria-live="polite"></div>
+            ${buildShortcutsHtml()}
           </div>
-          <div id="ch-split-resizer" class="ch-split-resizer" role="separator" aria-orientation="vertical" aria-label="Resize video and study workspace" tabindex="0" title="Drag to resize · Double-click to reset to 25%">
+          <div id="ch-split-resizer" class="ch-split-resizer" role="separator" aria-orientation="vertical" aria-label="Resize extraction sidebar (video stays at least ${MIN_VIDEO_PCT}%)" aria-valuemin="0" aria-valuemax="${MAX_SIDE_PCT}" aria-valuenow="${Math.round(curPct)}" tabindex="0" title="Drag to resize the study panel · Drag fully to the edge to hide it · Double-click to reset to ${DEFAULT_SIDE_PCT}%">
             <span class="ch-split-grip" aria-hidden="true"></span>
-            <span id="ch-split-badge" class="ch-split-badge" hidden>25% / 75%</span>
+            <span id="ch-split-badge" class="ch-split-badge" hidden>${100 - DEFAULT_SIDE_PCT}% video · ${DEFAULT_SIDE_PCT}% panel</span>
+            <button type="button" id="ch-side-expand" class="ch-split-expand" aria-label="Show study panel" title="Show study panel">${CHEVRON_LEFT}</button>
           </div>
           <div class="ch-drawer-backdrop" data-ch-act="player-drawer" aria-hidden="true"></div>
           <aside id="ch-player-side" class="ch-reel-side">${buildSideHtml(v, s.totalVideos)}</aside>
@@ -692,8 +1404,11 @@
       </div>`;
 
       initResizer();
+      initModeWheel();
       mountMedia(v);
       mountAiSelectorIfNeeded();
+      ensureFocusGuard();
+      scheduleFocusReclaim();
     }
 
     function open(videoId) {
@@ -706,6 +1421,8 @@
       st.playerVideoId = target.id;
       st.playerError = false;
       st.playerDrawerOpen = false;
+      st.playerShortcuts = false;
+      st.playerMenu = '';
       st.playerSideTab = st.playerSideTab || 'expressions';
       st.activeClipId = '';
       document.body.classList.add('ch-player-lock');
@@ -716,11 +1433,14 @@
     function close() {
       const st = getState();
       if (!st.playerOpen) return;
+      flushPlayerSplit();
       st.playerOpen = false;
       st.playerVideoId = '';
       st.playerIframeId = '';
       st.playerError = false;
       st.playerDrawerOpen = false;
+      st.playerShortcuts = false;
+      st.playerMenu = '';
       st.activeClipId = '';
       if (st.videoReview.timer) clearTimeout(st.videoReview.timer);
       st.videoReview = { videoId: '', status: '', items: [], error: '', loading: false, timer: null };
@@ -741,10 +1461,13 @@
       if (idx < 0) return;
       const nextIdx = idx + delta;
       if (nextIdx >= 0 && nextIdx < list.length) {
-        st.playerVideoId = list[nextIdx].id;
+        const nextVideo = list[nextIdx];
+        st.playerVideoId = nextVideo.id;
         st.playerError = false;
+        st.playerMenu = '';
         st.activeClipId = '';
         render();
+        flashHud(`#${nextVideo.queueOrderNumber}`, delta > 0 ? 'Next video' : 'Previous video');
         void deps.loadVideoReview(st.playerVideoId);
         return;
       }
@@ -761,21 +1484,35 @@
 
     function handleClick(e) {
       const t = e.target;
-      const presetBtn = t.closest('[data-ch-split-preset]');
-      if (presetBtn) {
-        applySplitWidth(Number(presetBtn.dataset.chSplitPreset), true);
-        return true;
-      }
       const tabBtn = t.closest('[data-ch-player-tab]');
       if (tabBtn) {
-        getState().playerSideTab = tabBtn.dataset.chPlayerTab || 'expressions';
-        refreshSide();
+        selectSideMode(tabBtn.dataset.chPlayerTab || 'expressions');
         return true;
       }
       const actEl = t.closest('[data-ch-act]');
       const act = actEl?.dataset.chAct;
+      if (act === 'cycle-mode') { cycleSideMode(1); return true; }
+      if (act === 'collapse-side') { setSideCollapsed(true, true); return true; }
       if (act === 'player-loop') { toggleLoop(); return true; }
       if (act === 'player-rate') { cycleRate(); return true; }
+      if (act === 'player-rate-up') { nudgeRate(1); return true; }
+      if (act === 'player-rate-down') { nudgeRate(-1); return true; }
+      if (act === 'player-rate-reset') { applyRate(1); return true; }
+      if (act === 'rate-menu') { setValueMenu(getState().playerMenu === 'rate' ? '' : 'rate'); return true; }
+      if (act === 'seek-menu') { setValueMenu(getState().playerMenu === 'seek' ? '' : 'seek'); return true; }
+      if (act === 'rate-select') {
+        const value = Number(actEl.dataset.value);
+        setValueMenu('');
+        applyRate(Number.isFinite(value) ? value : 1);
+        return true;
+      }
+      if (act === 'seek-select') {
+        const value = Number(actEl.dataset.value);
+        setValueMenu('');
+        setSeekStep(Number.isFinite(value) ? value : SEEK_STEP_DEFAULT);
+        return true;
+      }
+      if (act === 'player-shortcuts') { toggleShortcuts(); return true; }
       if (act === 'grab-time') {
         const inp = document.getElementById('ch-manual-start-sec');
         if (inp) inp.value = String(Math.round(getCurrentPlaybackTime() * 10) / 10);
@@ -810,8 +1547,18 @@
       seekTo,
       isPlayingClip,
       pauseMedia,
-      applySplitWidth,
+      applySideWidth,
+      nudgeSidebar,
       handleClick,
+      handleKeydown,
+      togglePlay,
+      seekRelative,
+      nudgeRate,
+      applyRate,
+      toggleMute,
+      toggleFullscreen,
+      toggleShortcuts,
+      flashHud,
       handleReviewLogged: onReviewLogged,
       handleVaultSaved: onVaultSaved,
     };

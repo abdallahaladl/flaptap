@@ -1365,17 +1365,7 @@ async function runProductionE2ETest() {
         () => document.getElementById('translation-control-deck')?.hidden === false,
       );
       if (isDeckOpen) return;
-      const moreOpen = await page.evaluate(
-        () => document.getElementById('studio-more-popover')?.hidden === false,
-      );
-      if (!moreOpen) {
-        await page.click('#scb-more-btn');
-        await page.waitForFunction(
-          () => document.getElementById('studio-more-popover')?.hidden === false,
-          { timeout: 5000 },
-        );
-      }
-      await page.click('#trans-trigger-btn');
+      await page.click('#studio-translate-btn');
       await page.waitForFunction(
         () =>
           document.getElementById('translation-control-deck')?.hidden === false &&
@@ -1462,7 +1452,7 @@ async function runProductionE2ETest() {
     await page.select('#trans-lang-select', 'none');
     const noneState = await page.evaluate(() => ({
       allBtnHidden: document.getElementById('trans-all-btn')?.hidden,
-      badge: document.getElementById('scb-trans-lang-badge')?.textContent?.trim(),
+      badge: document.getElementById('studio-translate-lang-badge')?.textContent?.trim(),
       visibleBoxes: [...document.querySelectorAll('.sentence-translation-box')].filter((b) => !b.hidden).length,
     }));
     assert(
@@ -1477,7 +1467,7 @@ async function runProductionE2ETest() {
       allBtnHidden: document.getElementById('trans-all-btn')?.hidden,
       allBtnDisabled: document.getElementById('trans-all-btn')?.disabled,
       allBtnState: document.getElementById('trans-all-btn')?.dataset.transAllState,
-      badge: document.getElementById('scb-trans-lang-badge')?.textContent?.trim(),
+      badge: document.getElementById('studio-translate-lang-badge')?.textContent?.trim(),
       transBtnSent1: Boolean(document.querySelector('[data-trans-btn-sent="1"]')),
       visibleBoxes: [...document.querySelectorAll('.sentence-translation-box')].filter((b) => !b.hidden).length,
     }));

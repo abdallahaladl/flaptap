@@ -548,7 +548,7 @@ export class AntigravityCliRunner {
         args.push('--add-dir', tempImageDir);
       }
 
-      const sessionSettings = this.buildSessionSettings(config, tempImageDir);
+      const sessionSettings = this.buildSessionSettings(config, tempImageDir, Boolean(req.textOnly));
       args.push('--settings', JSON.stringify(sessionSettings));
 
       return await this.spawnAgy(bin, args, {
@@ -573,6 +573,7 @@ export class AntigravityCliRunner {
   private buildSessionSettings(
     config: AntigravityConfig,
     tempImageDir: string | null,
+    textOnly: boolean,
   ): Record<string, unknown> {
     const extra = config.extraSettings && typeof config.extraSettings === 'object' ? config.extraSettings : {};
     const allowRules: string[] = [];
@@ -582,8 +583,8 @@ export class AntigravityCliRunner {
     }
     return {
       ...extra,
-      toolPermission: tempImageDir ? 'always-proceed' : config.toolPermission || 'strict',
-      disableSlashCommands: Boolean(config.disableSlashCommands),
+      toolPermission: textOnly ? 'strict' : tempImageDir ? 'always-proceed' : config.toolPermission || 'strict',
+      disableSlashCommands: textOnly || Boolean(config.disableSlashCommands),
       useG1Credits: Boolean(config.useG1Credits),
       verbosity: config.verbosity || 'low',
       showTips: false,
@@ -596,6 +597,9 @@ export class AntigravityCliRunner {
               deny: denyRules,
             },
           }
+        : {}),
+      ...(textOnly
+        ? { permissions: { allow: [], deny: ['read_file(*)', 'write_file(*)', 'run_command(*)', 'mcp(*)'] } }
         : {}),
     };
   }

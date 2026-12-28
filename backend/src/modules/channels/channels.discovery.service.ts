@@ -7,6 +7,7 @@ import { classifyMediaUrl, extractYoutubeId, isBlockedNetworkHost } from '../../
 import { TranscriptProviderGuard } from '../../core/media/transcript-provider-guard.service';
 import { AntigravityService } from '../antigravity/antigravity.service';
 import { buildDefaultStageItems } from './channels.catalog';
+import { YoutubeListRef, LIST_PLATFORM_LIVE, listTypeLabel, parseYoutubeListRef } from './channels.lists';
 import { ChannelContentScope, ChannelVideoDrillItem } from './channels.types';
 
 export interface ParsedChannelIdentity {
@@ -18,7 +19,8 @@ export interface ParsedChannelIdentity {
   sourceUrl: string;
   singleVideoUrl?: string;
   youtubeChannelId?: string;
-  youtubePlaylistId?: string;
+  /** Present when the link points at a YouTube list, even if a single video is open in it. */
+  youtubeList?: YoutubeListRef;
 }
 
 export interface ParsedBatchVideoEntry {
@@ -56,6 +58,20 @@ export class ChannelsDiscoveryService {
     const rawHandle = String(input.handle || '').trim();
     const rawTitle = String(input.title || '').trim();
 
+    const youtubeList = parseYoutubeListRef(rawUrl);
+    if (youtubeList) {
+      const title = rawTitle || `YouTube ${listTypeLabel(youtubeList.listType)}`;
+      return {
+        handle: '',
+        title,
+        creator: '',
+        platform: LIST_PLATFORM_LIVE,
+        contentScope: 'playlist',
+        sourceUrl: youtubeList.canonicalUrl,
+        youtubeList,
+      };
+    }
+
     let detectedPlatform = String(input.platform || '').trim();
     let contentScope: ChannelContentScope = input.contentScope || 'shorts';
     let handle = rawHandle;
@@ -63,7 +79,6 @@ export class ChannelsDiscoveryService {
     let sourceUrl = rawUrl;
     let singleVideoUrl: string | undefined;
     let youtubeChannelId: string | undefined;
-    let youtubePlaylistId: string | undefined;
 
     // Handle bare @handle input inside sourceUrl field (respecting explicitly chosen platform)
     if (rawUrl.startsWith('@') && !rawUrl.includes('/')) {
@@ -103,19 +118,11 @@ export class ChannelsDiscoveryService {
           const pathLower = parsed.pathname.toLowerCase();
           const pathParts = parsed.pathname.split('/').filter(Boolean);
 
-          const listParam = parsed.searchParams.get('list');
-          if (listParam && /^[A-Za-z0-9_-]{10,}$/.test(listParam)) {
-            youtubePlaylistId = listParam;
-          }
-
           if (host.includes('youtube.com') || host.includes('youtu.be')) {
             const ytVid = extractYoutubeId(sourceUrl);
             const isShortsPath = pathLower.includes('/shorts');
             const isVideosPath = pathLower.includes('/videos');
-            if (youtubePlaylistId && !ytVid) {
-              detectedPlatform = detectedPlatform || 'YouTube Playlist';
-              if (!input.contentScope) contentScope = 'playlist';
-            } else if (isShortsPath) {
+            if (isShortsPath) {
               detectedPlatform = detectedPlatform || 'YouTube Shorts';
               if (!input.contentScope) contentScope = 'shorts';
             } else if (isVideosPath) {
@@ -275,7 +282,6 @@ export class ChannelsDiscoveryService {
       sourceUrl: sourceUrl || `https://www.youtube.com/${handle}/shorts`,
       singleVideoUrl,
       youtubeChannelId,
-      youtubePlaylistId,
     };
   }
 
@@ -532,7 +538,7 @@ export class ChannelsDiscoveryService {
   }
 
   /**
-   * Optional guarded YouTube Atom RSS discovery for channel_id (`UC...`) or playlist_id (`PL...`).
+   * Optional guarded YouTube Atom RSS discovery for channel_id (`UC...`).
    * Strictly respects `TranscriptProviderGuard.isLiveFetchDisabled()` so zero network calls
    * occur in offline/test environments.
    */
@@ -546,9 +552,6 @@ export class ChannelsDiscoveryService {
     if (identity.youtubeChannelId) {
       feedUrl = `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(identity.youtubeChannelId)}`;
       targetKey = `channel_rss_${identity.youtubeChannelId}`;
-    } else if (identity.youtubePlaylistId) {
-      feedUrl = `https://www.youtube.com/feeds/videos.xml?playlist_id=${encodeURIComponent(identity.youtubePlaylistId)}`;
-      targetKey = `playlist_rss_${identity.youtubePlaylistId}`;
     }
 
     if (!feedUrl) return [];

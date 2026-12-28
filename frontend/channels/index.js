@@ -1,7 +1,7 @@
 /* ==========================================================================
-   CREATOR RADAR — FEATURE SHELL (channels/index.js)
-   Multi-platform creator queue tracker, unified header, Follow Creator sheet,
-   25/75 resizable media study player, and Study Bank integration.
+   STUDY RADAR — FEATURE SHELL (channels/index.js)
+   Sequential queue tracker for creators, playlists, and imported lists, unified
+   header, Add Source sheet, drag-resizable (collapsible) media study player, and Study Bank integration.
    ========================================================================== */
 (function (global) {
   'use strict';
@@ -12,6 +12,8 @@
   const esc = U.escapeHtml;
   const VIEW_MODE_KEY = 'flaptap_channels_view_mode';
   const PAGE_SIZE = 36;
+  const POLL_MS = 3000;
+  const LIST_POLL_MS = 1200;
 
   const ICON = {
     play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5-11-6.5Z"/></svg>',
@@ -35,6 +37,11 @@
     more: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
     star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
     eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>',
+    keyboard: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M8 14h8"/></svg>',
+    gauge: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17a8 8 0 0 1 16 0"/><path d="m12 17 4.4-4.6"/><circle cx="12" cy="17" r="1.4" fill="currentColor" stroke="none"/></svg>',
+    skip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m11 7-5 5 5 5"/><path d="m18.5 7-5 5 5 5"/></svg>',
+    link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13.5a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2"/><path d="M14 10.5a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2"/></svg>',
+    playlist: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 11h9M4 16h7"/><path d="m16 13.2 5 3-5 3z"/></svg>',
     radar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12 18.2 5.8"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>',
   };
 
@@ -52,10 +59,6 @@
     page: 0,
     expanded: new Set(),
     menuOpen: false,
-    sheetOpen: false,
-    sheetPlatform: 'Auto',
-    sheetScope: 'shorts',
-    creating: false,
     syncing: false,
     syncPollTimer: null,
     lastDoneId: '',
@@ -74,10 +77,15 @@
     playerError: false,
     playerRate: 1.0,
     playerLoop: false,
-    playerMediaPct: 0,
+    playerSeekStep: 0,
+    playerSideWidthPct: 0,
+    playerSideLastWidthPct: 0,
+    playerSideCollapsed: null,
     playerSideTab: 'expressions',
     playerAiOpen: false,
     playerDrawerOpen: false,
+    playerShortcuts: false,
+    playerMenu: '',
     pendingPlayUpNext: false,
     activeClipId: '',
     vaultedIds: new Set(),
@@ -146,6 +154,7 @@
     statusChip,
     loadVideoReview: (vid, opts) => loadVideoReview(vid, opts),
     onAfterClose: () => renderMain(),
+    onToggleDone: (vid, done) => toggleItem(vid, { checkAll: Boolean(done) }, { scroll: false }),
     onStepPage: async (targetPage, pick) => {
       await loadDetail(st.channelId, { pageOverride: targetPage, noScroll: true });
       const updated = st.detail?.videos || [];
@@ -162,7 +171,39 @@
     onSubmit: (e) => onSubmit(e),
   });
 
+  const sheetCtrl = global.FlaptapChannelsSourceSheet.createController({
+    ICON,
+    platformIcon,
+    getConfig: () => st.config,
+    getTargetLanguage: () => getTranslationPref().tag,
+    toast,
+    onSaved: async (channel, message) => {
+      toast(message);
+      if (st.view === 'detail' && st.channelId === channel.id) await refreshDetail({ noScroll: true });
+      else nav(channel.id);
+    },
+  });
+
   /* ---------- Helpers ---------- */
+
+  const isList = (c) => c?.sourceKind === 'playlist' || c?.sourceKind === 'collection';
+
+  /** "Playlist · by Owner" for lists, "@handle · Platform" for creators. */
+  function sourceByline(c) {
+    if (!isList(c)) return `${c.handle} · ${c.platform}`;
+    if (c.sourceKind === 'collection') {
+      return c.listType === 'custom' || c.title === c.listLabel ? 'Imported list' : `Imported · ${c.listLabel}`;
+    }
+    return c.creator ? `${c.listLabel} · by ${c.creator}` : c.listLabel;
+  }
+
+  function orderLabel(c) {
+    const forward = c.queueDirection !== 'newest_first';
+    if (isList(c)) return forward ? (c.sourceKind === 'collection' ? 'List order' : 'Playlist order') : 'Last → First';
+    return forward ? 'Oldest → Newest' : 'Newest → Oldest';
+  }
+
+  const PLATFORM_LABELS = { 'YouTube Playlist': 'Playlists', 'YouTube List': 'My lists' };
 
   function cleanShortTitle(title) {
     const cleaned = String(title || '')
@@ -222,7 +263,8 @@
     return plural ? 'videos' : 'video';
   }
 
-  function avatarHtml(c, cls = 'ch-avatar') {
+  function avatarHtml(c, baseCls = 'ch-avatar') {
+    const cls = isList(c) ? `${baseCls} is-list` : baseCls;
     const letter = esc((c.title || '?').slice(0, 1).toUpperCase());
     if (c.avatarUrl && /^https?:\/\//i.test(c.avatarUrl)) {
       return `<div class="${cls}"><img src="${esc(c.avatarUrl)}" alt="${esc(c.title)}" loading="lazy" onerror="this.remove()"><span>${letter}</span></div>`;
@@ -237,7 +279,7 @@
     return `<div class="ch-ring" style="width:${size}px;height:${size}px">
       <svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true">
         <circle cx="${size / 2}" cy="${size / 2}" r="${r}" class="ch-ring-track"/>
-        <circle cx="${size / 2}" cy="${size / 2}" r="${r}" class="ch-ring-fill" style="stroke:${color};stroke-dasharray:${c.toFixed(1)};stroke-dashoffset:${off.toFixed(1)}"/>
+        <circle cx="${size / 2}" cy="${size / 2}" r="${r}" class="ch-ring-fill" style="stroke:${color};--ch-ring-empty:${c.toFixed(1)};stroke-dasharray:${c.toFixed(1)};stroke-dashoffset:${off.toFixed(1)}"/>
       </svg><span class="ch-ring-label">${Math.round(pct)}<small>%</small></span></div>`;
   }
 
@@ -269,7 +311,7 @@
     } else if (st.view === 'detail' && st.detail) {
       last.textContent = st.detail.title;
     } else {
-      last.textContent = 'Creator Radar';
+      last.textContent = 'Study Radar';
     }
   }
 
@@ -284,12 +326,12 @@
         <div class="ch-brand-title">
           <span class="ch-brand-mark" aria-hidden="true">${ICON.radar}</span>
           <div>
-            <h1>Creator Radar</h1>
+            <h1>Study Radar</h1>
           </div>
         </div>
-        <nav class="ch-surface-tabs" aria-label="Creator Radar views">
+        <nav class="ch-surface-tabs" aria-label="Study Radar views">
           <button type="button" class="${st.surface === 'channels' ? 'active' : ''}" data-ch-surface="channels">
-            ${ICON.grid}<span>Creators</span>
+            ${ICON.grid}<span>Sources</span>
           </button>
           <button type="button" class="${st.surface === 'review' ? 'active' : ''}" data-ch-surface="review">
             ${ICON.shelf}<span>Study Bank</span>
@@ -298,34 +340,44 @@
         </nav>
       </div>
       <div class="ch-unified-right">
-        <span id="ch-antigravity-link"></span>
+        <span id="ch-ai-engine-badge"></span>
         ${
           st.surface === 'channels'
-            ? `<button type="button" class="ch-btn ch-btn-primary ch-btn-sm" data-ch-act="open-sheet">${ICON.plus}<span>Follow Creator</span></button>`
+            ? `<button type="button" class="ch-btn ch-btn-primary ch-btn-sm" data-ch-act="open-sheet">${ICON.plus}<span>Add Source</span></button>`
             : `<button type="button" class="ch-btn ch-btn-primary ch-btn-sm" data-ch-act="quick-sprint" ${count ? '' : 'disabled'}>${ICON.bolt}<span>Sprint</span></button>`
         }
       </div>
     </header>`;
   }
 
-  function syncLabel(sync) {
+  const countOf = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+  function syncLabel(d) {
+    const sync = d.sync;
     if (!sync || sync.state === 'idle') return '';
-    if (sync.state === 'running') return 'Syncing full creator catalog…';
-    if (sync.state === 'done') return 'Full catalog synced';
-    if (sync.state === 'paused') return sync.error || 'Sync paused — resumes automatically';
+    if (sync.state === 'paused') return sync.error || 'Sync paused. It resumes automatically.';
     if (sync.state === 'error') return sync.error || 'Sync needs a retry';
-    return '';
+    if (!isList(d)) return sync.state === 'running' ? 'Syncing full creator catalog…' : 'Full catalog synced';
+    if (sync.state === 'running') return 'Checking the playlist for changes…';
+    const changes = [
+      sync.addedCount ? `${sync.addedCount} added` : '',
+      sync.removedCount ? `${sync.removedCount} removed` : '',
+    ].filter(Boolean);
+    return changes.length ? `Playlist synced: ${changes.join(', ')}` : 'Playlist is up to date';
   }
 
-  function syncBanner(sync, totalVideos, fullSyncCompleted) {
-    const label = syncLabel(sync);
+  function syncBanner(d) {
+    if (d.sourceKind === 'collection') return '';
+    const sync = d.sync;
+    const totalVideos = d.stats.totalVideos;
+    const label = syncLabel(d);
     if (!label) {
-      if (!fullSyncCompleted && totalVideos > 0) {
+      if (!d.fullSyncCompleted && totalVideos > 0) {
         return `<div class="ch-sync-banner" id="ch-sync-banner" role="status">
           ${ICON.sync}
-          <span>More items may exist on this creator's feed.</span>
+          <span>More items may exist in this source.</span>
           <span class="ch-sync-count">${totalVideos} loaded</span>
-          <button type="button" class="ch-btn ch-btn-ghost ch-btn-sm" data-ch-act="sync">Sync Feed</button>
+          <button type="button" class="ch-btn ch-btn-ghost ch-btn-sm" data-ch-act="sync">Sync</button>
         </div>`;
       }
       return '';
@@ -335,15 +387,15 @@
     return `<div class="ch-sync-banner ${tone}" id="ch-sync-banner" role="status">
       ${running ? '<span class="ch-btn-spin"></span>' : ICON.sync}
       <span>${esc(label)}</span>
-      <span class="ch-sync-count">${totalVideos || sync.totalVideos || 0} loaded${sync.pagesFetched ? ` · ${sync.pagesFetched} pages` : ''}</span>
+      <span class="ch-sync-count">${totalVideos || sync.totalVideos || 0} loaded${sync.pagesFetched > 1 ? ` · ${sync.pagesFetched} pages` : ''}</span>
       ${running ? '' : `<button type="button" class="ch-btn ch-btn-ghost ch-btn-sm" data-ch-act="sync">Sync again</button>`}
     </div>`;
   }
 
   function authGate() {
     return `<div class="ch-empty"><div class="ch-empty-orb">${ICON.radar}</div>
-      <h2>Follow any creator — master every expression</h2>
-      <p>Sign in to follow creators on YouTube, TikTok, Instagram, X, and Podcasts, track your watch queue, and drill every extracted idiom in your Study Bank.</p>
+      <h2>Everything you want to study, in one queue</h2>
+      <p>Sign in to track creators, YouTube playlists, Watch Later, and podcasts in order, and drill every extracted idiom in your Study Bank.</p>
       <button class="ch-btn ch-btn-primary" data-ch-act="signin">Sign in to start</button></div>`;
   }
 
@@ -372,7 +424,7 @@
               </button>
               <div class="ch-hub-upnext-copy">
                 <span class="ch-spot-badge-inline">Up next · ${esc(spot.channelTitle)} #${spot.video.queueOrderNumber}</span>
-                <strong dir="auto">${esc(cleanShortTitle(spot.video.title))}</strong>
+                <strong><bdi>${esc(cleanShortTitle(spot.video.title))}</bdi></strong>
               </div>
               <button type="button" class="ch-btn ch-btn-primary ch-btn-sm" data-ch-act="watch-spot" data-channel="${esc(spot.channelId)}" data-video="${esc(spot.video.id)}">${ICON.play}<span>Watch</span></button>
             </div>`
@@ -388,7 +440,7 @@
             ${platforms
               .map(
                 (p) =>
-                  `<button type="button" class="ch-pill-toggle ${st.hubPlatformFilter === p ? 'active' : ''}" data-ch-hub-platform="${esc(p)}">${platformIcon(p, 13)}<span>${esc(p)}</span></button>`,
+                  `<button type="button" class="ch-pill-toggle ${st.hubPlatformFilter === p ? 'active' : ''}" data-ch-hub-platform="${esc(p)}">${platformIcon(p, 13)}<span>${esc(PLATFORM_LABELS[p] || p)}</span></button>`,
               )
               .join('')}
           </div>`
@@ -396,7 +448,7 @@
 
     const pulling = o.channels.filter((c) => c.sync?.state === 'running').length;
     const pullNote = pulling
-      ? `<div class="ch-hub-sync-note" id="ch-hub-sync-note"><span class="ch-btn-spin"></span><span>Syncing feed for ${pulling} creator${pulling === 1 ? '' : 's'}…</span></div>`
+      ? `<div class="ch-hub-sync-note" id="ch-hub-sync-note"><span class="ch-btn-spin"></span><span>Syncing ${countOf(pulling, 'source')}…</span></div>`
       : '';
 
     const filteredChannels =
@@ -406,10 +458,13 @@
 
     const cards = filteredChannels.length
       ? filteredChannels.map(channelCard).join('')
-      : `<div class="ch-empty ch-empty-inline"><h2>Follow your first creator</h2><p>Paste a YouTube, TikTok, Instagram, X, or Podcast RSS link — Creator Radar organizes the feed and Study Bank automatically.</p>
-          <button class="ch-btn ch-btn-primary" data-ch-act="open-sheet">${ICON.plus}<span>Follow Creator</span></button></div>`;
+      : `<div class="ch-empty ch-empty-inline"><h2>Add your first source</h2><p>Track a creator, a YouTube playlist, or a podcast by link, or import a private list such as Watch Later. Flaptap keeps the queue in order and remembers where you stopped.</p>
+          <div class="ch-empty-actions">
+            <button class="ch-btn ch-btn-primary" data-ch-act="open-sheet">${ICON.plus}<span>Add Source</span></button>
+            <button class="ch-btn ch-btn-ghost" data-ch-act="open-import">${ICON.playlist}<span>Import Watch Later</span></button>
+          </div></div>`;
 
-    return `${overviewStrip}${platformFilterBar}${pullNote}<section class="ch-grid" aria-label="Followed creators">${cards}</section>`;
+    return `${overviewStrip}${platformFilterBar}${pullNote}<section class="ch-grid" aria-label="Tracked sources">${cards}</section>`;
   }
 
   function channelCard(c) {
@@ -420,7 +475,7 @@
         ${avatarHtml(c)}
         <div class="ch-card-title">
           <h3>${esc(c.title)}</h3>
-          <span class="ch-card-plat">${platformIcon(c.platform, 12)}<span>${esc(c.handle)} · ${esc(c.platform)}</span></span>
+          <span class="ch-card-plat">${platformIcon(c.platform, 12)}<span>${esc(sourceByline(c))}</span></span>
         </div>
         ${ring(s.completionPct, 50, c.accentColor)}
       </div>
@@ -435,16 +490,16 @@
         next
           ? `<div class="ch-next">
               <div class="ch-next-thumb ${next.isShort === false ? 'is-land' : ''}">${thumbImgHtml(next)}</div>
-              <div class="ch-next-info"><small>Up next · #${next.queueOrderNumber}</small><strong dir="auto">${esc(cleanShortTitle(next.title))}</strong></div>
+              <div class="ch-next-info"><small>Up next · #${next.queueOrderNumber}</small><strong><bdi>${esc(cleanShortTitle(next.title))}</bdi></strong></div>
             </div>`
-          : `<div class="ch-next ch-next-done"><div class="ch-next-info"><strong>${s.totalVideos ? `All ${mediaUnitLabel(c)} completed` : 'No items synced yet — open to sync'}</strong></div></div>`
+          : `<div class="ch-next ch-next-done"><div class="ch-next-info"><strong>${s.totalVideos ? `All ${mediaUnitLabel(c)} completed` : 'Nothing here yet. Open it to sync.'}</strong></div></div>`
       }
       <div class="ch-card-actions">
         <div class="ch-card-btns">
           <button class="ch-btn ch-btn-primary ch-btn-sm" data-ch-act="resume" data-channel="${esc(c.id)}">${next ? 'Continue' : 'Open'}</button>
           ${next ? `<button class="ch-btn ch-btn-ghost ch-btn-sm" data-ch-act="watch-spot" data-channel="${esc(c.id)}" data-video="${esc(next.id)}">${ICON.play}<span>Watch</span></button>` : ''}
         </div>
-        <button class="ch-icon-btn ${c.isPinned ? 'is-on' : ''}" data-ch-act="pin" data-channel="${esc(c.id)}" aria-label="Pin creator" title="Pin">${ICON.pin}</button>
+        <button class="ch-icon-btn ${c.isPinned ? 'is-on' : ''}" data-ch-act="pin" data-channel="${esc(c.id)}" aria-label="Pin source" aria-pressed="${Boolean(c.isPinned)}" title="Pin">${ICON.pin}</button>
       </div>
     </article>`;
   }
@@ -475,7 +530,7 @@
       prev = n;
     }
 
-    return `<nav class="ch-pagination" aria-label="Creator feed pages">
+    return `<nav class="ch-pagination" aria-label="Queue pages">
       <span class="ch-page-info">Showing <b>${startNum}–${endNum}</b> of <b>${p.totalFiltered}</b></span>
       <div class="ch-page-controls">
         <button type="button" class="ch-page-btn" data-ch-page="${cur - 1}" ${cur <= 1 ? 'disabled' : ''}>Prev</button>
@@ -490,7 +545,7 @@
     </nav>`;
   }
 
-  /* ---------- Creator Detail ---------- */
+  /* ---------- Source Detail ---------- */
 
   function renderDetail() {
     const d = st.detail;
@@ -509,7 +564,9 @@
     const bodyHtml = !d.videos.length
       ? `<div class="ch-empty ch-empty-inline"><h2>No ${mediaUnitLabel(d)} found here</h2><p>${
           s.totalVideos === 0
-            ? 'Click Sync Feed to pull items from this creator, or add links manually.'
+            ? isList(d)
+              ? 'This playlist has no videos yet. Add some on YouTube, then sync.'
+              : 'Sync to pull items from this creator, or add links manually.'
             : 'Try another filter or clear your search.'
         }</p></div>`
       : st.viewMode === 'grid'
@@ -519,12 +576,12 @@
     const isRunning = st.syncing || d.sync?.state === 'running';
 
     return `<div style="--ch-accent:${esc(d.accentColor)}">
-      <button class="ch-back" data-ch-act="hub">${ICON.back}<span>All creators</span></button>
+      <button class="ch-back" data-ch-act="hub">${ICON.back}<span>All sources</span></button>
       <header class="ch-hero ch-hero-detail">
         <div class="ch-hero-channel">
           ${avatarHtml(d, 'ch-avatar ch-avatar-lg')}
           <div class="ch-hero-copy">
-            <span class="ch-eyebrow">${platformIcon(d.platform, 12)} ${esc(d.platform)} · ${esc(d.handle)}</span>
+            <span class="ch-eyebrow">${platformIcon(d.platform, 12)} ${esc(isList(d) ? sourceByline(d) : `${d.platform} · ${d.handle}`)}</span>
             <h1>${esc(d.title)}</h1>
             <p><b>${s.completedVideos}</b> of <b>${s.totalVideos}</b> ${mediaUnitLabel(d)} complete · ${s.remainingVideos} remaining · ${s.completionPct}%</p>
           </div>
@@ -533,33 +590,38 @@
         <div class="ch-hero-tools">
           ${d.upNextVideo ? `<button class="ch-btn ch-btn-primary ch-btn-sm" data-ch-act="play-upnext">${ICON.play}<span>Watch Up Next (#${d.upNextVideo.queueOrderNumber})</span></button>` : ''}
           ${d.reviewItemCount > 0 ? `<button class="ch-btn ch-btn-ghost ch-btn-sm" data-ch-act="open-shelf" data-channel="${esc(d.id)}">${ICON.shelf}<span>Study Bank (${d.reviewItemCount})</span></button>` : ''}
-          <button class="ch-btn ch-btn-ghost ch-btn-sm" data-ch-act="sync" ${isRunning ? 'disabled' : ''}>
-            ${isRunning ? '<span class="ch-btn-spin"></span><span>Syncing…</span>' : `${ICON.sync}<span>Sync Feed</span>`}
-          </button>
+          ${
+            d.canSync === false
+              ? `<button class="ch-btn ch-btn-ghost ch-btn-sm" data-ch-act="update-list">${ICON.sync}<span>Update list</span></button>`
+              : `<button class="ch-btn ch-btn-ghost ch-btn-sm" data-ch-act="sync" ${isRunning ? 'disabled' : ''}>
+            ${isRunning ? '<span class="ch-btn-spin"></span><span>Syncing…</span>' : `${ICON.sync}<span>Sync</span>`}
+          </button>`
+          }
           <div class="ch-seg-toggle" role="group" aria-label="View layout">
             <button type="button" class="${st.viewMode === 'grid' ? 'active' : ''}" data-ch-viewmode="grid">${ICON.grid}<span>Cards</span></button>
             <button type="button" class="${st.viewMode === 'list' ? 'active' : ''}" data-ch-viewmode="list">${ICON.list}<span>List</span></button>
           </div>
-          <button class="ch-btn ch-btn-ghost ch-btn-sm" data-ch-act="direction">${d.queueDirection === 'newest_first' ? 'Newest → Oldest' : 'Oldest → Newest'}</button>
+          <button class="ch-btn ch-btn-ghost ch-btn-sm" data-ch-act="direction">${orderLabel(d)}</button>
           <div class="ch-menu-wrap">
             <button type="button" class="ch-icon-btn" data-ch-act="toggle-menu" aria-expanded="${st.menuOpen}" aria-label="More options">${ICON.more}</button>
             ${
               st.menuOpen
                 ? `<div class="ch-menu-pop" role="menu">
+                    ${/^https?:/i.test(d.sourceUrl) ? `<a role="menuitem" href="${esc(d.sourceUrl)}" target="_blank" rel="noopener">${ICON.ext}<span>Open original</span></a>` : ''}
                     <button type="button" role="menuitem" data-ch-act="add-videos">${ICON.plus}<span>Add links</span></button>
                     <button type="button" role="menuitem" data-ch-act="reset">${ICON.reset}<span>Reset progress</span></button>
-                    <button type="button" role="menuitem" class="is-danger" data-ch-act="delete-channel">${ICON.trash}<span>Delete creator</span></button>
+                    <button type="button" role="menuitem" class="is-danger" data-ch-act="delete-channel">${ICON.trash}<span>Remove source</span></button>
                   </div>`
                 : ''
             }
           </div>
         </div>
       </header>
-      ${syncBanner(d.sync, s.totalVideos, d.fullSyncCompleted)}
+      ${syncBanner(d)}
       ${queueMap(d.queueMap, d.accentColor)}
       <div class="ch-toolbar">
         <div class="ch-tabs" role="tablist">${filters}</div>
-        <input class="ch-search" type="search" placeholder="Search titles or idioms" value="${esc(st.q)}" data-ch-search aria-label="Search creator items">
+        <input class="ch-search" type="search" placeholder="Search titles or idioms" value="${esc(st.q)}" data-ch-search aria-label="Search this source">
       </div>
       ${bodyHtml}
       ${renderPagination(d.pagination, d.upNextVideo?.queueOrderNumber)}
@@ -589,7 +651,7 @@
         <div class="ch-short-play-center">${ICON.play}</div>
         <div class="ch-short-overlay-title">
           ${preview.length ? `<div class="ch-short-idiom-pills">${preview.slice(0, 2).map((p) => `<span dir="ltr">${esc(p)}</span>`).join('')}</div>` : ''}
-          <strong dir="auto">${esc(titleText)}</strong>
+          <strong><bdi>${esc(titleText)}</bdi></strong>
           <small>${
             v.reviewCount
               ? `${v.reviewCount} expression${v.reviewCount === 1 ? '' : 's'}`
@@ -622,7 +684,7 @@
         <button type="button" class="ch-video-head" data-ch-expand="${esc(v.id)}" aria-expanded="${open}">
           <span class="ch-order">#${v.queueOrderNumber}</span>
           <span class="ch-video-main">
-            <strong dir="auto">${esc(titleText)}</strong>
+            <strong><bdi>${esc(titleText)}</bdi></strong>
             <small>${preview.length ? preview.join(' · ') : isDone ? 'Done' : 'Tap to expand or watch'}</small>
           </span>
           ${statusChip(v.status, v.isUpNext)}
@@ -640,108 +702,33 @@
     </article>`;
   }
 
-  /* ---------- Modal Sheets ---------- */
-
-  function detectUrlBadge(raw) {
-    const val = String(raw || '').trim().toLowerCase();
-    if (!val) return st.sheetPlatform === 'Auto' ? 'Auto-detects YouTube, TikTok, Instagram, Podcast RSS, X, Vimeo & more' : `Selected: ${st.sheetPlatform}`;
-    if (val.includes('tiktok.com')) return 'Detected: TikTok Creator / Video';
-    if (val.includes('instagram.com') || val.includes('instagr.am')) return 'Detected: Instagram Reels / Profile';
-    if (val.includes('youtube.com/shorts') || (val.startsWith('@') && st.sheetPlatform === 'Auto')) return 'Detected: YouTube Shorts';
-    if (val.includes('list=')) return 'Detected: YouTube Playlist';
-    if (val.includes('youtube.com/videos')) return 'Detected: YouTube Channel Videos';
-    if (val.includes('youtube.com') || val.includes('youtu.be')) return 'Detected: YouTube Channel';
-    if (val.includes('x.com') || val.includes('twitter.com')) return 'Detected: X / Video Thread';
-    if (val.includes('vimeo.com')) return 'Detected: Vimeo Creator';
-    if (val.includes('twitch.tv')) return 'Detected: Twitch Channel';
-    if (/\.(rss|xml)|\/feed|substack\.com|transistor\.fm|buzzsprout\.com|podcasts\.apple\.com/.test(val)) return 'Detected: Podcast RSS / Audio Feed';
-    return 'Detected: Web Creator / Custom Collection';
-  }
-
-  function renderSheet() {
-    if (!st.sheetOpen) return '';
-    if (st.sheetOpen === 'videos') {
-      return `<div class="ch-sheet-wrap" data-ch-act="close-sheet"><div class="ch-sheet" role="dialog" aria-label="Add links" data-stop>
-        <h2>Add links to queue</h2><p class="ch-muted">Paste one link per line (YouTube, TikTok, Instagram Reels, X, Vimeo, or direct media).</p>
-        <textarea id="ch-add-urls" rows="5" placeholder="https://www.youtube.com/shorts/…"></textarea>
-        <div class="ch-sheet-actions"><button class="ch-btn ch-btn-ghost" data-ch-act="close-sheet">Cancel</button><button class="ch-btn ch-btn-primary" data-ch-act="submit-videos">Add items</button></div></div></div>`;
-    }
-
-    const presets = (st.config?.presets || [])
-      .map(
-        (p) => `<button class="ch-preset" style="--ch-accent:${esc(p.accentColor)}" data-ch-preset="${esc(p.id)}">
-          <strong>${esc(p.title)}</strong><small>${platformIcon(p.platform, 11)} ${esc(p.platform)} · ${esc(p.badge)}</small><span>${esc(p.description)}</span></button>`,
-      )
-      .join('');
-    const cats = (st.config?.categories || [])
-      .map((c) => `<option value="${esc(c.id)}">${esc(c.label || c.id)}</option>`)
-      .join('');
-    const platChoices = ['Auto', 'YouTube Shorts', 'YouTube', 'TikTok', 'Instagram', 'Podcast RSS', 'X', 'Vimeo', 'Custom'];
-
-    return `<div class="ch-sheet-wrap" data-ch-act="close-sheet"><div class="ch-sheet ch-sheet-wide" role="dialog" aria-label="Follow Creator" data-stop>
-      <h2>Follow a Creator</h2>
-      <p class="ch-muted">Works with YouTube Shorts &amp; Videos, Playlists, TikTok, Instagram Reels, X, Vimeo, Twitch, and Podcast RSS feeds.</p>
-      <div class="ch-plat-choices">
-        ${platChoices
-          .map(
-            (p) =>
-              `<button type="button" class="ch-pill-toggle ${st.sheetPlatform === p ? 'active' : ''}" data-ch-sheet-plat="${esc(p)}">${p === 'Auto' ? '' : platformIcon(p, 12)}<span>${esc(p)}</span></button>`,
-          )
-          .join('')}
-      </div>
-      <form id="ch-create-form" class="ch-form">
-        <input name="sourceUrl" id="ch-create-url-input" placeholder="Paste creator URL, @handle, playlist, or Podcast RSS link…" aria-label="Creator URL or handle" required>
-        <div id="ch-create-detect-badge" class="ch-detect-badge">${esc(detectUrlBadge(''))}</div>
-        <div class="ch-form-row">
-          <select name="category" aria-label="Category">${cats}</select>
-          <select name="queueDirection" aria-label="Order">
-            <option value="newest_first" selected>Newest → Oldest</option>
-            <option value="oldest_first">Oldest → Newest</option>
-          </select>
-        </div>
-        ${
-          st.sheetPlatform === 'Auto' || st.sheetPlatform.includes('YouTube')
-            ? `<div class="ch-scope-row">
-                <span>YouTube scope:</span>
-                <div class="ch-seg-toggle">
-                  ${[
-                    { id: 'shorts', label: 'Shorts' },
-                    { id: 'videos', label: 'Full Videos' },
-                    { id: 'all', label: 'Both' },
-                  ]
-                    .map(
-                      (sc) =>
-                        `<button type="button" class="${st.sheetScope === sc.id ? 'active' : ''}" data-ch-sheet-scope="${sc.id}">${sc.label}</button>`,
-                    )
-                    .join('')}
-                </div>
-              </div>`
-            : ''
-        }
-        <details class="ch-advanced">
-          <summary>Optional: custom title or manual links</summary>
-          <div class="ch-advanced-body">
-            <input name="title" placeholder="Custom display name (optional)" aria-label="Display name">
-            <textarea name="batchUrlsText" rows="3" placeholder="Paste specific video/episode links one per line (optional)" aria-label="Manual links"></textarea>
-          </div>
-        </details>
-        <div class="ch-sheet-actions">
-          <button type="button" class="ch-btn ch-btn-ghost" data-ch-act="close-sheet">Cancel</button>
-          <button class="ch-btn ch-btn-primary" type="submit" ${st.creating ? 'disabled' : ''}>
-            ${st.creating ? '<span class="ch-btn-spin"></span><span>Importing Feed…</span>' : 'Follow &amp; Sync'}
-          </button>
-        </div>
-      </form>
-      <h3 class="ch-sub">Starter Creator Feeds</h3>
-      <div class="ch-presets">${presets}</div>
-    </div></div>`;
-  }
-
   /* ---------- Render & Data ---------- */
+
+  let lastViewKey = '';
+
+  /** A background refresh must not interrupt someone typing in the search field. */
+  function captureSearch(el) {
+    const input = document.activeElement;
+    if (!el.contains(input) || !input.matches('[data-ch-search]')) return () => {};
+    const { value, selectionStart, selectionEnd } = input;
+    return () => {
+      const next = el.querySelector('[data-ch-search]');
+      if (!next) return;
+      next.value = value;
+      next.focus({ preventScroll: true });
+      next.setSelectionRange(selectionStart, selectionEnd);
+    };
+  }
 
   function renderMain() {
     const el = root();
     if (!el) return;
+    // Entrance animations belong to a new view, not to every refresh of the same one.
+    const viewKey = [st.surface, st.view, st.channelId, st.detail?.id, st.page, st.filter, st.viewMode, Boolean(st.overview)].join('|');
+    el.classList.toggle('is-quiet', viewKey === lastViewKey);
+    lastViewKey = viewKey;
+    const restoreSearch = captureSearch(el);
+
     let html;
     if (!user()) html = authGate();
     else if (st.error) {
@@ -756,30 +743,15 @@
       html = `${renderUnifiedHeader()}${body}`;
     }
     el.innerHTML = html;
+    restoreSearch();
 
-    let host = document.getElementById('ch-sheet-host');
-    if (!host) {
-      host = document.createElement('div');
-      host.id = 'ch-sheet-host';
-      host.className = 'ch-host';
-      host.addEventListener('click', onClick);
-      host.addEventListener('submit', onSubmit);
-      host.addEventListener('input', (e) => {
-        if (e.target.id === 'ch-create-url-input') {
-          const badge = document.getElementById('ch-create-detect-badge');
-          if (badge) badge.textContent = detectUrlBadge(e.target.value);
-        }
-      });
-      document.body.appendChild(host);
-    }
-    host.innerHTML = renderSheet();
     syncBreadcrumb();
     reviewCtrl.observeSentinel();
     reviewCtrl.mountAiSelectorIfNeeded();
     reviewCtrl.mountDeckClipIfOpen();
-    const chAgSlot = document.getElementById('ch-antigravity-link');
-    if (chAgSlot && global.FlaptapAntigravityLink) {
-      global.FlaptapAntigravityLink.mount(chAgSlot, { compact: true });
+    const chAgSlot = document.getElementById('ch-ai-engine-badge');
+    if (chAgSlot && global.FlaptapAiEngines) {
+      global.FlaptapAiEngines.mount(chAgSlot);
     }
   }
 
@@ -817,16 +789,45 @@
       const res = await guarded(() => api.getSyncStatus(st.channelId));
       if (!res?.sync) return;
       const prevTotal = st.detail?.stats?.totalVideos || 0;
-      if (res.totalVideos > prevTotal || res.sync.state !== 'running') {
+      const total = res.sync.totalVideos || prevTotal;
+      if (total > prevTotal || res.sync.state !== 'running') {
         await loadDetail(st.channelId, { pageOverride: st.page || undefined, noScroll: true });
       } else {
         st.detail.sync = res.sync;
         const banner = document.getElementById('ch-sync-banner');
         const countEl = banner?.querySelector('.ch-sync-count');
-        if (countEl) countEl.textContent = `${res.totalVideos} loaded${res.sync.pagesFetched ? ` · ${res.sync.pagesFetched} pages` : ''}`;
+        if (countEl) countEl.textContent = `${total} loaded${res.sync.pagesFetched > 1 ? ` · ${res.sync.pagesFetched} pages` : ''}`;
         scheduleSyncPoll();
       }
-    }, 3000);
+    }, isList(st.detail) ? LIST_POLL_MS : POLL_MS);
+  }
+
+  /** Keeps hub cards honest while sources sync in the background. */
+  function scheduleHubPoll() {
+    stopSyncPolling();
+    if (st.view !== 'hub' || !st.overview?.channels.some((c) => c.sync?.state === 'running')) return;
+    st.syncPollTimer = setTimeout(async () => {
+      if (st.view !== 'hub' || st.surface !== 'channels') return;
+      const res = await guarded(() => api.getOverview());
+      if (st.view !== 'hub' || st.surface !== 'channels') return;
+      if (res?.overview) {
+        st.overview = res.overview;
+        renderMain();
+      }
+      scheduleHubPoll();
+    }, POLL_MS);
+  }
+
+  /** Categories and starter packs. A source page can be the first page opened, so the sheet asks too. */
+  async function ensureConfig() {
+    if (st.config || !user()) return;
+    const cfg = await guarded(() => api.getConfig());
+    if (cfg) st.config = cfg;
+  }
+
+  async function openSheet(mode, opts) {
+    await ensureConfig();
+    return sheetCtrl.open(mode, opts);
   }
 
   async function loadHub() {
@@ -835,14 +836,12 @@
     st.view = 'hub';
     playerCtrl.close();
     if (!user()) return render();
-    if (!st.config) {
-      const cfg = await guarded(() => api.getConfig());
-      if (cfg) st.config = cfg;
-    }
+    await ensureConfig();
     const res = await guarded(() => api.getOverview());
     if (res?.overview) st.overview = res.overview;
-    else if (!st.overview) st.error = 'Could not load your creators.';
+    else if (!st.overview) st.error = 'Could not load your sources.';
     render();
+    scheduleHubPoll();
   }
 
   async function loadDetail(id, opts = {}) {
@@ -870,7 +869,7 @@
       }),
     );
     if (!res?.channel) {
-      st.error = 'Creator feed not found.';
+      st.error = 'This source was not found.';
       return render();
     }
     st.detail = res.channel;
@@ -1062,27 +1061,18 @@
 
     global.addEventListener('keydown', (e) => {
       if (reviewCtrl.handleKeydown(e)) return;
+      if (e.key === 'Escape' && st.menuOpen) {
+        st.menuOpen = false;
+        renderMain();
+        document.querySelector('[data-ch-act="toggle-menu"]')?.focus();
+        return;
+      }
       if (!st.playerOpen) return;
       if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+      if (playerCtrl.handleKeydown(e)) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         playerCtrl.close();
-      } else if (e.key === 'ArrowDown' || e.key === 'j' || e.key === 'J') {
-        e.preventDefault();
-        playerCtrl.step(1);
-      } else if (e.key === 'ArrowUp' || e.key === 'k' || e.key === 'K') {
-        e.preventDefault();
-        playerCtrl.step(-1);
-      } else if (e.key === 'd' || e.key === 'D') {
-        e.preventDefault();
-        const v = st.detail?.videos?.find((x) => x.id === st.playerVideoId);
-        if (v) toggleItem(v.id, { checkAll: v.status !== 'done' });
-      } else if (e.key === '[') {
-        e.preventDefault();
-        playerCtrl.applySplitWidth((st.playerMediaPct || 25) - 3, true);
-      } else if (e.key === ']') {
-        e.preventDefault();
-        playerCtrl.applySplitWidth((st.playerMediaPct || 25) + 3, true);
       }
     });
 
@@ -1124,40 +1114,10 @@
     const actEl = t.closest('[data-ch-act]');
     const act = actEl?.dataset.chAct;
 
-    if (actEl && actEl.classList.contains('ch-sheet-wrap') && t.closest('[data-stop]')) return;
-    if (act === 'close-sheet') {
-      if (actEl.classList.contains('ch-sheet-wrap') && t.closest('[data-stop]')) return;
-      st.sheetOpen = false;
-      return render();
-    }
-
-    const sheetPlat = t.closest('[data-ch-sheet-plat]');
-    if (sheetPlat) {
-      st.sheetPlatform = sheetPlat.dataset.chSheetPlat || 'Auto';
-      return renderMain();
-    }
-
-    const sheetScope = t.closest('[data-ch-sheet-scope]');
-    if (sheetScope) {
-      st.sheetScope = sheetScope.dataset.chSheetScope || 'shorts';
-      return renderMain();
-    }
-
     const hubPlat = t.closest('[data-ch-hub-platform]');
     if (hubPlat) {
       st.hubPlatformFilter = hubPlat.dataset.chHubPlatform || 'all';
       return renderMain();
-    }
-
-    const preset = t.closest('[data-ch-preset]');
-    if (preset) {
-      const res = await guarded(() => api.addPreset(preset.dataset.chPreset));
-      if (res?.channel) {
-        st.sheetOpen = false;
-        toast(`${res.channel.title} added`);
-        return nav(res.channel.id);
-      }
-      return;
     }
 
     const pageBtn = t.closest('[data-ch-page]');
@@ -1279,17 +1239,20 @@
       case 'signin':
         return global.FlaptapWorkspace?.requireAuthBeforeAction?.(
           { type: 'navigate', href: '/radar' },
-          'Sign in to open Creator Radar.',
+          'Sign in to open Study Radar.',
         );
       case 'retry':
         return st.view === 'detail' ? loadDetail(st.channelId) : loadHub();
       case 'open-sheet':
-        st.sheetOpen = true;
-        return renderMain();
+        return openSheet('add');
+      case 'open-import':
+        return openSheet('add', { tab: 'lists' });
+      case 'update-list':
+        return sheetCtrl.open('update', { channel: st.detail });
       case 'add-videos':
         st.menuOpen = false;
-        st.sheetOpen = 'videos';
-        return renderMain();
+        renderMain();
+        return sheetCtrl.open('links', { channel: st.detail });
       case 'toggle-menu':
         st.menuOpen = !st.menuOpen;
         return renderMain();
@@ -1306,6 +1269,8 @@
         return playerCtrl.close();
       case 'player-prev':
         return playerCtrl.step(-1);
+      case 'player-next':
+        return playerCtrl.step(1);
       case 'toggle-player-ai':
         st.playerAiOpen = !st.playerAiOpen;
         return playerCtrl.refreshSide();
@@ -1359,7 +1324,8 @@
         const r = await guarded(() => api.syncChannel(st.channelId));
         st.syncing = false;
         if (r) {
-          toast(r.addedCount ? `Added ${r.addedCount} new items.` : 'Syncing creator feed…');
+          if (r.addedCount) toast(`Added ${countOf(r.addedCount, 'new item')}.`);
+          else if (!isList(st.detail)) toast('Syncing…');
           await refreshDetail({ noScroll: true });
         } else {
           renderMain();
@@ -1368,7 +1334,7 @@
       }
       case 'reset':
         st.menuOpen = false;
-        if (confirm('Reset progress for all items in this creator feed?')) {
+        if (confirm('Reset progress for every item in this source?')) {
           if (await guarded(() => api.resetChannel(st.channelId))) {
             toast('Progress reset.');
             return refreshDetail();
@@ -1377,9 +1343,9 @@
         return renderMain();
       case 'delete-channel':
         st.menuOpen = false;
-        if (confirm(`Delete "${st.detail.title}"?`)) {
+        if (confirm(`Remove "${st.detail.title}" with its progress and saved expressions? Nothing changes on YouTube.`)) {
           if (await guarded(() => api.deleteChannel(st.channelId))) {
-            toast('Creator removed.');
+            toast('Source removed.');
             return nav('');
           }
         }
@@ -1389,48 +1355,11 @@
           if (await guarded(() => api.deleteVideo(st.channelId, videoId))) return refreshDetail({ noScroll: true });
         }
         return;
-      case 'submit-videos': {
-        const txt = document.getElementById('ch-add-urls')?.value || '';
-        const r = await guarded(() => api.addVideos(st.channelId, txt));
-        if (r) {
-          st.sheetOpen = false;
-          toast(`Added ${r.addedCount} item(s).`);
-          return refreshDetail({ noScroll: true });
-        }
-        return;
-      }
     }
   }
 
   async function onSubmit(e) {
     if (await reviewCtrl.handleSubmit(e)) return;
-
-    if (e.target.id === 'ch-create-form') {
-      e.preventDefault();
-      if (st.creating) return;
-      const fd = new FormData(e.target);
-      st.creating = true;
-      renderMain();
-      const res = await guarded(() =>
-        api.createChannel({
-          sourceUrl: fd.get('sourceUrl'),
-          title: fd.get('title'),
-          platform: st.sheetPlatform && st.sheetPlatform !== 'Auto' ? st.sheetPlatform : undefined,
-          contentScope: st.sheetScope || 'shorts',
-          category: fd.get('category'),
-          queueDirection: fd.get('queueDirection'),
-          batchUrlsText: fd.get('batchUrlsText'),
-          targetLanguage: getTranslationPref().tag,
-        }),
-      );
-      st.creating = false;
-      if (res?.channel) {
-        st.sheetOpen = false;
-        toast(`${res.channel.title} added to Creator Radar.`);
-        return nav(res.channel.id);
-      }
-      return renderMain();
-    }
 
     const transcriptForm = e.target.closest('[data-ch-manual-transcript]');
     if (transcriptForm) {
@@ -1496,6 +1425,7 @@
 
   function deactivate() {
     stopSyncPolling();
+    sheetCtrl.close();
     playerCtrl.close();
     reviewCtrl.closeMiniPlayer();
     reviewCtrl.closeRapid();

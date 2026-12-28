@@ -11,6 +11,7 @@ import {
   ChannelReviewItemKind,
   ChannelReviewMasteryRating,
   CreateChannelDto,
+  ImportListDto,
   LogReviewDto,
   QuickAddReviewItemDto,
   ToggleVideoItemDto,
@@ -48,6 +49,11 @@ export class ChannelsController {
   async create(@Body() body: CreateChannelDto, @Req() req: Request) {
     const channel = await this.channels.createChannel(this.uid(req), body || {});
     return { success: true, channel };
+  }
+
+  @Post('import')
+  importList(@Body() body: ImportListDto, @Req() req: Request) {
+    return { success: true, ...this.channels.importList(this.uid(req), body) };
   }
 
   @Post('presets/:presetId')
@@ -196,7 +202,9 @@ export class ChannelsController {
   syncAll(@Req() req: Request) {
     const userId = this.uid(req);
     const channels = this.channels.listChannels(userId);
-    const queued = channels.filter((c: any) => c.hasMoreShorts).map((c: any) => c.id);
+    const queued = channels
+      .filter((c) => c.hasMoreShorts || c.sourceKind === 'playlist')
+      .map((c) => c.id);
     for (const id of queued) this.channels.startFullSync(userId, id, { auto: true });
     return { success: true, queued: queued.length };
   }

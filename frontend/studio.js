@@ -1,7 +1,7 @@
 /* ==========================================================================
    FLAPTAP STUDIO ENGINE (studio.js)
    Strict Sign-In Gate · Millisecond Playback Boundaries · 0ms Scalable Modes
-   Atomic Button State Synchronization · Dynamic Google Antigravity AI Coach & Lookup
+   Atomic Button State Synchronization · Dynamic AI Coach & Lookup
    ========================================================================== */
 
 (function () {
@@ -31,26 +31,16 @@
     return raw !== '0' && raw !== 'false';
   }
 
-  const PLAY_ICON_SVG =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>';
-  const PLAYING_ICON_SVG =
-    '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>';
-  const PAUSE_ICON_SVG =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>';
-  const REPLAY_START_ICON_SVG =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><polyline points="3 3 3 8 8 8"></polyline><polygon points="10.2 8.8 15.8 12 10.2 15.2 10.2 8.8" fill="currentColor" stroke="none"></polygon></svg>';
-  const LOOP_ICON_SVG =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 2 21 6 17 10"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 22 3 18 7 14"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>';
-  const TRANSLATE_ICON_SVG =
-    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 6 6"></path><path d="m4 14 6-6 2-3"></path><path d="M2 5h12"></path><path d="M7 2h1"></path><path d="m22 22-5-10-5 10"></path><path d="M14 18h6"></path></svg>';
-  const SPEAKER_ICON_SVG =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>';
-  const MUTE_ICON_SVG =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>';
+  const PLAY_ICON_SVG = window.FlaptapIcon('play');
+  const PAUSE_ICON_SVG = window.FlaptapIcon('pause');
+  const REPLAY_START_ICON_SVG = window.FlaptapIcon('replay');
+  const LOOP_ICON_SVG = window.FlaptapIcon('repeat');
+  const TRANSLATE_ICON_SVG = window.FlaptapIcon('languages');
+  const SPEAKER_ICON_SVG = window.FlaptapIcon('volume-2');
+  const MUTE_ICON_SVG = window.FlaptapIcon('volume-off');
   const SPINNER_ICON_SVG =
     '<svg class="trans-spin-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg>';
-  const CHECK_ICON_SVG =
-    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+  const CHECK_ICON_SVG = window.FlaptapIcon('check');
   const ITEM_CHECK_ICON_SVG =
     window.FlaptapCheck?.ICON_SVG ||
     '<svg class="ft-check-svg chk-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path class="ft-check-tick chk-tick" d="M5.2 12.75 L9.55 17.1 Q10.1 17.65 10.65 17.05 L18.9 7.35" pathLength="1" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>';
@@ -807,7 +797,7 @@
       progressDock: document.getElementById('canvas-progress-dock'),
       compFilter: document.querySelector('.studio-comp-filter'),
       activeJumpBtn: document.getElementById('canvas-active-jump-btn'),
-      transTrigger: document.getElementById('studio-translate-btn') || document.getElementById('trans-trigger-btn'),
+      transTrigger: document.getElementById('studio-translate-btn'),
       transDeck: document.getElementById('translation-control-deck'),
       bookmarkPill: document.getElementById('reader-bookmark-pill'),
       videoToggleBtn: document.getElementById('studio-video-toggle-btn'),
@@ -823,7 +813,6 @@
     syncDeckLiveSubtitle();
     syncStudyGuideBadgeUi();
     syncNotesIndicatorDot();
-    syncMinimalCommandBarDom();
     return caps;
   }
 
@@ -865,7 +854,9 @@
   function applyTheme(theme) {
     studioState.theme = theme === 'dark' ? 'dark' : 'light';
     localStorage.setItem('flaptap_theme', studioState.theme);
-    document.documentElement.setAttribute('data-theme', studioState.theme);
+    if (!document.documentElement.hasAttribute('data-cinema')) {
+      document.documentElement.setAttribute('data-theme', studioState.theme);
+    }
     const sun = document.getElementById('studio-icon-sun');
     const moon = document.getElementById('studio-icon-moon');
     if (sun && moon) {
@@ -963,17 +954,11 @@
 
     // 2. Master Transport Play/Pause Button
     const masterPlayBtn = document.getElementById('deck-play-active-btn');
-    const masterPlayIcon = document.getElementById('deck-play-icon');
-    const masterPauseIcon = document.getElementById('deck-pause-icon');
     const masterPlayText = document.getElementById('deck-play-btn-text');
 
     if (masterPlayBtn) {
       masterPlayBtn.classList.toggle('is-playing', isPlaying);
       masterPlayBtn.setAttribute('aria-pressed', isPlaying ? 'true' : 'false');
-    }
-    if (masterPlayIcon && masterPauseIcon) {
-      masterPlayIcon.hidden = isPlaying;
-      masterPauseIcon.hidden = !isPlaying;
     }
     const floatPlayBtn = document.getElementById('float-video-play-btn');
     if (floatPlayBtn) {
@@ -1080,7 +1065,7 @@
       const labelEl = dictPlayBtn.querySelector('.dict-play-label');
       if (labelEl) labelEl.textContent = label;
       const useEl = dictPlayBtn.querySelector('use');
-      if (useEl) useEl.setAttribute('href', isDictPlaying ? '/icons.svg#pause' : '/icons.svg#play');
+      if (useEl) useEl.setAttribute('href', isDictPlaying ? '/icons-fill.svg#pause' : '/icons-fill.svg#play');
       dictPlayBtn.setAttribute('aria-label', label);
       dictPlayBtn.title = label;
     }
@@ -1094,57 +1079,10 @@
 
     // 8. Unified Single-Icon Sentence Flow Button (#studio-flow-btn)
     syncFlowButtonDom();
-    syncMinimalCommandBarDom();
+    document.dispatchEvent(new CustomEvent('flaptap:playback-state', { detail: { isPlaying } }));
   }
 
-  function getFlowIconSvg(mode) {
-    const circleArrows =
-      '<path d="M4.3 10.2A8 8 0 0 1 18.8 7.6"></path>' +
-      '<polyline points="19.3 4.2 19.2 8 15.4 7.9"></polyline>' +
-      '<path d="M19.7 13.8A8 8 0 0 1 5.2 16.4"></path>' +
-      '<polyline points="4.7 19.8 4.8 16 8.6 16.1"></polyline>';
-
-    if (mode === 'loop') {
-      return (
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-        circleArrows +
-        '<path d="M10.9 10.2L12.3 9v6" stroke-width="2.1"></path>' +
-        '<line x1="10.7" y1="15" x2="13.7" y2="15" stroke-width="2.1"></line>' +
-        '</svg>'
-      );
-    }
-    if (mode === 'shadow') {
-      return (
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-        circleArrows +
-        '<path d="M9.5 11.5c1-1.3 2.5-1.3 3.5 0M10.5 14c.8-.8 2-.8 2.8 0" stroke-width="2"></path>' +
-        '</svg>'
-      );
-    }
-    if (mode === 'word') {
-      return (
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-        circleArrows +
-        '<circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"></circle>' +
-        '</svg>'
-      );
-    }
-    if (mode === 'continue') {
-      return (
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-        circleArrows +
-        '<polygon points="10.6 9.3 15.1 12 10.6 14.7" fill="currentColor" stroke="none"></polygon>' +
-        '</svg>'
-      );
-    }
-    return (
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-      circleArrows +
-      '<line x1="10.4" y1="9.6" x2="10.4" y2="14.4" stroke-width="2.1"></line>' +
-      '<line x1="13.6" y1="9.6" x2="13.6" y2="14.4" stroke-width="2.1"></line>' +
-      '</svg>'
-    );
-  }
+  const FLOW_ICONS = { pause: 'flow-pause', loop: 'repeat-once', shadow: 'flow-gap', word: 'flow-word', continue: 'flow-continue' };
 
   function syncFlowButtonDom() {
     const flowBtn = document.getElementById('studio-flow-btn');
@@ -1153,7 +1091,7 @@
     const mode = allowed.includes(studioState.endAction) ? studioState.endAction : 'pause';
     flowBtn.dataset.flowState = mode;
     flowBtn.dataset.endAction = mode;
-    flowBtn.innerHTML = getFlowIconSvg(mode);
+    flowBtn.innerHTML = window.FlaptapIcon(FLOW_ICONS[mode]);
     const labelMap = {
       pause: `${t('playbackFlowLabel')}: ${t('flowPause')}`,
       loop: `${t('playbackFlowLabel')}: ${t('flowLoop')}`,
@@ -1256,27 +1194,22 @@
 
   const SCB_POPOVER_PAIRS = [
     { triggerId: 'studio-progress-pill', popoverId: 'studio-progress-popover' },
-    { triggerId: 'minimal-progress-btn', popoverId: 'studio-progress-popover' },
     { triggerId: 'studio-layout-btn', popoverId: 'studio-layout-popover' },
+    { triggerId: 'studio-menu-btn', popoverId: 'studio-menu-popover' },
     { triggerId: 'studio-review-btn', popoverId: 'studio-review-popover' },
     { triggerId: 'studio-export-btn', popoverId: 'studio-export-popover' },
     { triggerId: 'scb-more-btn', popoverId: 'studio-more-popover' },
     { triggerId: 'video-zoom-level-pill', popoverId: 'video-zoom-popover' },
     { triggerId: 'speed-trigger-btn', popoverId: 'speed-popover' },
-    { triggerId: 'more-speed-menu-btn', popoverId: 'speed-popover' },
     { triggerId: 'voice-menu-btn', popoverId: 'voice-popover' },
-    { triggerId: 'trans-trigger-btn', popoverId: 'translation-control-deck' },
     { triggerId: 'studio-translate-btn', popoverId: 'translation-control-deck' },
-    { triggerId: 'minimal-translate-btn', popoverId: 'translation-control-deck' },
     { triggerId: 'studio-shortcuts-btn', popoverId: 'shortcuts-popover' },
-    { triggerId: 'shortcuts-trigger-btn', popoverId: 'shortcuts-popover' },
   ];
 
   function resolvePopoverAnchor(triggerEl) {
     if (!triggerEl) return null;
-    const morePop = document.getElementById('studio-more-popover');
-    if (morePop && morePop.contains(triggerEl)) {
-      return document.getElementById('scb-more-btn') || triggerEl;
+    for (const [menuId, menuBtnId] of [['studio-more-popover', 'scb-more-btn'], ['studio-menu-popover', 'studio-menu-btn']]) {
+      if (document.getElementById(menuId)?.contains(triggerEl)) return document.getElementById(menuBtnId) || triggerEl;
     }
     const r = triggerEl.getBoundingClientRect();
     if (r.width === 0 && r.height === 0) {
@@ -1332,12 +1265,12 @@
     popoverEl.hidden = false;
 
     const tr = anchorEl.getBoundingClientRect();
-    const pr = popoverEl.getBoundingClientRect();
     const vw = window.innerWidth || document.documentElement.clientWidth || 1024;
     const vh = window.innerHeight || document.documentElement.clientHeight || 768;
 
-    const width = pr.width || 300;
-    const height = pr.height || 140;
+    // Layout size, not the painted box: opening animations scale the popover while it is measured.
+    const width = popoverEl.offsetWidth || 300;
+    const height = popoverEl.offsetHeight || 140;
     const left = Math.max(8, Math.min(vw - width - 8, tr.left + tr.width / 2 - width / 2));
     let top = tr.bottom + 8;
     if (top + height > vh - 8 && tr.top - height - 8 >= 8) {
@@ -1761,8 +1694,6 @@
     const miniPct = document.getElementById('canvas-mini-progress-pct');
     if (miniFill) miniFill.style.width = `${computed.percent}%`;
     if (miniPct) miniPct.textContent = `${computed.percent}%`;
-    const minProgBtn = document.getElementById('minimal-progress-btn');
-    if (minProgBtn) minProgBtn.textContent = `${computed.percent}%`;
 
     // Mode & Study Guide badges (4 independent metrics)
     const testBadge = document.getElementById('badge-test-count');
@@ -1776,14 +1707,9 @@
     const guideBadge = document.getElementById('badge-guide-count');
     const guideMini = document.getElementById('studio-guide-progress-mini');
     const guideDrawerProg = document.getElementById('studio-guide-drawer-prog');
-    const minGuideBadge = document.getElementById('minimal-guide-count');
     if (guideBadge) {
       guideBadge.textContent = String(guideStats.total);
       guideBadge.hidden = guideStats.total <= 0;
-    }
-    if (minGuideBadge) {
-      minGuideBadge.textContent = String(guideStats.total);
-      minGuideBadge.hidden = guideStats.total <= 0;
     }
     if (guideMini) {
       guideMini.textContent = `${guideStats.done}/${guideStats.total}`;
@@ -2082,10 +2008,6 @@
     if (dot && ta) {
       dot.hidden = !String(ta.value || '').trim();
     }
-    const minBtn = document.getElementById('minimal-notes-btn');
-    if (minBtn && ta) {
-      minBtn.classList.toggle('has-notes', Boolean(String(ta.value || '').trim()));
-    }
   }
 
   function openNotesDrawer(opts = {}) {
@@ -2227,7 +2149,6 @@
     });
     syncTranslationUiState();
     syncStudyGuideBadgeUi();
-    syncMinimalCommandBarDom();
   }
 
   function shadowGuideEntriesForSentence(sentenceIndex) {
@@ -2414,7 +2335,6 @@
     const guideBtn = document.getElementById('studio-guide-btn');
     const badge = document.getElementById('badge-guide-count');
     const mini = document.getElementById('studio-guide-progress-mini');
-    const minBadge = document.getElementById('minimal-guide-count');
     if (guideBtn) {
       guideBtn.classList.toggle('is-active', studioState.guideDrawerOpen);
       guideBtn.classList.toggle('is-ready', stats.total > 0);
@@ -2424,10 +2344,6 @@
     if (badge) {
       badge.textContent = String(stats.total);
       badge.hidden = stats.total <= 0;
-    }
-    if (minBadge) {
-      minBadge.textContent = String(stats.total);
-      minBadge.hidden = stats.total <= 0;
     }
     if (mini) {
       mini.textContent = `${stats.done}/${stats.total}`;
@@ -2611,33 +2527,6 @@
     }
     if (studioState.guideDrawerOpen) {
       renderStudyGuideDrawer();
-    }
-  }
-
-  function syncMinimalCommandBarDom() {
-    const playBtn = document.getElementById('minimal-play-btn');
-    if (playBtn) {
-      const playIcon = playBtn.querySelector('.mfb-play-icon');
-      const pauseIcon = playBtn.querySelector('.mfb-pause-icon');
-      if (playIcon) playIcon.hidden = Boolean(studioState.isPlaying);
-      if (pauseIcon) pauseIcon.hidden = !studioState.isPlaying;
-      playBtn.classList.toggle('is-playing', Boolean(studioState.isPlaying));
-    }
-    const speedBtn = document.getElementById('minimal-speed-btn');
-    if (speedBtn) {
-      const spd = Number(studioState.speed || 1);
-      speedBtn.textContent = `${spd.toFixed(2).replace(/\.00$/, '.00').replace(/(\.\d)0$/, '$10')}x`;
-    }
-    const transBadge = document.getElementById('minimal-trans-badge');
-    const transBtn = document.getElementById('minimal-translate-btn');
-    if (transBadge) {
-      const code = studioState.translationLang && studioState.translationLang !== 'none'
-        ? studioState.translationLang.split('-')[0].toUpperCase()
-        : 'OFF';
-      transBadge.textContent = studioState.showTranslations ? code : `${code} · Off`;
-    }
-    if (transBtn) {
-      transBtn.classList.toggle('is-active', Boolean(studioState.showTranslations && studioState.translationLang !== 'none'));
     }
   }
 
@@ -3011,7 +2900,7 @@
   }
 
   function renderSentenceStudyLayers(sentence) {
-    if (!studioState.showGuideInline || !studioState.item?.aiAnalysis) return '';
+    if (!studioState.showGuideInline || !studioState.item?.aiAnalysis) return { chip: '', well: '' };
 
     const idx = Number(sentence.index);
     const guideEntries = shadowGuideEntriesForSentence(idx);
@@ -3043,8 +2932,7 @@
         : `${done} of ${total} study guide items completed — click to ${isOpen ? 'hide' : 'inspect'}`;
 
     const guideChip = `<button type="button" class="${chipClasses}" data-sent-guide-toggle="${idx}" aria-expanded="${isOpen ? 'true' : 'false'}" ${isDisabled ? 'disabled aria-disabled="true"' : ''} title="${escapeHtml(chipTitle)}">
-        <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#book-open"></use></svg>
-        <span>Study Guide</span>
+        <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#book-open"></use></svg>
         <span class="sent-layer-chip-count ltr-num">${countText}</span>
         <span class="sent-guide-done-mark" aria-hidden="true"${allDone ? '' : ' hidden'}>${CHECK_ICON_SVG}</span>
       </button>`;
@@ -3061,7 +2949,7 @@
         </div>`
       : '';
 
-    return `<div class="sent-layer-row">${guideChip}</div>${guideWell}`;
+    return { chip: guideChip, well: guideWell };
   }
 
   function renderShadowView() {
@@ -3149,6 +3037,7 @@
           const overlapBadgeHtml = s.isOverlap || s.overlapGroupId
             ? `<button type="button" class="studio-info-badge is-overlap" data-info-kind="overlap" data-sent-idx="${s.index}" title="Overlapping speakers separated">Overlap</button>`
             : '';
+          const studyLayers = renderSentenceStudyLayers(s);
 
           return `
             <article
@@ -3158,52 +3047,47 @@
             >
               <div class="sent-card-top">
                 <div class="sent-meta-left" title="${escapeHtml(t('jumpPlayTitle'))}">
-                  <span class="sent-index-num">#${String(s.index).padStart(2, '0')}</span>
-                  ${spkHtml}
-                  <span class="sent-time-badge">${escapeHtml(s.timeRange || '')}</span>
-                  ${repairBadgeHtml}
-                  ${overlapBadgeHtml}
+                  <span class="sent-index-num">${s.index}</span>
                 </div>
                 <div class="sent-actions-right">
-                  <div class="sent-speed-slot">${renderSentenceSpeedPill(s.index)}</div>
-                  ${renderStudioCopyBtnHtml(s.text, 'sent-action-btn sent-icon-btn sent-copy-btn')}
-                  <button
-                    type="button"
-                    class="sent-action-btn sent-icon-btn sent-trans-btn ${hasTrans ? 'is-translated' : ''} ${isBoxVisible ? 'active' : ''} ${isSentLoading ? 'is-loading' : ''}"
-                    data-trans-btn-sent="${s.index}"
-                    data-trans-state="${hasTrans ? 'translated' : (isSentLoading ? 'loading' : 'idle')}"
-                    aria-pressed="${isBoxVisible ? 'true' : 'false'}"
-                    title="${isSentLoading ? escapeHtml(t('translatingShort')) : (hasTrans ? (isBoxVisible ? 'Hide translation' : 'Show translation') : 'Translate sentence')}"
-                    aria-label="${isSentLoading ? escapeHtml(t('translatingShort')) : (hasTrans ? (isBoxVisible ? 'Hide translation' : 'Show translation') : 'Translate sentence')}"
-                    ${isSentLoading ? 'disabled' : ''}
-                  >
-                    ${isSentLoading ? SPINNER_ICON_SVG : TRANSLATE_ICON_SVG}
-                  </button>
-                  <button
-                    type="button"
-                    class="sent-action-btn sent-icon-btn sent-replay-btn"
-                    data-replay-sent="${s.index}"
-                    title="${escapeHtml(t('replayStartBtn'))}"
-                    aria-label="${escapeHtml(t('replayStartBtn'))}"
-                  >
-                    ${REPLAY_START_ICON_SVG}
-                  </button>
-                  <button
-                    type="button"
-                    class="sent-action-btn sent-icon-btn sent-play-btn ${isThisPlaying ? 'active is-playing' : ''}"
-                    data-play-sent="${s.index}"
-                    data-play-state="${isThisPlaying ? 'playing' : 'idle'}"
-                    aria-pressed="${isThisPlaying ? 'true' : 'false'}"
-                    title="${escapeHtml(isThisPlaying ? t('pauseBtn') : t('playBtn'))}"
-                    aria-label="${escapeHtml(isThisPlaying ? t('pauseBtn') : t('playBtn'))}"
-                  >
-                    ${isThisPlaying ? PAUSE_ICON_SVG : PLAY_ICON_SVG}
-                  </button>
-                  <span class="sent-actions-divider" aria-hidden="true"></span>
+                  <div class="sent-tools">
+                    <button
+                      type="button"
+                      class="sent-action-btn sent-play-btn ${isThisPlaying ? 'active is-playing' : ''}"
+                      data-play-sent="${s.index}"
+                      data-play-state="${isThisPlaying ? 'playing' : 'idle'}"
+                      aria-pressed="${isThisPlaying ? 'true' : 'false'}"
+                      title="${escapeHtml(isThisPlaying ? t('pauseBtn') : t('playBtn'))}"
+                      aria-label="${escapeHtml(isThisPlaying ? t('pauseBtn') : t('playBtn'))}"
+                    >${isThisPlaying ? PAUSE_ICON_SVG : PLAY_ICON_SVG}</button>
+                    <button
+                      type="button"
+                      class="sent-action-btn sent-replay-btn"
+                      data-replay-sent="${s.index}"
+                      title="${escapeHtml(t('replayStartBtn'))}"
+                      aria-label="${escapeHtml(t('replayStartBtn'))}"
+                    >${REPLAY_START_ICON_SVG}</button>
+                    <div class="sent-speed-slot">${renderSentenceSpeedPill(s.index)}</div>
+                    <span class="sent-tools-sep" aria-hidden="true"></span>
+                    <button
+                      type="button"
+                      class="sent-action-btn sent-trans-btn ${hasTrans ? 'is-translated' : ''} ${isBoxVisible ? 'active' : ''} ${isSentLoading ? 'is-loading' : ''}"
+                      data-trans-btn-sent="${s.index}"
+                      data-trans-state="${hasTrans ? 'translated' : (isSentLoading ? 'loading' : 'idle')}"
+                      aria-pressed="${isBoxVisible ? 'true' : 'false'}"
+                      title="${isSentLoading ? escapeHtml(t('translatingShort')) : (hasTrans ? (isBoxVisible ? 'Hide translation' : 'Show translation') : 'Translate sentence')}"
+                      aria-label="${isSentLoading ? escapeHtml(t('translatingShort')) : (hasTrans ? (isBoxVisible ? 'Hide translation' : 'Show translation') : 'Translate sentence')}"
+                      ${isSentLoading ? 'disabled' : ''}
+                    >${isSentLoading ? SPINNER_ICON_SVG : TRANSLATE_ICON_SVG}</button>
+                    ${studyLayers.chip}
+                    ${renderStudioCopyBtnHtml(s.text, 'sent-action-btn sent-copy-btn')}
+                    <span class="sent-time-badge">${escapeHtml(s.timeRange || '')}</span>
+                  </div>
                   ${renderStudioCheckBtnHtml({ checked: isDone, subject: 'sentences', index: s.index })}
                 </div>
               </div>
 
+              ${spkHtml || repairBadgeHtml || overlapBadgeHtml ? `<div class="sent-tags">${spkHtml}${repairBadgeHtml}${overlapBadgeHtml}</div>` : ''}
               <div class="sent-english-line" data-line-sent="${s.index}">${interactiveHtml}</div>
 
               <div class="sentence-translation-box" data-trans-box="${s.index}" hidden>
@@ -3214,7 +3098,7 @@
                 ></div>
               </div>
 
-              ${renderSentenceStudyLayers(s)}
+              ${studyLayers.well}
             </article>
           `;
         })
@@ -3253,7 +3137,7 @@
       const countText = done > 0 ? `${done}/${total}` : String(total);
 
       const chip = `<button type="button" class="sent-layer-chip sent-guide-chip${done === 0 ? ' has-items' : allDone ? ' is-all-done' : ' has-progress'}" data-flow-coach-toggle="${paraId}" aria-expanded="false" title="Inspect Study Guide items in this paragraph">
-          <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#book-open"></use></svg>
+          <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#book-open"></use></svg>
           <span>Study Guide</span><span class="sent-layer-chip-count ltr-num">${countText}</span>
         </button>`;
 
@@ -3382,7 +3266,6 @@
     } else {
       root.innerHTML = `<p class="minimal-para-block">${sentences.map(renderSpan).join('')}</p>`;
     }
-    syncMinimalCommandBarDom();
   }
 
   function renderReadParagraphsView() {
@@ -4329,7 +4212,7 @@
     const clockTotal = document.getElementById('studio-clock-total');
     if (clockTotal && window.FlaptapStudioTranscriptTools) {
       const durSec = Number(item.durationSeconds || 0);
-      clockTotal.textContent = window.FlaptapStudioTranscriptTools.formatClockMs(durSec * 1000);
+      clockTotal.textContent = window.FlaptapStudioTranscriptTools.formatClockMs(durSec * 1000).split('.')[0];
     }
 
     if (mediaKind === 'youtube' && vidId) {
@@ -4410,7 +4293,7 @@
       mediaEl.className = isVideo ? 'studio-html5-video' : 'studio-html5-audio';
       if (isVideo) {
         mediaEl.setAttribute('playsinline', '');
-        mediaEl.setAttribute('controls', '');
+        mediaEl.addEventListener('click', () => document.getElementById('deck-play-active-btn').click());
       }
       mediaEl.setAttribute('preload', 'auto');
       mediaEl.src = streamUrl;
@@ -4423,7 +4306,7 @@
         const dur = Number(mediaEl.duration || 0);
         if (dur > 0 && window.FlaptapStudioTranscriptTools) {
           const clockTotal = document.getElementById('studio-clock-total');
-          if (clockTotal) clockTotal.textContent = window.FlaptapStudioTranscriptTools.formatClockMs(dur * 1000);
+          if (clockTotal) clockTotal.textContent = window.FlaptapStudioTranscriptTools.formatClockMs(dur * 1000).split('.')[0];
         }
         if (!studioState.hasStartedPlaybackOnce && studioState.activeSentence?.startSec > 0) {
           try {
@@ -4504,6 +4387,9 @@
       },
       unMute() {
         if (mediaEl) mediaEl.muted = false;
+      },
+      setVolume(percent) {
+        if (mediaEl) mediaEl.volume = percent / 100;
       },
       getCurrentTime() {
         return mediaEl ? mediaEl.currentTime : 0;
@@ -4593,14 +4479,22 @@
     return false;
   }
 
+  /** The studio draws its own lines; YouTube turns its captions on while muted, which would double them. */
+  function dropYoutubeCaptions(player) {
+    try {
+      player?.unloadModule?.('captions');
+    } catch {}
+  }
+
   function createYtPlayer(videoId) {
     if (studioState.ytPlayer) return; // Never remount!
     const initialStartSec = Number(studioState.activeSentence?.startSec || 0);
     const playerVars = {
       autoplay: 0,
-      controls: 1,
+      controls: 0,
       disablekb: 1,
-      modestbranding: 1,
+      fs: 0,
+      iv_load_policy: 3,
       rel: 0,
       playsinline: 1,
       cc_load_policy: 0,
@@ -4639,6 +4533,7 @@
             } catch {}
           }
         },
+        onApiChange: (ev) => dropYoutubeCaptions(ev?.target),
         onPlaybackQualityChange: (ev) => {
           if (ev?.data && ev.data !== 'hd1080') {
             enforceHd1080Quality(ev?.target || studioState.ytPlayer);
@@ -4652,6 +4547,7 @@
           if (ev?.data === 1) {
             if (handleInitialNativePlayStart(player)) return;
             studioState.isPlaying = true;
+            dropYoutubeCaptions(player);
             syncPlaybackButtonsDom();
             startPlaybackTicker();
             startKaraokeRaf();
@@ -4824,6 +4720,7 @@
       studioState.activeWordEl = null;
     }
     studioState.activeWordIndex = -1;
+    document.dispatchEvent(new CustomEvent('flaptap:transcript-rendered'));
   }
 
   function clearActiveKaraokeWord() {
@@ -4908,6 +4805,7 @@
     const TT = window.FlaptapStudioTranscriptTools;
     if (!TT) return;
     const nowMs = Math.max(0, currentSec * 1000);
+    document.dispatchEvent(new CustomEvent('flaptap:playback-frame', { detail: { nowMs } }));
     const playerDur =
       studioState.ytPlayer && typeof studioState.ytPlayer.getDuration === 'function'
         ? Number(studioState.ytPlayer.getDuration() || 0)
@@ -5515,9 +5413,12 @@
         player.unMute();
       }
     } catch {}
+    document.dispatchEvent(new CustomEvent('flaptap:volume'));
     showActionFlash(studioState.userMuted ? 'mute' : 'unmute');
     showToast(studioState.userMuted ? 'Muted' : 'Unmuted');
   }
+
+  window.toggleStudioMute = toggleStudioMute;
 
   function toggleAllTranslationsVisibility() {
     if (studioState.translationLang === 'none') {
@@ -5535,7 +5436,6 @@
     studioState.showTranslations = Boolean(studioState.showTranslations);
     persistWorkspacePref(SHOW_TRANSLATIONS_KEY, studioState.showTranslations ? '1' : '0');
     syncTranslationUiState();
-    syncMinimalCommandBarDom();
     showToast(studioState.showTranslations ? 'Translations shown' : 'Translations hidden');
   }
 
@@ -6409,8 +6309,6 @@
 
     const scbSpeedVal = document.getElementById('scb-speed-value');
     if (scbSpeedVal) scbSpeedVal.textContent = `${speed.toFixed(2)}x`;
-    const moreSpeedBadge = document.getElementById('more-speed-badge');
-    if (moreSpeedBadge) moreSpeedBadge.textContent = `${speed.toFixed(2)}x`;
     const isCustomSpeed = Math.abs(speed - 1.0) >= 0.001;
     const speedTrigger = document.getElementById('speed-trigger-btn');
     if (speedTrigger) {
@@ -6433,19 +6331,6 @@
       if (btn) btn.disabled = atMax;
     });
 
-    document.querySelectorAll('#quick-speed-bar [data-quick-speed]').forEach((btn) => {
-      const targetVal = Number(btn.dataset.quickSpeed);
-      const isMatch = Math.abs(targetVal - speed) < 0.001;
-      btn.classList.toggle('active', isMatch);
-      btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
-    });
-
-    const qsbResetBtn = document.getElementById('qsb-speed-reset-btn');
-    if (qsbResetBtn) {
-      qsbResetBtn.disabled = !isCustomSpeed;
-      qsbResetBtn.classList.toggle('is-active', isCustomSpeed);
-    }
-
     const slider = document.getElementById('speed-slider');
     if (slider) {
       slider.value = String(speed);
@@ -6467,7 +6352,6 @@
     }
 
     syncSentenceSpeedPills();
-    syncMinimalCommandBarDom();
   }
 
   function stepSpeed(delta) {
@@ -6653,11 +6537,9 @@
       visToggle.checked = Boolean(studioState.showTranslations);
     }
 
-    const transTrigger = document.getElementById('studio-translate-btn') || document.getElementById('trans-trigger-btn');
+    const transTrigger = document.getElementById('studio-translate-btn');
     const studioLangBadge = document.getElementById('studio-translate-lang-badge');
-    const transBadge = document.getElementById('scb-trans-lang-badge');
     const shortLangBadge = langCode === 'none' ? 'OFF' : (parsedLang ? parsedLang.code.toUpperCase() : langCode.split('-')[0].toUpperCase());
-    if (transBadge) transBadge.textContent = shortLangBadge;
     if (studioLangBadge) studioLangBadge.textContent = shortLangBadge;
     if (transTrigger) {
       const isAllLoading = langCode !== 'none' && Boolean(studioState.translatingAllByLang[langCode]);
@@ -6672,7 +6554,6 @@
         ? 'Extract Study Guide first to translate guide notes'
         : `Translate Study Guide (${shortLangBadge})`;
     }
-    syncMinimalCommandBarDom();
 
     if (langCode === 'none') {
       if (allBtn) {
@@ -7077,7 +6958,7 @@
   }
 
   /* ========================================================================
-     MODE 4: DYNAMIC AI COACH (Google Antigravity)
+     MODE 4: DYNAMIC AI COACH
      ======================================================================== */
 
   function readStudioAiSelection() {
@@ -7085,8 +6966,7 @@
   }
 
   function getStudioAiSelectionLabel() {
-    const st = window.FlaptapAntigravityLink?.getCachedStatus?.();
-    return st?.activeModelLabel || st?.activeModel || 'Google Antigravity';
+    return window.FlaptapAiEngines?.label() || 'AI engine';
   }
 
   function syncStudioAiLabel() {
@@ -7095,7 +6975,7 @@
   }
 
   function openStudioAiDialog() {
-    window.FlaptapAntigravityLink?.openControlCenter?.();
+    window.FlaptapAiEngines?.openSwitcher(document.activeElement);
   }
 
   function closeStudioAiDialog() {}
@@ -7993,14 +7873,10 @@
      ======================================================================== */
 
   function ensureStudioReviewAiSelector() {
-    if (studioState.reviewAiSelector || !window.FlaptapAntigravityLink) return;
+    if (studioState.reviewAiSelector || !window.FlaptapAiEngines) return;
     const mount = document.getElementById('studio-review-ai-mount');
     if (!mount) return;
-    studioState.reviewAiSelector = window.FlaptapAntigravityLink.mount(mount, {
-      compact: true,
-      iconOnly: false,
-      label: 'Antigravity',
-    });
+    studioState.reviewAiSelector = window.FlaptapAiEngines.mount(mount);
   }
 
   function getSavedReviewOptions() {
@@ -8429,8 +8305,10 @@
     if (audioStage) audioStage.hidden = isFloating ? true : !nextHidden;
     if (zoomHud) zoomHud.hidden = isFloating ? false : nextHidden;
     if (btn) {
-      btn.textContent = nextHidden ? 'Show Video' : 'Hide Video';
       btn.classList.toggle('active', nextHidden);
+      btn.setAttribute('aria-pressed', String(nextHidden));
+      document.getElementById('studio-video-toggle-label').textContent = nextHidden ? 'Show video' : 'Hide video';
+      btn.querySelector('use').setAttribute('href', `/icons-fill.svg#${nextHidden ? 'eye' : 'eye-off'}`);
     }
     if (opts.persist !== false) {
       try {
@@ -9293,28 +9171,7 @@
       }
     });
 
-    // Minimal Floating Command Pill & Paragraph Surface Events
-    document.getElementById('minimal-exit-btn')?.addEventListener('click', () => {
-      toggleMinimalMode(false);
-    });
-    document.getElementById('minimal-play-btn')?.addEventListener('click', () => {
-      const idx = studioState.activeSentence?.index || studioState.item?.sentences?.[0]?.index || 1;
-      handleSentencePlayButtonClick(idx);
-    });
-    document.getElementById('minimal-speed-btn')?.addEventListener('click', () => {
-      cycleQuickSpeed();
-      syncMinimalCommandBarDom();
-    });
-    document.getElementById('minimal-guide-btn')?.addEventListener('click', () => {
-      openStudyGuideDrawer();
-    });
-    document.getElementById('minimal-notes-btn')?.addEventListener('click', () => {
-      openNotesDrawer();
-    });
-    document.getElementById('minimal-test-btn')?.addEventListener('click', () => {
-      switchStudioMode('test');
-    });
-
+    // Minimal reading surface
     document.getElementById('minimal-paragraphs-root')?.addEventListener('click', (e) => {
       const menuBtn = e.target.closest('[data-min-sent-menu]');
       if (menuBtn) {
@@ -9511,10 +9368,6 @@
     document.getElementById('speed-down-btn')?.addEventListener('click', () => stepSpeed(-0.05));
     document.getElementById('speed-up-btn')?.addEventListener('click', () => stepSpeed(0.05));
     document.getElementById('current-speed-badge')?.addEventListener('click', () => setStudioSpeed(1.0));
-    document.getElementById('qsb-speed-reset-btn')?.addEventListener('click', () => setStudioSpeed(1.0));
-    document.querySelectorAll('#quick-speed-bar [data-quick-speed]').forEach((btn) => {
-      btn.addEventListener('click', () => setStudioSpeed(btn.dataset.quickSpeed));
-    });
 
     document.getElementById('speed-slider')?.addEventListener('input', (e) => {
       setStudioSpeed(e.target.value);
@@ -10814,13 +10667,7 @@
           return;
         }
         e.preventDefault();
-        const topbarBtn = document.getElementById('studio-shortcuts-btn');
-        const hasVisibleTopbarBtn =
-          topbarBtn && topbarBtn.getBoundingClientRect().width > 0;
-        toggleControlPopover(
-          hasVisibleTopbarBtn ? 'studio-shortcuts-btn' : 'shortcuts-trigger-btn',
-          'shortcuts-popover',
-        );
+        toggleControlPopover('studio-shortcuts-btn', 'shortcuts-popover');
         return;
       }
 
@@ -11353,6 +11200,10 @@
           ) {
             switchShadowSurface('drill', { skipLayoutSync: true });
           }
+          // Focus shows one line, so it always needs the Lines surface.
+          if (meta?.id === 'focus' && studioState.shadowSurface !== 'drill') {
+            switchShadowSurface('drill', { skipLayoutSync: true });
+          }
           window.FlaptapStudioLayouts?.syncFloatingVideoUi?.();
           requestAnimationFrame(() => {
             syncStudioDeckStickyHeightVar();
@@ -11368,6 +11219,13 @@
         },
       });
       studioState.layout = activeMeta?.id || 'theater';
+      // The two are saved separately, so an old pair can disagree. A linked reading view wins, then the layout.
+      if (window.innerWidth > 768) {
+        const linked = new URLSearchParams(window.location.search).get('surface');
+        if (studioState.layout === 'minimal' && linked && linked !== 'minimal') setStudioLayout('theater', { animate: false });
+        else if (studioState.layout === 'minimal') studioState.shadowSurface = 'minimal';
+        else if (studioState.layout === 'focus' || studioState.shadowSurface === 'minimal') studioState.shadowSurface = 'drill';
+      }
     } else {
       setStudioLayout('theater');
     }

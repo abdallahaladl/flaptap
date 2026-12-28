@@ -16,9 +16,6 @@ services:
         value: "1"
       - key: FLAPTAP_SQLITE_PATH
         value: /app/data/flaptap.sqlite
-      - key: OPENCODE_GO_MODEL
-        value: deepseek-v4.1-flash
-      - key: OPENCODE_GO_BASE_URL
-        value: https://opencode.ai/inference/go/openai/v1
-      - key: OPENCODE_GO_API_KEY
-        sync: false
+      # Encrypts the AI keys people save. Keep it the same across deploys.
+      - key: FLAPTAP_VAULT_SECRET
+        generateValue: true

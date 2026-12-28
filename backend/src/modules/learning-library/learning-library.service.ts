@@ -133,10 +133,10 @@ export class LearningLibraryService {
   ) {}
 
   getEngineInfo(): LearningLibraryAiEngineInfo {
-    const cfg = this.antigravity.getConfig();
+    const engine = this.antigravity.activeEngine(null, 'learning-library');
     return {
-      provider: 'Google Antigravity',
-      model: cfg.model || 'antigravity-default',
+      provider: engine.name,
+      model: engine.model,
       configured: this.antigravity.isConfigured(),
     };
   }
@@ -303,15 +303,13 @@ export class LearningLibraryService {
       );
     }
 
-    if (!this.antigravity.isConfigured()) {
-      throw new ServiceUnavailableException(
-        'Google Antigravity CLI is not available on this host.',
-      );
+    if (!this.antigravity.isConfigured(userId)) {
+      throw new ServiceUnavailableException(this.antigravity.unavailableMessage(userId));
     }
 
-    const agConfig = this.antigravity.getConfig(userId);
-    const activeModel = agConfig.model || 'antigravity-default';
-    const activeEffort = agConfig.effort || '';
+    const engine = this.antigravity.activeEngine(userId, `learning-library:${domainId}`);
+    const activeModel = engine.model;
+    const activeEffort = engine.effort;
 
     const focusTopic = String(dto.focusTopic || '').trim().slice(0, 200);
     const preferredRegister = String(dto.register || '').trim().slice(0, 80);
@@ -335,8 +333,8 @@ export class LearningLibraryService {
       requestedCount,
       generatedCount: 0,
       skippedDuplicatesCount: 0,
-      agentId: 'antigravity',
-      agentName: 'Google Antigravity',
+      agentId: engine.id,
+      agentName: engine.name,
       modelName: activeModel,
       variantName: activeEffort,
       executionTimeMs: 0,
@@ -351,7 +349,7 @@ export class LearningLibraryService {
       batchId,
       requestedCount,
       chunksPlanned: plans.length,
-      provider: 'Google Antigravity',
+      provider: engine.name,
       model: activeModel,
     });
 

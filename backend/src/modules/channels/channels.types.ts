@@ -1,6 +1,24 @@
 export type ChannelQueueDirection = 'newest_first' | 'oldest_first';
 
-export type ChannelContentScope = 'shorts' | 'videos' | 'all' | 'playlist' | 'feed';
+export type ChannelContentScope = 'shorts' | 'videos' | 'all' | 'playlist' | 'collection' | 'feed';
+
+/** `playlist` follows a live YouTube list; `collection` is a list imported by the learner. */
+export type ChannelSourceKind = 'creator' | 'playlist' | 'collection';
+
+export type ChannelListType =
+  | 'playlist'
+  | 'uploads'
+  | 'shorts'
+  | 'videos'
+  | 'live'
+  | 'popular'
+  | 'favorites'
+  | 'album'
+  | 'mix'
+  | 'watch_later'
+  | 'liked'
+  | 'history'
+  | 'custom';
 
 export type ChannelVideoStatus = 'new' | 'progress' | 'done';
 
@@ -27,6 +45,8 @@ export interface ChannelSyncState {
   state: ChannelSyncStatus;
   pagesFetched: number;
   addedCount: number;
+  /** Videos dropped because they left the followed playlist. */
+  removedCount?: number;
   totalVideos: number;
   hasMore: boolean;
   error: string;
@@ -230,6 +250,10 @@ export interface ChannelFeedSummary {
   targetLanguage: string;
   queueDirection: ChannelQueueDirection;
   contentScope: ChannelContentScope;
+  sourceKind: ChannelSourceKind;
+  listType: ChannelListType | '';
+  listLabel: string;
+  canSync: boolean;
   isPinned: boolean;
   status: ChannelVideoStatus;
   stats: ChannelStats;
@@ -356,6 +380,22 @@ export interface CreateChannelDto {
       coachTip?: string;
     }>;
   }>;
+}
+
+export interface ImportListVideo {
+  videoId: string;
+  title?: string;
+  durationSeconds?: number;
+  isShort?: boolean;
+}
+
+export interface ImportListDto {
+  /** Set to refresh an existing imported list instead of creating one. */
+  channelId?: string;
+  listType?: ChannelListType;
+  title?: string;
+  targetLanguage?: string;
+  videos: ImportListVideo[];
 }
 
 export interface UpdateChannelDto {

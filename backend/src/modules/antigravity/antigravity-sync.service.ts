@@ -9,6 +9,7 @@ import {
   AntigravityDynamicSchemaField,
   AntigravityFlatModel,
   AntigravityMcpServer,
+  AntigravityCatalogSnapshot,
   AntigravityModelFamily,
   AntigravityPluginInfo,
   AntigravityQuotaItem,
@@ -155,6 +156,11 @@ export class AntigravitySyncService {
     this.catalogCache = null;
     this.usageCache = null;
     this.ecosystemCache = null;
+  }
+
+  /** The model list if it is already loaded; never starts the program. */
+  peekCatalog(): Pick<AntigravityCatalogSnapshot, 'families' | 'models' | 'cliVersion'> | null {
+    return this.catalogCache;
   }
 
   async getCatalog(forceRefresh = false) {

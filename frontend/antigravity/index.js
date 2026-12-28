@@ -1,7 +1,6 @@
 /* ==========================================================================
-   FLAPTAP GOOGLE ANTIGRAVITY CONTROL CENTER (/antigravity)
-   Single unified interface to inspect, configure, sync, and test Antigravity.
-   All AI features across Flaptap obey this centralized configuration.
+   ANTIGRAVITY ENGINE SETTINGS (/ai-engines/antigravity)
+   Inspect, configure, sync, and test Antigravity. Mounted by ai-engines/page.js.
    ========================================================================== */
 
 (function (global) {
@@ -89,7 +88,7 @@
   function requireSignInPrompt(actionLabel) {
     if (typeof global.FlaptapWorkspace?.requireAuthBeforeAction === 'function') {
       global.FlaptapWorkspace.requireAuthBeforeAction(
-        { type: 'section', section: 'antigravity' },
+        { type: 'section', section: 'ai-engines' },
         actionLabel || 'Please sign in to modify Google Antigravity settings.',
       );
     } else {
@@ -137,7 +136,7 @@
 
   function buildFallbackDraftFromStatus(status) {
     return {
-      model: status?.activeModel || 'gemini-4-neon-high',
+      model: status?.activeModel || 'gemini-helium-high',
       effort: status?.activeEffort || 'high',
       agent: status?.activeAgent || '',
       mode: status?.activeMode || '',
@@ -342,11 +341,11 @@
             <div>
               <div class="ag-kicker-row">
                 <span class="ag-sidebar-status-dot ${status.cliAvailable ? 'is-online' : 'is-offline'}"></span>
-                <span>Google Antigravity Control Center</span>
+                <span>Google Antigravity</span>
               </div>
               <h1 class="ag-headline">Antigravity Engine</h1>
               <p class="ag-subcopy">
-                Single centralized brain for all of Flaptap. Every studio, coach, dialogue, phonetics, translation, and chat request runs with the exact configuration below.
+                These settings apply to every request that Antigravity answers.
               </p>
             </div>
             <div class="ag-hero-actions">
@@ -518,7 +517,7 @@
           <div class="ag-card-head">
             <div>
               <h2 class="ag-card-title">Agent Execution, Mode &amp; Safety Controls</h2>
-              <p class="ag-card-desc">Applies globally to every AI call and optionally mirrors to ~/.gemini/antigravity-cli/settings.json.</p>
+              <p class="ag-card-desc">Applies to every Antigravity request and optionally mirrors to ~/.gemini/antigravity-cli/settings.json.</p>
             </div>
           </div>
 
@@ -921,7 +920,7 @@
   }
 
   global.addEventListener('flaptap:auth-changed', () => {
-    if (state.mounted && global.FlaptapRouter?.getCurrent?.()?.section === 'antigravity') {
+    if (state.mounted && global.FlaptapRouter?.getCurrent?.()?.noteId === 'antigravity') {
       loadAll(false);
     }
   });

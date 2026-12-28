@@ -203,7 +203,7 @@ Claude and GPT models  Five Hour Limit Remaining  disabled
   check(runs.length === 1 && runs[0].feature === 'unit-test' && runs[0].inputTokens === 10, 'Recorded run telemetry log');
 
   const reset = service.resetConfig('user_a');
-  check(reset.model === 'gemini-4-neon-high', 'Reset Antigravity config to clean defaults');
+  check(reset.model === 'gemini-helium-high', 'Reset Antigravity config to clean defaults');
 
   const deleted = service.deleteUserData('user_a');
   check(deleted.configsRemoved === 1 && deleted.logsRemoved === 1, 'Cleaned up all user Antigravity data on delete');

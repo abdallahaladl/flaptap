@@ -15,7 +15,7 @@ export const GLOBAL_ANTIGRAVITY_USER_ID = '__global__';
 export function buildDefaultAntigravityConfig(userId = GLOBAL_ANTIGRAVITY_USER_ID): AntigravityConfig {
   return {
     userId,
-    model: 'gemini-4-neon-high',
+    model: 'gemini-helium-high',
     effort: 'high',
     agent: '',
     mode: '',
@@ -117,8 +117,8 @@ export class AntigravityRepository {
         `INSERT INTO antigravity_run_logs (
           id, user_id, feature, model, effort, status, duration_ms,
           input_tokens, output_tokens, thinking_tokens, cache_read_tokens,
-          error_message, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          error_message, created_at, engine_id, engine_name, cost_usd
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         item.id,
@@ -134,19 +134,23 @@ export class AntigravityRepository {
         Math.max(0, Math.round(item.cacheReadTokens || 0)),
         item.errorMessage ? String(item.errorMessage).slice(0, 500) : null,
         item.createdAt,
+        item.engineId || 'antigravity',
+        item.engineName || 'Antigravity',
+        item.costUsd ?? null,
       );
     return item;
   }
 
-  listRecentRuns(userId?: string | null, limit = 25): AntigravityRunLogItem[] {
+  listRecentRuns(userId?: string | null, limit = 25, engineId = ''): AntigravityRunLogItem[] {
     const cleanId = String(userId || '').trim();
     const safeLimit = Math.max(1, Math.min(100, Number(limit) || 25));
     const rows = cleanId
       ? (this.sqlite.db
           .prepare(
-            'SELECT * FROM antigravity_run_logs WHERE user_id = ? ORDER BY created_at DESC LIMIT ?',
+            `SELECT * FROM antigravity_run_logs WHERE user_id = ? AND (? = '' OR engine_id = ?)
+             ORDER BY created_at DESC LIMIT ?`,
           )
-          .all(cleanId, safeLimit) as Array<Record<string, any>>)
+          .all(cleanId, engineId, engineId, safeLimit) as Array<Record<string, any>>)
       : (this.sqlite.db
           .prepare('SELECT * FROM antigravity_run_logs ORDER BY created_at DESC LIMIT ?')
           .all(safeLimit) as Array<Record<string, any>>);
@@ -155,6 +159,9 @@ export class AntigravityRepository {
       id: String(r.id),
       userId: String(r.user_id),
       feature: String(r.feature || 'general'),
+      engineId: String(r.engine_id || 'antigravity'),
+      engineName: String(r.engine_name || 'Antigravity'),
+      costUsd: r.cost_usd === null || r.cost_usd === undefined ? undefined : Number(r.cost_usd),
       model: String(r.model || ''),
       effort: String(r.effort || ''),
       status: (r.status as AntigravityRunLogItem['status']) || 'success',

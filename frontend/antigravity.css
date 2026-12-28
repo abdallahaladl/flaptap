@@ -1,53 +1,10 @@
 /* ==========================================================================
-   FLAPTAP GOOGLE ANTIGRAVITY CONTROL CENTER & SHORTCUT BADGE (antigravity.css)
+   ANTIGRAVITY ENGINE SETTINGS (antigravity.css)
    Apple Liquid Glass design tokens, Light & OLED Dark Mode, 1.5–1.75px strokes.
    Uses canonical design-tokens.css (--ap-*) custom properties.
    ========================================================================== */
 
-/* --- Quiet Read-Only Shortcut Button across features --- */
-.ft-ag-shortcut-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 32px;
-  padding: 5px 11px;
-  border-radius: 999px;
-  border: 1px solid var(--ap-border, rgba(0, 0, 0, 0.08));
-  background: var(--ap-surface, rgba(255, 255, 255, 0.72));
-  color: var(--ap-text-secondary, #6e6e73);
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease;
-}
-
-.ft-ag-shortcut-btn:hover {
-  background: var(--ap-blue-wash, rgba(0, 113, 227, 0.1));
-  border-color: var(--ap-blue, #0071e3);
-  color: var(--ap-blue, #0071e3);
-}
-
-.ft-ag-shortcut-btn:active {
-  transform: scale(0.98);
-}
-
-.ft-ag-shortcut-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--ap-blue, #0071e3);
-}
-
-.ft-ag-shortcut-model {
-  color: var(--ap-text-primary, #1d1d1f);
-  font-weight: 600;
-  max-width: 190px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Sidebar footer Antigravity status dot */
+/* Status dot */
 .ag-sidebar-status-dot {
   width: 7px;
   height: 7px;
@@ -62,17 +19,6 @@
 
 .ag-sidebar-status-dot.is-offline {
   background: var(--ap-red-solid, #ff453a);
-}
-
-.ag-sidebar-model-sub {
-  display: block;
-  font-size: 10.5px;
-  color: var(--ap-text-tertiary, #8e8e93);
-  max-width: 145px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 500;
 }
 
 /* --- Control Center Page Layout --- */

@@ -1,7 +1,7 @@
 /* ==========================================================================
    FLAPTAP STUDIO — MULTI-LAYOUT ENGINE & FLOATING VIDEO WINDOW
    Zero-Remount CSS Grid Orchestration · GPU FLIP Transitions · Pro PiP Float
-   2 Desktop Layouts · 4 Mobile Layouts · Split Resizer · Floating Video
+   4 Desktop Layouts · 4 Mobile Layouts · Split Resizer · Floating Video
    ========================================================================== */
 
 (function () {
@@ -10,7 +10,6 @@
   const STORAGE_DESKTOP_KEY = 'flaptap_studio_layout';
   const STORAGE_MOBILE_KEY = 'flaptap_studio_layout_mobile';
   const STORAGE_SPLITS_KEY = 'flaptap_studio_split_widths';
-  const STORAGE_COMPACT_KEY = 'flaptap_studio_compact_dock';
   const STORAGE_FLOAT_VIDEO_KEY = 'flaptap_studio_float_video';
   const STORAGE_FLOAT_RECT_KEY = 'flaptap_studio_float_rect';
   const STORAGE_CONSOLE_POS_KEY = 'flaptap_studio_console_pos';
@@ -19,7 +18,6 @@
   const LEGACY_LAYOUT_MAP = {
     side: 'theater',
     top: 'theater',
-    focus: 'theater',
     transcript: 'theater',
     'cinema-stack': 'theater',
     cockpit: 'theater',
@@ -39,25 +37,38 @@
   ];
 
   // `reader-only` is an internal floating-video state that removes the docked video pane.
-  // `minimal` is Minimal Paragraph Mode (distraction-free full-width reading with floating bar).
+  // `minimal` is Minimal Paragraph Mode: the text as paragraphs, no docked video.
+  // `focus` shows only the active sentence, large, under the video.
   const DESKTOP_LAYOUTS = [
     {
       id: 'theater',
       tag: '62 / 38',
-      en: { name: 'Theater', desc: 'Widescreen video left, synced lines right' },
+      en: { name: 'Theater', desc: 'Large video, all the lines beside it' },
       ar: { name: 'مسرح', desc: 'فيديو عريض يساراً وقائمة الجمل يميناً' },
     },
     {
       id: 'split-right',
       tag: '40 / 60',
-      en: { name: 'Mirror', desc: 'Sentences left for reading, video stage right' },
+      en: { name: 'Mirror', desc: 'Lines first and wider, video on the right' },
       ar: { name: 'معكوس', desc: 'الجمل يساراً للقراءة والفيديو يميناً' },
     },
     {
+      id: 'focus',
+      tag: 'One line',
+      en: { name: 'Focus', desc: 'One big sentence at a time under the video' },
+      ar: { name: 'Focus', desc: 'One big sentence at a time under the video' },
+    },
+    {
       id: 'minimal',
-      tag: 'Zen Read',
-      en: { name: 'Minimal', desc: 'Pure paragraph flow without chrome or cards' },
+      tag: 'Text only',
+      en: { name: 'Minimal', desc: 'Read the text as paragraphs, no video' },
       ar: { name: 'قراءة صافية', desc: 'فقرات متصلة بدون قوائم أو بطاقات' },
+    },
+    {
+      id: 'cinema',
+      tag: 'Full screen',
+      en: { name: 'Cinema', desc: 'Video fills the screen, lines and controls on top' },
+      ar: { name: 'Cinema', desc: 'Video fills the screen, lines and controls on top' },
     },
   ];
 
@@ -95,7 +106,6 @@
     desktopLayout: 'theater',
     lastDockedDesktopLayout: 'theater',
     mobileLayout: 'docked',
-    compactDock: false,
     floatingVideo: false,
     floatRect: loadSavedFloatRect(),
     consolePos: loadSavedConsolePos(),
@@ -524,30 +534,11 @@
     }
   }
 
-  function getTriggerIconSvg(id, isMobile) {
-    if (isMobile) {
-      if (id === 'mini') {
-        return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><line x1="7" y1="8" x2="17" y2="8"/><line x1="7" y1="13" x2="17" y2="13"/><line x1="7" y1="17" x2="14" y2="17"/></svg>';
-      }
-      if (id === 'scroll-dock') {
-        return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><line x1="7" y1="8" x2="17" y2="8"/><line x1="7" y1="12" x2="15" y2="12"/><rect x="6" y="16" width="12" height="3" rx="1.2"/></svg>';
-      }
-      if (id === 'zen') {
-        return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><rect x="6.5" y="9" width="11" height="4.5" rx="1.2"/><line x1="7" y1="17.5" x2="17" y2="17.5"/></svg>';
-      }
-      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><rect x="6.5" y="5.5" width="11" height="5" rx="1.2"/><line x1="7" y1="14" x2="17" y2="14"/><line x1="7" y1="17.5" x2="14" y2="17.5"/></svg>';
-    }
+  const LAYOUT_ICONS = {
+    theater: 'layout-theater', 'split-right': 'layout-mirror', focus: 'layout-focus', minimal: 'layout-minimal', cinema: 'layout-cinema',
+  };
 
-    switch (id) {
-      case 'split-right':
-        return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><line x1="10" y1="4" x2="10" y2="20"/></svg>';
-      case 'minimal':
-        return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="12.5" x2="17" y2="12.5"/><line x1="7" y1="16" x2="13" y2="16"/></svg>';
-      case 'theater':
-      default:
-        return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><line x1="14.5" y1="4" x2="14.5" y2="20"/></svg>';
-    }
-  }
+  const getTriggerIconSvg = (id, isMobile) => window.FlaptapIcon(isMobile ? 'phone' : LAYOUT_ICONS[id]);
 
   function buildLinesHtml(variant) {
     const trackClass = variant === 'glide' ? 'slp-m-list slp-m-scroll-track' : 'slp-m-list';
@@ -644,6 +635,14 @@
             </div>
           </div>
         `;
+      case 'focus':
+        return `
+          <div class="slp-stage slp-stage--focus" aria-hidden="true">
+            ${buildVideoBoxHtml()}
+            <span class="slp-m-barline"></span>
+            <span class="slp-m-barline is-short"></span>
+          </div>
+        `;
       case 'minimal':
         return `
           <div class="slp-stage slp-stage--minimal" aria-hidden="true">
@@ -654,6 +653,13 @@
               <span class="slp-m-barline"></span>
               <span class="slp-m-barline is-short"></span>
             </div>
+          </div>
+        `;
+      case 'cinema':
+        return `
+          <div class="slp-stage slp-stage--cinema" aria-hidden="true">
+            ${buildVideoBoxHtml()}
+            <span class="slp-m-barline"></span>
           </div>
         `;
       case 'theater':
@@ -748,7 +754,6 @@
       : isAr
         ? 'تبديل فوري بدون إيقاف الفيديو أو إعادة التحميل'
         : 'Instant zero-reload switch — keeps playback alive';
-    const compactLabel = isAr ? 'شريط علوي مدمج' : 'Compact Header';
     const resetLabel = isAr ? 'إعادة ضبط التقسيم' : 'Reset Split';
 
     const cardsHtml = list
@@ -786,21 +791,14 @@
         <div class="slp-header-meta">
           <span class="slp-kbd-hint"><kbd class="kbd-chip">Y</kbd> / <kbd class="kbd-chip">⇧Y</kbd></span>
           <button type="button" class="slp-close-btn" id="slp-close-btn" aria-label="Close layout picker">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            ${window.FlaptapIcon('x')}
           </button>
         </div>
       </div>
       <div class="slp-grid${mobile ? ' slp-grid--mobile' : ''}" role="group" aria-label="${titleText}">
         ${cardsHtml}
       </div>
-      <div class="slp-footer">
-        <label class="slp-footer-toggle">
-          <input type="checkbox" id="slp-compact-dock-toggle" class="trans-switch-input" ${state.compactDock ? 'checked' : ''} />
-          <span class="trans-switch-track" aria-hidden="true"><span class="trans-switch-thumb"></span></span>
-          <span>${compactLabel}</span>
-        </label>
-        ${!mobile && hasAnyCustomSplit() ? `<button type="button" class="slp-footer-reset" id="slp-reset-split-btn">${resetLabel}</button>` : ''}
-      </div>
+      ${!mobile && hasAnyCustomSplit() ? `<div class="slp-footer"><button type="button" class="slp-footer-reset" id="slp-reset-split-btn">${resetLabel}</button></div>` : ''}
     `;
 
     bindPopoverInnerEvents(pop);
@@ -829,10 +827,6 @@
           onPopoverStateChange(false);
         }
       });
-    });
-
-    pop.querySelector('#slp-compact-dock-toggle')?.addEventListener('change', (e) => {
-      setCompactDock(Boolean(e.target.checked));
     });
 
     pop.querySelector('#slp-reset-split-btn')?.addEventListener('click', () => {
@@ -1024,24 +1018,6 @@
     requestAnimationFrame(updateSplitResizerGeometry);
   }
 
-  function setCompactDock(enabled, { persist = true } = {}) {
-    state.compactDock = Boolean(enabled);
-    const ws = getWorkspace();
-    if (ws) {
-      ws.setAttribute('data-compact-dock', state.compactDock ? '1' : '0');
-    }
-    if (persist) {
-      try {
-        localStorage.setItem(STORAGE_COMPACT_KEY, state.compactDock ? '1' : '0');
-      } catch {}
-    }
-    const chk = document.getElementById('slp-compact-dock-toggle');
-    if (chk) chk.checked = state.compactDock;
-    if (typeof state.onChangeCallback === 'function') {
-      state.onChangeCallback(getActiveMeta());
-    }
-  }
-
   /**
    * A manually hidden video pane ("Hide Video" / audio focus) forces every
    * layout into the same single-column canvas, so choosing a video layout
@@ -1117,7 +1093,9 @@
       requestAnimationFrame(updateSplitResizerGeometry);
     };
 
-    if (animate) {
+    // Cinema lifts the player out of the grid, which a grid morph cannot follow.
+    const crossesCinema = targetScope === 'desktop' && [rawId, state.desktopLayout].includes('cinema');
+    if (animate && !crossesCinema) {
       runFlipMorph(applyFn);
     } else {
       applyFn();
@@ -1175,7 +1153,6 @@
     const toggleFloatAction = () => toggleFloatingVideo();
     document.getElementById('studio-float-video-fab')?.addEventListener('click', toggleFloatAction);
     document.getElementById('scb-float-video-btn')?.addEventListener('click', toggleFloatAction);
-    document.getElementById('minimal-float-video-btn')?.addEventListener('click', toggleFloatAction);
 
     // Keep #studio-float-video-fab aligned seamlessly beside dynamically mounted #ft-ai-fab
     if (typeof MutationObserver === 'function' && !state.aiFabObserver) {
@@ -1550,14 +1527,12 @@
           ? 'theater'
           : state.desktopLayout;
       state.mobileLayout = normalizeMobileLayout(localStorage.getItem(STORAGE_MOBILE_KEY) || 'docked');
-      state.compactDock = localStorage.getItem(STORAGE_COMPACT_KEY) === '1';
     } catch {}
 
     const ws = getWorkspace();
     if (ws) {
       ws.setAttribute('data-layout', state.desktopLayout);
       ws.setAttribute('data-mobile-layout', state.mobileLayout);
-      ws.setAttribute('data-compact-dock', state.compactDock ? '1' : '0');
     }
     document.documentElement.setAttribute('data-studio-mobile-layout', state.mobileLayout);
     document.documentElement.setAttribute('data-studio-minimal', state.desktopLayout === 'minimal' ? '1' : '0');
@@ -1609,7 +1584,6 @@
     init,
     setLayout,
     cycleLayout,
-    setCompactDock,
     resetSplitWidths,
     setFloatingVideo,
     toggleFloatingVideo,

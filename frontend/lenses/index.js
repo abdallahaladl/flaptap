@@ -1,0 +1,245 @@
+/* ==========================================================================
+   FLAPTAP LENSES — STUDIO INTEGRATION
+   The lens rail above the transcript, the item list, filters, timeline ticks,
+   and the wiring between the studio and the other lens modules.
+   ========================================================================== */
+
+(function () {
+  'use strict';
+
+  const store = window.FlaptapLensStore;
+  const painter = window.FlaptapLensPainter;
+  const inspector = window.FlaptapLensInspector;
+  const composer = window.FlaptapLensComposer;
+  const { escapeHtml } = window.FlaptapUtils;
+  const icon = (name) => `<svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#${name}"></use></svg>`;
+
+  const LIST_LIMIT = 300;
+  let sort = 'time';
+  let listOpen = false;
+  let framePending = false;
+
+  const el = (id) => document.getElementById(id);
+  const bridge = () => window.FlaptapStudioBridge;
+
+  /* ---- Rail ---- */
+
+  function renderRail() {
+    const rail = el('lens-rail');
+    const counts = store.countsByLens();
+    const { view, activeRun, lenses } = store.state;
+    const withResults = lenses.filter((l) => counts.has(l.id));
+    const filters = view.levels.size + view.registers.size + (view.hideKnown ? 1 : 0);
+    rail.hidden = !store.state.ready;
+    if (rail.hidden) return;
+
+    const chips = withResults
+      .map((l) => {
+        const { shown, total } = counts.get(l.id);
+        const on = !view.hiddenLenses.has(l.id);
+        return `<button type="button" class="lens-chip" data-rail-lens="${escapeHtml(l.id)}" aria-pressed="${on}" style="--lens:${l.color}" title="${on ? 'Hide' : 'Show'} ${escapeHtml(l.name)}"><i class="lens-dot"></i>${escapeHtml(l.name)}<span class="ltr-num">${shown === total ? total : `${shown}/${total}`}</span></button>`;
+      })
+      .join('');
+    const scrollLeft = rail.querySelector('.lens-chips')?.scrollLeft || 0;
+    rail.innerHTML = `
+      ${activeRun ? renderProgress(activeRun) : ''}
+      <div class="lens-chips">${chips}</div>
+      ${
+        withResults.length
+          ? `<button type="button" class="lens-tool" data-rail="filter" aria-expanded="${!el('lens-filter').hidden}" aria-controls="lens-filter" title="Filter by level and style">${icon('filter')}<span>Filter</span>${filters ? `<b class="ltr-num">${filters}</b>` : ''}</button>
+             <button type="button" class="lens-tool" data-rail="list" aria-pressed="${listOpen}" title="Show everything found as a list">${icon('list')}<span>Items</span></button>`
+          : ''
+      }`;
+    rail.querySelector('.lens-chips').scrollLeft = scrollLeft;
+  }
+
+  function renderProgress(run) {
+    const done = run.doneChunks + run.failedChunks;
+    const label = done < run.totalChunks ? `Reading ${done}/${run.totalChunks}` : 'Writing explanations';
+    return `
+      <div class="lens-progress" role="status" style="--done:${Math.round((done / Math.max(1, run.totalChunks)) * 100)}%">
+        <span class="lens-spinner" aria-hidden="true"></span>
+        <span class="ltr-num">${label} · ${run.itemCount} found</span>
+        <button type="button" class="li-icon" data-rail="cancel" title="Stop. Finished parts are kept." aria-label="Stop extracting">${icon('square')}</button>
+      </div>`;
+  }
+
+  /* ---- Filter ---- */
+
+  function renderFilter() {
+    const panel = el('lens-filter');
+    if (panel.hidden) return;
+    const { view, findings } = store.state;
+    const count = (key, value) => findings.filter((f) => f[key] === value && !view.hiddenLenses.has(f.lensId)).length;
+    const pills = (setName, key, values) =>
+      values
+        .map((v) => `<button type="button" data-filter-set="${setName}" data-filter-value="${v}" aria-pressed="${view[setName].has(v)}">${v}<span class="ltr-num">${count(key, v)}</span></button>`)
+        .join('');
+    panel.innerHTML = `
+      <div class="lf-group"><h4>Level</h4><div class="lf-pills">${pills('levels', 'cefr', store.LEVELS)}</div></div>
+      <div class="lf-group"><h4>Style</h4><div class="lf-pills">${pills('registers', 'register', store.REGISTERS)}</div></div>
+      <div class="lf-foot">
+        <label class="lc-switch"><input type="checkbox" data-filter-known ${view.hideKnown ? 'checked' : ''} /><span>Hide what I know</span></label>
+        <button type="button" class="lc-link" data-filter-reset>Show all</button>
+      </div>`;
+  }
+
+  function toggleFilter(open = el('lens-filter').hidden) {
+    el('lens-filter').hidden = !open;
+    renderFilter();
+    renderRail();
+  }
+
+  /* ---- Item list ---- */
+
+  function toggleList(open = !listOpen) {
+    listOpen = open;
+    el('mode-panel-shadow').toggleAttribute('data-lens-list', open);
+    renderRail();
+    renderList();
+  }
+
+  function renderList() {
+    const list = el('lens-list');
+    list.hidden = !listOpen;
+    if (!listOpen) return;
+    const groups = new Map();
+    store.getVisible().forEach((f) => {
+      const key = `${f.lensId}|${f.termKey}`;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(f);
+    });
+    const rows = [...groups.values()];
+    if (sort === 'often') rows.sort((a, b) => b.length - a.length);
+    if (sort === 'level') rows.sort((a, b) => b[0].cefr.localeCompare(a[0].cefr));
+
+    list.innerHTML = `
+      <div class="ll-head">
+        <span class="ltr-num">${rows.length} ${rows.length === 1 ? 'item' : 'items'}</span>
+        <div class="lc-seg" role="group" aria-label="Sort">
+          ${[['time', 'In order'], ['often', 'Most said'], ['level', 'Hardest']].map(([id, label]) => `<button type="button" data-list-sort="${id}" aria-selected="${sort === id}">${label}</button>`).join('')}
+        </div>
+      </div>
+      ${rows.length ? '' : '<p class="lc-empty">Nothing matches these filters.</p>'}
+      <ul>${rows.slice(0, LIST_LIMIT).map(renderRow).join('')}</ul>
+      ${rows.length > LIST_LIMIT ? `<p class="lc-empty">Showing the first ${LIST_LIMIT}. Filter by level or lens to see the rest.</p>` : ''}`;
+  }
+
+  function renderRow(group) {
+    const [first] = group;
+    const card = store.getCard(first);
+    return `
+      <li><button type="button" data-list-item="${first.id}" style="--lens:${store.getLens(first.lensId).color}">
+        <i class="lens-dot"></i>
+        <span class="ll-main"><strong dir="ltr">${escapeHtml(first.quote)}</strong>${card ? `<span dir="auto">${escapeHtml(card.gloss || card.meaning)}</span>` : ''}</span>
+        <span class="ll-side ltr-num">${group.length > 1 ? `<b>×${group.length}</b>` : ''}${first.cefr ? `<em>${first.cefr}</em>` : ''}${composer.formatClock(first.startMs)}</span>
+      </button></li>`;
+  }
+
+  /* ---- Drawing ---- */
+
+  function paintTimeline() {
+    const canvas = el('lens-timeline');
+    const item = bridge()?.getItem();
+    if (canvas && item) painter.paintTimeline(canvas, Number(item.durationSeconds || item.sentences?.at(-1)?.endSec || 0) * 1000);
+  }
+
+  /** Several changes in one tick cost a single repaint. */
+  function schedulePaint() {
+    if (framePending) return;
+    framePending = true;
+    requestAnimationFrame(() => {
+      framePending = false;
+      painter.paint();
+      paintTimeline();
+    });
+  }
+
+  function onStoreChange(reason) {
+    renderRail();
+    if (reason === 'run') return;
+    renderFilter();
+    renderList();
+    if (reason !== 'cards') schedulePaint();
+  }
+
+  /* ---- Wiring ---- */
+
+  function onRailClick(e) {
+    const chip = e.target.closest('[data-rail-lens]');
+    if (chip) return store.toggleView('hiddenLenses', chip.dataset.railLens);
+    const action = e.target.closest('[data-rail]')?.dataset.rail;
+    if (action === 'filter') toggleFilter();
+    if (action === 'list') toggleList();
+    if (action === 'cancel') store.cancelRun().catch(() => {});
+  }
+
+  function onFilterClick(e) {
+    const pill = e.target.closest('[data-filter-set]');
+    if (pill) store.toggleView(pill.dataset.filterSet, pill.dataset.filterValue);
+    if (e.target.closest('[data-filter-reset]')) {
+      store.updateView((view) => {
+        view.levels.clear();
+        view.registers.clear();
+        view.hideKnown = false;
+      });
+    }
+  }
+
+  function onListClick(e) {
+    const sorter = e.target.closest('[data-list-sort]');
+    if (sorter) {
+      sort = sorter.dataset.listSort;
+      return renderList();
+    }
+    const row = e.target.closest('[data-list-item]');
+    if (row) inspector.open([row.dataset.listItem], row);
+  }
+
+  /** Captures clicks on coloured words before the studio's own word handlers see them. */
+  function onDocumentClick(e) {
+    const word = e.target.closest?.('.lens-mark');
+    const plain = !e.altKey && !e.shiftKey && !e.metaKey && !e.ctrlKey && window.getSelection()?.isCollapsed !== false;
+    if (word && plain) {
+      e.preventDefault();
+      e.stopPropagation();
+      inspector.open(word.dataset.lensIds.split(' '), word);
+      return;
+    }
+    if (inspector.isOpen() && !inspector.contains(e.target) && !e.target.closest('[data-list-item]')) inspector.close();
+    if (!el('lens-filter').hidden && !e.target.closest('#lens-filter, #lens-rail')) toggleFilter(false);
+  }
+
+  function onKeydown(e) {
+    if (e.key !== 'Escape') return;
+    if (inspector.close() || (!el('lens-filter').hidden && (toggleFilter(false), true))) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }
+
+  function onTranscriptRendered() {
+    const id = bridge()?.getItem()?.id;
+    if (!id) return;
+    if (id !== store.state.lessonId) store.openLesson(id).catch((err) => bridge().showToast(store.friendlyError(err?.message)));
+    else schedulePaint();
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    el('lens-rail').addEventListener('click', onRailClick);
+    el('lens-filter').addEventListener('click', onFilterClick);
+    el('lens-filter').addEventListener('change', (e) => {
+      if (e.target.matches('[data-filter-known]')) store.updateView((view) => (view.hideKnown = e.target.checked));
+    });
+    el('lens-list').addEventListener('click', onListClick);
+    el('studio-extract-btn').addEventListener('click', () => composer.open());
+    document.addEventListener('click', onDocumentClick, true);
+    document.addEventListener('keydown', onKeydown, true);
+    document.addEventListener('flaptap:transcript-rendered', onTranscriptRendered);
+    document.addEventListener('flaptap:playback-frame', (e) => painter.markLive(e.detail.nowMs));
+    new ResizeObserver(paintTimeline).observe(el('lens-timeline'));
+    store.subscribe(onStoreChange);
+  });
+
+  window.FlaptapLenses = { openComposer: () => composer.open(), toggleList };
+})();

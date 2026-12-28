@@ -32,6 +32,20 @@ const puppeteer = require('puppeteer');
 
 const ROOT = path.resolve(__dirname, '..');
 const PORT = 3198;
+
+/** Study tools live in the studio menu and transcript options in the tools popover: opens it, clicks, closes it. */
+async function clickInMenu(page, selector) {
+  const setOpen = (open) =>
+    page.evaluate((target, wanted) => {
+      const menu = document.querySelector(target)?.closest('#studio-menu-popover, #studio-tools-popover');
+      if (!menu || menu.hidden !== wanted) return;
+      document.getElementById(menu.id === 'studio-menu-popover' ? 'studio-menu-btn' : 'studio-tools-menu-btn').click();
+    }, selector, open);
+  await setOpen(true);
+  await page.click(selector);
+  await setOpen(false);
+}
+
 const BASE = `http://127.0.0.1:${PORT}`;
 const TMP_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'flaptap-shadowing-e2e-'));
 const DB_PATH = path.join(TMP_DIR, 'test.sqlite');
@@ -545,14 +559,16 @@ async function run() {
       'dialogue',
       'pronunciation',
       'think-aloud',
+      'channels',
       'american-extractor',
       'learning-library',
       'ai-chat',
       'vocabulary',
       'history',
+      'ai-engines',
     ]);
     assert.strictEqual(await page.$('#section-transcript-lab'), null, 'Obsolete #section-transcript-lab still exists!');
-    ok('Sidebar consolidated cleanly to 9 links with zero Transcripts leftovers');
+    ok('Sidebar consolidated cleanly to 11 links with zero Transcripts leftovers');
 
     // Sign in via localStorage token & reload Home
     await page.evaluate((tok) => localStorage.setItem('flaptap_auth_token', tok), tokenA);
@@ -644,7 +660,7 @@ async function run() {
 
     // AI cost gate: opening the workspace, Study Guide drawer, Notes drawer & collapsible header must never call an AI endpoint
     assert.deepStrictEqual(aiPosts, [], `Studio made AI calls on open: ${aiPosts.join(', ')}`);
-    await page.click('#studio-guide-btn');
+    await clickInMenu(page, '#studio-guide-btn');
     await page.waitForSelector('#studio-guide-drawer', { visible: true, timeout: 8000 });
     await new Promise((r) => setTimeout(r, 300));
     const guideGate = await page.evaluate(() => ({
@@ -656,10 +672,10 @@ async function run() {
     await page.click('#studio-guide-close');
 
     // Contextual Notes drawer + Collapsible Header toggle
-    await page.click('#studio-notes-btn');
+    await clickInMenu(page, '#studio-notes-btn');
     await page.waitForSelector('#studio-notes-drawer', { visible: true, timeout: 5000 });
     await page.click('#studio-notes-close');
-    await page.click('#canvas-header-collapse-btn');
+    await clickInMenu(page, '#canvas-header-collapse-btn');
     const miniHeaderShown = await page.evaluate(() => ({
       miniVisible: !document.getElementById('canvas-header-mini-bar')?.hidden,
       fullHidden: Boolean(document.getElementById('canvas-header-full')?.hidden),
@@ -683,22 +699,21 @@ async function run() {
     assert.ok(legacyFold.url.includes('surface=flow') && legacyFold.url.includes('outline=raw'), `Legacy URL was not canonicalized: ${legacyFold.url}`);
 
     // Minimal Paragraph Mode switches into distraction-free prose and restores cleanly
-    await page.click('[data-shadow-format="minimal"]');
+    await page.evaluate(() => window.setStudioLayout('minimal', { animate: false }));
     await page.waitForSelector('#minimal-paragraphs-root .minimal-para-block', { timeout: 5000 });
     const minimalCheck = await page.evaluate(() => ({
       attr: document.documentElement.getAttribute('data-studio-minimal'),
       paraCount: document.querySelectorAll('#minimal-paragraphs-root .minimal-para-block').length,
-      floatingBar: !document.getElementById('minimal-floating-bar')?.hidden,
+      playerBar: document.getElementById('studio-control-bar').offsetHeight > 0,
     }));
     assert.strictEqual(minimalCheck.attr, '1', 'Minimal mode did not set data-studio-minimal="1"');
-    assert.ok(minimalCheck.paraCount >= 1 && minimalCheck.floatingBar, 'Minimal mode failed to render paragraphs & floating bar');
-    await page.click('#minimal-exit-btn');
+    assert.ok(minimalCheck.paraCount >= 1 && minimalCheck.playerBar, 'Minimal mode failed to render paragraphs & the player bar');
     await page.click('[data-shadow-format="drill"]');
     ok('Legacy Read deep links & Minimal Paragraph Mode verified');
 
     // Test per-surface completion filter isolation (Drill completed must not bleed into Flow)
     await page.click('.sentence-driller-card[data-sentence-index="1"] [data-studio-check-subject="sentences"]');
-    await page.click('[data-studio-comp-filter="completed"]');
+    await clickInMenu(page, '[data-studio-comp-filter="completed"]');
     const shadowCompletedCount = await page.$$eval('.sentence-driller-card:not([hidden])', (els) => els.length);
     assert.strictEqual(shadowCompletedCount, 1, `Expected 1 visible completed sentence in Drill, got ${shadowCompletedCount}`);
 
@@ -722,7 +737,7 @@ async function run() {
     await page.click('[data-shadow-format="drill"]');
     const shadowFilterRestored = await page.$eval('[data-studio-comp-filter].active', (el) => el.getAttribute('data-studio-comp-filter'));
     assert.strictEqual(shadowFilterRestored, 'completed', 'Drill should remember its own filter state');
-    await page.click('[data-studio-comp-filter="all"]');
+    await clickInMenu(page, '[data-studio-comp-filter="all"]');
     await page.click('.sentence-driller-card[data-sentence-index="1"] [data-studio-check-subject="sentences"]');
     ok('Per-surface filter isolation & shadow workspace layout verified');
 
@@ -869,17 +884,21 @@ async function run() {
     // Audio-Only Focus mode toggle (Hide Video -> Show Video) without remounting media deck (visible on video lessons)
     const hasVideoToggle = await page.$eval('#studio-video-toggle-btn', (el) => !el.hidden);
     if (hasVideoToggle) {
-      await page.click('#studio-video-toggle-btn');
+      const clickVideoToggle = async () => {
+        await page.click('#scb-more-btn');
+        await page.click('#studio-video-toggle-btn');
+      };
+      await clickVideoToggle();
       const isHiddenAttr = await page.$eval('#studio-main-content', (el) => el.getAttribute('data-video-hidden'));
       assert.strictEqual(isHiddenAttr, '1', 'Audio-Only toggle did not set data-video-hidden="1"');
-      await page.click('#studio-video-toggle-btn');
+      await clickVideoToggle();
       const isRestoredAttr = await page.$eval('#studio-main-content', (el) => el.getAttribute('data-video-hidden'));
       assert.strictEqual(isRestoredAttr, '0', 'Audio-Only toggle did not restore data-video-hidden="0"');
       ok('Audio-Only focus toggle verified cleanly without remounting');
     }
 
     // Test Unified Export Popover
-    await page.click('#studio-export-btn');
+    await clickInMenu(page, '#studio-export-btn');
     await page.waitForSelector('#studio-export-popover', { visible: true });
     const fmtBtns = await page.$$eval('[data-export-fmt]', (els) => els.length);
     assert.strictEqual(fmtBtns, 7, `Expected 7 export format buttons, got ${fmtBtns}`);
@@ -910,7 +929,7 @@ async function run() {
       if (deck) deck.dataset.pacingKeepAlive = 'intact';
     });
 
-    await page.click('#studio-pacing-group [data-pacing="normal"]');
+    await clickInMenu(page, '#studio-pacing-group [data-pacing="normal"]');
     await page.waitForFunction(
       (prev) => document.querySelectorAll('.sentence-driller-card').length < prev &&
         document.querySelector('#studio-pacing-group [data-pacing="normal"]')?.classList.contains('active'),
@@ -925,7 +944,7 @@ async function run() {
     });
     assert.ok(deckIntact, 'Media deck must NOT remount during real-time pacing switch');
 
-    await page.click('#studio-pacing-group [data-pacing="short"]');
+    await clickInMenu(page, '#studio-pacing-group [data-pacing="short"]');
     await page.waitForFunction(
       (expected) => document.querySelectorAll('.sentence-driller-card').length === expected &&
         document.querySelector('#studio-pacing-group [data-pacing="short"]')?.classList.contains('active'),
@@ -954,10 +973,10 @@ async function run() {
     await page.waitForSelector('#studio-layout-popover', { visible: true });
     const desktopLayoutCount = await page.$$eval('#studio-layout-popover [data-studio-layout-option]', (els) => els.length);
     const previewStagesCount = await page.$$eval('#studio-layout-popover .slp-stage', (els) => els.length);
-    assert.strictEqual(desktopLayoutCount, 3, `Expected 3 desktop layouts in picker, got ${desktopLayoutCount}`);
-    assert.strictEqual(previewStagesCount, 3, `Expected 3 wireframe previews, got ${previewStagesCount}`);
+    assert.strictEqual(desktopLayoutCount, 5, `Expected 5 desktop layouts in picker, got ${desktopLayoutCount}`);
+    assert.strictEqual(previewStagesCount, 5, `Expected 5 wireframe previews, got ${previewStagesCount}`);
 
-    for (const layoutId of ['split-right', 'theater']) {
+    for (const layoutId of ['split-right', 'focus', 'theater']) {
       const pickerHidden = await page.$eval('#studio-layout-popover', (el) => Boolean(el.hidden));
       if (pickerHidden) {
         await page.click('#studio-layout-btn');
@@ -981,6 +1000,9 @@ async function run() {
         return {
           layout: ws?.getAttribute('data-layout'),
           overflow: document.documentElement.scrollWidth - window.innerWidth,
+          visibleLines: [...document.querySelectorAll('.sentence-driller-card')]
+            .filter((line) => line.offsetHeight > 0)
+            .map((line) => line.classList.contains('active-drilling') && line.offsetHeight <= canvas.clientHeight),
           canvasH: canvas ? Math.round(canvas.getBoundingClientRect().height) : 0,
           consoleH: consoleEl ? Math.round(consoleEl.getBoundingClientRect().height) : 0,
           playerAlive: playerCard?.dataset.layoutKeepAlive,
@@ -991,7 +1013,12 @@ async function run() {
       });
       assert.strictEqual(check.layout, layoutId, `Layout did not switch to ${layoutId}`);
       assert.ok(check.overflow <= 4, `Desktop overflow in ${layoutId}: +${check.overflow}px`);
-      assert.ok(check.canvasH >= 240, `Canvas height too small in ${layoutId}: ${check.canvasH}px`);
+      if (layoutId === 'focus') {
+        // Focus shows one line, so its text area is only as tall as that line.
+        assert.deepStrictEqual(check.visibleLines, [true], `Focus must show exactly the active line in full: ${JSON.stringify(check)}`);
+      } else {
+        assert.ok(check.canvasH >= 240, `Canvas height too small in ${layoutId}: ${check.canvasH}px`);
+      }
       assert.ok(check.consoleH >= 46, `Console height too small in ${layoutId}: ${check.consoleH}px`);
       assert.strictEqual(check.playerAlive, 'intact', `Player remounted in ${layoutId}`);
       assert.strictEqual(check.sentAlive, 'intact', `Sentence card remounted in ${layoutId}`);
@@ -1015,13 +1042,27 @@ async function run() {
     await page.keyboard.down('Shift');
     await page.keyboard.press('KeyY');
     await page.keyboard.up('Shift');
+    const cycledToFocus = await page.$eval('#studio-main-content', (el) => el.getAttribute('data-layout'));
+    assert.strictEqual(cycledToFocus, 'focus', 'Shift+Y did not cycle split-right -> focus');
+    await page.keyboard.down('Shift');
+    await page.keyboard.press('KeyY');
+    await page.keyboard.up('Shift');
     const cycledToMinimal = await page.$eval('#studio-main-content', (el) => el.getAttribute('data-layout'));
-    assert.strictEqual(cycledToMinimal, 'minimal', 'Shift+Y did not cycle split-right -> minimal');
+    assert.strictEqual(cycledToMinimal, 'minimal', 'Shift+Y did not cycle focus -> minimal');
+    await page.keyboard.down('Shift');
+    await page.keyboard.press('KeyY');
+    await page.keyboard.up('Shift');
+    const cycledToCinema = await page.evaluate(() => ({
+      layout: document.getElementById('studio-main-content').getAttribute('data-layout'),
+      isDark: document.documentElement.getAttribute('data-theme') === 'dark',
+      fillsScreen: document.querySelector('.player-frame-card').offsetHeight === window.innerHeight,
+    }));
+    assert.deepStrictEqual(cycledToCinema, { layout: 'cinema', isDark: true, fillsScreen: true }, 'Shift+Y did not cycle minimal -> cinema');
     await page.keyboard.down('Shift');
     await page.keyboard.press('KeyY');
     await page.keyboard.up('Shift');
     const cycledLayout = await page.$eval('#studio-main-content', (el) => el.getAttribute('data-layout'));
-    assert.strictEqual(cycledLayout, 'theater', 'Shift+Y did not cycle minimal -> theater');
+    assert.strictEqual(cycledLayout, 'theater', 'Shift+Y did not cycle cinema -> theater');
 
     // Reset back to default theater and verify single-row control bar
     await page.evaluate(() => window.setStudioLayout('theater', { animate: false }));
@@ -1039,7 +1080,7 @@ async function run() {
       };
     });
     assert.ok(theaterBar.barHeight <= 44 && theaterBar.barOverflow <= 2, `Theater control bar broke single row: ${JSON.stringify(theaterBar)}`);
-    ok('Both desktop layouts, zero-remount morphing, reload persistence & Shift+Y cycle verified');
+    ok('All desktop layouts, zero-remount morphing, reload persistence & Shift+Y cycle verified');
 
     // Test Tablet 768x1024 & Mobile 390px/360px zero overflow, spacious canvas & single-row control bar
     await page.setViewport({ width: 768, height: 1024 });
@@ -1202,7 +1243,7 @@ async function run() {
     ok('Live word Highlight toggle disables/enables and persists preference');
 
     // Verify Unified Studio Enhancements Checklist Popover & Manual Transcript Import API
-    await page.click('#studio-review-btn');
+    await clickInMenu(page, '#studio-review-btn');
     await page.waitForSelector('#studio-review-popover', { visible: true });
     const enhanceAudit = await page.evaluate(() => {
       const checks = Array.from(document.querySelectorAll('#studio-enhance-list .studio-enhance-check'));
@@ -1217,9 +1258,9 @@ async function run() {
     assert.strictEqual(enhanceAudit.anyCheckedByDefault, false, 'All deferred enhancements must start unchecked by default');
     assert.strictEqual(enhanceAudit.runDisabled, true, 'Run Selected button must start disabled until user checks an option');
 
-    const agShortcutPresent = await page.$('#studio-review-ai-mount .ft-ag-shortcut-btn');
-    assert.ok(agShortcutPresent, 'Antigravity shortcut link icon should render inside Enhancements popover');
-    await page.click('#studio-review-btn'); // Close popover
+    const engineBadge = await page.$('#studio-review-ai-mount .ae-badge');
+    assert.ok(engineBadge, 'The AI engine badge should render inside Enhancements popover');
+    await clickInMenu(page, '#studio-review-btn'); // Close popover
     ok('Unified Studio Enhancements checklist renders all deferred options unchecked by default');
 
     const importRes = await api(
