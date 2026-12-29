@@ -40,11 +40,7 @@
     return Math.round((last?.endMs ?? (last?.endSec || 0) * 1000) || (item?.durationSeconds || 0) * 1000);
   }
 
-  function formatClock(ms) {
-    const total = Math.floor(ms / 1000);
-    const parts = [Math.floor(total / 60) % 60, total % 60].map((n) => String(n).padStart(2, '0'));
-    return total >= 3600 ? `${Math.floor(total / 3600)}:${parts.join(':')}` : parts.join(':');
-  }
+  const formatClock = (ms) => window.FlaptapUtils.formatDuration(Math.floor(ms / 1000));
 
   /** Accepts 90, 1:30 or 1:02:30. Returns null for anything else. */
   function parseClock(text) {
@@ -265,7 +261,7 @@
           runs.length
             ? `<h3>Past extractions</h3><ul class="lc-runs">${runs.map((r) => `
                 <li><strong>${escapeHtml(r.lensIds.map((id) => store.getLens(id)?.name).filter(Boolean).join(', ') || 'Deleted lens')}</strong>
-                  <span class="ltr-num">${formatClock(r.startMs)}–${formatClock(r.endMs)} · ${r.itemCount} found · ${new Date(r.createdAt).toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' })}</span>
+                  <span class="ltr-num">${formatClock(r.startMs)}–${formatClock(r.endMs)} · ${r.itemCount} ${r.itemCount === 1 ? 'mention' : 'mentions'} · ${new Date(r.createdAt).toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' })}</span>
                   <em data-status="${r.status}" title="${escapeHtml(r.error)}">${RUN_STATUS[r.status] || r.status}</em></li>`).join('')}</ul>`
             : ''
         }

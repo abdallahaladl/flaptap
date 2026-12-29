@@ -12,22 +12,10 @@
 (function (global) {
   'use strict';
 
-  function formatTs(sec) {
-    const s = Math.max(0, Math.floor(Number(sec) || 0));
-    const hrs = Math.floor(s / 3600);
-    const mins = Math.floor((s % 3600) / 60);
-    const rem = s % 60;
-    if (hrs > 0) {
-      return `${hrs}:${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
-    }
-    return `${mins}:${String(rem).padStart(2, '0')}`;
-  }
+  const formatTs = global.FlaptapUtils.formatDuration;
 
   let ytApiPromise = null;
   function ensureYouTubeApi() {
-    if (global.FlaptapMediaEngine?.ensureYouTubeApi) {
-      return global.FlaptapMediaEngine.ensureYouTubeApi();
-    }
     if (global.YT && global.YT.Player) return Promise.resolve(global.YT);
     if (ytApiPromise) return ytApiPromise;
     ytApiPromise = new Promise((resolve, reject) => {
@@ -145,11 +133,11 @@
           <div class="aex-media-bar">
             <div class="aex-media-bar-left">
               <button type="button" class="aex-media-play-btn" id="aex-media-toggle-btn" aria-label="Play or pause original clip" title="Play / Pause original clip">
-                <svg class="aex-media-ico-play" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.5 4.8v14.4a.9.9 0 0 0 1.38.76l11.2-7.2a.9.9 0 0 0 0-1.52l-11.2-7.2a.9.9 0 0 0-1.38.76Z"></path></svg>
-                <svg class="aex-media-ico-pause" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden><rect x="6" y="4.5" width="4" height="15" rx="1.2"></rect><rect x="14" y="4.5" width="4" height="15" rx="1.2"></rect></svg>
+                <svg class="aex-media-ico-play" width="14" height="14" aria-hidden="true"><use href="/icons.svg#play-solid"></use></svg>
+                <svg class="aex-media-ico-pause" width="14" height="14" aria-hidden="true" hidden><use href="/icons.svg#pause-solid"></use></svg>
               </button>
               <button type="button" class="aex-icon-btn aex-media-replay-btn" id="aex-media-replay-btn" aria-label="Replay clip" title="Replay current clip" disabled>
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
               </button>
               <div class="aex-media-copy">
                 <div class="aex-media-label-row">
@@ -162,19 +150,16 @@
               </div>
             </div>
             <div class="aex-media-bar-right">
-              <div class="aex-media-speed-group" role="group" aria-label="Playback speed">
-                <button type="button" class="aex-media-chip" data-aex-speed="0.75" aria-pressed="false">0.75x</button>
-                <button type="button" class="aex-media-chip is-active" data-aex-speed="1" aria-pressed="true">1x</button>
-              </div>
+              <button type="button" class="aex-media-chip ltr-num" id="aex-media-speed-btn" aria-haspopup="dialog" aria-expanded="false" title="Playback speed"></button>
               ${
                 canVideo
                   ? `<div class="aex-media-mode-switch" role="group" aria-label="Media playback mode">
                        <button type="button" class="aex-media-mode-btn is-active" data-aex-media-mode="audio" aria-pressed="true">
-                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 18v-6a9 9 0 0 1 18 0v6"></path><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path></svg>
+                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M3 18v-6a9 9 0 0 1 18 0v6"></path><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path></svg>
                          <span>Audio</span>
                        </button>
                        <button type="button" class="aex-media-mode-btn" data-aex-media-mode="video" aria-pressed="false">
-                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"></polygon><rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect></svg>
+                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polygon points="23 7 16 12 23 17 23 7"></polygon><rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect></svg>
                          <span>Video</span>
                        </button>
                      </div>`
@@ -200,11 +185,9 @@
         if (state.activeClip) playClip(state.activeClip);
       });
 
-      state.mountEl.querySelectorAll('[data-aex-speed]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          setSpeed(Number(btn.dataset.aexSpeed) || 1);
-        });
-      });
+      const speedBtn = state.mountEl.querySelector('#aex-media-speed-btn');
+      speedBtn.addEventListener('click', () =>
+        global.FlaptapPopup.speed({ anchor: speedBtn, title: 'Playback speed', get: () => state.speed, set: setSpeed }));
 
       state.mountEl.querySelectorAll('[data-aex-media-mode]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -273,15 +256,13 @@
         btn.setAttribute('aria-pressed', active ? 'true' : 'false');
       });
 
-      state.mountEl.querySelectorAll('[data-aex-speed]').forEach((btn) => {
-        const active = Math.abs(Number(btn.dataset.aexSpeed) - state.speed) < 0.01;
-        btn.classList.toggle('is-active', active);
-        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-      });
+      const speedBtn = state.mountEl.querySelector('#aex-media-speed-btn');
+      speedBtn.textContent = global.FlaptapPopup.formatSpeed(state.speed);
+      speedBtn.setAttribute('aria-label', `Playback speed: ${speedBtn.textContent}`);
     }
 
     function setSpeed(rate) {
-      state.speed = rate === 0.75 ? 0.75 : 1;
+      state.speed = rate;
       try {
         if (state.ytPlayer && state.ytReady && typeof state.ytPlayer.setPlaybackRate === 'function') {
           state.ytPlayer.setPlaybackRate(state.speed);

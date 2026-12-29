@@ -39,7 +39,7 @@ VIDEO_UNAVAILABLE_MESSAGE = (
     "This video is unavailable. It may have been removed, made private, or "
     "restricted by its owner."
 )
-NO_CAPTIONS_MESSAGE = "This video has no English captions available to shadow."
+NO_CAPTIONS_MESSAGE = "This video has no captions available to shadow."
 RATE_LIMITED_MESSAGE = (
     "YouTube is temporarily rate-limiting caption requests from this network. "
     "Please try again in a few minutes."
@@ -541,6 +541,26 @@ def _assert_live_fetch_allowed() -> None:
         raise TranscriptError(LIVE_FETCH_DISABLED, LIVE_FETCH_DISABLED_MESSAGE)
 
 
+def pick_spoken_track(tracks):
+    """
+    The caption track in the language people speak in the video, so the text always
+    matches the audio. YouTube makes automatic captions only in the spoken language,
+    which tells it apart from translated tracks. A person's captions win over automatic ones.
+    """
+    def base(track):
+        return track.language_code.split("-")[0]
+
+    tracks = list(tracks)
+    automatic = {base(t) for t in tracks if t.is_generated}
+    written = [t for t in tracks if not t.is_generated]
+    spoken = automatic or {base(t) for t in written}
+    if not spoken:
+        return None
+    language = "en" if "en" in spoken else next(base(t) for t in tracks if base(t) in spoken)
+    matching = [t for t in tracks if base(t) == language]
+    return min(matching, key=lambda t: t.is_generated)
+
+
 def fetch_youtube_transcript(url: str, interval: int = 30) -> Dict[str, Any]:
     """
     Ultra-fast verbatim transcript extraction:
@@ -582,11 +602,9 @@ def fetch_youtube_transcript(url: str, interval: int = 30) -> Dict[str, Any]:
             has_list = hasattr(api, "list")
             if has_list:
                 try:
-                    t_list = api.list(video_id)
-                    try:
-                        tr = t_list.find_manually_created_transcript(['en', 'en-US', 'en-GB', 'en-orig'])
-                    except Exception:
-                        tr = t_list.find_generated_transcript(['en', 'en-US', 'en-GB', 'en-orig'])
+                    tr = pick_spoken_track(api.list(video_id))
+                    if tr is None:
+                        saw_no_captions = True
                 except Exception as list_err:
                     list_msg = str(list_err).lower()
                     if any(k in list_msg for k in ("ipblocked", "requestblocked", "too many requests", "429", "rate limit")):
@@ -740,7 +758,7 @@ def fetch_youtube_transcript(url: str, interval: int = 30) -> Dict[str, Any]:
             "--skip-download",
             "--write-subs",
             "--write-auto-subs",
-            "--sub-langs", "en-orig,en-US,en",
+            "--sub-langs", ".*-orig,en-US,en",
             "--sub-format", "json3/vtt",
             "-o", f"{sub_prefix}.%(ext)s",
             url,
@@ -759,7 +777,7 @@ def fetch_youtube_transcript(url: str, interval: int = 30) -> Dict[str, Any]:
         json3_files = [f for f in os.listdir(tmpdir) if f.endswith(".json3")]
         if json3_files:
             json3_files.sort(key=lambda name: (
-                0 if "en-orig" in name else (1 if "en-US" in name else 2)
+                0 if "-orig." in name else (1 if "en-US" in name else 2)
             ))
             try:
                 with open(os.path.join(tmpdir, json3_files[0]), "r", encoding="utf-8") as jf:
@@ -798,9 +816,9 @@ def fetch_youtube_transcript(url: str, interval: int = 30) -> Dict[str, Any]:
                 raise TranscriptError(RATE_LIMITED, RATE_LIMITED_MESSAGE)
             raise TranscriptError(NO_CAPTIONS, NO_CAPTIONS_MESSAGE)
 
-        # Pick original / standard English vtt file
+        # Pick the spoken language's file, then standard English
         vtt_files.sort(key=lambda name: (
-            0 if "en-orig" in name else (1 if "en-US" in name else 2)
+            0 if "-orig." in name else (1 if "en-US" in name else 2)
         ))
         chosen_vtt = os.path.join(tmpdir, vtt_files[0])
         with open(chosen_vtt, "r", encoding="utf-8") as vf:

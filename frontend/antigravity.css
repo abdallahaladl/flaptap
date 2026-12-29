@@ -94,7 +94,7 @@
 
 .ag-status-strip {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr));
   gap: 12px;
   margin-top: 18px;
 }
@@ -131,7 +131,7 @@
 /* --- Live Quota Bars --- */
 .ag-quota-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
   gap: 12px;
   margin-top: 14px;
 }
@@ -258,7 +258,7 @@
 
 .ag-model-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(235px, 100%), 1fr));
   gap: 12px;
 }
 
@@ -309,7 +309,7 @@
 }
 
 .ag-model-badge {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 999px;
@@ -379,7 +379,7 @@
 /* --- Controls Form Grid --- */
 .ag-form-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
   gap: 14px;
 }
 
@@ -403,7 +403,7 @@
 
 .ag-toggle-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
   gap: 12px;
   margin-top: 16px;
 }
@@ -436,6 +436,12 @@
   accent-color: var(--ap-blue, #0071e3);
   cursor: pointer;
   flex-shrink: 0;
+}
+
+@media (pointer: coarse) {
+  .ag-switch {
+    height: 40px;
+  }
 }
 
 .ag-textarea {
@@ -476,7 +482,7 @@
 /* --- Ecosystem Lists & Runs Table --- */
 .ag-two-col {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
   gap: 20px;
 }
 

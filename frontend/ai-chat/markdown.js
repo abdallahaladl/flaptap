@@ -8,15 +8,7 @@
 (function (global) {
   'use strict';
 
-  function escapeHtml(val) {
-    if (global.FlaptapUtils?.escapeHtml) return global.FlaptapUtils.escapeHtml(val);
-    return String(val ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
+  const { escapeHtml } = global.FlaptapUtils;
 
   function formatInline(raw, options = {}) {
     const codeTokens = [];
@@ -98,7 +90,7 @@
             <div class="ft-ai-code-head">
               <span class="ft-ai-code-lang">${escapeHtml(lang || 'code')}</span>
               <button type="button" class="ft-ai-code-copy" data-ai-copy-code="1" title="Copy code">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
                 <span>Copy</span>
               </button>
             </div>

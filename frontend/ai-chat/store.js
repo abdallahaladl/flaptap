@@ -746,7 +746,8 @@
     state.displayMode = clean;
     state.modePopoverOpen = false;
     if (clean === 'fullpage') {
-      state.sidebarOpen = true;
+      // On a phone the history covers the conversation, so it waits until asked for.
+      state.sidebarOpen = global.innerWidth > 768;
     } else if (prevMode === 'fullpage') {
       state.sidebarOpen = false;
     }

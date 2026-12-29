@@ -35,6 +35,13 @@
   --ap-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --ap-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ease-editorial: var(--ap-spring);
+  /* Opening, closing and sliding surfaces share one pace. */
+  --ap-glide: 0.42s cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* The one solid control of a surface: ink on canvas, never a second accent. */
+  --ap-solid: var(--ap-text-primary);
+  --ap-solid-hover: color-mix(in srgb, var(--ap-text-primary) 86%, var(--ap-canvas));
+  --ap-on-solid: var(--ap-canvas);
 
   /* Spacing & Layout */
   --ap-content-max: 1380px;

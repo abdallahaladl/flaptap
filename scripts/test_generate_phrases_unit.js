@@ -234,6 +234,7 @@ test('FlaptapTranslationPrefs resolves Local override over Global and reverts cl
     },
   };
   tpSandbox.window = tpSandbox;
+  loadFrontendScript('frontend/shared-utils.js', tpSandbox);
   loadFrontendScript('frontend/translation-prefs.js', tpSandbox);
 
   const TP = tpSandbox.FlaptapTranslationPrefs;

@@ -16,7 +16,7 @@
  *     - Inline title rename in topbar + persistence after reload
  *     - Live in-transcript search highlighting + counter
  *     - Unified Export Popover (Full Study Sheet `.md` + all 7 formats + Copy)
- *     - Flow mode cycling (including Shadow Pause & Word Loop)
+ *     - After-sentence popup and the shared speed popup
  *     - Real Derived Completion (checking sentences updates progress pill automatically)
  *     - Light & Dark mode + Mobile 390px & 360px zero overflow & control bar <= 140px
  */
@@ -559,7 +559,7 @@ async function run() {
       'dialogue',
       'pronunciation',
       'think-aloud',
-      'channels',
+      'content-plus',
       'american-extractor',
       'learning-library',
       'ai-chat',
@@ -882,11 +882,12 @@ async function run() {
     ok('Testing Hub 9 skills, 0ms local questions & Range Play toggle verified');
 
     // Audio-Only Focus mode toggle (Hide Video -> Show Video) without remounting media deck (visible on video lessons)
-    const hasVideoToggle = await page.$eval('#studio-video-toggle-btn', (el) => !el.hidden);
+    const hasVideoToggle = await page.evaluate(() => window.FlaptapStudioLayouts.canHideVideo());
     if (hasVideoToggle) {
       const clickVideoToggle = async () => {
         await page.click('#scb-more-btn');
-        await page.click('#studio-video-toggle-btn');
+        await page.locator('.fp:popover-open .fp-row[role="switch"] ::-p-text(Show video)').click();
+        await page.keyboard.press('Escape');
       };
       await clickVideoToggle();
       const isHiddenAttr = await page.$eval('#studio-main-content', (el) => el.getAttribute('data-video-hidden'));
@@ -908,16 +909,31 @@ async function run() {
     assert.ok(/downloaded|\.md/i.test(mdToast), `Markdown study sheet toast missing: ${mdToast}`);
     ok('Unified Export Popover exposes Full Study Sheet (.md) + all 7 transcript formats');
 
-    // Test Flow Mode cycling includes shadow & word
+    // The after-sentence button opens a list of named choices; it never cycles
     await page.click('.mode-tab-btn[data-mode="shadow"]');
     await page.click('[data-shadow-format="drill"]');
-    const seenFlowStates = new Set();
-    for (let i = 0; i < 6; i++) {
-      seenFlowStates.add(await page.$eval('#studio-flow-btn', (el) => el.dataset.flowState));
-      await page.click('#studio-flow-btn');
-    }
-    assert.ok(seenFlowStates.has('shadow') && seenFlowStates.has('word') && seenFlowStates.has('loop'), `Missing flow states: ${Array.from(seenFlowStates)}`);
-    ok('Sentence Flow cycles cleanly through Loop, Auto-Pause, Shadow Pause, Word Loop & Continuous');
+    const flowBefore = await page.$eval('#studio-flow-btn', (el) => el.dataset.flowState);
+    await page.click('#studio-flow-btn');
+    await page.waitForSelector('.fp:popover-open [data-fp-choice]', { visible: true });
+    const flowChoices = await page.$$eval('.fp:popover-open [data-fp-choice]', (els) => els.map((el) => el.dataset.fpChoice));
+    assert.deepStrictEqual(flowChoices, ['loop', 'repeat', 'shadow', 'pause', 'continue']);
+    assert.strictEqual(await page.$eval('#studio-flow-btn', (el) => el.dataset.flowState), flowBefore, 'Opening the list must not change the choice');
+    await page.click('[data-fp-choice="shadow"]');
+    await page.waitForFunction(() => !document.querySelector('.fp:popover-open') && document.getElementById('studio-flow-btn').dataset.flowState === 'shadow', { timeout: 5000 });
+    ok('After-sentence popup lists Loop, Play 3 times, Your turn, Stop & Keep going, and applies the pick');
+
+    // Every speed button opens the same popup; a sentence's speed stays its own
+    await page.click('[data-sent-speed]');
+    await page.waitForSelector('.fp:popover-open .fp-speed', { visible: true });
+    await page.click('.fp-presets [data-fp-speed="0.5"]');
+    const sentenceSpeed = await page.evaluate(() => ({
+      pills: [...document.querySelectorAll('[data-sent-speed]')].slice(0, 2).map((el) => el.textContent.trim()),
+      everyone: window.studioState.baseSpeed,
+    }));
+    assert.deepStrictEqual(sentenceSpeed, { pills: ['0.5x', '1x'], everyone: 1 });
+    await page.click('.fp-link[data-fp-speed="1"]');
+    await page.keyboard.press('Escape');
+    ok('Sentence speed opens the shared speed popup and changes only that sentence');
 
     // Test Live Studio Pacing Switcher (Short -> Normal -> Short) without remounting media deck
     await page.goto(`${BASE}/studio?id=${pacingLesson.id}&surface=drill`, { waitUntil: 'networkidle0' });

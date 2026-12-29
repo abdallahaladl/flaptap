@@ -26,12 +26,7 @@
       store.ws()?.showToast?.(msg, isErr);
     }
 
-    function formatClock(sec) {
-      const s = Math.max(0, Math.round(Number(sec) || 0));
-      const m = Math.floor(s / 60);
-      const r = s % 60;
-      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
-    }
+    const formatClock = U.formatDuration;
 
     function stopTimer() {
       if (local.timerId) {
@@ -263,21 +258,21 @@
             <div class="ta-command-actions">
               <div class="ta-input-mode-group" role="group" aria-label="Speaking Input Mode">
                 <button type="button" class="ta-input-mode-btn ${store.state.inputMode === 'mic' ? 'active' : ''}" data-ta-input-mode="mic">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path></svg>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path></svg>
                   <span>Mic</span>
                 </button>
                 <button type="button" class="ta-input-mode-btn ${store.state.inputMode === 'camera' ? 'active' : ''}" data-ta-input-mode="camera">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m22 8-6 4 6 4V8Z"></path><rect x="2" y="6" width="14" height="12" rx="2"></rect></svg>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="m22 8-6 4 6 4V8Z"></path><rect x="2" y="6" width="14" height="12" rx="2"></rect></svg>
                   <span>Camera + Mic</span>
                 </button>
                 <button type="button" class="ta-input-mode-btn ${store.state.inputMode === 'text' ? 'active' : ''}" data-ta-input-mode="text">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 7 4 4 20 4 20 7"></polyline><line x1="9" y1="20" x2="15" y2="20"></line><line x1="12" y1="4" x2="12" y2="20"></line></svg>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polyline points="4 7 4 4 20 4 20 7"></polyline><line x1="9" y1="20" x2="15" y2="20"></line><line x1="12" y1="4" x2="12" y2="20"></line></svg>
                   <span>Fast-Type</span>
                 </button>
               </div>
 
               <button type="button" class="btn-vox" id="ta-generate-prompt-btn" ${store.state.generatingPrompt ? 'disabled' : ''}>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
                 <span>${store.state.generatingPrompt ? 'Preparing Challenge...' : 'Launch Speaking Challenge'}</span>
               </button>
             </div>
@@ -808,7 +803,7 @@
               </div>
               <div style="display:inline-flex;align-items:center;gap:8px;">
                 <button type="button" class="ft-ask-ai-chip-btn" data-ta-ask-ai="${esc(session.id)}" title="Discuss this coaching report with Flaptap AI">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3Z"></path></svg>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3Z"></path></svg>
                   <span>Discuss with AI</span>
                 </button>
                 <span class="ta-stage-meta">${esc(session.modelUsed || '')}</span>

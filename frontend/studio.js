@@ -39,7 +39,7 @@
   const SPEAKER_ICON_SVG = window.FlaptapIcon('volume-2');
   const MUTE_ICON_SVG = window.FlaptapIcon('volume-off');
   const SPINNER_ICON_SVG =
-    '<svg class="trans-spin-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg>';
+    '<svg class="trans-spin-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg>';
   const CHECK_ICON_SVG = window.FlaptapIcon('check');
   const ITEM_CHECK_ICON_SVG =
     window.FlaptapCheck?.ICON_SVG ||
@@ -47,6 +47,26 @@
 
   const I18N = {
     en: {
+      extractLabel: 'Extract',
+      zoomTitle: 'Zoom',
+      zoomMouth: 'Mouth',
+      zoomFace: 'Face',
+      zoomMap: 'Drag to choose the part you see',
+      zoomCloser: 'Zoom in',
+      zoomWider: 'Zoom out',
+      playerSettingsTitle: 'Player',
+      seekBack: 'Back',
+      seekForward: 'Forward',
+      seekShorter: 'Shorter',
+      seekLonger: 'Longer',
+      wordClipLabel: 'Word clips',
+      wordClipHelp: 'Natural adds a little room',
+      wordClipNatural: 'Natural',
+      wordClipExact: 'Exact',
+      showVideoLabel: 'Show video',
+      playMyTake: 'Play my take',
+      compareTake: 'Compare',
+      recordFirstHint: 'Record yourself first to hear and compare your take.',
       preparingLesson: 'Preparing Studio',
       extractingTimings: 'Extracting verbatim speech and exact word timings.',
       backToLibrary: 'Back to Library',
@@ -62,28 +82,29 @@
       exportMd: 'Export .md',
       completeSession: 'Complete',
       ttsHint: 'Powered by browser speech synthesis synced to your speed setting.',
-      playbackFlowLabel: 'Sentence Flow',
-      flowPause: 'Auto-Pause',
-      flowLoop: 'Loop Once',
-      flowShadow: 'Shadow Pause',
-      flowWord: 'Word Loop',
-      flowContinue: 'Continuous',
-      playbackSpeedLabel: 'Playback Speed',
+      playbackFlowLabel: 'After each sentence',
+      flowLoop: 'Loop',
+      flowLoopHelp: 'Plays again until you move on',
+      flowRepeat: 'Play 3 times',
+      flowRepeatHelp: 'Then goes to the next sentence',
+      flowShadow: 'Your turn',
+      flowShadowHelp: 'Pauses for you, then replays',
+      flowPause: 'Stop',
+      flowPauseHelp: 'Waits until you press play',
+      flowContinue: 'Keep going',
+      flowContinueHelp: 'Goes straight to the next one',
+      playbackSpeedLabel: 'Playback speed',
+      sentenceSpeedLabel: 'Speed for this sentence',
       resetSpeedBtn: 'Reset',
       menuBtnLabel: 'Menu',
       studyToolsLabel: 'Study Tools',
-      seekStepLabel: 'Seek Step',
-      autoFollowLabel: 'Auto-Follow',
+      seekStepLabel: 'Seek step',
+      autoFollowLabel: 'Auto-follow',
       voiceRecorderSub: 'Shadow & compare',
       translationMenuLabel: 'Translation',
       shortcutsMenuLabel: 'Keyboard Shortcuts',
       mouthFocusBtn: 'Mouth',
-      voiceRecorderLabel: 'Voice Comparison',
-      recReady: 'Ready',
       recRecording: 'Recording...',
-      recSaved: 'Take ready',
-      recordVoice: 'Record Voice',
-      stopRecord: 'Stop',
       hearSpeaker: 'Speaker',
       replayBtn: 'Replay',
       keyPlay: 'Play / Pause',
@@ -91,7 +112,6 @@
       keySeek: 'Seek ±2s',
       keyPrevNext: 'Prev / Next line',
       keyLoop: 'Toggle loop',
-      keyFlowCycle: 'Cycle flow mode',
       keyMute: 'Mute / Unmute',
       keySpeedStep: 'Speed ±0.05x',
       keyQuickSpeed: 'Quick 0.75 / 0.50 / 0.25 / 1x',
@@ -246,6 +266,27 @@
       deleteLessonBtn: 'Delete Lesson',
     },
     ar: {
+      modeTest: 'اختبار',
+      extractLabel: 'استخراج',
+      zoomTitle: 'التكبير',
+      zoomMouth: 'الفم',
+      zoomFace: 'الوجه',
+      zoomMap: 'اسحب لاختيار الجزء الظاهر',
+      zoomCloser: 'تكبير',
+      zoomWider: 'تصغير',
+      playerSettingsTitle: 'المشغّل',
+      seekBack: 'للخلف',
+      seekForward: 'للأمام',
+      seekShorter: 'أقصر',
+      seekLonger: 'أطول',
+      wordClipLabel: 'مقاطع الكلمات',
+      wordClipHelp: 'الطبيعي يترك مساحة صغيرة حول الكلمة',
+      wordClipNatural: 'طبيعي',
+      wordClipExact: 'دقيق',
+      showVideoLabel: 'إظهار الفيديو',
+      playMyTake: 'شغّل تسجيلي',
+      compareTake: 'قارن',
+      recordFirstHint: 'سجّل صوتك أولاً لتسمعه وتقارنه.',
       preparingLesson: 'تجهيز الاستوديو',
       extractingTimings: 'استخراج النص الحرفي والتوقيت الدقيق لكل كلمة.',
       backToLibrary: 'العودة للمكتبة',
@@ -261,11 +302,19 @@
       exportMd: 'تصدير .md',
       completeSession: 'إتمام التدريب',
       ttsHint: 'يعمل عبر النطق الصوتي للمتصفح متزامناً مع السرعة المحددة.',
-      playbackFlowLabel: 'تدفق الجمل',
-      flowPause: 'توقف تلقائي',
-      flowLoop: 'تكرار الجملة (١)',
-      flowContinue: 'متواصل',
+      playbackFlowLabel: 'بعد كل جملة',
+      flowLoop: 'تكرار',
+      flowLoopHelp: 'تعاد الجملة حتى تنتقل أنت',
+      flowRepeat: 'ثلاث مرات',
+      flowRepeatHelp: 'ثم تبدأ الجملة التالية',
+      flowShadow: 'دورك',
+      flowShadowHelp: 'وقفة لتقولها، ثم تعاد',
+      flowPause: 'توقف',
+      flowPauseHelp: 'ينتظر حتى تضغط تشغيل',
+      flowContinue: 'متابعة',
+      flowContinueHelp: 'تبدأ الجملة التالية مباشرة',
       playbackSpeedLabel: 'سرعة التشغيل',
+      sentenceSpeedLabel: 'سرعة هذه الجملة',
       resetSpeedBtn: 'إعادة ضبط',
       menuBtnLabel: 'القائمة',
       studyToolsLabel: 'أدوات الدراسة',
@@ -275,12 +324,7 @@
       translationMenuLabel: 'الترجمة',
       shortcutsMenuLabel: 'اختصارات لوحة المفاتيح',
       mouthFocusBtn: 'الفم',
-      voiceRecorderLabel: 'مقارنة صوتك',
-      recReady: 'جاهز',
       recRecording: 'يسجل...',
-      recSaved: 'التسجيل جاهز',
-      recordVoice: 'سجّل صوتك',
-      stopRecord: 'إيقاف',
       hearSpeaker: 'المتحدث',
       replayBtn: 'إعادة',
       keyPlay: 'تشغيل / إيقاف',
@@ -288,7 +332,6 @@
       keySeek: 'تقديم / تأخير ٢ث',
       keyPrevNext: 'الجملة السابقة / التالية',
       keyLoop: 'تفعيل / إيقاف التكرار',
-      keyFlowCycle: 'تبديل وضع التدفق',
       keyMute: 'كتم / تشغيل الصوت',
       keySpeedStep: 'السرعة ±0.05x',
       keyQuickSpeed: 'سرعة سريعة 0.75 / 0.50 / 0.25 / 1x',
@@ -416,6 +459,27 @@
       deleteLessonBtn: 'حذف الدرس',
     },
     es: {
+      modeTest: 'Test',
+      extractLabel: 'Extraer',
+      zoomTitle: 'Zoom',
+      zoomMouth: 'Boca',
+      zoomFace: 'Cara',
+      zoomMap: 'Arrastra para elegir la parte visible',
+      zoomCloser: 'Acercar',
+      zoomWider: 'Alejar',
+      playerSettingsTitle: 'Reproductor',
+      seekBack: 'Atrás',
+      seekForward: 'Adelante',
+      seekShorter: 'Más corto',
+      seekLonger: 'Más largo',
+      wordClipLabel: 'Clips de palabras',
+      wordClipHelp: 'Natural deja un pequeño margen en cada palabra',
+      wordClipNatural: 'Natural',
+      wordClipExact: 'Exacto',
+      showVideoLabel: 'Mostrar vídeo',
+      playMyTake: 'Mi grabación',
+      compareTake: 'Comparar',
+      recordFirstHint: 'Grábate primero para escucharte y comparar.',
       libraryBack: 'Biblioteca',
       modeShadow: 'Sombra',
       modeRead: 'Lectura',
@@ -454,6 +518,27 @@
       highlightOffToast: 'Resaltado en vivo desactivado',
     },
     fr: {
+      modeTest: 'Test',
+      extractLabel: 'Extraire',
+      zoomTitle: 'Zoom',
+      zoomMouth: 'Bouche',
+      zoomFace: 'Visage',
+      zoomMap: 'Faites glisser pour choisir la partie visible',
+      zoomCloser: 'Zoomer',
+      zoomWider: 'Dézoomer',
+      playerSettingsTitle: 'Lecteur',
+      seekBack: 'Reculer',
+      seekForward: 'Avancer',
+      seekShorter: 'Plus court',
+      seekLonger: 'Plus long',
+      wordClipLabel: 'Extraits de mots',
+      wordClipHelp: 'Naturel laisse une petite marge autour du mot',
+      wordClipNatural: 'Naturel',
+      wordClipExact: 'Exact',
+      showVideoLabel: 'Afficher la vidéo',
+      playMyTake: 'Ma prise',
+      compareTake: 'Comparer',
+      recordFirstHint: 'Enregistrez-vous d’abord pour vous écouter et comparer.',
       libraryBack: 'Bibliothèque',
       modeShadow: 'Shadowing',
       modeRead: 'Lecture',
@@ -492,6 +577,27 @@
       highlightOffToast: 'Surbrillance en direct désactivée',
     },
     de: {
+      modeTest: 'Test',
+      extractLabel: 'Extrahieren',
+      zoomTitle: 'Zoom',
+      zoomMouth: 'Mund',
+      zoomFace: 'Gesicht',
+      zoomMap: 'Ziehen, um den sichtbaren Teil zu wählen',
+      zoomCloser: 'Vergrößern',
+      zoomWider: 'Verkleinern',
+      playerSettingsTitle: 'Player',
+      seekBack: 'Zurück',
+      seekForward: 'Vor',
+      seekShorter: 'Kürzer',
+      seekLonger: 'Länger',
+      wordClipLabel: 'Wortclips',
+      wordClipHelp: 'Natürlich lässt etwas Raum um das Wort',
+      wordClipNatural: 'Natürlich',
+      wordClipExact: 'Exakt',
+      showVideoLabel: 'Video zeigen',
+      playMyTake: 'Meine Aufnahme',
+      compareTake: 'Vergleichen',
+      recordFirstHint: 'Nimm dich zuerst auf, um dich zu hören und zu vergleichen.',
       libraryBack: 'Bibliothek',
       modeShadow: 'Shadowing',
       modeRead: 'Lesen',
@@ -530,6 +636,27 @@
       highlightOffToast: 'Live-Hervorhebung aus',
     },
     tr: {
+      modeTest: 'Test',
+      extractLabel: 'Çıkar',
+      zoomTitle: 'Yakınlaştırma',
+      zoomMouth: 'Ağız',
+      zoomFace: 'Yüz',
+      zoomMap: 'Görünen bölümü seçmek için sürükle',
+      zoomCloser: 'Yakınlaştır',
+      zoomWider: 'Uzaklaştır',
+      playerSettingsTitle: 'Oynatıcı',
+      seekBack: 'Geri',
+      seekForward: 'İleri',
+      seekShorter: 'Daha kısa',
+      seekLonger: 'Daha uzun',
+      wordClipLabel: 'Kelime klipleri',
+      wordClipHelp: 'Doğal, kelimenin çevresinde küçük bir pay bırakır',
+      wordClipNatural: 'Doğal',
+      wordClipExact: 'Tam',
+      showVideoLabel: 'Videoyu göster',
+      playMyTake: 'Kaydımı çal',
+      compareTake: 'Karşılaştır',
+      recordFirstHint: 'Dinlemek ve karşılaştırmak için önce sesini kaydet.',
       libraryBack: 'Kitaplık',
       modeShadow: 'Gölgeleme',
       modeRead: 'Okuma',
@@ -619,11 +746,13 @@
     layout: 'theater',
     ytPlayer: null,
     ytReady: false,
+    startAtSec: 0, // Where a video opened from Content Plus continues
     pendingPlaySentenceIndex: null,
     activeSentence: null,
     isPlaying: false,
     loopSentenceIndex: null,
-    endAction: 'loop', // 'loop' | 'pause' | 'shadow' | 'word' | 'continue'
+    endAction: 'loop', // One of SENTENCE_FLOWS
+    flowPlays: 0, // How many times the sentence has played in the 'repeat' flow
     activeSentenceStep: 'idle', // 'idle' | 'playing-once' | 'paused-from-once' | 'looping' | 'paused-from-loop'
     endedNaturally: false,
     hasStartedPlaybackOnce: false,
@@ -706,17 +835,6 @@
   const modeState = MC ? MC.createModeState() : null;
   let studioExtractBadgeCount = 0;
 
-  function hasLessonVideo(item = studioState.item) {
-    if (!item) return false;
-    const media = item.media || null;
-    const vidId = String(media?.youtubeId || item.videoId || item.video_id || '').trim();
-    const isYtId = /^[a-zA-Z0-9_-]{11}$/.test(vidId);
-    if ((media?.mediaKind === 'youtube' || (!media?.mediaKind && isYtId)) && isYtId) return true;
-    const streamUrl =
-      media?.streamUrl || (media?.mediaId ? `/api/sources/media/${encodeURIComponent(media.mediaId)}` : '');
-    return Boolean(media?.mediaKind === 'video' && streamUrl && media?.hasVideo !== false);
-  }
-
   function hasTimedMedia(item = studioState.item) {
     if (!item) return false;
     const media = item.media || null;
@@ -774,7 +892,6 @@
       surface,
       outline,
       item,
-      hasVideo: hasLessonVideo(item),
       hasTimedMedia: hasTimedMedia(item),
       repairCount,
       speakerCount: speakers.length,
@@ -800,7 +917,6 @@
       transTrigger: document.getElementById('studio-translate-btn'),
       transDeck: document.getElementById('translation-control-deck'),
       bookmarkPill: document.getElementById('reader-bookmark-pill'),
-      videoToggleBtn: document.getElementById('studio-video-toggle-btn'),
       viewSwitch: document.getElementById('shadow-view-switch'),
       outlineWrap: document.getElementById('shadow-outline-wrap'),
     });
@@ -1065,44 +1181,57 @@
       const labelEl = dictPlayBtn.querySelector('.dict-play-label');
       if (labelEl) labelEl.textContent = label;
       const useEl = dictPlayBtn.querySelector('use');
-      if (useEl) useEl.setAttribute('href', isDictPlaying ? '/icons-fill.svg#pause' : '/icons-fill.svg#play');
+      if (useEl) useEl.setAttribute('href', isDictPlaying ? '/icons.svg#pause' : '/icons.svg#play');
       dictPlayBtn.setAttribute('aria-label', label);
       dictPlayBtn.title = label;
     }
 
-    // 7. Voice Deck Speaker Replay button
-    const replayBtn = document.getElementById('replay-original-btn');
-    if (replayBtn) {
-      replayBtn.classList.toggle('active', isPlaying);
-      replayBtn.setAttribute('aria-pressed', isPlaying ? 'true' : 'false');
-    }
-
-    // 8. Unified Single-Icon Sentence Flow Button (#studio-flow-btn)
+    // 7. What happens after each sentence
     syncFlowButtonDom();
     document.dispatchEvent(new CustomEvent('flaptap:playback-state', { detail: { isPlaying } }));
   }
 
-  const FLOW_ICONS = { pause: 'flow-pause', loop: 'repeat-once', shadow: 'flow-gap', word: 'flow-word', continue: 'flow-continue' };
+  /** What can happen when a sentence ends. The popup shows them in this order. */
+  const SENTENCE_FLOWS = [
+    { id: 'loop', icon: 'repeat', key: 'flowLoop' },
+    { id: 'repeat', icon: 'repeat-three', key: 'flowRepeat' },
+    { id: 'shadow', icon: 'flow-gap', key: 'flowShadow' },
+    { id: 'pause', icon: 'flow-pause', key: 'flowPause' },
+    { id: 'continue', icon: 'flow-continue', key: 'flowContinue' },
+  ];
+  const REPEAT_PLAYS = 3;
+
+  /** Reading views play through, so there some choices act as another one. */
+  const resolveFlow = (id) => MC.resolveEffectiveFlow(studioState.mode, id, studioState.shadowSurface);
+  const currentFlow = () => resolveFlow(studioState.endAction);
+  /** Only the choices that do what they say in the open view. */
+  const availableFlows = () => SENTENCE_FLOWS.filter(({ id }) => resolveFlow(id) === id);
+
+  /** 'again' | 'gap' | 'stop' | 'next' */
+  function afterSentence(sentence) {
+    const flow = currentFlow();
+    if (flow === 'shadow') return 'gap';
+    if (flow === 'loop' || (studioState.mode === 'shadow' && studioState.loopSentenceIndex === sentence.index)) return 'again';
+    if (flow === 'pause') return 'stop';
+    if (flow === 'repeat') {
+      studioState.flowPlays += 1;
+      if (studioState.flowPlays < REPEAT_PLAYS) return 'again';
+      studioState.flowPlays = 0;
+    }
+    return 'next';
+  }
 
   function syncFlowButtonDom() {
     const flowBtn = document.getElementById('studio-flow-btn');
     if (!flowBtn) return;
-    const allowed = ['loop', 'pause', 'shadow', 'word', 'continue'];
-    const mode = allowed.includes(studioState.endAction) ? studioState.endAction : 'pause';
-    flowBtn.dataset.flowState = mode;
-    flowBtn.dataset.endAction = mode;
-    flowBtn.innerHTML = window.FlaptapIcon(FLOW_ICONS[mode]);
-    const labelMap = {
-      pause: `${t('playbackFlowLabel')}: ${t('flowPause')}`,
-      loop: `${t('playbackFlowLabel')}: ${t('flowLoop')}`,
-      shadow: `${t('playbackFlowLabel')}: ${t('flowShadow')}`,
-      word: `${t('playbackFlowLabel')}: ${t('flowWord')}`,
-      continue: `${t('playbackFlowLabel')}: ${t('flowContinue')}`,
-    };
-    const label = labelMap[mode] || t('playbackFlowLabel');
+    const flow = SENTENCE_FLOWS.find(({ id }) => id === currentFlow());
+    if (flowBtn.dataset.flowState !== flow.id || !flowBtn.firstElementChild) flowBtn.innerHTML = window.FlaptapIcon(flow.icon);
+    flowBtn.dataset.flowState = flow.id;
+    flowBtn.dataset.endAction = studioState.endAction;
+    flowBtn.disabled = availableFlows().length < 2;
+    const label = `${t('playbackFlowLabel')}: ${t(flow.key)}`;
     flowBtn.setAttribute('aria-label', label);
-    flowBtn.setAttribute('title', `${label} (L: Loop · Shift+L: Cycle)`);
-    flowBtn.setAttribute('aria-pressed', mode !== 'pause' ? 'true' : 'false');
+    flowBtn.title = `${label} (Shift+L)`;
   }
 
   function setSentenceLoop(indexOrNull) {
@@ -1198,18 +1327,14 @@
     { triggerId: 'studio-menu-btn', popoverId: 'studio-menu-popover' },
     { triggerId: 'studio-review-btn', popoverId: 'studio-review-popover' },
     { triggerId: 'studio-export-btn', popoverId: 'studio-export-popover' },
-    { triggerId: 'scb-more-btn', popoverId: 'studio-more-popover' },
-    { triggerId: 'video-zoom-level-pill', popoverId: 'video-zoom-popover' },
-    { triggerId: 'speed-trigger-btn', popoverId: 'speed-popover' },
-    { triggerId: 'voice-menu-btn', popoverId: 'voice-popover' },
     { triggerId: 'studio-translate-btn', popoverId: 'translation-control-deck' },
     { triggerId: 'studio-shortcuts-btn', popoverId: 'shortcuts-popover' },
   ];
 
   function resolvePopoverAnchor(triggerEl) {
     if (!triggerEl) return null;
-    for (const [menuId, menuBtnId] of [['studio-more-popover', 'scb-more-btn'], ['studio-menu-popover', 'studio-menu-btn']]) {
-      if (document.getElementById(menuId)?.contains(triggerEl)) return document.getElementById(menuBtnId) || triggerEl;
+    if (document.getElementById('studio-menu-popover')?.contains(triggerEl)) {
+      return document.getElementById('studio-menu-btn') || triggerEl;
     }
     const r = triggerEl.getBoundingClientRect();
     if (r.width === 0 && r.height === 0) {
@@ -1250,7 +1375,8 @@
     if (!pop) return;
     const willOpen = pop.hidden;
     closeAllControlPopovers();
-    pop.hidden = !willOpen;
+    if (willOpen) positionControlPopover(pop, btn);
+    else pop.hidden = true;
     if (btn) {
       btn.classList.toggle('is-open', willOpen);
       btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
@@ -1280,7 +1406,7 @@
     }
 
     popoverEl.style.left = `${Math.round(left)}px`;
-    popoverEl.style.top = `${Math.round(top)}px`;
+    popoverEl.style.top = `${Math.round(Math.max(8, top))}px`;
   }
 
   function toggleControlPopover(triggerId, popoverId) {
@@ -1318,11 +1444,6 @@
       trg.setAttribute('aria-expanded', 'true');
       if (popoverId === 'studio-layout-popover') {
         window.FlaptapStudioLayouts?.onPopoverStateChange(true);
-      }
-      const morePop = document.getElementById('studio-more-popover');
-      const moreBtn = document.getElementById('scb-more-btn');
-      if (morePop && moreBtn && morePop.contains(trg)) {
-        moreBtn.classList.add('is-open', 'is-popover-open');
       }
     } else {
       pop.hidden = true;
@@ -2932,7 +3053,7 @@
         : `${done} of ${total} study guide items completed — click to ${isOpen ? 'hide' : 'inspect'}`;
 
     const guideChip = `<button type="button" class="${chipClasses}" data-sent-guide-toggle="${idx}" aria-expanded="${isOpen ? 'true' : 'false'}" ${isDisabled ? 'disabled aria-disabled="true"' : ''} title="${escapeHtml(chipTitle)}">
-        <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#book-open"></use></svg>
+        <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#book-open"></use></svg>
         <span class="sent-layer-chip-count ltr-num">${countText}</span>
         <span class="sent-guide-done-mark" aria-hidden="true"${allDone ? '' : ' hidden'}>${CHECK_ICON_SVG}</span>
       </button>`;
@@ -2963,24 +3084,26 @@
     const showSpkChipOnLines = speakers.length > 1;
     const activeIdx = studioState.activeSentence?.index || null;
 
-    if (sentences.length === 0) {
+    if (sentences.length === 0 && !item.id && window.FlaptapStudioCourse?.isOpen()) {
+      sentContainer.innerHTML = window.FlaptapStudioCourse.emptyTranscriptHtml();
+    } else if (sentences.length === 0) {
       const pendingStatus = item.transcriptStatus || item.transcriptData?.transcriptStatus || 'pending';
       const pendingTitle =
         pendingStatus === 'no_captions'
-          ? 'No Captions on Source Video'
+          ? 'This video has no captions'
           : pendingStatus === 'rate_limited'
-            ? 'Provider Captions Rate-Limited'
-            : 'Original Provider Transcript Required';
+            ? 'Captions are paused for a while'
+            : 'No transcript yet';
       const pendingReason =
         item.transcriptError ||
         item.transcriptData?.transcriptError ||
-        'Shadowing only uses original transcripts directly from the source provider. Retry fetching source captions or paste the original transcript.';
+        'Studying line by line needs the transcript of the video. Try again, or paste one you have.';
 
       sentContainer.innerHTML = `
         <div class="studio-pending-transcript-card" id="studio-pending-transcript-card">
           <div class="studio-pending-head">
             <div class="studio-pending-icon" aria-hidden="true">
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
             </div>
             <div>
               <h2 class="studio-pending-title">${escapeHtml(pendingTitle)}</h2>
@@ -2988,8 +3111,8 @@
             </div>
           </div>
           <div class="studio-pending-actions">
-            <button type="button" class="btn-vox btn-sm" data-pending-action="retry-captions">Retry Source Captions</button>
-            <button type="button" class="btn-secondary btn-sm" data-pending-action="toggle-paste">Paste Transcript / SRT</button>
+            <button type="button" class="btn-vox btn-sm" data-pending-action="retry-captions">Try again</button>
+            <button type="button" class="btn-secondary btn-sm" data-pending-action="toggle-paste">Paste a transcript</button>
           </div>
           <div class="studio-pending-paste-wrap" id="studio-pending-paste-wrap" hidden>
             <textarea id="studio-pending-paste-input" class="studio-enhance-paste-input" rows="5" placeholder="Paste SRT, WebVTT, [00:12] lines, or plain transcript text..."></textarea>
@@ -3137,7 +3260,7 @@
       const countText = done > 0 ? `${done}/${total}` : String(total);
 
       const chip = `<button type="button" class="sent-layer-chip sent-guide-chip${done === 0 ? ' has-items' : allDone ? ' is-all-done' : ' has-progress'}" data-flow-coach-toggle="${paraId}" aria-expanded="false" title="Inspect Study Guide items in this paragraph">
-          <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#book-open"></use></svg>
+          <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#book-open"></use></svg>
           <span>Study Guide</span><span class="sent-layer-chip-count ltr-num">${countText}</span>
         </button>`;
 
@@ -3399,8 +3522,6 @@
     if (!item) return;
     if (MC && modeState) MC.markAllViewsDirty(modeState);
     const sentences = Array.isArray(item.sentences) ? item.sentences : [];
-    const sentBadge = document.getElementById('badge-sentences-count');
-    if (sentBadge) sentBadge.textContent = String(sentences.length);
     window.FlaptapStudioReaderFlow?.syncReaderToolbar(item);
     renderSpeakerBar();
     syncReviewStatusChrome();
@@ -3732,72 +3853,66 @@
     applyZoomTransform(animate);
   }
 
-  function updateRadar() {
-    const radar = document.getElementById('video-zoom-radar');
-    const windowEl = document.getElementById('video-zoom-radar-window');
+  /** What the zoom window shows: how close, and where the middle of the view is (0 to 1). */
+  function getZoomView() {
     const viewport = document.getElementById('video-zoom-viewport');
-    if (!radar || !windowEl || !viewport) return;
+    const { scale, panX, panY, mouthActive } = videoZoom;
+    const width = viewport.clientWidth || 800;
+    const height = viewport.clientHeight || 450;
+    const isFace = !mouthActive && scale >= 1.75 && scale <= 1.85;
+    return {
+      scale,
+      x: (width / 2 - panX) / (width * scale),
+      y: (height / 2 - panY) / (height * scale),
+      focus: mouthActive && scale > 1.05 ? 'mouth' : isFace ? 'face' : null,
+    };
+  }
 
-    if (videoZoom.scale <= 1.01) {
-      radar.hidden = true;
-      return;
-    }
+  function moveZoomTo(x, y) {
+    const viewport = document.getElementById('video-zoom-viewport');
+    const width = viewport.clientWidth || 800;
+    const height = viewport.clientHeight || 450;
+    videoZoom.panX = width / 2 - x * width * videoZoom.scale;
+    videoZoom.panY = height / 2 - y * height * videoZoom.scale;
+    applyZoomTransform(false);
+  }
 
-    radar.hidden = false;
-
-    const vpW = viewport.clientWidth || 800;
-    const vpH = viewport.clientHeight || 450;
-    const radarW = radar.clientWidth || 52;
-    const radarH = radar.clientHeight || 29.25;
-
-    const winW = radarW / videoZoom.scale;
-    const winH = radarH / videoZoom.scale;
-
-    const leftFrac = (-videoZoom.panX) / (vpW * videoZoom.scale);
-    const topFrac = (-videoZoom.panY) / (vpH * videoZoom.scale);
-
-    const winLeft = leftFrac * radarW;
-    const winTop = topFrac * radarH;
-
-    windowEl.style.width = `${Math.max(4, winW).toFixed(1)}px`;
-    windowEl.style.height = `${Math.max(4, winH).toFixed(1)}px`;
-    windowEl.style.transform = `translate3d(${Math.max(0, winLeft).toFixed(1)}px, ${Math.max(0, winTop).toFixed(1)}px, 0)`;
+  function openZoom() {
+    closeAllControlPopovers();
+    setZoomPassthrough(false);
+    window.FlaptapPopup.zoom({
+      anchor: document.getElementById('video-zoom-level-pill'),
+      labels: {
+        title: t('zoomTitle'),
+        reset: t('resetSpeedBtn'),
+        mouth: t('zoomMouth'),
+        face: t('zoomFace'),
+        map: t('zoomMap'),
+        closer: t('zoomCloser'),
+        wider: t('zoomWider'),
+      },
+      get: getZoomView,
+      setScale: (scale) => zoomByStep(scale - videoZoom.scale, false),
+      focusOn: (name) => (name === 'mouth' ? focusMouth(true) : focusFace(true)),
+      moveTo: moveZoomTo,
+    });
   }
 
   function syncZoomUiDom() {
     const percent = Math.round(videoZoom.scale * 100);
     const valText = document.getElementById('video-zoom-val-text');
-    const popoverVal = document.getElementById('zoom-popover-val');
-    const slider = document.getElementById('video-zoom-slider');
     const resetBtn = document.getElementById('video-zoom-reset-btn');
     const outBtn = document.getElementById('video-zoom-out-btn');
     const inBtn = document.getElementById('video-zoom-in-btn');
     const surface = document.getElementById('video-zoom-surface');
     const mouthQuickBtn = document.getElementById('video-zoom-mouth-quick-btn');
-    const popoverOutBtn = document.getElementById('zoom-popover-out-btn');
-    const popoverInBtn = document.getElementById('zoom-popover-in-btn');
-    const popoverResetBtn = document.getElementById('zoom-popover-reset-btn');
 
     if (valText) valText.textContent = `${percent}%`;
-    if (popoverVal) popoverVal.textContent = `${percent}%`;
-
-    if (slider) {
-      const fillPercent = ((percent - 100) / 900) * 100;
-      slider.style.setProperty('--zoom-fill', `${Math.min(100, Math.max(0, fillPercent)).toFixed(2)}%`);
-      if (!slider.matches(':active')) {
-        slider.value = String(percent);
-      }
-      slider.setAttribute('aria-valuetext', `${percent} percent`);
-    }
-
     const atMinZoom = videoZoom.scale <= 1.001;
     const atMaxZoom = videoZoom.scale >= 9.999;
 
     if (outBtn) outBtn.disabled = atMinZoom;
     if (inBtn) inBtn.disabled = atMaxZoom;
-    if (popoverOutBtn) popoverOutBtn.disabled = atMinZoom;
-    if (popoverInBtn) popoverInBtn.disabled = atMaxZoom;
-    if (popoverResetBtn) popoverResetBtn.disabled = atMinZoom;
 
     if (resetBtn) {
       resetBtn.hidden = atMinZoom;
@@ -3824,14 +3939,7 @@
       }
     }
 
-    document.querySelectorAll('.zoom-preset-chip').forEach((chip) => {
-      const chipZoom = Number(chip.getAttribute('data-zoom')) || 100;
-      const isActive = Math.abs(chipZoom - percent) <= 3;
-      chip.classList.toggle('active', isActive);
-      chip.setAttribute('aria-pressed', isActive ? 'true' : 'false');
-    });
-
-    updateRadar();
+    window.FlaptapPopup.sync();
   }
 
   function setZoomPassthrough(active) {
@@ -3891,10 +3999,6 @@
   function initVideoZoomHandlers() {
     const viewport = document.getElementById('video-zoom-viewport');
     const surface = document.getElementById('video-zoom-surface');
-    const radar = document.getElementById('video-zoom-radar');
-    const popover = document.getElementById('video-zoom-popover');
-    const levelPill = document.getElementById('video-zoom-level-pill');
-    const slider = document.getElementById('video-zoom-slider');
 
     if (!surface || !viewport) return;
 
@@ -4049,39 +4153,7 @@
 
     viewport.addEventListener('mousemove', resetIdleTimer);
 
-    if (radar) {
-      let radarDragging = false;
-      const handleRadar = (e) => {
-        const rRect = radar.getBoundingClientRect();
-        const clickX = Math.min(rRect.width, Math.max(0, e.clientX - rRect.left));
-        const clickY = Math.min(rRect.height, Math.max(0, e.clientY - rRect.top));
-        const vpW = viewport.clientWidth || 800;
-        const vpH = viewport.clientHeight || 450;
-
-        const targetContentX = (clickX / rRect.width) * vpW;
-        const targetContentY = (clickY / rRect.height) * vpH;
-
-        videoZoom.panX = (vpW / 2) - targetContentX * videoZoom.scale;
-        videoZoom.panY = (vpH / 2) - targetContentY * videoZoom.scale;
-        applyZoomTransform(false);
-      };
-
-      radar.addEventListener('pointerdown', (e) => {
-        radarDragging = true;
-        try { radar.setPointerCapture(e.pointerId); } catch {}
-        handleRadar(e);
-      });
-      radar.addEventListener('pointermove', (e) => {
-        if (!radarDragging) return;
-        handleRadar(e);
-      });
-      const endRadar = (e) => {
-        radarDragging = false;
-        try { radar.releasePointerCapture(e.pointerId); } catch {}
-      };
-      radar.addEventListener('pointerup', endRadar);
-      radar.addEventListener('pointercancel', endRadar);
-    }
+    document.getElementById('video-zoom-level-pill')?.addEventListener('click', openZoom);
 
     document.getElementById('video-zoom-in-btn')?.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -4116,61 +4188,6 @@
       resetIdleTimer();
     });
 
-    const bindZoomStep = (id, delta) => {
-      document.getElementById(id)?.addEventListener('click', (e) => {
-        e.stopPropagation();
-        setZoomPassthrough(false);
-        zoomByStep(delta, true);
-        resetIdleTimer();
-      });
-    };
-    bindZoomStep('zoom-popover-in-btn', 0.25);
-    bindZoomStep('zoom-popover-out-btn', -0.25);
-
-    document.getElementById('zoom-popover-reset-btn')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      resetZoom(true);
-      resetIdleTimer();
-    });
-
-    slider?.addEventListener('input', (e) => {
-      setZoomPassthrough(false);
-      const val = Number(e.target.value) || 100;
-      const targetScale = val / 100;
-      const width = viewport.clientWidth || 800;
-      const height = viewport.clientHeight || 450;
-      zoomToFocalPoint(targetScale, width / 2, height / 2, false);
-      resetIdleTimer();
-    });
-
-    document.querySelectorAll('.zoom-preset-chip').forEach((chip) => {
-      chip.addEventListener('click', (e) => {
-        e.stopPropagation();
-        setZoomPassthrough(false);
-        const z = Number(chip.getAttribute('data-zoom')) || 100;
-        const width = viewport.clientWidth || 800;
-        const height = viewport.clientHeight || 450;
-        zoomToFocalPoint(z / 100, width / 2, height / 2, true);
-        resetIdleTimer();
-      });
-    });
-
-    document.getElementById('zoom-focal-mouth-btn')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      setZoomPassthrough(false);
-      focusMouth(true);
-      closeAllControlPopovers();
-      resetIdleTimer();
-    });
-
-    document.getElementById('zoom-focal-face-btn')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      setZoomPassthrough(false);
-      focusFace(true);
-      closeAllControlPopovers();
-      resetIdleTimer();
-    });
-
     window.addEventListener('resize', () => {
       applyZoomTransform(false);
     });
@@ -4198,7 +4215,6 @@
     const audioStage = document.getElementById('studio-audio-stage');
     const zoomViewport = document.getElementById('video-zoom-viewport');
     const zoomHud = document.getElementById('video-zoom-hud');
-    const videoToggleBtn = document.getElementById('studio-video-toggle-btn');
     const timelineBar = document.getElementById('studio-timeline-bar');
 
     const playerCard = document.querySelector('.player-frame-card');
@@ -4222,7 +4238,6 @@
       if (zoomViewport) zoomViewport.hidden = false;
       if (zoomHud) zoomHud.hidden = false;
       if (ytDiv) ytDiv.hidden = false;
-      if (videoToggleBtn) videoToggleBtn.hidden = false;
       if (timelineBar) timelineBar.hidden = false;
       const aTitle = document.getElementById('studio-audio-stage-title');
       if (aTitle) aTitle.textContent = item.title || 'Audio Focus Mode';
@@ -4248,7 +4263,6 @@
         }
         if (titleEl) titleEl.textContent = item.title || 'Audio Lesson';
       }
-      if (videoToggleBtn) videoToggleBtn.hidden = !isVideo;
       if (timelineBar) timelineBar.hidden = false;
       createHtml5Player(streamUrl, isVideo);
       if (isVideo && localStorage.getItem('flaptap_studio_video_hidden') === '1') {
@@ -4261,7 +4275,6 @@
       if (zoomHud) zoomHud.hidden = true;
       if (ytDiv) ytDiv.hidden = true;
       if (audioStage) audioStage.hidden = true;
-      if (videoToggleBtn) videoToggleBtn.hidden = true;
       if (timelineBar) timelineBar.hidden = true;
       window.FlaptapStudioLayouts?.setFloatingVideo?.(false, { persist: false, animate: false });
       window.FlaptapStudioLayouts?.syncFloatingVideoUi?.();
@@ -4316,12 +4329,12 @@
       });
 
       mediaEl.addEventListener('seeking', () => {
-        resetPlaybackClockAnchor(mediaEl.currentTime);
+        playbackClock.reset();
         clearActiveKaraokeWord();
       });
 
       mediaEl.addEventListener('seeked', () => {
-        resetPlaybackClockAnchor(mediaEl.currentTime);
+        playbackClock.reset();
         clearActiveKaraokeWord();
       });
 
@@ -4488,7 +4501,7 @@
 
   function createYtPlayer(videoId) {
     if (studioState.ytPlayer) return; // Never remount!
-    const initialStartSec = Number(studioState.activeSentence?.startSec || 0);
+    const initialStartSec = Number(studioState.activeSentence?.startSec || studioState.startAtSec || 0);
     const playerVars = {
       autoplay: 0,
       controls: 0,
@@ -4657,6 +4670,13 @@
     }, pauseMs);
   }
 
+  /** Time to say the sentence, then it plays again. */
+  function startSpeakingGap(sentence) {
+    startShadowPause(Math.max(0.8, sentence.endSec - sentence.startSec), () => {
+      if (currentFlow() === 'shadow') playSentence(sentence.index, { forceMode: 'once' });
+    });
+  }
+
   function stopKaraokeRaf() {
     if (studioState.karaokeRaf) {
       cancelAnimationFrame(studioState.karaokeRaf);
@@ -4731,66 +4751,22 @@
     studioState.activeWordIndex = -1;
   }
 
-  /**
-   * Media clock: native HTML5 media reports an exact `currentTime` every frame.
-   * The YouTube IFrame bridge reports the same media clock, sometimes quantized.
-   * We only bridge a stale/quantized reading forward (never backward, never more
-   * than 220ms ahead of the provider's own time), so the word highlight follows
-   * the real speech clock instead of an independent dead-reckoning timer.
-   */
-  const playbackClock = {
-    estimateSec: 0,
-    lastRawSec: -1,
-    lastChangePerf: 0,
-    lastTickPerf: 0,
-    speed: 1,
-    active: false,
-  };
+  const playbackClock = window.FlaptapMediaClock.create();
 
-  function resetPlaybackClockAnchor(sec = 0) {
-    const cleanSec = Math.max(0, Number(sec) || 0);
-    const nowPerf = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    playbackClock.estimateSec = cleanSec;
-    playbackClock.lastRawSec = cleanSec;
-    playbackClock.lastChangePerf = nowPerf;
-    playbackClock.lastTickPerf = nowPerf;
-    playbackClock.speed = Math.max(0.25, Number(studioState.speed) || 1);
-    playbackClock.active = false;
-  }
-
+  /** The voice's real position: the player's own reading, carried forward between its updates. */
   function getSmoothedPlaybackTimeSec(rawSec) {
     const raw = Math.max(0, Number(rawSec) || 0);
-    const nowPerf = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    const speed = Math.max(0.25, Number(studioState.speed) || 1);
     let playing = Boolean(studioState.isPlaying) && !studioState.pendingSeek;
     if (playing && typeof studioState.ytPlayer?.getPlayerState === 'function') {
       try {
         playing = studioState.ytPlayer.getPlayerState() === 1;
       } catch {}
     }
-
     if (!playing) {
-      resetPlaybackClockAnchor(raw);
+      playbackClock.reset();
       return raw;
     }
-
-    // A real seek (backwards jump) or a rate change invalidates the bridge.
-    if (!playbackClock.active || raw < playbackClock.lastRawSec - 0.25 || speed !== playbackClock.speed) {
-      resetPlaybackClockAnchor(raw);
-      playbackClock.active = true;
-      return raw;
-    }
-
-    if (raw > playbackClock.lastRawSec + 0.0005) {
-      playbackClock.lastRawSec = raw;
-      playbackClock.lastChangePerf = nowPerf;
-      playbackClock.estimateSec = Math.max(playbackClock.estimateSec, raw);
-    } else {
-      const dtSec = Math.min(0.06, Math.max(0, (nowPerf - playbackClock.lastTickPerf) / 1000));
-      playbackClock.estimateSec = Math.min(raw + 0.28 * speed, playbackClock.estimateSec + dtSec * speed);
-    }
-    playbackClock.lastTickPerf = nowPerf;
-    return Math.max(raw, playbackClock.estimateSec);
+    return playbackClock.read(raw, Math.max(0.25, Number(studioState.speed) || 1));
   }
 
   function readPlaybackTimeSec() {
@@ -4832,7 +4808,7 @@
 
     // Never highlight a stale or previous sentence's word while a seek/loop restart is settling
     if (studioState.pendingSeek) {
-      resetPlaybackClockAnchor(currentSec);
+      playbackClock.reset();
       clearActiveKaraokeWord();
       return;
     }
@@ -5076,6 +5052,7 @@
 
     syncSpeedToActiveSentence(sentence.index);
 
+    if (!options.keepPlays) studioState.flowPlays = 0;
     const wasDifferentSentence = studioState.activeSentence?.index !== sentence.index;
     const shouldInheritLoop =
       options.forceMode === 'loop' ||
@@ -5130,16 +5107,22 @@
             syncPlaybackButtonsDom();
           };
           utter.onend = () => {
-            const shouldRepeat =
-              studioState.loopSentenceIndex === sentence.index || studioState.endAction === 'loop';
-            if (shouldRepeat && studioState.activeSentence?.index === sentence.index) {
-              playSentence(sentence.index, { preserveLoop: true, keepStep: true });
+            const isCurrent = studioState.isPlaying && studioState.activeSentence?.index === sentence.index;
+            const step = isCurrent ? afterSentence(sentence) : 'stop';
+            if (step === 'again') {
+              playSentence(sentence.index, { keepStep: true, keepPlays: true });
               return;
             }
+            if (step === 'next' && sentences.some((s) => s.index === sentence.index + 1)) {
+              playSentence(sentence.index + 1);
+              return;
+            }
+            if (!isCurrent) return;
             studioState.isPlaying = false;
             studioState.endedNaturally = true;
             studioState.activeSentenceStep = 'idle';
             syncPlaybackButtonsDom();
+            if (step === 'gap') startSpeakingGap(sentence);
           };
           utter.onerror = () => {
             studioState.isPlaying = false;
@@ -5232,7 +5215,21 @@
     return true;
   }
 
+  /** Without a transcript there are no lines to drill, so the controls drive the video itself. */
+  const isVideoOnly = () => !studioState.item?.sentences?.length;
+
+  function toggleWholeVideo() {
+    if (studioState.isPlaying) pauseCurrentPlayback();
+    else if (studioState.ytReady) studioState.ytPlayer.playVideo();
+  }
+
+  function replayWholeVideo() {
+    studioState.ytPlayer?.seekTo?.(0, true);
+    studioState.ytPlayer?.playVideo?.();
+  }
+
   function handleSentencePlayButtonClick(idx) {
+    if (isVideoOnly()) return toggleWholeVideo();
     const targetIdx = Number(idx);
     if (studioState.isPlaying && studioState.activeSentence?.index === targetIdx) {
       pauseCurrentPlayback();
@@ -5287,6 +5284,7 @@
   }
 
   function replayActiveSentenceFromStart(targetIdxOverride, opts) {
+    if (isVideoOnly()) return replayWholeVideo();
     const options = opts || {};
     const targetIdx = Number(targetIdxOverride) || getActiveShortcutSentenceIndex();
     if (!Number.isFinite(targetIdx) || targetIdx <= 0) return;
@@ -5317,6 +5315,7 @@
 
   function navigateSentenceByDelta(delta) {
     const sentences = studioState.item?.sentences || [];
+    if (!sentences.length && window.FlaptapStudioCourse?.isOpen()) return window.FlaptapStudioCourse.step(delta);
     if (!sentences.length || !delta) return false;
 
     if (studioState.mode === 'listen') {
@@ -5362,13 +5361,11 @@
     return true;
   }
 
-  function cycleSentenceFlow() {
-    const order = ['loop', 'pause', 'shadow', 'word', 'continue'];
-    const curr = order.includes(studioState.endAction) ? studioState.endAction : 'loop';
-    const next = order[(order.indexOf(curr) + 1) % order.length];
+  function setSentenceFlow(flow) {
     cancelShadowPause();
-    studioState.endAction = next;
-    if (next === 'loop') {
+    studioState.endAction = flow;
+    studioState.flowPlays = 0;
+    if (flow === 'loop') {
       studioState.loopSentenceIndex = studioState.activeSentence?.index ?? null;
       studioState.activeSentenceStep = studioState.isPlaying ? 'looping' : 'paused-from-once';
     } else {
@@ -5376,14 +5373,16 @@
       studioState.activeSentenceStep = studioState.isPlaying ? 'playing-once' : 'idle';
     }
     syncPlaybackButtonsDom();
-    const toastMap = {
-      pause: t('flowPause'),
-      loop: t('flowLoop'),
-      shadow: t('flowShadow'),
-      word: t('flowWord'),
-      continue: t('flowContinue'),
-    };
-    showToast(`${t('playbackFlowLabel')}: ${toastMap[next] || next}`);
+  }
+
+  function openFlowChoices() {
+    window.FlaptapPopup.choose({
+      anchor: document.getElementById('studio-flow-btn'),
+      title: t('playbackFlowLabel'),
+      options: availableFlows().map(({ id, icon, key }) => ({ id, icon, label: t(key), help: t(`${key}Help`) })),
+      value: currentFlow(),
+      onPick: setSentenceFlow,
+    });
   }
 
   function cycleQuickSpeed() {
@@ -5583,8 +5582,8 @@
     if (active) {
       const isLoop =
         studioState.loopSentenceIndex === active.index || studioState.endAction === 'loop';
-      if (isLoop || studioState.endAction === 'pause') {
-        // In Auto-Pause or Loop mode, keep within active sentence bounds so the user stays in the current drill
+      if (isLoop || ['pause', 'repeat'].includes(studioState.endAction)) {
+        // In these flows keep within active sentence bounds so the user stays in the current drill
         target = Math.max(active.startSec, Math.min(active.endSec - 0.05, target));
       } else {
         // Continuous flow mode: scrub freely across the media
@@ -5613,34 +5612,13 @@
       localStorage.setItem('flaptap_seek_step', String(step));
     } catch {}
 
-    const selectEl = document.getElementById('seek-step-select');
-    if (selectEl) {
-      selectEl.value = String(step);
-    }
-
-    const downBtn = document.getElementById('seek-step-down-btn');
-    if (downBtn) downBtn.disabled = step <= 1.001;
-    const upBtn = document.getElementById('seek-step-up-btn');
-    if (upBtn) upBtn.disabled = step >= 4.999;
-
-    const labelStr = Number.isInteger(step) ? String(step) : step.toFixed(1);
-    const seekLabelEl = document.getElementById('seek-step-label');
-    if (seekLabelEl) seekLabelEl.textContent = `${labelStr}s`;
-    const backBtn = document.getElementById('deck-seek-back-btn');
-    if (backBtn) {
-      backBtn.title = `Rewind ${labelStr}s (A / ←)`;
-      backBtn.setAttribute('aria-label', `Rewind ${labelStr} seconds`);
-    }
-    const fwdBtn = document.getElementById('deck-seek-fwd-btn');
-    if (fwdBtn) {
-      fwdBtn.title = `Forward ${labelStr}s (D / →)`;
-      fwdBtn.setAttribute('aria-label', `Forward ${labelStr} seconds`);
-    }
     const shortcutSeek = document.getElementById('shortcuts-seek-label');
     if (shortcutSeek) {
-      shortcutSeek.textContent = `Seek ±${labelStr}s`;
+      shortcutSeek.textContent = `Seek ±${formatSeekStep()}`;
     }
   }
+
+  const formatSeekStep = (step = studioState.seekStepSec || 2) => `${step}s`;
 
   function stepSeekDuration(delta) {
     setStudioSeekStep((studioState.seekStepSec || 2) + delta);
@@ -5746,7 +5724,7 @@
         if (!arrived) {
           return;
         }
-        resetPlaybackClockAnchor(current);
+        playbackClock.reset();
         studioState.pendingSeek = null;
         if (studioState.awaitingOnsetUnmute) {
           if (!studioState.userMuted && typeof player.unMute === 'function') player.unMute();
@@ -5772,9 +5750,6 @@
     }
 
     const sentences = studioState.item?.sentences || [];
-    const effectiveFlow = MC
-      ? MC.resolveEffectiveFlow(studioState.mode, studioState.endAction, studioState.shadowSurface)
-      : studioState.endAction;
 
     // 1.5 Active Word or Section Range Boundary Enforcement (Paragraph, Idea, Speaker Turn, Raw Cue, Word Clip)
     const boundarySec = getSmoothedPlaybackTimeSec(current);
@@ -5782,7 +5757,7 @@
     const activeRange = studioState.activeRange;
     if (activeRange) {
       if (boundarySec >= activeRange.endSec) {
-        if ((activeRange.mode === 'word' && effectiveFlow === 'word') || activeRange.loop) {
+        if (activeRange.loop) {
           studioState.pendingSeek = {
             targetSec: activeRange.startSec,
             sentenceIndex: studioState.activeSentence?.index || 1,
@@ -5816,7 +5791,8 @@
       const endCutoff = getSentenceEndCutoff(active);
 
       if (boundarySec >= endCutoff) {
-        if (effectiveFlow === 'shadow') {
+        const step = afterSentence(active);
+        if (step === 'gap') {
           if (typeof player.pauseVideo === 'function') player.pauseVideo();
           if (studioState.playbackTicker) {
             clearInterval(studioState.playbackTicker);
@@ -5825,20 +5801,11 @@
           stopKaraokeRaf();
           studioState.isPlaying = false;
           syncPlaybackButtonsDom();
-          const durSec = Math.max(0.8, active.endSec - active.startSec);
-          startShadowPause(durSec, () => {
-            if (MC ? MC.resolveEffectiveFlow(studioState.mode, studioState.endAction, studioState.shadowSurface) === 'shadow' : studioState.endAction === 'shadow') {
-              playSentence(active.index, { forceMode: 'once' });
-            }
-          });
+          startSpeakingGap(active);
           return;
         }
 
-        const shouldLoop =
-          effectiveFlow === 'loop' ||
-          (studioState.mode === 'shadow' && studioState.loopSentenceIndex === active.index);
-
-        if (shouldLoop) {
+        if (step === 'again') {
           clearActiveKaraokeWord();
           studioState.pendingSeek = {
             targetSec: active.startSec,
@@ -5859,7 +5826,7 @@
           return;
         }
 
-        if (effectiveFlow === 'pause') {
+        if (step === 'stop') {
           if (typeof player.pauseVideo === 'function') player.pauseVideo();
           if (studioState.playbackTicker) {
             clearInterval(studioState.playbackTicker);
@@ -5903,7 +5870,7 @@
     // 3. Real-Time Playhead Tracking: Update active sentence as video progresses naturally
     // Only track across sentences when in Continuous mode, or when playhead is manually scrubbed far away.
     if (sentences.length > 0) {
-      const isDrillingSentence = effectiveFlow === 'loop' || effectiveFlow === 'pause';
+      const isDrillingSentence = ['loop', 'repeat', 'pause'].includes(currentFlow());
 
       const msSinceSeek = studioState.lastSeekTime > 0 ? Date.now() - studioState.lastSeekTime : Infinity;
       const isInitialSeekJitter =
@@ -6139,11 +6106,54 @@
 
     studioState.userScrolledAway = false;
     studioState.autoFollow = true;
-    syncAutoFollowButtonDom();
+    window.FlaptapPopup.sync();
     syncFloatingJumpButton();
 
     requestAnimationFrame(() => {
       scrollSentenceIntoView(targetIdx, true, options.behavior || 'smooth');
+    });
+  }
+
+  /** Everything about the player that is not on its bar. */
+  function openPlayerSettings() {
+    closeAllControlPopovers();
+    const seek = () => studioState.seekStepSec || 2;
+    const hasTake = () => Boolean(studioState.recordedAudioUrl);
+    const rows = [
+      { kind: 'stepper', icon: 'clock', label: t('seekStepLabel'), min: 1, max: 5, step: 0.5, less: t('seekShorter'), more: t('seekLonger'), get: seek, set: setStudioSeekStep, format: formatSeekStep },
+      { kind: 'toggle', icon: 'crosshair', label: t('autoFollowLabel'), keys: 'F', get: () => studioState.autoFollow, set: toggleAutoFollow },
+      {
+        kind: 'pick',
+        icon: 'audio-lines',
+        label: t('wordClipLabel'),
+        help: t('wordClipHelp'),
+        options: [{ id: 'natural', label: t('wordClipNatural') }, { id: 'exact', label: t('wordClipExact') }],
+        get: () => studioState.wordCushion,
+        set: setWordCushion,
+      },
+    ];
+    if (window.FlaptapStudioLayouts.canHideVideo()) {
+      rows.push({ kind: 'toggle', icon: 'eye', label: t('showVideoLabel'), keys: 'H', get: () => !studioState.videoHidden, set: () => toggleVideoVisibility() });
+    }
+    window.FlaptapPopup.settings({
+      anchor: document.getElementById('scb-more-btn'),
+      title: t('playerSettingsTitle'),
+      groups: [
+        {
+          tiles: [
+            { icon: 'rewind', label: () => `${t('seekBack')} ${formatSeekStep()}`, keys: 'A / ←', run: () => nudgePlayback(-seek()) },
+            { icon: 'fast-forward', label: () => `${t('seekForward')} ${formatSeekStep()}`, keys: 'D / →', run: () => nudgePlayback(seek()) },
+          ],
+        },
+        { rows },
+        {
+          tiles: [
+            { icon: 'mic', label: () => t('playMyTake'), keys: 'Shift+V', disabled: () => !hasTake(), run: () => playUserRecording() },
+            { icon: 'swap', label: () => t('compareTake'), keys: 'B', disabled: () => !hasTake() || studioState.isComparing, run: startABComparison },
+          ],
+          note: () => (hasTake() ? '' : t('recordFirstHint')),
+        },
+      ],
     });
   }
 
@@ -6153,20 +6163,8 @@
       jumpToActiveItem();
       return;
     }
-    syncAutoFollowButtonDom();
+    window.FlaptapPopup.sync();
     syncFloatingJumpButton();
-  }
-
-  function syncAutoFollowButtonDom() {
-    const btn = document.getElementById('deck-auto-follow-btn');
-    const textEl = document.getElementById('deck-auto-follow-text');
-    if (btn) {
-      btn.classList.toggle('active', studioState.autoFollow);
-      btn.setAttribute('aria-pressed', studioState.autoFollow ? 'true' : 'false');
-    }
-    if (textEl) {
-      textEl.innerHTML = `<strong>${studioState.autoFollow ? 'ON' : 'OFF'}</strong>`;
-    }
   }
 
   function syncFloatingJumpButton() {
@@ -6187,22 +6185,10 @@
      SPEED CONTROL (0.05x Precision + Stepper Buttons)
      ======================================================================== */
 
-  const SENTENCE_SPEED_OPTIONS = [0.25, 0.5, 0.75, 1.0];
-
   function getSentenceSpeedOverride(index) {
     const raw = studioState.sentenceSpeeds?.[index];
     const num = Number(raw);
     return Number.isFinite(num) ? num : null;
-  }
-
-  function getSelectedSentenceSpeed() {
-    const entries = Object.entries(studioState.sentenceSpeeds || {});
-    if (!entries.length) return null;
-    const [key, raw] = entries[entries.length - 1];
-    const index = Number(key);
-    const speed = Number(raw);
-    if (!Number.isFinite(index) || !Number.isFinite(speed)) return null;
-    return { index, speed };
   }
 
   function getSentenceEffectiveSpeed(index) {
@@ -6223,61 +6209,55 @@
     }
   }
 
-  function formatCompactSpeedLabel(value) {
-    if (Math.abs(value - 1) < 0.001) return '1x';
-    if (Math.abs(value - 0.5) < 0.001) return '.5x';
-    return `${Number(value).toFixed(2).replace(/0$/, '')}x`;
+  /** The pill shows the speed this sentence really plays at; it is tinted when the sentence has its own. */
+  function describeSentenceSpeed(index) {
+    const text = window.FlaptapPopup.formatSpeed(getSentenceEffectiveSpeed(index));
+    return { text, label: `Speed for this sentence: ${text}`, isCustom: getSentenceSpeedOverride(index) !== null };
   }
 
   function renderSentenceSpeedPill(index) {
-    const selected = getSentenceSpeedOverride(index);
-    const activeVal = selected !== null ? selected : 1.0;
-    const isSlow = selected !== null && selected < 0.99;
-    const isCustom = selected !== null && Math.abs(selected - 1) > 0.001;
-    const label = formatCompactSpeedLabel(activeVal);
-    return `<button type="button" class="sent-action-btn sent-speed-cycle-btn ltr-num${isCustom ? ' is-custom' : ''}${isSlow ? ' is-slow' : ''}" data-sent-speed-cycle="${index}" title="Line speed (${label}) — click to cycle 1x / 0.75x / 0.5x" aria-label="Line speed ${label}">${label}</button>`;
+    const { text, label, isCustom } = describeSentenceSpeed(index);
+    return `<button type="button" class="sent-action-btn sent-speed-btn ltr-num${isCustom ? ' is-custom' : ''}" data-sent-speed="${index}" aria-haspopup="dialog" aria-expanded="false" title="${label}" aria-label="${label}">${text}</button>`;
   }
 
   function syncSentenceSpeedPills() {
-    document.querySelectorAll('#subview-sentences-list .sentence-driller-card[data-sentence-index]').forEach((card) => {
-      const idx = Number(card.dataset.sentenceIndex);
-      const selected = getSentenceSpeedOverride(idx);
-      const btn = card.querySelector('.sent-speed-cycle-btn[data-sent-speed-cycle]');
-      if (!btn) return;
-      const activeVal = selected !== null ? selected : 1.0;
-      const isSlow = selected !== null && selected < 0.99;
-      const isCustom = selected !== null && Math.abs(selected - 1) > 0.001;
-      const label = formatCompactSpeedLabel(activeVal);
-      btn.textContent = label;
+    document.querySelectorAll('[data-sent-speed]').forEach((btn) => {
+      const { text, label, isCustom } = describeSentenceSpeed(btn.dataset.sentSpeed);
+      btn.textContent = text;
       btn.classList.toggle('is-custom', isCustom);
-      btn.classList.toggle('is-slow', isSlow);
-      btn.title = `Line speed (${label}) — click to cycle 1x / 0.75x / 0.5x`;
-      btn.setAttribute('aria-label', `Line speed ${label}`);
+      btn.title = label;
+      btn.setAttribute('aria-label', label);
     });
   }
 
-  function cycleSentenceSpeed(index) {
-    const cycle = [1.0, 0.75, 0.5];
-    const curr = getSentenceSpeedOverride(index);
-    const curPos = curr === null ? 0 : cycle.findIndex((v) => Math.abs(v - curr) < 0.01);
-    const next = cycle[(curPos + 1) % cycle.length];
-    setSentenceSpeed(index, next);
-  }
-
+  /** Only this sentence changes; the others keep the player's speed. */
   function setSentenceSpeed(index, speed) {
-    const idx = Number(index);
-    const value = Math.round((Number(speed) || 1.0) * 20) / 20;
-    if (!Number.isFinite(idx) || value < 0.25 || value > 2.0) return;
-
-    studioState.sentenceSpeeds = { [idx]: value };
-    // Mirror the choice into the global speed controller and live playback.
-    setStudioSpeed(value);
-    syncSentenceSpeedPills();
-
-    const label = value === 1 ? '1x' : `${value.toFixed(2)}x`;
-    showToast(`Sentence ${String(idx).padStart(2, '0')} speed: ${label}`);
+    const base = Number(studioState.baseSpeed) || 1;
+    if (Math.abs(speed - base) < 0.001) delete studioState.sentenceSpeeds[index];
+    else studioState.sentenceSpeeds[index] = speed;
+    if (studioState.activeSentence?.index === index) setStudioSpeed(speed, { keepBase: true });
+    else syncSentenceSpeedPills();
   }
 
+  function openStudioSpeed() {
+    window.FlaptapPopup.speed({
+      anchor: document.getElementById('speed-trigger-btn'),
+      title: t('playbackSpeedLabel'),
+      get: () => studioState.speed,
+      set: setStudioSpeed,
+    });
+  }
+
+  function openSentenceSpeed(index) {
+    window.FlaptapPopup.speed({
+      anchor: () => document.querySelector(`[data-sent-speed="${index}"]`),
+      title: t('sentenceSpeedLabel'),
+      get: () => getSentenceEffectiveSpeed(index),
+      set: (speed) => setSentenceSpeed(index, speed),
+    });
+  }
+
+  /** The player's speed. It applies to every sentence, so it replaces speeds set on single ones. */
   function setStudioSpeed(rawVal, opts = {}) {
     let num = Number(rawVal);
     if (!Number.isFinite(num)) num = 1.0;
@@ -6291,20 +6271,7 @@
       if (!Number.isFinite(Number(studioState.baseSpeed))) studioState.baseSpeed = speed;
     } else {
       studioState.baseSpeed = speed;
-      // The controller and the single selected sentence stay in lockstep:
-      // update the selected pill, or select the active sentence if none yet.
-      const selected = getSelectedSentenceSpeed();
-      const targetIdx = selected ? selected.index : Number(studioState.activeSentence?.index);
-      if (Number.isFinite(targetIdx)) {
-        studioState.sentenceSpeeds = { [targetIdx]: speed };
-      }
-    }
-
-    const badge = document.getElementById('current-speed-badge');
-    if (badge) {
-      badge.textContent = `${speed.toFixed(2)}x`;
-      badge.classList.toggle('is-custom', Math.abs(speed - 1.0) >= 0.001);
-      badge.setAttribute('aria-label', `${t('playbackSpeedLabel')}: ${speed.toFixed(2)}x (click to reset to 1.00x)`);
+      studioState.sentenceSpeeds = {};
     }
 
     const scbSpeedVal = document.getElementById('scb-speed-value');
@@ -6320,30 +6287,8 @@
       speedGroup.classList.toggle('is-custom', isCustomSpeed);
     }
 
-    const atMin = speed <= 0.251;
-    const atMax = speed >= 1.999;
-    ['scb-speed-down-btn', 'speed-down-btn'].forEach((id) => {
-      const btn = document.getElementById(id);
-      if (btn) btn.disabled = atMin;
-    });
-    ['scb-speed-up-btn', 'speed-up-btn'].forEach((id) => {
-      const btn = document.getElementById(id);
-      if (btn) btn.disabled = atMax;
-    });
-
-    const slider = document.getElementById('speed-slider');
-    if (slider) {
-      slider.value = String(speed);
-      const pct = Math.max(0, Math.min(100, ((speed - 0.25) / 1.75) * 100));
-      slider.style.setProperty('--speed-pct', `${pct.toFixed(3)}%`);
-    }
-
-    document.querySelectorAll('#speed-ticks-row .speed-tick').forEach((tick) => {
-      const tickVal = Number(tick.dataset.speed);
-      const isMatch = Math.abs(tickVal - speed) < 0.001;
-      tick.classList.toggle('active', isMatch);
-      tick.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
-    });
+    document.getElementById('scb-speed-down-btn').disabled = speed <= 0.251;
+    document.getElementById('scb-speed-up-btn').disabled = speed >= 1.999;
 
     if (studioState.ytPlayer && typeof studioState.ytPlayer.setPlaybackRate === 'function') {
       try {
@@ -6352,6 +6297,7 @@
     }
 
     syncSentenceSpeedPills();
+    window.FlaptapPopup.sync();
   }
 
   function stepSpeed(delta) {
@@ -7523,18 +7469,9 @@
 
   async function toggleVoiceRecording() {
     const btn = document.getElementById('record-toggle-btn');
-    const txt = document.getElementById('record-btn-text');
-    const status = document.getElementById('rec-status-label');
-    const timerBadge = document.getElementById('rec-timer-badge');
-    const vuMeter = document.getElementById('rec-vu-meter');
-    const vuFill = document.getElementById('rec-vu-fill');
     const liveFloating = document.getElementById('rec-live-floating');
     const liveTimer = document.getElementById('rec-live-timer');
     const liveVuFill = document.getElementById('rec-live-vu-fill');
-    const voiceMenuBtn = document.getElementById('voice-menu-btn');
-    const voiceDot = document.getElementById('scb-voice-dot');
-    const replayBtn = document.getElementById('replay-recording-btn');
-    const abBtn = document.getElementById('ab-compare-btn');
 
     if (studioState.mediaRecorder && studioState.mediaRecorder.state === 'recording') {
       studioState.mediaRecorder.stop();
@@ -7586,7 +7523,6 @@
           source.connect(analyserNode);
           const dataArray = new Uint8Array(analyserNode.frequencyBinCount);
 
-          if (vuMeter) vuMeter.hidden = false;
           clearInterval(vuInterval);
           vuInterval = setInterval(() => {
             if (!analyserNode) return;
@@ -7595,7 +7531,6 @@
             for (let i = 0; i < dataArray.length; i++) sum += dataArray[i];
             const avg = sum / dataArray.length;
             const pct = Math.min(100, Math.round((avg / 128) * 100));
-            if (vuFill) vuFill.style.width = `${pct}%`;
             if (liveVuFill) liveVuFill.style.width = `${pct}%`;
           }, 60);
         }
@@ -7608,8 +7543,6 @@
       recorder.onstop = () => {
         clearInterval(recordingTimerInterval);
         clearInterval(vuInterval);
-        if (vuMeter) vuMeter.hidden = true;
-        if (vuFill) vuFill.style.width = '0%';
         if (liveFloating) liveFloating.hidden = true;
         if (liveVuFill) liveVuFill.style.width = '0%';
         if (audioContext && audioContext.state !== 'closed') {
@@ -7636,14 +7569,8 @@
 
         btn?.classList.remove('recording');
         btn?.setAttribute('aria-pressed', 'false');
-        if (txt) txt.textContent = t('recordVoice');
-        if (status) status.textContent = t('recSaved');
-        if (timerBadge) timerBadge.hidden = true;
 
-        if (replayBtn) replayBtn.disabled = false;
-        if (abBtn) abBtn.disabled = false;
-        if (voiceMenuBtn) voiceMenuBtn.classList.add('has-take');
-        if (voiceDot) voiceDot.hidden = false;
+        window.FlaptapPopup.sync();
         const moreRecDot = document.getElementById('scb-more-rec-dot');
         if (moreRecDot) {
           moreRecDot.classList.remove('is-recording');
@@ -7659,23 +7586,16 @@
         moreRecDot.classList.add('is-recording');
         moreRecDot.hidden = false;
       }
-      if (txt) txt.textContent = t('stopRecord');
-      if (status) status.textContent = t('recRecording');
       if (liveFloating) liveFloating.hidden = false;
 
       // Live recording timer badge
       studioState.recordingStartTime = Date.now();
-      if (timerBadge) {
-        timerBadge.hidden = false;
-        timerBadge.textContent = '00:00';
-      }
       if (liveTimer) liveTimer.textContent = '00:00';
       clearInterval(recordingTimerInterval);
       recordingTimerInterval = setInterval(() => {
         const elapsed = Math.floor((Date.now() - studioState.recordingStartTime) / 1000);
         const mins = String(Math.floor(elapsed / 60)).padStart(2, '0');
         const secs = String(elapsed % 60).padStart(2, '0');
-        if (timerBadge) timerBadge.textContent = `${mins}:${secs}`;
         if (liveTimer) liveTimer.textContent = `${mins}:${secs}`;
       }, 500);
 
@@ -7707,11 +7627,11 @@
       return;
     }
 
-    const abBtn = document.getElementById('ab-compare-btn');
-    if (abBtn) {
-      abBtn.classList.add('active');
-      abBtn.disabled = true;
-    }
+    const setComparing = (on) => {
+      studioState.isComparing = on;
+      window.FlaptapPopup.sync();
+    };
+    setComparing(true);
 
     // 1. Play original speaker sentence clip first
     playSentence(active.index, { forceMode: 'once' });
@@ -7719,22 +7639,14 @@
     // 2. Poll until sentence clip ends naturally, then immediately play user recording!
     const safetyTimer = setTimeout(() => {
       clearInterval(pollDone);
-      if (abBtn) {
-        abBtn.classList.remove('active');
-        abBtn.disabled = false;
-      }
+      setComparing(false);
     }, 15000);
 
     const pollDone = setInterval(() => {
       if (!studioState.isPlaying) {
         clearInterval(pollDone);
         clearTimeout(safetyTimer);
-        playUserRecording(() => {
-          if (abBtn) {
-            abBtn.classList.remove('active');
-            abBtn.disabled = false;
-          }
-        });
+        playUserRecording(() => setComparing(false));
       }
     }, 40);
   }
@@ -8278,17 +8190,12 @@
     try {
       localStorage.setItem('flaptap_word_cushion', target);
     } catch {}
-    document.querySelectorAll('[data-word-cushion]').forEach((btn) => {
-      const act = btn.getAttribute('data-word-cushion') === target;
-      btn.classList.toggle('active', act);
-      btn.setAttribute('aria-pressed', act ? 'true' : 'false');
-    });
+    window.FlaptapPopup.sync();
   }
 
   function toggleVideoVisibility(forcedState, opts = {}) {
     const ws = document.getElementById('studio-main-content');
     const card = document.querySelector('.player-frame-card');
-    const btn = document.getElementById('studio-video-toggle-btn');
     const audioStage = document.getElementById('studio-audio-stage');
     const zoomHud = document.getElementById('video-zoom-hud');
     if (!card) return;
@@ -8304,12 +8211,7 @@
     const isFloating = Boolean(window.FlaptapStudioLayouts?.isFloatingVideoActive?.());
     if (audioStage) audioStage.hidden = isFloating ? true : !nextHidden;
     if (zoomHud) zoomHud.hidden = isFloating ? false : nextHidden;
-    if (btn) {
-      btn.classList.toggle('active', nextHidden);
-      btn.setAttribute('aria-pressed', String(nextHidden));
-      document.getElementById('studio-video-toggle-label').textContent = nextHidden ? 'Show video' : 'Hide video';
-      btn.querySelector('use').setAttribute('href', `/icons-fill.svg#${nextHidden ? 'eye' : 'eye-off'}`);
-    }
+    window.FlaptapPopup.sync();
     if (opts.persist !== false) {
       try {
         localStorage.setItem('flaptap_studio_video_hidden', nextHidden ? '1' : '0');
@@ -8453,21 +8355,7 @@
       }
     }
 
-    const iconLink = document.getElementById('studio-source-icon-link');
-    const iconSlot = document.getElementById('studio-source-icon-slot');
-    if (iconLink && iconSlot) {
-      if (source) {
-        iconSlot.innerHTML = SP.iconSvg(source.iconKey, 14);
-        iconLink.href = source.url;
-        iconLink.hidden = false;
-        iconLink.title = `Open on ${source.label}`;
-        iconLink.setAttribute('aria-label', `Open original source on ${source.label}`);
-      } else {
-        iconLink.hidden = true;
-        iconLink.removeAttribute('href');
-        iconSlot.innerHTML = '';
-      }
-    }
+    document.getElementById('studio-source-icon-slot').innerHTML = source ? SP.iconSvg(source.iconKey, 16) : '';
 
     const chip = document.getElementById('studio-platform-badge');
     const chipLabel = document.getElementById('studio-platform-label');
@@ -8678,14 +8566,14 @@
     }
 
     const notesArea = document.getElementById('study-notes-textarea');
-    const localNote = localStorage.getItem(`notes_${item.id}`);
+    const localNote = item.id ? localStorage.getItem(`notes_${item.id}`) : '';
     if (notesArea) {
       notesArea.value = item.studyNotes || localNote || '';
     }
     syncNotesIndicatorDot();
 
     const params = new URLSearchParams(window.location.search);
-    const jumpTime = Number(params.get('t'));
+    const jumpTime = Number(studioState.startAtSec || params.get('t'));
     const sentences = Array.isArray(item.sentences) ? item.sentences : [];
     const sentDoneSet = getStudioCompletedSet('sentences');
     const firstUncompletedSentence =
@@ -8695,7 +8583,7 @@
     if (Number.isFinite(jumpTime) && jumpTime > 0 && sentences.length > 0) {
       targetSentence =
         sentences.find((s) => Math.abs(s.startSec - jumpTime) < 0.5) ||
-        sentences.find((s) => jumpTime >= s.startSec && jumpTime <= s.endSec) ||
+        sentences.findLast((s) => s.startSec <= jumpTime) ||
         null;
     }
 
@@ -8740,6 +8628,45 @@
     if (initialTarget && (targetSentence || studioState.autoFollow)) {
       jumpToActiveItem({ index: initialTarget.index });
     }
+  }
+
+  const isYoutubeItem = (item) => /^[\w-]{11}$/.test(item?.videoId || '') && (item.media?.mediaKind || 'youtube') === 'youtube';
+
+  /** The player is never remounted, so only another YouTube video can take its place. */
+  const canSwitchTo = (item) => Boolean(studioState.ytReady && !studioState.ytPlayer.isHtml5 && isYoutubeItem(item));
+
+  /** Opens an item, or replaces the one on screen without leaving the page. */
+  function showItem(item, { startAt = 0, play = false } = {}) {
+    const player = studioState.ytPlayer;
+    if (player) {
+      pauseCurrentPlayback();
+      Object.assign(studioState, {
+        activeSentence: null, loopSentenceIndex: null, pendingPlaySentenceIndex: null, endedNaturally: false,
+        flowPlays: 0, activeSentenceStep: 'idle', selectedTimedWord: null, userScrolledAway: false, speakerFilter: 'all',
+      });
+    }
+    studioState.startAtSec = startAt;
+    hydrateStudioItem(item);
+    if (!player) return;
+    const startSeconds = studioState.activeSentence?.startSec || startAt;
+    player[play ? 'loadVideoById' : 'cueVideoById']({ videoId: item.videoId, startSeconds });
+  }
+
+  /** The video on screen just got its transcript; playback is not interrupted. */
+  function showTranscript(item) {
+    applyUpdatedTranscriptItem(item);
+    window.FlaptapStudioReaderFlow?.hydrate(item);
+    window.FlaptapStudioReaderAi?.hydrate(item);
+  }
+
+  async function openCourseVideo(rowId) {
+    const me = await apiFetch('/api/auth/me', { method: 'GET' });
+    if (!me?.authenticated || !me?.user) return redirectToSignInGate();
+    studioState.user = me.user;
+    renderStudioUserProfile(me);
+    await window.FlaptapStudioCourse.start(rowId);
+    void fetchShadowingConfig();
+    return undefined;
   }
 
   /**
@@ -8793,6 +8720,16 @@
       openNotesDrawer({ focus: false });
     }
 
+    const courseVideoId = params.get('plus');
+    if (courseVideoId) {
+      try {
+        return await openCourseVideo(courseVideoId);
+      } catch (error) {
+        // The row may be gone; the link still names the video.
+        if (error?.status !== 404 || !(id || rawUrl)) return showFatalLoaderError(error);
+      }
+    }
+
     const maybeAutoReview = (loadedItem) => {
       if (!wantsAutoReview || !loadedItem) return;
       try {
@@ -8838,6 +8775,7 @@
               url: rawUrl,
               force: forceExtract,
               pacingMode,
+              allowInstantOpen: true,
             }),
           }),
         ]);
@@ -8907,6 +8845,7 @@
             url: rawUrl,
             force: forceExtract,
             pacingMode,
+            allowInstantOpen: true,
           }),
         });
         const nextUrl = new URL(window.location.href);
@@ -9292,14 +9231,11 @@
     // Resume the media clock instantly after a backgrounded tab (rAF is paused while hidden)
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) return;
-      resetPlaybackClockAnchor(readPlaybackTimeSec());
+      playbackClock.reset();
       if (studioState.isPlaying) startKaraokeRaf();
     });
 
-    // Unified Single-Icon Sentence Flow Cycling (#studio-flow-btn)
-    document.getElementById('studio-flow-btn')?.addEventListener('click', () => {
-      cycleSentenceFlow();
-    });
+    document.getElementById('studio-flow-btn')?.addEventListener('click', openFlowChoices);
 
     // Control Bar Popover Triggers
     SCB_POPOVER_PAIRS.forEach(({ triggerId, popoverId }) => {
@@ -9362,20 +9298,9 @@
       });
     }, { passive: true });
 
-    // Speed Slider & Stepper Buttons (inline control bar + quick speed bar + popover)
     document.getElementById('scb-speed-down-btn')?.addEventListener('click', () => stepSpeed(-0.05));
     document.getElementById('scb-speed-up-btn')?.addEventListener('click', () => stepSpeed(0.05));
-    document.getElementById('speed-down-btn')?.addEventListener('click', () => stepSpeed(-0.05));
-    document.getElementById('speed-up-btn')?.addEventListener('click', () => stepSpeed(0.05));
-    document.getElementById('current-speed-badge')?.addEventListener('click', () => setStudioSpeed(1.0));
-
-    document.getElementById('speed-slider')?.addEventListener('input', (e) => {
-      setStudioSpeed(e.target.value);
-    });
-
-    document.querySelectorAll('#speed-ticks-row .speed-tick').forEach((tick) => {
-      tick.addEventListener('click', () => setStudioSpeed(tick.dataset.speed));
-    });
+    document.getElementById('speed-trigger-btn')?.addEventListener('click', openStudioSpeed);
 
     // Master Sentence Transport Controls
     document.getElementById('deck-prev-sent-btn')?.addEventListener('click', () => {
@@ -9395,31 +9320,7 @@
       replayActiveSentenceFromStart(null, { showFlash: false });
     });
 
-    document.getElementById('deck-seek-back-btn')?.addEventListener('click', () => {
-      nudgePlayback(-(studioState.seekStepSec || 2));
-    });
-
-    document.getElementById('deck-seek-fwd-btn')?.addEventListener('click', () => {
-      nudgePlayback(studioState.seekStepSec || 2);
-    });
-
-    document.getElementById('seek-step-select')?.addEventListener('change', (e) => {
-      setStudioSeekStep(e.target.value);
-      e.target.blur?.();
-    });
-    document.getElementById('seek-step-up-btn')?.addEventListener('click', () => stepSeekDuration(0.5));
-    document.getElementById('seek-step-down-btn')?.addEventListener('click', () => stepSeekDuration(-0.5));
-    document.getElementById('scb-seek-spinner')?.addEventListener(
-      'wheel',
-      (e) => {
-        e.preventDefault();
-        if (e.deltaY === 0) return;
-        stepSeekDuration(e.deltaY < 0 ? 0.5 : -0.5);
-      },
-      { passive: false },
-    );
-
-    document.getElementById('deck-auto-follow-btn')?.addEventListener('click', toggleAutoFollow);
+    document.getElementById('scb-more-btn')?.addEventListener('click', openPlayerSettings);
 
     document.getElementById('deck-jump-active-btn')?.addEventListener('click', () => {
       jumpToActiveItem();
@@ -9490,13 +9391,10 @@
         return;
       }
 
-      const speedCycleBtn = e.target.closest('[data-sent-speed-cycle]');
-      if (speedCycleBtn) {
+      const sentSpeedBtn = e.target.closest('[data-sent-speed]');
+      if (sentSpeedBtn) {
         e.stopPropagation();
-        const idx = Number(speedCycleBtn.getAttribute('data-sent-speed-cycle'));
-        if (Number.isFinite(idx)) {
-          cycleSentenceSpeed(idx);
-        }
+        openSentenceSpeed(Number(sentSpeedBtn.dataset.sentSpeed));
         return;
       }
 
@@ -9694,9 +9592,6 @@
     document.querySelectorAll('[data-word-click-mode]').forEach((btn) => {
       btn.addEventListener('click', () => setWordClickMode(btn.getAttribute('data-word-click-mode')));
     });
-    document.querySelectorAll('[data-word-cushion]').forEach((btn) => {
-      btn.addEventListener('click', () => setWordCushion(btn.getAttribute('data-word-cushion')));
-    });
 
     // Real-time Shadowing Pacing Switcher (Short | Full)
     const studioPacingGroup = document.getElementById('studio-pacing-group');
@@ -9767,7 +9662,6 @@
       openWordLookup(w.word, w.sentIndex, document.getElementById('studio-define-word-btn'));
     });
 
-    document.getElementById('studio-video-toggle-btn')?.addEventListener('click', () => toggleVideoVisibility());
     document.getElementById('studio-ask-ai-btn')?.addEventListener('click', () => {
       window.FlaptapStudioReaderAi?.toggle();
     });
@@ -10298,7 +10192,7 @@
     document.getElementById('study-notes-textarea')?.addEventListener('input', (e) => {
       if (!studioState.item) return;
       const val = e.target.value;
-      localStorage.setItem(`notes_${studioState.item.id}`, val);
+      if (studioState.item.id) localStorage.setItem(`notes_${studioState.item.id}`, val);
       syncNotesIndicatorDot();
       const indicator = document.getElementById('notes-save-indicator');
       if (indicator) indicator.textContent = t('savingStatus');
@@ -10306,6 +10200,12 @@
       clearTimeout(notesDebounce);
       notesDebounce = setTimeout(async () => {
         try {
+          if (!studioState.item.id) {
+            await window.FlaptapStudioCourse.saveNotes(val);
+            studioState.item.studyNotes = val;
+            if (indicator) indicator.textContent = t('savedStatus');
+            return;
+          }
           const res = await apiFetch(`/api/history/${encodeURIComponent(studioState.item.id)}/notes`, {
             method: 'PUT',
             body: JSON.stringify({ studyNotes: val }),
@@ -10510,23 +10410,6 @@
     // Voice Recorder & Articulatory Replay Controls
     document.getElementById('record-toggle-btn')?.addEventListener('click', toggleVoiceRecording);
 
-    document.getElementById('replay-original-btn')?.addEventListener('click', () => {
-      const idx = studioState.activeSentence?.index || 1;
-      if (studioState.isPlaying && studioState.activeSentence?.index === idx) {
-        pauseCurrentPlayback();
-      } else {
-        playSentence(idx);
-      }
-    });
-
-    document.getElementById('replay-recording-btn')?.addEventListener('click', () => {
-      playUserRecording();
-    });
-
-    document.getElementById('ab-compare-btn')?.addEventListener('click', () => {
-      startABComparison();
-    });
-
     // Reclaim focus from YouTube iframe without ever stealing OS focus from another app/tab
     const videoStageEl = document.getElementById('video-stage-container');
     if (videoStageEl) {
@@ -10575,6 +10458,12 @@
       'month',
       'time',
       'week',
+    ]);
+
+    /** Shortcuts that make sense before a video has a transcript. */
+    const VIDEO_ONLY_KEYS = new Set([
+      'Space', 'KeyR', 'Backspace', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyM', 'KeyQ', 'KeyE',
+      'BracketLeft', 'BracketRight', 'Backquote', 'IntlBackslash', 'Backslash', 'KeyZ', 'KeyP',
     ]);
 
     function isTextEntryElement(el) {
@@ -10673,7 +10562,7 @@
 
       if (!studioState.item) return;
       const sentences = studioState.item.sentences || [];
-      if (!sentences.length) return;
+      if (!sentences.length && !VIDEO_ONLY_KEYS.has(code)) return;
 
       const currIdx = getActiveShortcutSentenceIndex() || 1;
       const shift = Boolean(e.shiftKey);
@@ -10759,7 +10648,7 @@
         e.preventDefault();
         if (e.repeat) return;
         if (shift) {
-          cycleSentenceFlow();
+          openFlowChoices();
         } else {
           handleSentenceLoopButtonClick(currIdx);
           const isLoopNow =
@@ -10918,8 +10807,7 @@
 
       // 9.5 Audio-Only Focus Toggle (H), Floating PiP Video (P) & Ask AI Companion (I)
       if (code === 'KeyH' && !shift) {
-        const videoToggle = document.getElementById('studio-video-toggle-btn');
-        if (videoToggle && !videoToggle.hidden) {
+        if (window.FlaptapStudioLayouts.canHideVideo()) {
           e.preventDefault();
           if (e.repeat) return;
           toggleVideoVisibility();
@@ -10985,6 +10873,11 @@
 
     window.FlaptapStudioBridge = {
       getItem: () => studioState.item || null,
+      showItem,
+      showTranscript,
+      canSwitchTo,
+      replayVideo: replayWholeVideo,
+      getPacingMode: getSavedPacingMode,
       getPlaybackState: () => ({
         currentTime:
           typeof studioState.ytPlayer?.getCurrentTime === 'function'
@@ -11162,7 +11055,6 @@
       reclaimFocusFromPlayerIframe,
       replayActiveSentenceFromStart,
       navigateSentenceByDelta,
-      cycleSentenceFlow,
       cycleQuickSpeed,
       toggleStudioMute,
       toggleActiveItemCompletion,
@@ -11232,7 +11124,7 @@
     setStudioSpeed(studioState.speed);
     setStudioSeekStep(studioState.seekStepSec);
     syncFlowButtonDom();
-    syncAutoFollowButtonDom();
+    window.FlaptapPopup.sync();
     bindEvents();
     loadStudioSession();
   });

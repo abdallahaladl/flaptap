@@ -194,7 +194,6 @@
       showTranslationTrigger: isShadow,
       maskDeckSubtitle: mode === 'test',
       showBookmarkPill: (isFlowParagraphs || isFlowRaw || isMinimal) && Boolean(ctx.hasBookmark),
-      showVideoToggle: Boolean(ctx.hasVideo),
     };
   }
 
@@ -228,7 +227,6 @@
       }
     }
     if (els.bookmarkPill) els.bookmarkPill.hidden = !caps.showBookmarkPill;
-    if (els.videoToggleBtn) els.videoToggleBtn.hidden = !caps.showVideoToggle;
     if (els.viewSwitch) els.viewSwitch.hidden = caps.mode !== 'shadow';
     if (els.outlineWrap) els.outlineWrap.hidden = !(caps.mode === 'shadow' && caps.surface === 'flow');
   }
@@ -239,7 +237,7 @@
     if (m === 'shadow') {
       const s = normalizeSurface(surface);
       if (s === 'flow' || s === 'minimal') {
-        return flow === 'loop' || flow === 'shadow' || flow === 'word' ? 'continue' : flow;
+        return flow === 'pause' ? flow : 'continue';
       }
       return flow;
     }

@@ -1034,7 +1034,7 @@ body:has(#section-american-extractor:not([hidden])) .workspace-main {
   background: rgba(20, 20, 19, 0.68);
   color: #FFFFFF;
   font-family: var(--aex-font-mono);
-  font-size: 0.67rem;
+  font-size: 0.6875rem;
   font-weight: 600;
   backdrop-filter: blur(6px);
 }
@@ -2195,6 +2195,8 @@ body:has(#section-american-extractor:not([hidden])) .workspace-main {
 }
 
 #section-american-extractor .aex-note-actions {
+  min-width: 0;
+  max-width: 100%;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -2280,10 +2282,13 @@ body:has(#section-american-extractor:not([hidden])) .workspace-main {
 }
 
 #section-american-extractor .lexicon-lang-pill {
+  flex-wrap: wrap;
+  max-width: 100%;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 34px;
+  height: auto;
+  min-height: 34px;
   padding: 0 11px;
   border-radius: 980px;
   border: 1px solid var(--aex-border);
@@ -2437,7 +2442,7 @@ body:has(#section-american-extractor:not([hidden])) .workspace-main {
 #section-american-extractor .aex-ring-pct {
   position: absolute;
   font-family: var(--aex-font-mono);
-  font-size: 0.66rem;
+  font-size: 0.6875rem;
   font-weight: 700;
   color: var(--aex-text-primary);
 }
@@ -3177,6 +3182,8 @@ body:has(#section-american-extractor:not([hidden])) .workspace-main {
 
 #section-american-extractor .aex-action-utils {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   align-items: center;
   gap: 5px;
 }
@@ -3616,6 +3623,10 @@ body:has(#section-american-extractor:not([hidden])) .workspace-main {
 
   #section-american-extractor .aex-item-actions {
     order: 2;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    min-width: 0;
     margin-inline-start: auto;
   }
 
@@ -3640,6 +3651,14 @@ body:has(#section-american-extractor:not([hidden])) .workspace-main {
   #section-american-extractor .aex-item-search {
     width: 100%;
     min-width: 0;
+  }
+
+  #section-american-extractor .aex-media-time {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 
@@ -3715,7 +3734,7 @@ body:has(#section-american-extractor:not([hidden])) .workspace-main {
   line-height: 1.4;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 860px) {
   #section-american-extractor .aex-shell-bar {
     flex-direction: column;
     align-items: stretch;
@@ -4258,7 +4277,7 @@ body:has(#section-american-extractor:not([hidden])) .workspace-main {
 
   #section-american-extractor .aex-shell-bar {
     padding: 0;
-    gap: 0;
+    gap: 12px;
   }
 
   #section-american-extractor .aex-options-primary--2,
@@ -4310,7 +4329,24 @@ body:has(#section-american-extractor:not([hidden])) .workspace-main {
     line-height: 1.4 !important;
   }
 
+  #section-american-extractor .aex-note-actions .lexicon-lang-pill {
+    width: 100%;
+    gap: 0 10px;
+    border-radius: 22px;
+  }
+
+  #section-american-extractor .aex-note-actions .lexicon-lang-pill > svg {
+    display: none;
+  }
+
+  #section-american-extractor .aex-note-actions .lexicon-lang-pill select {
+    flex: 1 1 140px;
+    min-width: 0;
+    border-inline-start: 0;
+  }
+
   #section-american-extractor .lexicon-lang-pill select {
+    max-width: 100%;
     height: auto;
     min-height: 44px;
     padding-top: 10px;
@@ -4635,6 +4671,13 @@ body:has(#section-american-extractor:not([hidden])) .workspace-main {
   min-width: 0;
 }
 
+#section-american-extractor .aex-media-label-row > * {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 #section-american-extractor .aex-media-label-row {
   display: flex;
   align-items: baseline;
@@ -4655,7 +4698,6 @@ body:has(#section-american-extractor:not([hidden])) .workspace-main {
   font-family: var(--aex-font-mono);
   font-size: 0.74rem;
   color: var(--aex-text-secondary);
-  flex-shrink: 0;
 }
 
 #section-american-extractor .aex-media-progress-track {
@@ -4684,7 +4726,6 @@ body:has(#section-american-extractor:not([hidden])) .workspace-main {
   flex-shrink: 0;
 }
 
-#section-american-extractor .aex-media-speed-group,
 #section-american-extractor .aex-media-mode-switch {
   display: inline-flex;
   align-items: center;
@@ -4712,14 +4753,14 @@ body:has(#section-american-extractor:not([hidden])) .workspace-main {
   transition: background-color 0.16s ease, color 0.16s ease;
 }
 
-#section-american-extractor .aex-media-chip.is-active,
+#section-american-extractor .aex-media-chip { background: var(--aex-fill); font-variant-numeric: tabular-nums; }
+
 #section-american-extractor .aex-media-mode-btn.is-active {
   background: var(--aex-surface);
   color: var(--aex-text-primary);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 
-[data-theme="dark"] #section-american-extractor .aex-media-chip.is-active,
 [data-theme="dark"] #section-american-extractor .aex-media-mode-btn.is-active {
   background: #3A3A3C;
   color: #FFFFFF;
@@ -4937,7 +4978,7 @@ body:has(#section-american-extractor:not([hidden])) .workspace-main {
 }
 
 #section-american-extractor .aex-sticky-dock .aex-ring-pct {
-  font-size: 0.62rem;
+  font-size: 0.6875rem;
 }
 
 #section-american-extractor .aex-sticky-dock .aex-progress-main {
@@ -5257,8 +5298,8 @@ body:has(#section-american-extractor:not([hidden])) .workspace-main {
     min-width: 98px;
     max-width: 132px;
     flex: 0 0 auto;
-    height: 34px !important;
-    min-height: 34px !important;
+    height: 40px !important;
+    min-height: 40px !important;
     padding: 0 26px 0 10px !important;
     line-height: 32px !important;
     background-position: right 9px center;
@@ -5274,8 +5315,8 @@ body:has(#section-american-extractor:not([hidden])) .workspace-main {
     flex: 1 1 0%;
     min-width: 0;
     width: auto;
-    height: 34px;
-    min-height: 34px;
+    height: 40px;
+    min-height: 40px;
   }
 
   #section-american-extractor .aex-sticky-dock .aex-item-search input {
@@ -5288,4 +5329,14 @@ body:has(#section-american-extractor:not([hidden])) .workspace-main {
     min-height: 34px;
     padding: 0 10px;
   }
+}
+
+/* The action row under the source form: engine and hint, then the main button. */
+#section-american-extractor .aex-run-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; }
+#section-american-extractor .aex-run-info { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
+#section-american-extractor .aex-run-hint { color: var(--aex-text-secondary); font-size: 0.8rem; }
+
+@media (max-width: 640px) {
+  #section-american-extractor .aex-run-row { padding: 14px; }
+  #section-american-extractor .aex-run-row > .btn-vox { width: 100%; justify-content: center; }
 }

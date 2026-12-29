@@ -1078,3 +1078,14 @@
     align-items: flex-start;
   }
 }
+
+.ta-controls-grid--generate {
+  grid-template-columns: 2fr 1fr auto;
+  align-items: end;
+}
+
+@media (max-width: 768px) {
+  .ta-controls-grid--generate {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

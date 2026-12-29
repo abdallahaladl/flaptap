@@ -1,11 +1,12 @@
 /**
- * Flaptap icon helper — one local sprite. Pages use the stroke set (icons.svg);
- * a page that sets <html data-icons="fill"> uses the filled set (icons-fill.svg).
+ * Flaptap icon helper — one local sprite, one style: outline icons on a 24px
+ * grid with a 1.75px line. Only the main play and pause button is solid
+ * (`play-solid`, `pause-solid`).
  * No icon font, no CDN, no render-blocking request: symbols inherit
  * `currentColor`, so every icon follows the active light/dark theme.
  */
 (function () {
-  const SPRITE_URL = document.documentElement.dataset.icons === 'fill' ? '/icons-fill.svg' : '/icons.svg';
+  const SPRITE_URL = '/icons.svg';
 
   function escapeAttribute(value) {
     return String(value)

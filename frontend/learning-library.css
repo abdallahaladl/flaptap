@@ -730,7 +730,7 @@
 
 /* Unified Apple AI Model Bar (#ll-ai-selector-mount) */
 #section-learning-library #ll-ai-selector-mount {
-  min-height: 128px;
+  padding: 12px 20px;
   border-top: 1px solid var(--ll-border);
   background: var(--ll-surface);
 }
@@ -1881,7 +1881,7 @@
 
 #section-learning-library .ll-badge.is-spoken .ll-meta-label,
 #ll-study-drawer-backdrop .ll-badge.is-spoken .ll-meta-label {
-  font-size: 0.65rem;
+  font-size: 0.6875rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -1922,7 +1922,7 @@
   background: var(--ll-blue-wash);
   color: var(--ll-blue-ink);
   font-family: var(--ll-font-mono);
-  font-size: 0.84em;
+  font-size: max(0.84em, 11px);
   font-weight: 700;
   line-height: 1.4;
   white-space: nowrap;
@@ -2080,6 +2080,7 @@
 #section-learning-library .ll-mini-speak-btn,
 #ll-study-drawer-backdrop .ll-mini-speak-btn {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 4px;
   height: 22px;
@@ -2232,7 +2233,7 @@
 
 #section-learning-library .ll-pattern-guide-label,
 #ll-study-drawer-backdrop .ll-pattern-guide-label {
-  font-size: 0.62rem;
+  font-size: 0.6875rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -2621,7 +2622,7 @@
 }
 
 #ll-study-drawer-backdrop .ll-contrast-label {
-  font-size: 0.67rem;
+  font-size: 0.6875rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -3358,7 +3359,7 @@ body:has(#section-learning-library:not([hidden])) .workspace-main {
   height: 18px;
   border-radius: 50%;
   background: var(--ll-fill);
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
   font-weight: 700;
   flex-shrink: 0;
 }
@@ -3529,6 +3530,12 @@ body:has(#section-learning-library:not([hidden])) .workspace-main {
   padding: 0 12px;
   border-radius: 980px;
   font-size: 0.79rem;
+}
+
+@media (max-width: 640px) {
+  #section-learning-library .ll-lib-domain-pills {
+    flex-wrap: nowrap;
+  }
 }
 
 #section-learning-library .ll-translate-batch-btn {
@@ -3831,7 +3838,7 @@ body:has(#section-learning-library:not([hidden])) .workspace-main {
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 860px) {
   #section-learning-library .ll-shell-bar {
     flex-direction: column;
     align-items: stretch;
@@ -3894,5 +3901,23 @@ body:has(#section-learning-library:not([hidden])) .workspace-main {
     inset-inline-start: 0;
     inset-inline-end: auto;
     width: min(320px, calc(100vw - 44px));
+  }
+}
+
+/* The study drawer's bar stays on one line per group on a phone */
+#ll-study-drawer-backdrop .ll-study-nav-group > * {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  #ll-study-drawer-backdrop .ll-study-nav-group {
+    width: 100%;
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  #ll-study-drawer-backdrop #ll-study-ask-ai-btn span {
+    display: none;
   }
 }

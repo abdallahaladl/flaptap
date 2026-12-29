@@ -18,16 +18,7 @@
     done: 'Completed',
   };
 
-  function escapeHtml(value) {
-    return global.FlaptapUtils
-      ? global.FlaptapUtils.escapeHtml(value)
-      : String(value ?? '')
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;')
-          .replace(/'/g, '&#39;');
-  }
+  const { escapeHtml } = global.FlaptapUtils;
 
   function isRtlLanguage(code, languageList) {
     const clean = String(code || '').trim().toLowerCase().split(/[-_]/)[0];

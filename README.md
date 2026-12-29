@@ -18,7 +18,7 @@ Learn real spoken American English from videos, playlists, generated dialogues a
 - **Media Hub** (`/`): open a video or upload, and practice it sentence by sentence with exact word timing. Translations, coaching and lenses run only when you ask for them.
 - **Dialogues** (`/dialogue`) and **Phonetics** (`/pronunciation`): generate realistic conversations and pronunciation workouts.
 - **Think Aloud** (`/think`): timed speaking practice.
-- **Study Radar** (`/radar`): follow creators, playlists and imported lists such as Watch Later as one study queue.
+- **Content Plus** (`/plus`): turn channels, playlists, courses, Shorts and saved lists such as Watch Later into courses, with progress for every video.
 
 **Lab**
 - **Phrase Miner** (`/extractor`): pull idioms, phrasal verbs and connected speech out of a video, article, file or screenshot.
@@ -77,7 +77,7 @@ data/                   local database and caches (never committed)
 npm run test:ai-engines:unit
 npm run test:media-hub:unit
 npm run test:lenses:unit
-npm run test:channels:unit
+npm run test:content-plus:unit
 npm run test:timing
 ```
 

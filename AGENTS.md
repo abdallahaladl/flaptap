@@ -78,7 +78,7 @@
 ## 4. UI Architecture, Sidebar Governance & Brand System
 
 - **Apple Liquid Glass & Tactile Design Tokens:** All styles consume [`design-tokens.css`](file:///Users/abdallah/workspace/flaptap/frontend/design-tokens.css) and [`apple-components.css`](file:///Users/abdallah/workspace/flaptap/frontend/apple-components.css) (`#F5F5F7` / `#FFFFFF` Light Mode, `#000000` / `#1C1C1E` OLED Dark Mode, `#0071E3` / `#0A84FF` accent).
-- **Editorial Polish:** 1.5–1.75px stroke SVG icons (`icons.svg`) across the workspace; the studio uses the filled set (`icons-fill.svg`, chosen by `<html data-icons="fill">`). Always go through `FlaptapIcon()` or a sprite `<use>` — zero emojis, zero demo chips under inputs, zero purple AI gradients.
+- **Editorial Polish:** One outline icon set for the whole site, [`icons.svg`](file:///Users/abdallah/workspace/flaptap/frontend/icons.svg): 24px grid, 1.75px line, round ends. The only solid glyphs are the main play and pause button (`play-solid`, `pause-solid`). A chosen state is shown by the control's background, never by swapping to a filled icon. Always go through `FlaptapIcon()` or a sprite `<use>` — zero emojis, zero demo chips under inputs, zero purple AI gradients.
 - **Localization & Bidi:** English (`en`, LTR) default UI with full `ar` (RTL), `es`, `fr`, `de`, `tr` support. Timestamp and IPA spans enforce `direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums`.
 - **Studio Docking & Modes:** **Theater** (`62%` video / `38%` canvas), **Mirror** (`40%` canvas / `60%` video), **Focus** (one large sentence under the picture), **Minimal** (text only) and **Cinema** (`frontend/cinema/`: the picture fills the screen, always dark, never remounts the player; the transcript is a window that moves, resizes, docks beside the video, or shrinks to one line or an icon) are the selectable desktop layouts; `reader-only` is reserved for the internal floating-video canvas. The 3 client-side modes (`Shadow` | `Listen` | `Notes`) switch in `0ms` without remounting the player. **Shadow is one unified transcript workspace**: `Drill` (sentence cards) and `Flow` (paragraphs / ideas / speakers / verbatim) are presentation surfaces, while `Translations`, `Coach` (prosody, connected speech, expressions) and `Lexicon` (A1–C2 words, idioms, structures, mounted in a drawer) are opt-in study layers. AI layers run strictly on explicit user action and hydrate from SQLite caches; no AI call fires on lesson open, surface switch, layer inspection, or drawer open.
 
@@ -88,7 +88,7 @@ Every AI agent modifying, renaming, or adding any workspace feature MUST follow 
 
 1. **Three-Pillar Scalable Category Architecture**
    - **Studio** *(Active Speaking & Drill Studios — sessions that open in `/studio`)*:
-     - `Media Hub` (`/`, `media-hub` — unified universal media ingest, upload, millisecond word playback, Deep Lexical Extract workbench, AI Verbatim Review, multi-speaker/ideas/raw views, Coach, translations & 7-format export) · `Dialogues` (`/dialogue`, `dialogue`) · `Phonetics` (`/pronunciation`, `pronunciation`) · `Study Radar` (`/radar`, `channels` — sequential study queue for creators, YouTube playlists/albums/mixes, and imported private lists such as Watch Later, resizable 25/75 study player & unlimited-review Study Bank)
+     - `Media Hub` (`/`, `media-hub` — unified universal media ingest, upload, millisecond word playback, Deep Lexical Extract workbench, AI Verbatim Review, multi-speaker/ideas/raw views, Coach, translations & 7-format export) · `Dialogues` (`/dialogue`, `dialogue`) · `Phonetics` (`/pronunciation`, `pronunciation`) · `Content Plus` (`/plus`, `content-plus` — turns channels, playlists, courses, Shorts and imported private lists such as Watch Later into tracked courses; every video opens in the studio, one progress record per video is shared by all lists, and saved words go to `Vocabulary`)
    - **Lab** *(Phrase Extraction & Phrase Authoring Tools)*:
      - `Phrase Miner` (`/extractor`, `american-extractor`) · `Phrase Builder` (`/library`, `learning-library`)
    - **Workspace** *(Personal Memory, Progress, Cache & System Control)*:
@@ -123,10 +123,33 @@ Every AI agent modifying, renaming, or adding any workspace feature MUST follow 
 
 ---
 
-## 5. Verification & Hygiene
+## 5. All Screens Law (Mandatory for Every Agent and Every UI Change)
+
+Flaptap is used on external monitors, MacBooks, laptops, iPads, Android tablets, iPhones and Android phones of every size. **Every UI change is designed, written and tested for all of them in the same piece of work.** The user never has to ask for it, and a change that was only seen on one screen is not done.
+
+1. **Design for every size first**
+   - Decide how the feature looks on a phone, a phone on its side, a tablet, a laptop and a wide monitor before writing it. Small screens get a layout of their own, not a squeezed desktop; wide monitors use their room and keep lines of text readable.
+   - Widths run from `320px` to `3840px`. Prefer fluid layout and container queries, so a part adapts to the room it really has. Shared breakpoints: `640` (phone, popups become bottom sheets), `768` (studio becomes one column), `960` (sidebar becomes a drawer), and `max-height: 550px` for a phone on its side.
+   - Nothing scrolls sideways, is cut off, or sits under another control on any size. Every action on a large screen can also be reached on a small one.
+2. **Touch and device floor ([`adaptive.css`](file:///Users/abdallah/workspace/flaptap/frontend/adaptive.css), loaded last on every page)**
+   - A finger gets at least `40px`; text is never under `11px`; form fields use `16px` on touch so iPhones do not zoom in. These come from `adaptive.css`: extend it there, never override it in a feature.
+   - Nothing depends on hover alone. Drag, resize and right-click always have a tap alternative.
+   - Respect notches (`env(safe-area-inset-*)`), use `dvh` instead of `vh`, and remember the on-screen keyboard.
+   - Check both directions (English and Arabic) and both themes on small and large screens.
+3. **Test it before saying it is done**
+   - While working: `npm run audit:screens -- --quick --page=<page>` (nine screens).
+   - Before finishing: `npm run audit:screens -- --page=<page>` on all 27 screens, then again with `--lang=ar --theme=dark`. For a change to shared styles, the shell or the player, leave out `--page`. Split long runs with `--shard=1/3`. It must report `0 problems`.
+   - The audit cannot judge beauty: also open the page in a browser at a phone, a tablet, a laptop and a monitor size, use it, and look at it.
+   - A new page, dialog, drawer or state is added to the page list in [`scripts/audit_screens.js`](file:///Users/abdallah/workspace/flaptap/scripts/audit_screens.js) in the same change.
+   - The final report names the sizes that were checked and anything that was not.
+
+---
+
+## 6. Verification & Hygiene
 
 - Typecheck & build: `npm run build` (`cd backend && npm run build`)
 - Offline timing unit suite: `npm run test:timing`
-- Feature unit suites: `npm run test:extractor:unit` · `npm run test:media-hub:unit` · `npm run test:lenses:unit` · `npm run test:ai-engines:unit`
+- Feature unit suites: `npm run test:extractor:unit` · `npm run test:content-plus:unit` · `npm run test:media-hub:unit` · `npm run test:lenses:unit` · `npm run test:ai-engines:unit`
+- Every page on every screen: `npm run audit:screens` (section 5)
 - Full production E2E suite: `npm run test:e2e`
 - Never commit `.env`, API keys, `data/*.sqlite*`, or temporary artifacts.

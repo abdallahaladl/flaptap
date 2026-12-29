@@ -28,7 +28,7 @@
     const silent = window.studioState?.userMuted || volume === 0;
     const icon = silent ? 'volume-off' : volume < 50 ? 'volume-low' : 'volume-2';
     const button = el('player-mute-btn');
-    button.querySelector('use').setAttribute('href', `/icons-fill.svg#${icon}`);
+    button.querySelector('use').setAttribute('href', `/icons.svg#${icon}`);
     button.setAttribute('aria-pressed', String(Boolean(silent)));
     button.title = silent ? 'Unmute (M)' : 'Mute (M)';
     button.setAttribute('aria-label', silent ? 'Unmute' : 'Mute');
@@ -157,7 +157,7 @@
     el('player-full-btn').addEventListener('click', () => window.FlaptapCinema.toggleFullscreen());
     document.addEventListener('fullscreenchange', () => {
       const full = Boolean(document.fullscreenElement);
-      el('player-full-btn').querySelector('use').setAttribute('href', `/icons-fill.svg#${full ? 'minimize' : 'maximize'}`);
+      el('player-full-btn').querySelector('use').setAttribute('href', `/icons.svg#${full ? 'minimize' : 'maximize'}`);
       el('player-full-btn').title = full ? 'Exit full screen (Esc)' : 'Full screen';
     });
     document.addEventListener('flaptap:volume', renderVolume);

@@ -196,7 +196,8 @@ async function run() {
   check(
     patternPrompts.systemPrompt.includes('REUSABLE PATTERN LAW') &&
       patternPrompts.userPrompt.includes('Egyptian Arabic') &&
-      patternPrompts.userPrompt.includes('Translate ONLY the expression itself'),
+      patternPrompts.userPrompt.includes('standalone equivalent of ONLY the expression/term itself') &&
+      patternPrompts.userPrompt.includes('never add or drop a slot'),
     'Prompt enforces reusable slot frames and expression-level Egyptian Arabic translation',
   );
 
@@ -521,7 +522,7 @@ async function run() {
   check(
     gen1.items.length === 2 &&
       gen1.fulfilledCount === 2 &&
-      gen1.batch.modelName === 'gemini-4-neon-high',
+      gen1.batch.modelName === 'gpt-5.6-luna',
     'Batch 1 generated and persisted exact requested count (2 items) via Google Antigravity',
   );
 

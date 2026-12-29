@@ -38,6 +38,8 @@ export class ProcessVideoDto {
   force?: boolean;
   pacingMode?: MediaHubPacingMode;
   allowInstantOpen?: boolean;
+  title?: string;
+  creator?: string;
 }
 
 export class TranslateSentencesDto {
@@ -120,7 +122,10 @@ export class MediaHubController {
       Boolean(dto?.force),
       identity,
       pacingMode,
-      { allowInstantOpen: Boolean(dto?.allowInstantOpen) },
+      {
+        allowInstantOpen: Boolean(dto?.allowInstantOpen),
+        known: dto?.title ? { title: String(dto.title).slice(0, 300), creator: String(dto.creator || '').slice(0, 160) } : undefined,
+      },
     );
   }
 

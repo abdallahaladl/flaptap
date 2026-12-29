@@ -328,7 +328,7 @@
             }">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="${
                 item.isFavorite ? 'currentColor' : 'none'
-              }" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+              }" stroke="currentColor" stroke-width="1.75"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
               <span>${item.isFavorite ? 'Favorited' : 'Favorite'}</span>
             </button>
             ${
@@ -336,7 +336,7 @@
                 ? `<button type="button" class="btn-secondary btn-sm" data-ll-translate-item="${escapeHtml(
                     item.id,
                   )}" ${busyTrans ? 'disabled' : ''}>
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 8 6 6"></path><path d="m4 14 6-6 2-3"></path><path d="M2 5h12"></path><path d="M7 2h1"></path><path d="m22 22-5-10-5 10"></path><path d="M14 18h6"></path></svg>
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="m5 8 6 6"></path><path d="m4 14 6-6 2-3"></path><path d="M2 5h12"></path><path d="M7 2h1"></path><path d="m22 22-5-10-5 10"></path><path d="M14 18h6"></path></svg>
                     <span>${busyTrans ? 'Translating…' : 'Translate sentences'}</span>
                   </button>`
                 : ''

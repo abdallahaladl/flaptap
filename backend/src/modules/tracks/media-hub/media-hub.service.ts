@@ -133,6 +133,120 @@ function buildStreamUrl(mediaKind: SharedMediaKind, mediaId: string): string {
   return '';
 }
 
+/** What the page that opens a video already knows about it. */
+export interface VideoFacts {
+  title: string;
+  creator: string;
+}
+
+/** Caption failures that say nothing about the video itself, so it can be watched without a transcript. */
+const CAPTIONS_CAN_COME_LATER = new Set(['no_captions', 'rate_limited', 'timeout', 'live_fetch_disabled']);
+
+function hasNoTranscriptYet(lesson: HistoryItem): boolean {
+  return lesson.transcriptData?.providerEngine === 'youtube_pending';
+}
+
+/** A lesson opened without a transcript asks for captions again, unless the video has none. */
+function waitsForCaptions(lesson: HistoryItem): boolean {
+  return hasNoTranscriptYet(lesson) && lesson.transcriptData.transcriptStatus !== 'no_captions';
+}
+
+/** A lesson that can be watched but has no transcript yet. */
+export function buildPendingLesson(params: {
+  id: string;
+  title: string;
+  creator: string;
+  videoId: string;
+  sourceUrl: string;
+  platform: string;
+  thumbnailUrl: string;
+  mediaKind: SharedMediaKind;
+  durationSeconds: number;
+  status: TranscriptAvailabilityStatus;
+  errorMessage?: string;
+  pacingMode?: MediaHubPacingMode;
+  studyNotes?: string;
+  createdAt?: string;
+  completedDrills?: number;
+}): HistoryItem {
+  const now = new Date().toISOString();
+  const isYoutube = params.mediaKind === 'youtube';
+  const sourceKey = buildCanonicalSourceKey({ sourceUrl: params.sourceUrl, videoId: isYoutube ? params.videoId : undefined });
+  const providerEngine = isYoutube ? 'youtube_pending' : 'pending';
+  const pacingMode = normalizePacingMode(params.pacingMode);
+  const raw: RawTranscriptSnapshot = {
+    provider: providerEngine,
+    model: '',
+    fullText: '',
+    cues: [],
+    words: [],
+    canonicalSentences: [],
+    sentences: [],
+    paragraphs: [],
+    extractedAt: now,
+  };
+  return {
+    id: params.id,
+    track: 'media_hub',
+    trackTitle: 'Video Lesson',
+    title: params.title,
+    creator: params.creator,
+    videoId: params.videoId,
+    sourceKey,
+    sourceUrl: params.sourceUrl,
+    platform: params.platform,
+    media: {
+      hasAudio: true,
+      hasVideo: true,
+      mediaKind: params.mediaKind,
+      mediaId: isYoutube ? params.videoId : '',
+      streamUrl: '',
+      mimeType: isYoutube ? 'video/youtube' : '',
+      durationSeconds: params.durationSeconds,
+    },
+    pacingMode,
+    transcriptData: {
+      sourceKey,
+      sourceType: inferSourceType(params.platform, true),
+      platform: params.platform,
+      providerEngine,
+      pacingMode,
+      raw,
+      reviewed: null,
+      reviewStatus: 'pending',
+      reviewError: '',
+      transcriptStatus: params.status,
+      transcriptError: params.errorMessage || '',
+      speakerOverrides: {},
+    },
+    transcriptStatus: params.status,
+    transcriptError: params.errorMessage || '',
+    reviewStatus: 'pending',
+    speakerCount: 1,
+    repairCount: 0,
+    wordCount: 0,
+    thumbnailUrl: params.thumbnailUrl,
+    accentDialect: 'Spoken English',
+    durationSeconds: params.durationSeconds,
+    pacingWpm: 145,
+    difficulty: 'Intermediate',
+    cefrLevel: '',
+    sentencesCount: 0,
+    chunksCount: 0,
+    analysisStatus: 'pending',
+    stats: { totalWords: 0, sentencesCount: 0, connectedCount: 0, expressionsCount: 0, vocabularyCount: 0 },
+    chunks: [],
+    sentences: [],
+    studyNotes: params.studyNotes || '',
+    noteMarkdown: `# ${params.title}\n\n${params.sourceUrl}\n`,
+    translationEngineVersion: 4,
+    timingVersion: 2,
+    segmentationVersion: 2,
+    createdAt: params.createdAt || now,
+    completedDrills: params.completedDrills || 0,
+  };
+}
+
 @Injectable()
 export class MediaHubService {
   private readonly logger = new Logger(MediaHubService.name);
@@ -261,7 +375,7 @@ export class MediaHubService {
     force = false,
     scope?: RequestIdentityScope,
     pacingMode?: MediaHubPacingMode,
-    options?: { allowInstantOpen?: boolean },
+    options?: { allowInstantOpen?: boolean; known?: VideoFacts },
   ): Promise<HistoryItem> {
     const cleanUrl = String(url || '').trim();
     if (!cleanUrl) {
@@ -289,7 +403,7 @@ export class MediaHubService {
       this.historyRepo.findBySourceKey(sourceKey, scope) ||
       this.historyRepo.findByUrlOrVideoId(mediaInfo.canonicalUrl, ytId || mediaInfo.mediaId, scope);
 
-    if (existing && !force) {
+    if (existing && !force && !waitsForCaptions(existing)) {
       this.logger.log(`SQLite cache hit for "${existing.title}" (${ytId || mediaInfo.mediaId})`);
       const hydrated = this.hydrateLegacyRawFromDiskCache(existing);
       const targetMode = requestedMode || normalizePacingMode(existing.pacingMode);
@@ -314,6 +428,7 @@ export class MediaHubService {
       force,
       mode,
       allowInstantOpen,
+      options?.known,
     ).finally(() => this.inFlight.delete(flightKey));
 
     this.inFlight.set(flightKey, promise);
@@ -682,6 +797,7 @@ export class MediaHubService {
     force: boolean,
     pacingMode: MediaHubPacingMode = 'short',
     allowInstantOpen = false,
+    known?: VideoFacts,
   ): Promise<HistoryItem> {
     const startedAt = Date.now();
     try {
@@ -833,7 +949,21 @@ export class MediaHubService {
           );
           return this.historyRepo.findById(saved.id, scope) || saved;
         } catch (ytErr: any) {
-          throw ytErr;
+          const code = String(ytErr?.getResponse?.()?.code || '');
+          // A lesson that already has its transcript must never be replaced by an empty one.
+          const mayOpenWithout = existing ? hasNoTranscriptYet(existing) && (allowInstantOpen || !force) : allowInstantOpen;
+          if (!mayOpenWithout || !CAPTIONS_CAN_COME_LATER.has(code)) throw ytErr;
+          return this.createPendingYoutubeLesson({
+            mediaInfo,
+            ytId,
+            sourceKey,
+            existing,
+            scope,
+            pacingMode,
+            status: this.normalizeTranscriptStatus(code),
+            errorMessage: String(ytErr.getResponse().message || ytErr.message),
+            known,
+          });
         }
       }
 
@@ -868,7 +998,9 @@ export class MediaHubService {
     return 'pending';
   }
 
-  private async fetchYoutubeOembedQuick(ytId: string): Promise<{ title: string; creator: string }> {
+  private async fetchYoutubeOembedQuick(ytId: string): Promise<VideoFacts> {
+    const unknown = { title: 'YouTube Video Lesson', creator: 'YouTube Creator' };
+    if (!this.transcriptService.getGuardStatus?.()?.liveFetchEnabled) return unknown;
     try {
       const watchUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(ytId)}`;
       const res = await fetch(
@@ -878,14 +1010,14 @@ export class MediaHubService {
       if (res.ok) {
         const meta: any = await res.json();
         return {
-          title: String(meta?.title || '').trim() || 'YouTube Video Lesson',
-          creator: String(meta?.author_name || '').trim() || 'YouTube Creator',
+          title: String(meta?.title || '').trim() || unknown.title,
+          creator: String(meta?.author_name || '').trim() || unknown.creator,
         };
       }
     } catch {
       // Non-fatal fallback
     }
-    return { title: 'YouTube Video Lesson', creator: 'YouTube Creator' };
+    return unknown;
   }
 
   private async createPendingYoutubeLesson(params: {
@@ -897,89 +1029,27 @@ export class MediaHubService {
     pacingMode: MediaHubPacingMode;
     status: TranscriptAvailabilityStatus;
     errorMessage: string;
+    known?: VideoFacts;
   }): Promise<HistoryItem> {
-    const meta = await this.fetchYoutubeOembedQuick(params.ytId);
-    const thumbnailUrl = `https://img.youtube.com/vi/${params.ytId}/hqdefault.jpg`;
-    const media: MediaHubMediaPlayback = {
-      hasAudio: true,
-      hasVideo: true,
-      mediaKind: 'youtube',
-      mediaId: params.ytId,
-      streamUrl: '',
-      mimeType: 'video/youtube',
-      durationSeconds: params.existing?.durationSeconds || 0,
-    };
-
-    const emptyRaw: RawTranscriptSnapshot = {
-      provider: 'youtube_pending',
-      model: '',
-      fullText: '',
-      cues: [],
-      words: [],
-      canonicalSentences: [],
-      sentences: [],
-      paragraphs: [],
-      extractedAt: new Date().toISOString(),
-    };
-
-    const item: HistoryItem = {
-      id: params.existing?.id || uuidv4(),
-      track: 'media_hub',
-      trackTitle: 'Video Lesson',
+    const { existing, ytId, known } = params;
+    const meta = existing || (known?.title ? known : await this.fetchYoutubeOembedQuick(ytId));
+    const item = buildPendingLesson({
+      id: existing?.id || uuidv4(),
       title: meta.title,
       creator: meta.creator,
-      videoId: params.ytId,
-      sourceKey: params.sourceKey,
+      videoId: ytId,
       sourceUrl: params.mediaInfo.canonicalUrl,
       platform: 'YouTube',
-      media,
-      pacingMode: normalizePacingMode(params.pacingMode),
-      transcriptData: {
-        sourceKey: params.sourceKey,
-        sourceType: 'youtube',
-        platform: 'YouTube',
-        providerEngine: 'youtube_pending',
-        pacingMode: normalizePacingMode(params.pacingMode),
-        raw: emptyRaw,
-        reviewed: null,
-        reviewStatus: 'pending',
-        reviewError: '',
-        transcriptStatus: params.status,
-        transcriptError: params.errorMessage,
-        speakerOverrides: {},
-      },
-      transcriptStatus: params.status,
-      transcriptError: params.errorMessage,
-      reviewStatus: 'pending',
-      speakerCount: 1,
-      repairCount: 0,
-      wordCount: 0,
-      thumbnailUrl,
-      accentDialect: 'Spoken English',
-      durationSeconds: params.existing?.durationSeconds || 0,
-      pacingWpm: 145,
-      difficulty: 'Intermediate',
-      cefrLevel: '',
-      sentencesCount: 0,
-      chunksCount: 0,
-      analysisStatus: 'pending',
-      stats: {
-        totalWords: 0,
-        sentencesCount: 0,
-        connectedCount: 0,
-        expressionsCount: 0,
-        vocabularyCount: 0,
-      },
-      chunks: [],
-      sentences: [],
-      studyNotes: params.existing?.studyNotes || '',
-      noteMarkdown: `# ${meta.title}\n\n${params.mediaInfo.canonicalUrl}\n`,
-      translationEngineVersion: 4,
-      timingVersion: 2,
-      segmentationVersion: 2,
-      createdAt: params.existing?.createdAt || new Date().toISOString(),
-      completedDrills: params.existing?.completedDrills || 0,
-    };
+      thumbnailUrl: `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`,
+      mediaKind: 'youtube',
+      durationSeconds: existing?.durationSeconds || 0,
+      status: params.status,
+      errorMessage: params.errorMessage,
+      pacingMode: params.pacingMode,
+      studyNotes: existing?.studyNotes,
+      createdAt: existing?.createdAt,
+      completedDrills: existing?.completedDrills,
+    });
 
     const saved = this.historyRepo.create(item, params.scope, { replaceExisting: false });
     return this.historyRepo.findById(saved.id, params.scope) || saved;

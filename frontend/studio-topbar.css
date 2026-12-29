@@ -1,0 +1,294 @@
+/* ==========================================================================
+   FLAPTAP STUDIO — TOP BAR
+   Where you are on the left, what you are doing in the middle, everything
+   else quiet on the right. The middle is the one loud part of the page.
+   ========================================================================== */
+
+.studio-body { --st-h: 68px; --st-hit: 42px; }
+
+.studio-body .studio-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 90;
+  background: var(--ap-canvas);
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.st-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+  height: var(--st-h);
+  padding: 0 16px;
+}
+
+.st-lead,
+.st-right { display: flex; align-items: center; min-width: 0; }
+.st-lead { gap: 14px; }
+.st-right { justify-content: flex-end; gap: 4px; }
+
+.st-bar :is(button, a, input):focus-visible { outline: 2px solid var(--ap-blue); outline-offset: 2px; }
+
+/* ---- Left: back, title, source ---- */
+
+.studio-body .st-lead .back-library-link {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--st-hit);
+  height: var(--st-hit);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ap-fill-subtle);
+  box-shadow: none;
+  color: var(--ap-text-primary);
+  transition: background 0.18s, transform 0.18s var(--ap-ease);
+}
+
+.st-lead .back-library-link:hover { background: var(--ap-fill-hover); }
+.st-lead .back-library-link:active { transform: scale(0.94); }
+.studio-body .st-lead .back-library-link svg { width: 20px; height: 20px; color: inherit; transition: translate 0.32s var(--ap-spring); }
+.st-lead .back-library-link:hover svg { translate: -3px 0; }
+[dir="rtl"] .st-lead .back-library-link svg { transform: scaleX(-1); }
+[dir="rtl"] .st-lead .back-library-link:hover svg { translate: 3px 0; }
+
+.st-lead .studio-title-block { display: grid; gap: 3px; min-width: 0; }
+.st-lead .studio-title-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
+
+.studio-body .st-lead .studio-title {
+  overflow: hidden;
+  margin: 0;
+  color: var(--ap-text-primary);
+  font: 600 17px/1.25 var(--ap-font-display);
+  letter-spacing: -0.018em;
+  text-align: match-parent;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.st-lead .studio-rename-btn { flex: none; opacity: 0; transition: opacity 0.15s; }
+.st-lead .studio-title-row:hover .studio-rename-btn,
+.st-lead .studio-rename-btn:focus-visible { opacity: 1; }
+
+.studio-body .st-lead .studio-meta-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  margin: 0;
+  color: var(--ap-text-secondary);
+  font: 400 13px/1.35 var(--ap-font-text);
+  white-space: nowrap;
+}
+
+.studio-body .st-lead .studio-meta-line > * { flex: none; margin: 0; color: inherit; font: inherit; }
+.studio-body .st-lead .studio-meta-creator { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.studio-body .st-lead .studio-meta-sep { display: block; width: 3px; height: 3px; border-radius: 50%; background: currentColor; opacity: 0.55; }
+.st-lead .studio-platform-pill[hidden] + .studio-meta-sep { display: none !important; }
+.st-lead .studio-review-pill { display: none !important; }
+
+/* The picture hides the provider's own title, so the credit and link live here. */
+.studio-body .st-lead .studio-platform-pill { display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: none; text-decoration: none; transition: color 0.15s; }
+.studio-body .st-lead .studio-platform-pill[hidden] { display: none; }
+.studio-body .st-lead .studio-platform-pill:hover { color: var(--ap-text-primary); }
+.studio-body .st-lead .studio-source-icon-slot,
+.studio-body .st-lead .studio-source-icon-slot svg { display: block; width: 16px; height: 16px; }
+.st-lead .studio-source-chip-arrow { width: 13px; height: 13px; opacity: 0.6; transition: transform 0.2s var(--ap-ease), opacity 0.2s; }
+.st-lead .studio-platform-pill:hover .studio-source-chip-arrow { opacity: 1; transform: translate(1px, -1px); }
+
+/* ---- Middle: what you are doing ---- */
+
+.st-dock {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--ap-fill);
+}
+
+.studio-body .st-modes { display: flex; gap: 4px; min-width: 0; }
+
+.studio-body .st-modes .mode-tab-btn,
+.st-extract {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 22px 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ap-text-secondary);
+  font: 600 15px/1 var(--ap-font-text);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.24s var(--ap-ease), background 0.18s, scale 0.18s var(--ap-ease);
+}
+
+.studio-body .st-modes .mode-tab-btn::before { content: none; }
+.studio-body .st-dock svg { display: block; flex: none; width: 20px; height: 20px; margin: 0; color: inherit; opacity: 1; }
+.studio-body .st-modes .mode-tab-btn:hover:not(.active) { background: var(--ap-fill-subtle); color: var(--ap-text-primary); }
+.studio-body :is(.st-modes .mode-tab-btn, .st-extract):active { scale: 0.97; }
+
+.studio-body .st-modes .mode-tab-btn.active { background: var(--ap-solid); color: var(--ap-on-solid); }
+.studio-body .st-modes .mode-badge { padding: 0; background: none; color: inherit; font: 600 12px/1 var(--ap-font-text); opacity: 0.6; }
+
+/* The chosen mode is one shape that slides, and its icon lands with it. */
+@supports (anchor-name: --x) {
+  .st-dock { anchor-scope: --mode; }
+  .st-modes .mode-tab-btn.active { anchor-name: --mode; }
+  .studio-body .st-modes .mode-tab-btn.active { background: transparent; }
+  .st-dock::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    position-anchor: --mode;
+    top: anchor(top);
+    left: anchor(left);
+    width: anchor-size(width);
+    height: anchor-size(height);
+    border-radius: 999px;
+    background: var(--ap-solid);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+    transition: left var(--ap-glide), width var(--ap-glide);
+  }
+}
+
+.studio-body .st-modes .mode-tab-btn.active svg { color: inherit; animation: st-land 0.46s var(--ap-bounce); }
+@keyframes st-land { from { transform: scale(0.6) rotate(-14deg); } }
+
+/* Extract does something, it is not a place: tinted, so it never looks like the chosen mode. */
+.st-extract { overflow: hidden; background: var(--ap-blue-wash-strong); color: var(--ap-blue); }
+.st-extract:hover { background: var(--ap-blue); color: #fff; }
+.st-extract svg { transition: transform 0.5s var(--ap-spring); }
+.st-extract:hover svg { transform: rotate(90deg) scale(1.08); }
+
+/* While it reads the transcript, the button fills up. */
+.st-extract::after { content: ""; position: absolute; inset: auto 0 0; height: 3px; background: currentColor; transform: scaleX(var(--done, 0)); transform-origin: left; opacity: 0; transition: transform 0.4s var(--ap-ease), opacity 0.2s; }
+.st-extract[data-busy]::after { opacity: 1; }
+.st-extract[data-busy] svg { animation: st-think 2.4s var(--ap-ease) infinite; }
+@keyframes st-think { 50% { transform: rotate(180deg) scale(0.82); } to { transform: rotate(360deg); } }
+
+/* ---- Right: quiet tools ---- */
+
+.st-icon,
+.studio-body .st-right :is(.studio-progress-pill, .studio-layout-trigger, .account-btn) {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: var(--st-hit);
+  height: var(--st-hit);
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ap-text-primary);
+  font: 500 14px/1 var(--ap-font-text);
+  letter-spacing: -0.005em;
+  cursor: pointer;
+  transition: background 0.16s, scale 0.16s var(--ap-ease);
+}
+
+.studio-body .st-right :is(.studio-progress-pill, .studio-layout-trigger) { padding: 0 12px; }
+.studio-body .st-right :is(.st-icon, .studio-progress-pill, .studio-layout-trigger):is(:hover, .is-open, .is-popover-open) { background: var(--ap-fill); color: var(--ap-text-primary); }
+.studio-body .st-right > button:active { scale: 0.95; transform: none; }
+.st-icon svg,
+.studio-body .st-right .studio-layout-trigger-icon,
+.studio-body .st-right .studio-layout-trigger-icon svg { display: block; width: 20px; height: 20px; color: inherit; }
+.studio-body .st-right .studio-layout-trigger-chev { display: block; width: 14px; height: 14px; margin-inline-start: -2px; color: var(--ap-text-secondary); transition: rotate 0.24s var(--ap-spring); }
+.studio-body .st-right .studio-layout-trigger:is(.is-open, .is-popover-open) .studio-layout-trigger-chev { rotate: 180deg; transform: none; }
+.st-right .studio-progress-fraction { display: none !important; }
+.studio-body .st-right :is(.studio-progress-ring-wrap, .studio-progress-ring) { width: 20px; height: 20px; }
+.studio-body .st-right .studio-progress-label { font: inherit; font-variant-numeric: tabular-nums; }
+.st-rule { flex: none; width: 1px; height: 20px; margin: 0 6px; background: var(--ap-border-strong); }
+
+.studio-body .st-right .account-btn { margin-inline-start: 4px; }
+.studio-body .st-right :is(.account-avatar, .account-avatar-img) { width: 34px; height: 34px; border-radius: 50%; font: 600 14px/34px var(--ap-font-text); transition: box-shadow 0.18s; }
+.studio-body .st-right .account-btn:hover :is(.account-avatar, .account-avatar-img) { box-shadow: 0 0 0 3px var(--ap-fill-hover); }
+/* Signed in, the avatar says enough; signed out, the words matter. */
+.st-right .account-btn:has(:is(#studio-avatar, #studio-avatar-img):not([hidden])) #studio-account-label { display: none; }
+.studio-body .st-right .account-btn:has(#studio-avatar[hidden]):has(#studio-avatar-img[hidden]) { padding: 0 16px 0 12px; background: var(--ap-fill); }
+
+/* ---- Smaller screens ---- */
+
+@media (max-width: 1280px) {
+  .st-bar { gap: 16px; }
+  .studio-body .st-right .studio-layout-trigger { padding: 0; }
+  .studio-body .st-right :is(.studio-layout-trigger-label, .studio-layout-trigger-chev) { display: none !important; }
+  .st-lead .studio-meta-line > :is(.studio-meta-stat, .studio-meta-sep, .cefr-pill) { display: none !important; }
+}
+
+@media (max-width: 1024px) {
+  .studio-body { --st-h: 64px; }
+  .studio-body .st-modes .mode-tab-btn,
+  .st-extract { padding: 0 16px 0 13px; font-size: 14.5px; gap: 7px; }
+  .st-rule,
+  .st-lead .studio-rename-btn { display: none; }
+  .st-right { gap: 0; }
+  .studio-body .st-right .studio-progress-label { display: none; }
+  .studio-body .st-right .studio-progress-pill { padding: 0; }
+}
+
+@media (hover: none) {
+  .st-lead .studio-rename-btn { opacity: 1; }
+  /* The whole height of the title opens the source; the credit under it is the same link. */
+  .studio-body .st-lead .studio-title { margin-block: -10px; padding-block: 10px; }
+  .st-lead .studio-title-link { padding-block: 10px; }
+  .st-lead .studio-platform-pill { pointer-events: none; }
+}
+
+/* Phones: the title and tools, then the modes across the whole width. */
+@media (max-width: 768px) {
+  .st-bar { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; height: auto; padding: 8px 12px; }
+  .st-center { grid-column: 1 / -1; grid-row: 2; }
+  .st-lead { gap: 10px; }
+  .studio-body .st-lead .studio-title { font-size: 16px; }
+  .st-lead .studio-meta-line,
+  .st-lead .studio-rename-btn,
+  .studio-body .st-right .studio-progress-pill { display: none !important; }
+  .st-modes { flex: 2; }
+  .st-extract { flex: 1; }
+  .studio-body .st-modes .mode-tab-btn { flex: 1; }
+  .studio-body .st-modes .mode-tab-btn,
+  .st-extract { min-width: 0; padding: 0 8px; }
+  .studio-body .st-modes .mode-badge { display: none; }
+}
+
+@media (max-width: 380px) {
+  .studio-body .st-dock svg { width: 18px; height: 18px; }
+  .studio-body .st-modes .mode-tab-btn,
+  .st-extract { gap: 5px; font-size: 14px; }
+}
+
+/* A phone on its side has width, not height: one short row. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .studio-body { --st-h: 52px; }
+  .st-bar { grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; height: var(--st-h); padding-block: 0; }
+  .st-center { grid-column: auto; grid-row: auto; }
+  .st-lead .studio-meta-line { display: none !important; }
+  .studio-body .st-modes .mode-tab-btn,
+  .st-extract { flex: none; height: 40px; padding: 0 14px 0 11px; }
+  .st-modes { flex: none; }
+  .st-dock { padding: 2px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .st-bar *, .st-bar *::before, .st-bar *::after { animation: none !important; transition: none !important; }
+}

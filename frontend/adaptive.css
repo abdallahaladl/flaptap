@@ -1,0 +1,156 @@
+/* ==========================================================================
+   ADAPTIVE LAYER (adaptive.css) — loaded last on every page
+   The floor that every screen gets, from a 320px phone to a 4K monitor:
+   finger-sized controls, fields that do not zoom, notches, short landscape
+   screens and wide monitors. A feature lays itself out in its own stylesheet;
+   only rules that hold for every feature belong here. See AGENTS.md section 5.
+   ========================================================================== */
+
+:root {
+  /* Smallest side of anything a finger has to hit. */
+  --tap: 40px;
+  --safe-start: env(safe-area-inset-left, 0px);
+  --safe-end: env(safe-area-inset-right, 0px);
+}
+
+[dir='rtl'] {
+  --safe-start: env(safe-area-inset-right, 0px);
+  --safe-end: env(safe-area-inset-left, 0px);
+}
+
+/* --------------------------------------------------------------------------
+   1. TOUCH — !important because this is a floor no feature may go under
+   -------------------------------------------------------------------------- */
+.tap-check {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+@media (pointer: coarse) {
+  button:not(.ft-pip, .ch-seg, .item-check-btn, .clickable-word, .is-inline-control),
+  [role='button']:not(.clickable-word, .is-inline-control),
+  .icon-action,
+  .brand-link,
+  [role='tab'],
+  summary,
+  select,
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='hidden']) {
+    min-height: var(--tap) !important;
+  }
+
+  button:not(.ft-pip, .ch-seg, .item-check-btn, .clickable-word, .is-inline-control),
+  .icon-action,
+  [role='tab'] {
+    min-width: var(--tap) !important;
+  }
+
+  /* iPhone zooms the whole page into any field with text under 16px. */
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='hidden']),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+
+  input[type='checkbox']:not([class*='switch']),
+  input[type='radio'] {
+    min-width: 22px;
+    min-height: 22px;
+  }
+
+  label:has(> input[type='checkbox'], > input[type='radio']) {
+    min-height: var(--tap);
+  }
+
+  .tap-check {
+    min-width: var(--tap);
+    justify-content: center;
+    margin-inline-start: -9px;
+  }
+
+  .ledger-row-title {
+    padding-block: 10px;
+    margin-block: -10px;
+  }
+
+  .item-check-btn--sm::after {
+    inset: -9px;
+  }
+
+  /* A few pixels wide by design: a progress picture on touch, not a control. */
+  .ft-pip,
+  .ch-seg {
+    pointer-events: none;
+  }
+
+  /* Rows swipe on touch; the arrows would only cover the first and last pill. */
+  .ft-rail-scroll-btn,
+  #section-american-extractor .aex-rail-scroll-btn {
+    display: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   2. NOTCHES AND ROUNDED CORNERS
+   -------------------------------------------------------------------------- */
+@media (max-width: 960px) {
+  .workspace-topbar-inner,
+  .workspace-main {
+    padding-inline: max(16px, var(--safe-start)) max(16px, var(--safe-end));
+  }
+}
+
+@media (max-width: 640px) {
+  .workspace-topbar-inner,
+  .workspace-main {
+    padding-inline: max(12px, var(--safe-start)) max(12px, var(--safe-end));
+  }
+}
+
+/* --------------------------------------------------------------------------
+   3. SHORT SCREENS (a phone on its side): height is scarce, so bars scroll
+   away with the page instead of covering it
+   -------------------------------------------------------------------------- */
+@media (max-height: 500px) {
+  .workspace-topbar-inner {
+    min-height: 48px;
+    height: 48px;
+  }
+
+  .workspace-topbar,
+  .ft-sticky-dock,
+  #section-american-extractor .aex-sticky-dock {
+    position: relative;
+    top: auto;
+  }
+}
+
+/* A dock taller than a third of a phone would hide the very list it filters. */
+@media (max-width: 640px) {
+  .ft-sticky-dock:not(.aex-sticky-dock) {
+    position: relative;
+    top: auto;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   4. WIDE MONITORS: use the room, keep line lengths readable
+   -------------------------------------------------------------------------- */
+@media (min-width: 1920px) {
+  :root {
+    --ap-content-max: 1600px;
+  }
+}
+
+@media (min-width: 2400px) {
+  :root {
+    --ap-content-max: 1920px;
+  }
+}
+
+@media (min-width: 3200px) {
+  :root {
+    --ap-content-max: 2240px;
+  }
+}

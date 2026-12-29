@@ -530,33 +530,32 @@ export class SqliteService implements OnModuleDestroy {
       CREATE INDEX IF NOT EXISTS idx_channel_videos_user
         ON channel_videos(user_id, status, updated_at DESC);
 
-      CREATE TABLE IF NOT EXISTS channel_review_items (
-        id TEXT PRIMARY KEY,
-        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      CREATE TABLE IF NOT EXISTS channel_removed_videos (
         channel_id TEXT NOT NULL REFERENCES channel_feeds(id) ON DELETE CASCADE,
-        video_id TEXT NOT NULL REFERENCES channel_videos(id) ON DELETE CASCADE,
-        kind TEXT NOT NULL DEFAULT 'expression',
-        text TEXT NOT NULL,
-        ipa TEXT NOT NULL DEFAULT '',
-        meaning TEXT NOT NULL DEFAULT '',
-        translation TEXT NOT NULL DEFAULT '',
-        usage_note TEXT NOT NULL DEFAULT '',
-        focus_tip TEXT NOT NULL DEFAULT '',
-        context_sentence TEXT NOT NULL DEFAULT '',
-        start_sec REAL NOT NULL DEFAULT 0,
-        end_sec REAL NOT NULL DEFAULT 0,
-        source TEXT NOT NULL DEFAULT 'ai',
-        created_at TEXT NOT NULL
+        video_key TEXT NOT NULL,
+        removed_at TEXT NOT NULL,
+        PRIMARY KEY (channel_id, video_key)
       );
 
-      CREATE INDEX IF NOT EXISTS idx_channel_review_user
-        ON channel_review_items(user_id, created_at DESC);
-      CREATE INDEX IF NOT EXISTS idx_channel_review_channel
-        ON channel_review_items(channel_id, created_at DESC);
-      CREATE INDEX IF NOT EXISTS idx_channel_review_video
-        ON channel_review_items(video_id);
-      CREATE INDEX IF NOT EXISTS idx_channel_review_kind
-        ON channel_review_items(user_id, kind);
+      CREATE TABLE IF NOT EXISTS video_progress (
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        video_key TEXT NOT NULL,
+        video_id TEXT NOT NULL DEFAULT '',
+        position_sec REAL NOT NULL DEFAULT 0,
+        duration_sec REAL NOT NULL DEFAULT 0,
+        ranges_json TEXT NOT NULL DEFAULT '[]',
+        watched_sec REAL NOT NULL DEFAULT 0,
+        watched_pct INTEGER NOT NULL DEFAULT 0,
+        done INTEGER NOT NULL DEFAULT 0,
+        done_source TEXT NOT NULL DEFAULT '',
+        done_at TEXT NOT NULL DEFAULT '',
+        notes TEXT NOT NULL DEFAULT '',
+        lesson_id TEXT NOT NULL DEFAULT '',
+        first_watched_at TEXT NOT NULL DEFAULT '',
+        last_watched_at TEXT NOT NULL DEFAULT '',
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (user_id, video_key)
+      );
     `);
 
     // Idempotent schema migrations for pre-existing databases
@@ -603,31 +602,14 @@ export class SqliteService implements OnModuleDestroy {
     this.ensureColumn('channel_feeds', 'has_more_shorts', 'INTEGER NOT NULL DEFAULT 0');
     this.ensureColumn('channel_feeds', 'full_sync_completed', 'INTEGER NOT NULL DEFAULT 0');
     this.ensureColumn('channel_feeds', 'content_scope', "TEXT NOT NULL DEFAULT 'shorts'");
+    this.ensureColumn('channel_feeds', 'source_kind', "TEXT NOT NULL DEFAULT ''");
+    this.ensureColumn('channel_feeds', 'check_signature', "TEXT NOT NULL DEFAULT ''");
+    this.ensureColumn('channel_feeds', 'last_checked_at', "TEXT NOT NULL DEFAULT ''");
     this.ensureColumn('channel_videos', 'origin', "TEXT NOT NULL DEFAULT 'source'");
-    this.ensureColumn('channel_videos', 'review_status', "TEXT NOT NULL DEFAULT ''");
-    this.ensureColumn('channel_videos', 'reviewed_at', "TEXT NOT NULL DEFAULT ''");
-    this.ensureColumn('channel_videos', 'review_error', "TEXT NOT NULL DEFAULT ''");
-    this.ensureColumn('channel_review_items', 'examples_json', "TEXT NOT NULL DEFAULT '[]'");
-    this.ensureColumn('channel_review_items', 'register', "TEXT NOT NULL DEFAULT ''");
-    this.ensureColumn('channel_review_items', 'mastery_level', 'INTEGER NOT NULL DEFAULT 0');
-    this.ensureColumn('channel_review_items', 'review_count', 'INTEGER NOT NULL DEFAULT 1');
+    this.ensureColumn('channel_videos', 'is_fresh', 'INTEGER NOT NULL DEFAULT 0');
     this.ensureColumn('antigravity_run_logs', 'engine_id', "TEXT NOT NULL DEFAULT 'antigravity'");
     this.ensureColumn('antigravity_run_logs', 'engine_name', "TEXT NOT NULL DEFAULT 'Antigravity'");
     this.ensureColumn('antigravity_run_logs', 'cost_usd', 'REAL');
-    this.ensureColumn('channel_review_items', 'last_reviewed_at', "TEXT NOT NULL DEFAULT ''");
-    this.ensureColumn('channel_review_items', 'next_review_at', "TEXT NOT NULL DEFAULT ''");
-    this.ensureColumn('channel_review_items', 'user_note', "TEXT NOT NULL DEFAULT ''");
-    this.ensureColumn('channel_review_items', 'is_favorite', 'INTEGER NOT NULL DEFAULT 0');
-    this.ensureColumn('channel_review_items', 'tags_json', "TEXT NOT NULL DEFAULT '[]'");
-
-    this.db.exec(`
-      UPDATE channel_review_items
-      SET review_count = 1
-      WHERE review_count IS NULL OR review_count <= 0;
-
-      CREATE INDEX IF NOT EXISTS idx_channel_review_balance
-      ON channel_review_items(user_id, review_count ASC, last_reviewed_at ASC);
-    `);
 
     this.db.exec(`
       CREATE INDEX IF NOT EXISTS idx_aex_notes_user_hash

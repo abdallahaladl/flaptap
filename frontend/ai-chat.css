@@ -197,7 +197,7 @@
   border: 1px solid var(--ap-border);
   background: var(--ap-fill-subtle);
   font-family: var(--ap-font-mono);
-  font-size: 0.63rem;
+  font-size: 0.6875rem;
   font-weight: 600;
   color: var(--ap-text-tertiary);
 }
@@ -763,7 +763,7 @@ html.ft-ai-resizing .ft-ai-resize-handle::after {
 }
 
 .ft-ai-thread-group-label {
-  font-size: 0.65rem;
+  font-size: 0.6875rem;
   font-weight: 680;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -832,7 +832,7 @@ html.ft-ai-resizing .ft-ai-resize-handle::after {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.66rem;
+  font-size: 0.6875rem;
   color: var(--ap-text-tertiary);
 }
 
@@ -1285,7 +1285,7 @@ html.ft-ai-resizing .ft-ai-resize-handle::after {
 }
 
 .ft-ai-mode-badge {
-  font-size: 0.62rem;
+  font-size: 0.6875rem;
   font-weight: 660;
   padding: 1px 6px;
   border-radius: 980px;
@@ -1305,7 +1305,7 @@ html.ft-ai-resizing .ft-ai-resize-handle::after {
 }
 
 .ft-ai-mode-card-desc {
-  font-size: 0.67rem;
+  font-size: 0.6875rem;
   line-height: 1.35;
   color: var(--ap-text-secondary);
 }
@@ -1407,7 +1407,7 @@ html.ft-ai-resizing .ft-ai-resize-handle::after {
 }
 
 .ft-ai-ctrl-label {
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
   font-weight: 660;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -1439,7 +1439,7 @@ html.ft-ai-resizing .ft-ai-resize-handle::after {
 }
 
 .ft-ai-persona-opt span {
-  font-size: 0.66rem;
+  font-size: 0.6875rem;
   color: var(--ap-text-secondary);
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -1713,7 +1713,7 @@ html.ft-ai-resizing .ft-ai-resize-handle::after {
 
 .ft-ai-empty-hints kbd {
   font-family: var(--ap-font-mono);
-  font-size: 0.65rem;
+  font-size: 0.6875rem;
   padding: 1px 5px;
   border-radius: 5px;
   border: 1px solid var(--ap-border);
@@ -2088,7 +2088,7 @@ html.ft-ai-resizing .ft-ai-resize-handle::after {
 }
 
 .ft-ai-msg-meta {
-  font-size: 0.67rem;
+  font-size: 0.6875rem;
   color: var(--ap-text-tertiary);
 }
 
@@ -2260,7 +2260,7 @@ html.ft-ai-resizing .ft-ai-resize-handle::after {
 }
 
 .ft-ai-quote-kicker {
-  font-size: 0.64rem;
+  font-size: 0.6875rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -2269,7 +2269,7 @@ html.ft-ai-resizing .ft-ai-resize-handle::after {
 
 .ft-ai-quote-badge,
 .ft-ai-quote-time {
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
   color: var(--ap-text-secondary);
 }
 
@@ -2289,7 +2289,7 @@ html.ft-ai-resizing .ft-ai-resize-handle::after {
   border: none;
   background: var(--ap-blue);
   color: #FFFFFF;
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -2400,7 +2400,7 @@ html.ft-ai-resizing .ft-ai-resize-handle::after {
 
 .ft-ai-persona-popover-head {
   padding: 5px 9px 4px;
-  font-size: 0.65rem;
+  font-size: 0.6875rem;
   font-weight: 680;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -2448,7 +2448,7 @@ html.ft-ai-resizing .ft-ai-resize-handle::after {
 }
 
 .ft-ai-persona-pop-copy span {
-  font-size: 0.67rem;
+  font-size: 0.6875rem;
   color: var(--ap-text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2558,7 +2558,7 @@ html.ft-ai-resizing .ft-ai-resize-handle::after {
   border: 1px solid rgba(52, 199, 89, 0.35);
   background: rgba(255, 255, 255, 0.65);
   color: var(--ap-green);
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
   font-weight: 640;
   cursor: pointer;
 }
@@ -2630,7 +2630,7 @@ html.ft-ai-resizing .ft-ai-resize-handle::after {
 
 .ft-ai-input {
   width: 100%;
-  min-height: 36px;
+  min-height: 40px;
   max-height: 164px;
   border: none;
   outline: none;
@@ -2646,6 +2646,7 @@ html.ft-ai-resizing .ft-ai-resize-handle::after {
 
 .ft-ai-input::placeholder {
   color: var(--ap-text-tertiary);
+  white-space: nowrap;
 }
 
 .ft-ai-composer-bar {
@@ -2716,7 +2717,7 @@ html.ft-ai-resizing .ft-ai-resize-handle::after {
   border: 1px solid transparent;
   background: var(--ap-fill-subtle);
   color: var(--ap-text-tertiary);
-  font-size: 0.66rem;
+  font-size: 0.6875rem;
   font-weight: 650;
   cursor: pointer;
   transition: color 0.14s ease, background-color 0.14s ease;
@@ -2861,6 +2862,12 @@ html.ft-ai-resizing .ft-ai-resize-handle::after {
     display: none !important;
   }
 
+  .ft-ai-composer-bar,
+  .ft-ai-composer-left,
+  .ft-ai-composer-right {
+    gap: 1px;
+  }
+
   .ft-ai-empty-cards,
   .ft-ai-persona-grid,
   .ft-ai-ctrl-row-2 {
@@ -2873,6 +2880,18 @@ html.ft-ai-resizing .ft-ai-resize-handle::after {
     inset-inline-start: 0;
     width: min(290px, 84vw);
     z-index: 35;
+  }
+
+  .ft-ai-drawer[data-mode="fullpage"].has-sidebar .ft-ai-sidebar-scrim {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    background: rgba(0, 0, 0, 0.24);
+  }
+
+  .ft-ai-drawer[data-mode="fullpage"] .ft-ai-sidebar-close {
+    display: inline-flex;
   }
 }
 

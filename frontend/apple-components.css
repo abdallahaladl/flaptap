@@ -85,7 +85,7 @@ body::before {
 .tp-reset-btn--inline {
   height: 22px;
   padding: 0 8px;
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
 }
 
 .workspace-main {
@@ -175,7 +175,7 @@ html[data-sidebar="collapsed"] .sidebar-header .icon-btn.sidebar-collapse-btn:ho
 
 .sidebar-group-label {
   font-family: var(--ap-font-text);
-  font-size: 0.675rem;
+  font-size: 0.6875rem;
   font-weight: 650;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -3186,7 +3186,7 @@ select.field-input {
 
   .navbar-actions .account-btn.authenticated {
     padding: 0 4px;
-    width: 34px;
+    width: 40px;
     justify-content: center;
   }
 

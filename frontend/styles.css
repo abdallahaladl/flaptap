@@ -310,7 +310,7 @@ html[data-sidebar="collapsed"] .app-shell {
 }
 
 .sidebar-group-label {
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -465,7 +465,7 @@ html[data-sidebar="collapsed"] .app-shell {
 
 .sidebar-edition-note {
   padding: 0;
-  font-size: 0.67rem;
+  font-size: 0.6875rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--ink-faint);
@@ -476,7 +476,7 @@ html[data-sidebar="collapsed"] .app-shell {
 
 .sidebar-kbd-hint {
   font-family: var(--font-mono);
-  font-size: 0.65rem;
+  font-size: 0.6875rem;
   line-height: 1;
   padding: 3px 5px;
   border-radius: 5px;
@@ -511,7 +511,7 @@ html[data-sidebar="collapsed"] .sidebar-nav-link .nav-count-pill {
   position: absolute;
   top: 3px;
   inset-inline-end: 3px;
-  font-size: 0.62rem;
+  font-size: 0.6875rem;
   padding: 0 4px;
 }
 
@@ -1569,9 +1569,15 @@ html[data-sidebar="collapsed"] .sidebar-nav-link .nav-count-pill {
 
 .vocab-card-head {
   display: flex;
-  align-items: baseline;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+/* The word keeps its line; the tools drop under it when the card is narrow. */
+.vocab-card-head > :first-child {
+  flex: 1 1 130px;
 }
 
 .vocab-term {
@@ -1843,16 +1849,16 @@ button:disabled {
 
 .btn-vox.active {
   background: var(--ap-blue);
-  color: var(--vox-yellow);
+  color: #FFFFFF;
   border-color: var(--ap-blue);
   box-shadow: none;
 }
 
 [data-theme="dark"] .btn-vox.active {
-  background: #0E0E0C;
-  color: var(--vox-yellow);
-  border: 1px solid var(--vox-yellow);
-  box-shadow: 0 0 0 1px var(--vox-yellow);
+  background: var(--ap-blue);
+  color: #FFFFFF;
+  border: 1px solid var(--ap-blue);
+  box-shadow: none;
 }
 
 #wp-save-btn.active {
@@ -2547,7 +2553,9 @@ button:disabled {
     padding-bottom: env(safe-area-inset-bottom);
     z-index: 260;
     transform: translateX(-100%);
-    transition: transform 0.22s var(--ease-editorial);
+    /* Hidden, not just moved away, so the keyboard cannot land on a closed drawer. */
+    visibility: hidden;
+    transition: transform 0.22s var(--ease-editorial), visibility 0s 0.22s;
   }
 
   [dir="rtl"] .app-sidebar {
@@ -2556,6 +2564,8 @@ button:disabled {
 
   .app-sidebar.is-mobile-open {
     transform: translateX(0);
+    visibility: visible;
+    transition-delay: 0s;
     box-shadow: var(--shadow-float);
   }
 
@@ -2615,10 +2625,6 @@ button:disabled {
   .editorial-desk {
     padding: 22px 18px;
     margin-bottom: 24px;
-  }
-
-  .command-form {
-    flex-direction: column;
   }
 
   .telemetry-strip {
@@ -2817,7 +2823,7 @@ button:disabled {
 }
 
 .lexicon-view-tab.active svg {
-  color: var(--bg-paper);
+  color: var(--ap-blue);
 }
 
 .lexicon-badge-pill {
@@ -3024,7 +3030,7 @@ button:disabled {
 
 .mode-card-pill {
   font-family: var(--font-mono, monospace);
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
   font-weight: 700;
   padding: 2px 7px;
   border-radius: 99px;
@@ -3879,7 +3885,7 @@ button:disabled {
 .linguist-table .term-pos {
   display: inline-block;
   margin-left: 4px;
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
   padding: 1px 5px;
   border-radius: 3px;
   border: 1px solid var(--rule);
@@ -3933,7 +3939,7 @@ button:disabled {
 .sense-badge {
   display: inline-block;
   font-family: var(--font-mono);
-  font-size: 0.62rem;
+  font-size: 0.6875rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -4381,7 +4387,7 @@ button:disabled {
 .wp-sense-label {
   display: inline-block;
   font-family: var(--font-mono);
-  font-size: 0.65rem;
+  font-size: 0.6875rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -4412,10 +4418,23 @@ button:disabled {
   color: var(--ink-secondary);
   font-style: italic;
   background: var(--bg-inset);
-  border-left: 2.5px solid var(--vox-yellow-border, #e5c600);
-  padding: 6px 10px;
-  border-radius: 4px;
+  padding: 10px 12px;
+  border-radius: 12px;
   margin: 4px 0 0;
+}
+
+.word-popover-context mark {
+  background: none;
+  color: var(--ap-text-primary);
+  font-weight: 700;
+}
+
+.word-popover-head .icon-action,
+.word-popover-head #wp-close-btn {
+  border: 0;
+  border-radius: 50%;
+  background: var(--ap-fill-subtle);
+  box-shadow: none;
 }
 
 /* Shared lookup polish: selection-aware typography and a quiet loading cue. */
@@ -4474,6 +4493,12 @@ button:disabled {
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 10px;
+  /* A long definition scrolls; what can be done with the word stays in reach. */
+  position: sticky;
+  bottom: -18px;
+  margin-bottom: -18px;
+  padding-block: 8px 18px;
+  background: inherit;
 }
 
 .word-popover-action-group {
@@ -4741,21 +4766,19 @@ button:disabled {
     height: 32px !important;
   }
 
-  .word-popover-actions .word-popover-action-group {
-    flex: 1 1 100%;
+  .word-popover-actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 8px;
   }
 
-  .word-popover-actions .word-popover-action-group > button {
-    width: 100%;
+  .word-popover-actions .word-popover-action-group {
+    display: contents;
+  }
+
+  .word-popover-actions button {
+    width: 100% !important;
+    height: 40px !important;
     justify-content: center;
-  }
-
-  .word-popover-actions #wp-save-btn {
-    flex: 1 1 100%;
-    height: 36px !important;
   }
 }
 
@@ -5394,7 +5417,7 @@ button:disabled {
 }
 
 .ft-ai-modal-kicker {
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -5469,7 +5492,7 @@ button:disabled {
   background: var(--vox-yellow);
   color: var(--vox-yellow-ink);
   font-weight: 700;
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
 }
 
 .ft-ai-env-tag {
@@ -5590,7 +5613,7 @@ button:disabled {
   background: var(--status-neutral-wash);
   color: var(--status-neutral);
   font-family: var(--font-mono);
-  font-size: 0.64rem;
+  font-size: 0.6875rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -5712,9 +5735,10 @@ tr.is-item-completed td {
 
 .vocab-card-top-actions {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  flex-shrink: 0;
+  min-width: 0;
 }
 
 .flashcard-topbar-actions {

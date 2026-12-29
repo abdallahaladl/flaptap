@@ -9,6 +9,9 @@
 
   const SIDEBAR_COLLAPSE_KEY = 'flaptap_sidebar_collapsed';
 
+  /** Every address Content Plus has had; old bookmarks open the same course. */
+  const CONTENT_PLUS_NAMES = ['plus', 'content-plus', 'radar', 'study-radar', 'channels', 'feeds', 'channel-feeds', 'shorts-feed', 'creator-feeds', 'creator-radar'];
+
   const ROUTE_TABLE = {
     'media-hub': {
       section: 'media-hub',
@@ -46,12 +49,12 @@
       group: 'Studio',
       groupI18nKey: 'navGroupStudio',
     },
-    channels: {
-      section: 'channels',
-      path: '/radar',
-      aliases: ['/study-radar', '/channels', '/feeds', '/channel-feeds', '/shorts-feed', '/creator-feeds'],
-      title: 'Study Radar',
-      i18nKey: 'navChannels',
+    'content-plus': {
+      section: 'content-plus',
+      path: '/plus',
+      aliases: CONTENT_PLUS_NAMES.map((name) => `/${name}`),
+      title: 'Content Plus',
+      i18nKey: 'navContentPlus',
       group: 'Studio',
       groupI18nKey: 'navGroupStudio',
     },
@@ -137,18 +140,7 @@
     if (val === 'think' || val === 'think-aloud' || val === 'spontaneous' || val === 'thinking') {
       return 'think-aloud';
     }
-    if (
-      val === 'radar' ||
-      val === 'study-radar' ||
-      val === 'creator-radar' ||
-      val === 'channels' ||
-      val === 'feeds' ||
-      val === 'channel-feeds' ||
-      val === 'shorts-feed' ||
-      val === 'creator-feeds'
-    ) {
-      return 'channels';
-    }
+    if (CONTENT_PLUS_NAMES.includes(val)) return 'content-plus';
     if (val === 'library' || val === 'builder' || val === 'phrase-builder' || val === 'learning-library') {
       return 'learning-library';
     }
@@ -310,29 +302,17 @@
       };
     }
 
-    // Sub-routes: Study Radar (/radar, /radar/bank, /radar/:id, plus legacy /channels*)
-    const channelsPrefix = ['/radar/', '/study-radar/', '/channels/', '/feeds/', '/channel-feeds/', '/shorts-feed/', '/creator-feeds/'].find(
-      (pre) => pathname.startsWith(pre),
-    );
-    if (channelsPrefix) {
-      const seg = decodeURIComponent(pathname.split('/').filter(Boolean)[1] || '');
-      if (seg === 'bank' || seg === 'review') {
-        return {
-          section: 'channels',
-          subview: 'bank',
-          domainId: '',
-          noteId: '',
-          searchParams: params,
-          canonicalizedFromQuery: false,
-        };
-      }
+    // Sub-routes: Content Plus (/plus/:id). Saved lines moved from /radar/bank to Vocabulary.
+    const [plusName, plusId] = pathname.split('/').filter(Boolean).map(decodeURIComponent);
+    if (plusId && CONTENT_PLUS_NAMES.includes(plusName)) {
+      const isOldBank = plusId === 'bank' || plusId === 'review';
       return {
-        section: 'channels',
-        subview: seg ? 'detail' : '',
+        section: isOldBank ? 'vocabulary' : 'content-plus',
+        subview: isOldBank ? '' : 'detail',
         domainId: '',
-        noteId: seg,
+        noteId: isOldBank ? '' : plusId,
         searchParams: params,
-        canonicalizedFromQuery: false,
+        canonicalizedFromQuery: isOldBank || plusName !== 'plus',
       };
     }
 
@@ -449,12 +429,8 @@
       } else {
         pathname = '/think';
       }
-    } else if (section === 'channels') {
-      if (options.subview === 'bank') {
-        pathname = '/radar/bank';
-      } else {
-        pathname = options.noteId ? `/radar/${encodeURIComponent(options.noteId)}` : '/radar';
-      }
+    } else if (section === 'content-plus') {
+      pathname = options.noteId ? `/plus/${encodeURIComponent(options.noteId)}` : '/plus';
     } else if (section === 'ai-chat') {
       if (options.noteId) {
         pathname = `/chat/${encodeURIComponent(options.noteId)}`;
@@ -507,11 +483,7 @@
       if (route.subview === 'detail') return 'Session Review';
       return '';
     }
-    if (route.section === 'channels') {
-      if (route.subview === 'bank') return 'Study Bank';
-      if (route.subview === 'detail') return 'Queue';
-      return '';
-    }
+    if (route.section === 'content-plus') return route.subview === 'detail' ? 'Course' : '';
     if (route.section === 'ai-engines') return route.noteId ? 'Settings' : '';
     if (route.section === 'vocabulary') {
       if (route.subview === 'flashcards') return 'Flashcards';
@@ -666,11 +638,7 @@
     '/think-aloud',
     '/spontaneous',
     '/thinking',
-    '/channels',
-    '/feeds',
-    '/channel-feeds',
-    '/shorts-feed',
-    '/creator-feeds',
+    ...CONTENT_PLUS_NAMES.filter((name) => name !== 'plus').map((name) => `/${name}`),
     '/activity',
     '/engines',
     '/ai-settings',

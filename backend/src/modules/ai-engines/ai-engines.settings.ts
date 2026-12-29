@@ -13,7 +13,7 @@ export const FEATURE_GROUPS: Array<{ id: string; label: string; help: string; ma
   { id: 'generate', label: 'Dialogues and Phonetics', help: 'New practice lessons.', match: ['street-talk', 'phonetics'] },
   { id: 'phrases', label: 'Phrase Miner and Builder', help: 'Phrase guides and phrase batches.', match: ['american-extractor', 'learning-library'] },
   { id: 'images', label: 'Reading images', help: 'Text inside photos and screenshots. Needs a model that can see images.', match: ['american-extractor:vision-ocr'] },
-  { id: 'radar', label: 'Study Radar', help: 'Review cards and creator suggestions.', match: ['channels'] },
+  { id: 'radar', label: 'Content Plus', help: 'Past requests of the earlier Study Radar. Content Plus itself uses no AI.', match: ['channels'] },
   { id: 'speaking', label: 'Think Aloud', help: 'Speaking prompts and feedback.', match: ['think-aloud'] },
 ];
 

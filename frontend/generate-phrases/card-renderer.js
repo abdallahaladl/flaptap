@@ -12,9 +12,7 @@
   const PU = () => global.FlaptapPhraseUtils;
   const Store = () => global.FlaptapGPStore;
 
-  function escapeHtml(val) {
-    return U().escapeHtml(val);
-  }
+  const { escapeHtml } = global.FlaptapUtils;
 
   function icon(name, options) {
     return global.FlaptapIcon ? global.FlaptapIcon(name, options) : '';
@@ -157,7 +155,7 @@
             return `<button type="button" class="ft-inline-translate-btn" data-ll-translate-item="${escapeHtml(
               itemId,
             )}" ${busy ? 'disabled' : ''} title="Translate example sentences">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6"></path><path d="m4 14 6-6 2-3"></path><path d="M2 5h12"></path><path d="M7 2h1"></path><path d="m22 22-5-10-5 10"></path><path d="M14 18h6"></path></svg>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6"></path><path d="m4 14 6-6 2-3"></path><path d="M2 5h12"></path><path d="M7 2h1"></path><path d="m22 22-5-10-5 10"></path><path d="M14 18h6"></path></svg>
               <span>${busy ? 'Translating…' : 'Translate sentences'}</span>
             </button>`;
           })()
@@ -168,7 +166,7 @@
         <div class="ll-box-head">
           <span class="ll-sense-label" dir="ltr">${escapeHtml(ctxText)}</span>
           <button type="button" class="ll-mini-speak-btn" data-ll-speak="${escapeHtml(ex.sentence)}" title="Listen to example" aria-label="Listen to example">
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
             <span>Listen</span>
           </button>
         </div>
@@ -208,7 +206,7 @@
           }" aria-label="Toggle favorite">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="${
               item.isFavorite ? 'currentColor' : 'none'
-            }" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+            }" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
           </button>
           <button type="button" class="icon-action icon-action--sm ll-util-btn${
             isSavedToVocab ? ' is-saved' : ''

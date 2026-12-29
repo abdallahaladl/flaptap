@@ -12,7 +12,7 @@
   const inspector = window.FlaptapLensInspector;
   const composer = window.FlaptapLensComposer;
   const { escapeHtml } = window.FlaptapUtils;
-  const icon = (name) => `<svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#${name}"></use></svg>`;
+  const icon = window.FlaptapIcon;
 
   const LIST_LIMIT = 300;
   let sort = 'time';
@@ -28,6 +28,9 @@
     const rail = el('lens-rail');
     const counts = store.countsByLens();
     const { view, activeRun, lenses } = store.state;
+    const extract = el('studio-extract-btn');
+    extract.toggleAttribute('data-busy', Boolean(activeRun));
+    if (activeRun) extract.style.setProperty('--done', String((activeRun.doneChunks + activeRun.failedChunks) / Math.max(1, activeRun.totalChunks)));
     const withResults = lenses.filter((l) => counts.has(l.id));
     const filters = view.levels.size + view.registers.size + (view.hideKnown ? 1 : 0);
     rail.hidden = !store.state.ready;
@@ -59,7 +62,7 @@
     return `
       <div class="lens-progress" role="status" style="--done:${Math.round((done / Math.max(1, run.totalChunks)) * 100)}%">
         <span class="lens-spinner" aria-hidden="true"></span>
-        <span class="ltr-num">${label} · ${run.itemCount} found</span>
+        <span class="ltr-num">${label} · ${run.itemCount} ${run.itemCount === 1 ? 'mention' : 'mentions'}</span>
         <button type="button" class="li-icon" data-rail="cancel" title="Stop. Finished parts are kept." aria-label="Stop extracting">${icon('square')}</button>
       </div>`;
   }
@@ -69,11 +72,13 @@
   function renderFilter() {
     const panel = el('lens-filter');
     if (panel.hidden) return;
-    const { view, findings } = store.state;
-    const count = (key, value) => findings.filter((f) => f[key] === value && !view.hiddenLenses.has(f.lensId)).length;
+    const { view } = store.state;
     const pills = (setName, key, values) =>
       values
-        .map((v) => `<button type="button" data-filter-set="${setName}" data-filter-value="${v}" aria-pressed="${view[setName].has(v)}">${v}<span class="ltr-num">${count(key, v)}</span></button>`)
+        .map((v) => {
+          const count = store.countOption(setName, key, v);
+          return `<button type="button" data-filter-set="${setName}" data-filter-value="${v}" aria-pressed="${view[setName].has(v)}" ${count ? '' : 'data-empty'}>${v}<span class="ltr-num">${count}</span></button>`;
+        })
         .join('');
     panel.innerHTML = `
       <div class="lf-group"><h4>Level</h4><div class="lf-pills">${pills('levels', 'cefr', store.LEVELS)}</div></div>
@@ -103,19 +108,14 @@
     const list = el('lens-list');
     list.hidden = !listOpen;
     if (!listOpen) return;
-    const groups = new Map();
-    store.getVisible().forEach((f) => {
-      const key = `${f.lensId}|${f.termKey}`;
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(f);
-    });
-    const rows = [...groups.values()];
+    const visible = store.getVisible();
+    const rows = store.groupItems(visible);
     if (sort === 'often') rows.sort((a, b) => b.length - a.length);
     if (sort === 'level') rows.sort((a, b) => b[0].cefr.localeCompare(a[0].cefr));
 
     list.innerHTML = `
       <div class="ll-head">
-        <span class="ltr-num">${rows.length} ${rows.length === 1 ? 'item' : 'items'}</span>
+        <span class="ltr-num">${rows.length} ${rows.length === 1 ? 'item' : 'items'}${visible.length > rows.length ? ` · said ${visible.length} times` : ''}</span>
         <div class="lc-seg" role="group" aria-label="Sort">
           ${[['time', 'In order'], ['often', 'Most said'], ['level', 'Hardest']].map(([id, label]) => `<button type="button" data-list-sort="${id}" aria-selected="${sort === id}">${label}</button>`).join('')}
         </div>
@@ -206,7 +206,7 @@
       inspector.open(word.dataset.lensIds.split(' '), word);
       return;
     }
-    if (inspector.isOpen() && !inspector.contains(e.target) && !e.target.closest('[data-list-item]')) inspector.close();
+    if (inspector.isOpen() && !inspector.contains(e.target) && !e.target.closest('[data-list-item], .fp')) inspector.close();
     if (!el('lens-filter').hidden && !e.target.closest('#lens-filter, #lens-rail')) toggleFilter(false);
   }
 
@@ -219,8 +219,8 @@
   }
 
   function onTranscriptRendered() {
-    const id = bridge()?.getItem()?.id;
-    if (!id) return;
+    const { id, sentences } = bridge()?.getItem() || {};
+    if (!id || !sentences?.length) return;
     if (id !== store.state.lessonId) store.openLesson(id).catch((err) => bridge().showToast(store.friendlyError(err?.message)));
     else schedulePaint();
   }

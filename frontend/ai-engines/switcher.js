@@ -30,8 +30,7 @@
     status = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
   } catch {}
 
-  const esc = (value) =>
-    String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const esc = global.FlaptapUtils.escapeHtml;
   const icon = (name, size = 16, className = '') => global.FlaptapIcon?.(name, { size, className }) || '';
   const engineIcon = (kind, size) => icon(ICONS[kind] || ICONS.api, size);
   const effortLabel = (effort) => EFFORTS[effort] || (effort ? effort.charAt(0).toUpperCase() + effort.slice(1) : '');

@@ -27,9 +27,10 @@
 
   function formatDuration(sec) {
     const total = Math.max(0, Math.round(Number(sec) || 0));
-    const m = Math.floor(total / 60);
-    const s = total % 60;
-    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    const pad = (n) => String(n).padStart(2, '0');
+    const h = Math.floor(total / 3600);
+    const clock = `${pad(Math.floor(total / 60) % 60)}:${pad(total % 60)}`;
+    return h ? `${h}:${clock}` : clock;
   }
 
   function formatBytes(bytes) {

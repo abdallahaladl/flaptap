@@ -165,11 +165,14 @@ const AUX_VERBS_AFTER_SUBJECT = new Set([
   'must', 'may', 'might', 'has', 'have', 'had', 'does', 'did', 'means', 'makes', 'gets',
 ]);
 
+/** Sentence-final marks across writing systems: Latin, Arabic, Urdu, Chinese, Japanese and Hindi. */
+const SENTENCE_ENDED = /[.?!؟۔。！？।][)"'\u201d\u2019」』]*$/;
+
 export function formatSentenceText(rawText: string): string {
   let text = (rawText || '').trim();
   if (!text) return '';
   text = text.replace(/[,;:]+$/, '.');
-  if (!/[.?!][)"'\u201d\u2019]*$/.test(text)) {
+  if (!SENTENCE_ENDED.test(text)) {
     text = text + '.';
   }
   text = text.replace(/^(\s*(?:\[[^\]]+\]\s*|["'(\[])*\s*)([a-z])/, (_m, p, l) => p + l.toUpperCase());
@@ -251,11 +254,11 @@ export function isTrueSentenceTerminal(rawWord: string, nextRawWord?: string): b
   if (!trimmed) return false;
   if (/(\.\.\.|…)[)"'\]]*$/.test(trimmed)) return false;
 
-  const strippedQuotes = trimmed.replace(/[)"'\]\u201d\u2019]+$/g, '');
-  if (!/[.?!]$/.test(strippedQuotes)) return false;
+  const strippedQuotes = trimmed.replace(/[)"'\]\u201d\u2019」』]+$/g, '');
+  if (!/[.?!؟۔。！？।]$/.test(strippedQuotes)) return false;
 
-  // Question marks and exclamation points always terminate a sentence unless mid-token.
-  if (/[?!]$/.test(strippedQuotes)) return true;
+  // Every mark except a period always terminates a sentence unless mid-token.
+  if (/[^.]$/.test(strippedQuotes)) return true;
 
   // Period checks:
   // "No." is an abbreviation for "Number" only before digits ("No. 5");
@@ -832,7 +835,7 @@ function formatCanonicalBoundaryWords(canonWords: SegWord[]): SegWord[] {
   }
   const last = cloned[cloned.length - 1];
   let endText = last.text.trim().replace(/[,;:]+$/, '');
-  if (!/[.?!][)"'\u201d\u2019]*$/.test(endText)) {
+  if (!SENTENCE_ENDED.test(endText)) {
     endText = endText + '.';
   }
   last.text = endText;

@@ -9,9 +9,9 @@
   'use strict';
 
   const BOOKMARK_ICON_SVG =
-    '<svg aria-hidden="true" focusable="false"><use href="/icons-fill.svg#bookmark-add"></use></svg>';
+    '<svg aria-hidden="true" focusable="false"><use href="/icons.svg#bookmark-add"></use></svg>';
   const BOOKMARK_FILLED_SVG =
-    '<svg aria-hidden="true" focusable="false"><use href="/icons-fill.svg#bookmark"></use></svg>';
+    '<svg aria-hidden="true" focusable="false"><use href="/icons.svg#bookmark"></use></svg>';
 
   const state = {
     lessonId: '',
@@ -23,15 +23,7 @@
     autoScrolledLessonId: '',
   };
 
-  function escapeHtml(val) {
-    if (global.FlaptapUtils?.escapeHtml) return global.FlaptapUtils.escapeHtml(val);
-    return String(val ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
+  const { escapeHtml } = global.FlaptapUtils;
 
   function configure(handlers = {}) {
     if (typeof handlers.apiFetch === 'function') state.apiFetch = handlers.apiFetch;

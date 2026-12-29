@@ -124,7 +124,7 @@
               <button type="button" class="btn-secondary btn-xs" id="ta-spine-randomize-btn">Shuffle Spine</button>
               <button type="button" class="btn-secondary btn-xs" data-ta-speak="${esc(combined)}">Listen</button>
               <button type="button" class="ft-ask-ai-chip-btn" id="ta-spine-ask-ai-btn" style="height:28px;" title="Roleplay &amp; drill this spine with Flaptap AI">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3Z"></path></svg>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3Z"></path></svg>
                 <span>Practice with AI</span>
               </button>
               <button type="button" class="btn-vox btn-xs" id="ta-spine-practice-arena-btn">Practice in Arena →</button>
@@ -231,7 +231,7 @@
             <span class="ta-stage-meta">Author a tailored Starter + Engine + Tail pack for any niche topic</span>
           </div>
           <div class="ta-command-body">
-            <div class="ta-controls-grid" style="grid-template-columns: 2fr 1fr auto;align-items:end;">
+            <div class="ta-controls-grid ta-controls-grid--generate">
               <div>
                 <label class="ta-field-label" for="ta-spine-topic-input">Topic or Situation</label>
                 <input id="ta-spine-topic-input" type="text" class="ta-input" value="${esc(local.customTopic)}" placeholder="e.g. Defending an AI architecture trade-off in a staff meeting" />

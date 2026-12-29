@@ -394,7 +394,7 @@ html.ft-confirm-open body {
   align-items: center;
   justify-content: center;
   font-family: var(--ap-font-mono, monospace);
-  font-size: 0.62rem;
+  font-size: 0.6875rem;
   font-weight: 700;
   color: rgba(255, 255, 255, 0.92);
   font-variant-numeric: tabular-nums;

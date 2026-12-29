@@ -200,7 +200,7 @@
   }
 
   function announce(run) {
-    const count = `${run.itemCount} ${run.itemCount === 1 ? 'item' : 'items'}`;
+    const count = `${run.itemCount} ${run.itemCount === 1 ? 'mention' : 'mentions'}`;
     const messages = {
       completed: `Extraction finished: ${count} found.`,
       cancelled: `Extraction stopped. ${count} kept.`,
@@ -272,13 +272,25 @@
 
   const getLens = (id) => state.lenses.find((l) => l.id === id) || null;
 
-  function passesFilters(finding) {
+  /** `except` leaves one filter group out, to count what each of its options would show. */
+  function passesFilters(finding, except = '') {
     const { levels, registers, hideKnown } = state.view;
     return (
-      (!levels.size || levels.has(finding.cefr)) &&
-      (!registers.size || registers.has(finding.register)) &&
+      (except === 'levels' || !levels.size || levels.has(finding.cefr)) &&
+      (except === 'registers' || !registers.size || registers.has(finding.register)) &&
       !(hideKnown && state.known.has(finding.termKey))
     );
+  }
+
+  /** An item is one term in one lens, however often it is said. Every number on screen counts items. */
+  function groupItems(findings) {
+    const items = new Map();
+    findings.forEach((f) => {
+      const key = cardKey(f.lensId, f.termKey);
+      if (!items.has(key)) items.set(key, []);
+      items.get(key).push(f);
+    });
+    return [...items.values()];
   }
 
   /** Findings that pass every filter, in time order. */
@@ -293,13 +305,23 @@
 
   function countsByLens() {
     const counts = new Map();
-    state.findings.forEach((f) => {
-      const entry = counts.get(f.lensId) || { total: 0, shown: 0 };
-      entry.total += 1;
-      if (passesFilters(f)) entry.shown += 1;
-      counts.set(f.lensId, entry);
-    });
+    const add = (findings, field) =>
+      groupItems(findings).forEach(([{ lensId }]) => {
+        if (!counts.has(lensId)) counts.set(lensId, { total: 0, shown: 0 });
+        counts.get(lensId)[field] += 1;
+      });
+    add(state.findings, 'total');
+    add(state.findings.filter((f) => passesFilters(f)), 'shown');
     return counts;
+  }
+
+  /** Items an option of one filter group would show, with the other filters applied. */
+  function countOption(setName, field, value) {
+    return groupItems(
+      state.findings.filter(
+        (f) => f[field] === value && !state.view.hiddenLenses.has(f.lensId) && getLens(f.lensId) && passesFilters(f, setName),
+      ),
+    ).length;
   }
 
   function updateView(change) {
@@ -328,6 +350,6 @@
   window.FlaptapLensStore = {
     LEVELS, REGISTERS, state, subscribe, openLesson, refresh, startRun, cancelRun, friendlyError,
     getCard, loadCard, setKnown, removeFinding, clearLens, compileIdea, saveLens, removeLens,
-    getLens, getVisible, countsByLens, updateView, toggleView, uncoveredMs,
+    getLens, getVisible, groupItems, countsByLens, countOption, updateView, toggleView, uncoveredMs,
   };
 })();

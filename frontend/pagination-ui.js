@@ -9,17 +9,7 @@
 
   const DEFAULT_PAGE_SIZE = 10;
 
-  function escapeHtml(value) {
-    if (typeof global.FlaptapUtils?.escapeHtml === 'function') {
-      return global.FlaptapUtils.escapeHtml(value);
-    }
-    return String(value ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
+  const { escapeHtml } = global.FlaptapUtils;
 
   function prefersReducedMotion() {
     return Boolean(global.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);

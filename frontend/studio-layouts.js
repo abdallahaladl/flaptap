@@ -31,9 +31,9 @@
   };
 
   const FLOAT_SIZE_PRESETS = [
-    { id: 'S', width: 360 },
-    { id: 'M', width: 448 },
-    { id: 'L', width: 580 },
+    { id: 'S', label: 'Small', width: 360 },
+    { id: 'M', label: 'Medium', width: 448 },
+    { id: 'L', label: 'Large', width: 580 },
   ];
 
   // `reader-only` is an internal floating-video state that removes the docked video pane.
@@ -296,6 +296,12 @@
     return document.getElementById('studio-main-content');
   }
 
+  /** Layouts that already show only text, or a tiny picture, have no video to hide. */
+  function canHideVideo() {
+    if (!hasVideoMedia()) return false;
+    return isMobileViewport() ? state.mobileLayout !== 'mini' : !['reader-only', 'minimal'].includes(state.desktopLayout);
+  }
+
   function hasVideoMedia() {
     return Boolean(window.studioState?.item?.videoId || window.studioState?.item?.media?.hasVideo);
   }
@@ -425,13 +431,6 @@
           if (ytEl.style.display === 'none') ytEl.style.display = '';
         }
       }
-    }
-
-    const videoToggleBtn = document.getElementById('studio-video-toggle-btn');
-    if (videoToggleBtn && hasVideoMedia()) {
-      const isReaderDesktop = !isMobileViewport() && (state.desktopLayout === 'reader-only' || state.desktopLayout === 'minimal');
-      const isMiniMobile = isMobileViewport() && state.mobileLayout === 'mini';
-      videoToggleBtn.hidden = isReaderDesktop || isMiniMobile;
     }
 
     const scbFloatBtn = document.getElementById('scb-float-video-btn');
@@ -1263,13 +1262,18 @@
       document.getElementById('video-zoom-mouth-quick-btn')?.click();
     });
 
-    document.getElementById('float-video-size-btn')?.addEventListener('click', () => {
-      const curW = state.floatRect.width || 380;
-      const curLabel = resolveSizeLabel(curW);
-      const nextIdx = (FLOAT_SIZE_PRESETS.findIndex((p) => p.id === curLabel) + 1) % FLOAT_SIZE_PRESETS.length;
-      state.floatRect.width = FLOAT_SIZE_PRESETS[nextIdx].width;
-      applyFloatRectToDom(state.floatRect);
-      saveFloatRect();
+    document.getElementById('float-video-size-btn')?.addEventListener('click', (e) => {
+      window.FlaptapPopup.choose({
+        anchor: e.currentTarget,
+        title: 'Video size',
+        options: FLOAT_SIZE_PRESETS.map(({ id, label }) => ({ id, badge: id, label })),
+        value: resolveSizeLabel(state.floatRect.width || 380),
+        onPick: (id) => {
+          state.floatRect.width = FLOAT_SIZE_PRESETS.find((preset) => preset.id === id).width;
+          applyFloatRectToDom(state.floatRect);
+          saveFloatRect();
+        },
+      });
     });
 
     document.getElementById('float-video-ghost-btn')?.addEventListener('click', () => {
@@ -1581,6 +1585,7 @@
   }
 
   window.FlaptapStudioLayouts = {
+    canHideVideo,
     init,
     setLayout,
     cycleLayout,

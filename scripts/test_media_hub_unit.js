@@ -885,13 +885,19 @@ testAsync('MediaHubService strictly enforces original provider transcripts (bloc
   assert.strictEqual(cfg.cloudStt.available, false, 'cloudStt must be disabled for Media Hub');
   assert.strictEqual(cfg.strictProviderTranscriptsOnly, true);
 
-  // 1. Even with allowInstantOpen: true, caption error MUST reject immediately and NEVER open/persist an empty fallback
+  // 1. A caption error rejects without storing anything
+  const url = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
   await assert.rejects(
-    () => svc.process('https://www.youtube.com/watch?v=dQw4w9WgXcQ', false, { userId: 'u1' }, 'short', { allowInstantOpen: true }),
-    (err) => err?.getStatus?.() === 503 && !whisperCalled,
+    () => svc.process(url, false, { userId: 'u1' }, 'short'),
+    (err) => err?.getStatus?.() === 503,
   );
+  assert.strictEqual(savedItems.size, 0, 'Must NOT persist a pending lesson when provider captions fail');
+
+  // Only a caller that asks for it gets the video without a transcript, never one made up by another service
+  const pending = await svc.process(url, false, { userId: 'u1' }, 'short', { allowInstantOpen: true });
+  assert.strictEqual(pending.sentences.length, 0);
+  assert.strictEqual(savedItems.size, 1);
   assert.strictEqual(whisperCalled, false, 'Whisper/Groq fallback must NEVER trigger on YouTube errors');
-  assert.strictEqual(savedItems.size, 0, 'Must NOT proceed or persist a pending lesson when provider captions fail');
 
   // 2. Explicit third-party / Whisper transcribe endpoint is strictly disabled
   await assert.rejects(

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" dir="ltr" data-theme="light" data-icons="fill">
+<html lang="en" dir="ltr" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -60,15 +60,19 @@
   <link rel="stylesheet" href="/check-button.css" />
   <link rel="stylesheet" href="/celebration.css" />
   <link rel="stylesheet" href="/confirm-undo.css" />
+  <link rel="stylesheet" href="/popup/popup.css" />
   <link rel="stylesheet" href="/ai-chat.css" />
   <link rel="stylesheet" href="/studio-shadow-workspace.css" />
   <link rel="stylesheet" href="/studio-test.css" />
   <link rel="stylesheet" href="/studio-overhaul.css" />
   <link rel="stylesheet" href="/ai-engines.css" />
   <link rel="stylesheet" href="/studio-shell.css" />
+  <link rel="stylesheet" href="/studio-topbar.css" />
   <link rel="stylesheet" href="/player/player.css" />
   <link rel="stylesheet" href="/lenses/lenses.css" />
   <link rel="stylesheet" href="/cinema/cinema.css" />
+  <link rel="stylesheet" href="/content-plus/studio-course.css" />
+  <link rel="stylesheet" href="/adaptive.css" />
 </head>
 <body class="studio-body">
   <!-- Minimal Zero-GPU Loading & Error Overlay -->
@@ -78,7 +82,7 @@
 
       <div class="loader-error-card">
         <div class="loader-error-badge" aria-hidden="true">
-          <svg width="24" height="24" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#alert"></use></svg>
+          <svg width="24" height="24" aria-hidden="true" focusable="false"><use href="/icons.svg#alert"></use></svg>
         </div>
 
         <h2 id="loader-headline" class="loader-headline" data-i18n="preparingLesson">Preparing Studio</h2>
@@ -96,31 +100,17 @@
   <header class="studio-topbar">
     <div class="st-bar">
       <div class="st-lead">
-        <button type="button" class="st-icon cine-only cine-exit" id="cine-exit-btn" title="Back to the studio" aria-label="Back to the studio"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#arrow-left"></use></svg></button>
+        <button type="button" class="st-icon cine-only cine-exit" id="cine-exit-btn" title="Back to the studio" aria-label="Back to the studio"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#arrow-left"></use></svg></button>
         <a href="/" class="back-library-link" id="back-to-library-link" title="Back to Lessons Library">
-          <svg aria-hidden="true" focusable="false"><use href="/icons-fill.svg#arrow-left"></use></svg>
-          <span data-i18n="libraryBack">Library</span>
+          <svg aria-hidden="true" focusable="false"><use href="/icons.svg#arrow-left"></use></svg>
+          <span class="visually-hidden" data-i18n="libraryBack">Library</span>
         </a>
-
-        <span class="topbar-lead-sep" aria-hidden="true"></span>
 
         <div class="studio-title-block">
           <div class="studio-title-row" id="studio-title-row">
-            <a
-              id="studio-source-icon-link"
-              class="studio-source-icon-link"
-              href="#"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Open original source"
-              title="Open original source"
-              hidden
-            >
-              <span class="studio-source-icon-slot" id="studio-source-icon-slot" aria-hidden="true"></span>
-            </a>
-            <h1 id="studio-title" class="studio-title"><a id="studio-title-link" class="studio-title-link">Loading lesson...</a></h1>
+            <h1 id="studio-title" class="studio-title" dir="auto"><a id="studio-title-link" class="studio-title-link">Loading lesson...</a></h1>
             <button type="button" class="studio-rename-btn" id="studio-rename-btn" title="Rename lesson" aria-label="Rename lesson">
-              <svg width="13" height="13" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#pencil"></use></svg>
+              <svg width="13" height="13" aria-hidden="true" focusable="false"><use href="/icons.svg#pencil"></use></svg>
             </button>
           </div>
           <div class="studio-title-edit-wrap" id="studio-title-edit-wrap" hidden>
@@ -130,37 +120,45 @@
           </div>
           <div class="studio-meta-line">
             <a id="studio-platform-badge" class="studio-platform-pill studio-source-chip" href="#" target="_blank" rel="noopener noreferrer" title="Open original source" hidden>
+              <span class="studio-source-icon-slot" id="studio-source-icon-slot" aria-hidden="true"></span>
               <span id="studio-platform-label">YouTube</span>
-              <svg class="studio-source-chip-arrow" width="10" height="10" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#arrow-up-right"></use></svg>
+              <svg class="studio-source-chip-arrow" width="10" height="10" aria-hidden="true" focusable="false"><use href="/icons.svg#arrow-up-right"></use></svg>
             </a>
+            <span class="studio-meta-sep" aria-hidden="true"></span>
             <span id="studio-creator" class="studio-meta-creator">—</span>
             <span class="studio-meta-sep" aria-hidden="true"></span>
             <span id="studio-wpm" class="studio-meta-stat ltr-num">150 WPM</span>
-            <span class="studio-meta-dot" aria-hidden="true">·</span>
+            <span class="studio-meta-sep" aria-hidden="true"></span>
             <span id="studio-sentence-total" class="studio-meta-stat ltr-num">0 sentences</span>
             <span id="studio-cefr-badge" class="cefr-pill ltr-num" hidden>B2</span>
             <span id="studio-review-status-pill" class="studio-review-pill" hidden><span class="studio-status-dot" aria-hidden="true"></span><span class="studio-review-pill-text">Raw Ready</span></span>
           </div>
         </div>
+        <div class="course-bar" id="course-bar" role="group" aria-label="Place in the list" hidden>
+          <button type="button" class="st-icon" id="course-previous" title="Previous video (J)" aria-label="Previous video"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#chevron-left"></use></svg></button>
+          <button type="button" class="st-icon course-place" id="course-place" aria-haspopup="dialog" aria-expanded="false" aria-label="Videos in this list"></button>
+          <button type="button" class="st-icon" id="course-next" title="Next video (K)" aria-label="Next video"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#chevron-right"></use></svg></button>
+          <button type="button" class="item-check-btn" id="course-done" aria-pressed="false" title="Done, go to the next video (U)" aria-label="Done, go to the next video"><svg class="ft-check-svg chk-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path class="ft-check-tick chk-tick" d="M5.2 12.75 L9.55 17.1 Q10.1 17.65 10.65 17.05 L18.9 7.35" pathLength="1" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>
+        </div>
       </div>
       <div class="st-center">
-        <nav class="st-modes primary-modes-bar" role="tablist" aria-label="Learning modes">
-              <button type="button" class="mode-tab-btn active" data-mode="shadow" role="tab" aria-selected="true" title="Shadow Studio (1)">
-                <svg aria-hidden="true" focusable="false"><use href="/icons-fill.svg#speaking"></use></svg>
-                <span data-i18n="modeShadow">Shadow</span>
-                <span class="mode-badge ltr-num" id="badge-sentences-count">0</span>
-              </button>
-
-              <button type="button" class="mode-tab-btn" data-mode="test" role="tab" aria-selected="false" title="Multi-Skill Testing Hub (2)">
-                <svg aria-hidden="true" focusable="false"><use href="/icons-fill.svg#quiz"></use></svg>
-                <span data-i18n="modeTest">Test</span>
-                <span class="mode-badge ltr-num" id="badge-test-count" hidden>0%</span>
-              </button>
-            </nav>
-        <button type="button" class="st-extract" id="studio-extract-btn" aria-haspopup="dialog" title="Collect terms, fillers, idioms and more from this video">
-          <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#sparkles"></use></svg>
-          <span>Extract</span>
-        </button>
+        <div class="st-dock">
+          <nav class="st-modes" role="tablist" aria-label="Learning modes">
+            <button type="button" class="mode-tab-btn active" data-mode="shadow" role="tab" aria-selected="true" title="Shadow Studio (1)">
+              <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#speaking"></use></svg>
+              <span data-i18n="modeShadow">Shadow</span>
+            </button>
+            <button type="button" class="mode-tab-btn" data-mode="test" role="tab" aria-selected="false" title="Multi-Skill Testing Hub (2)">
+              <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#quiz"></use></svg>
+              <span data-i18n="modeTest">Test</span>
+              <span class="mode-badge ltr-num" id="badge-test-count" hidden>0%</span>
+            </button>
+          </nav>
+          <button type="button" class="st-extract" id="studio-extract-btn" aria-haspopup="dialog" title="Collect terms, fillers, idioms and more from this video">
+            <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#sparkles"></use></svg>
+            <span data-i18n="extractLabel">Extract</span>
+          </button>
+        </div>
       </div>
       <div class="st-right">
         <button
@@ -196,11 +194,12 @@
           aria-label="Studio layout"
         >
           <span class="studio-layout-trigger-icon" id="studio-layout-trigger-icon" aria-hidden="true">
-            <svg aria-hidden="true" focusable="false"><use href="/icons-fill.svg#layout-theater"></use></svg>
+            <svg aria-hidden="true" focusable="false"><use href="/icons.svg#layout-theater"></use></svg>
           </span>
           <span class="studio-layout-trigger-label" id="studio-layout-trigger-label">Theater</span>
-          <svg class="studio-layout-trigger-chev" width="11" height="11" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#chevron-down"></use></svg>
+          <svg class="studio-layout-trigger-chev" width="11" height="11" aria-hidden="true" focusable="false"><use href="/icons.svg#chevron-down"></use></svg>
         </button>
+        <span class="st-rule" aria-hidden="true"></span>
         <button
             type="button"
             class="st-icon"
@@ -211,13 +210,13 @@
             title="Ask AI about this transcript (I)"
             aria-label="Ask AI Companion"
           >
-            <svg width="15" height="15" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#message-square"></use></svg>
+            <svg width="15" height="15" aria-hidden="true" focusable="false"><use href="/icons.svg#message-square"></use></svg>
           </button>
         <button type="button" class="st-icon" id="studio-menu-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="studio-menu-popover" title="More" aria-label="More studio options">
-          <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#more-horizontal"></use></svg>
+          <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#more-horizontal"></use></svg>
         </button>
         <button type="button" class="account-btn" id="studio-account-btn" title="Your Account" aria-label="Your Account">
-          <svg id="studio-guest-icon" width="15" height="15" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#user"></use></svg>
+          <svg id="studio-guest-icon" width="15" height="15" aria-hidden="true" focusable="false"><use href="/icons.svg#user"></use></svg>
           <img id="studio-avatar-img" class="account-avatar-img" alt="" hidden />
           <span class="account-avatar" id="studio-avatar" hidden>U</span>
           <span id="studio-account-label" data-i18n="signIn">Sign in</span>
@@ -265,27 +264,27 @@
         <!-- Pro Floating Video Window Chrome (Active only when data-video-float="1") -->
         <div class="float-video-chrome" id="float-video-chrome">
           <div class="float-video-drag-handle" id="float-video-drag-handle" title="Drag to move · Double-click to reset corner">
-            <svg width="11" height="11" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#grip"></use></svg>
+            <svg width="11" height="11" aria-hidden="true" focusable="false"><use href="/icons.svg#grip"></use></svg>
             <span class="float-video-live-dot" id="float-video-live-dot" aria-hidden="true"></span>
             <span class="float-video-title">Floating Video</span>
           </div>
           <div class="float-video-actions">
             <button type="button" class="float-chrome-btn" id="float-video-play-btn" title="Play / Pause (Space)" aria-label="Play or Pause">
-              <svg class="fvp-play-icon" width="11" height="11" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#play"></use></svg>
-              <svg class="fvp-pause-icon" width="11" height="11" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#pause"></use></svg>
+              <svg class="fvp-play-icon" width="11" height="11" aria-hidden="true" focusable="false"><use href="/icons.svg#play"></use></svg>
+              <svg class="fvp-pause-icon" width="11" height="11" aria-hidden="true" focusable="false"><use href="/icons.svg#pause"></use></svg>
             </button>
             <button type="button" class="float-chrome-btn" id="float-video-mouth-btn" title="Focus speaker mouth 3.2x (Z)" aria-label="Focus speaker mouth">
-              <svg width="12" height="12" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#mouth"></use></svg>
+              <svg width="12" height="12" aria-hidden="true" focusable="false"><use href="/icons.svg#mouth"></use></svg>
             </button>
-            <button type="button" class="float-chrome-btn float-chrome-btn--text ltr-num" id="float-video-size-btn" title="Cycle floating size (S / M / L)" aria-label="Cycle floating video size">M</button>
+            <button type="button" class="float-chrome-btn float-chrome-btn--text ltr-num" id="float-video-size-btn" aria-haspopup="menu" aria-expanded="false" title="Video size" aria-label="Video size">M</button>
             <button type="button" class="float-chrome-btn" id="float-video-ghost-btn" title="Toggle translucent ghost mode" aria-label="Toggle translucent ghost mode" aria-pressed="false">
-              <svg width="12" height="12" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#ghost"></use></svg>
+              <svg width="12" height="12" aria-hidden="true" focusable="false"><use href="/icons.svg#ghost"></use></svg>
             </button>
             <button type="button" class="float-chrome-btn" id="float-video-dock-btn" title="Dock video back into workspace" aria-label="Dock video back into workspace">
-              <svg width="12" height="12" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#dock"></use></svg>
+              <svg width="12" height="12" aria-hidden="true" focusable="false"><use href="/icons.svg#dock"></use></svg>
             </button>
             <button type="button" class="float-chrome-btn float-chrome-btn--close" id="float-video-close-btn" title="Hide floating video (keeps audio playing)" aria-label="Hide floating video">
-              <svg width="12" height="12" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#x"></use></svg>
+              <svg width="12" height="12" aria-hidden="true" focusable="false"><use href="/icons.svg#x"></use></svg>
             </button>
           </div>
         </div>
@@ -298,7 +297,7 @@
             <!-- Our own cover: hides the provider's start and end screens -->
             <button type="button" class="player-poster" id="player-poster" aria-label="Play" hidden>
               <img id="player-poster-img" draggable="false" alt="" />
-              <span class="player-poster-play"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#play"></use></svg></span>
+              <span class="player-poster-play"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#play-solid"></use></svg></span>
             </button>
 
             <!-- Interactive Gesture Surface (Captures wheel, pinch, drag to pan, double-click focus) -->
@@ -328,10 +327,10 @@
       <div class="studio-media-console" id="studio-media-console">
         <!-- Timeline: the full width of the bar -->
         <div id="studio-timeline-bar" class="studio-timeline-bar" dir="ltr">
-          <button type="button" class="float-console-grip" id="float-console-drag-handle" hidden title="Drag to move · Double-click to center" aria-label="Move the player bar"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#grip"></use></svg></button>
+          <button type="button" class="float-console-grip" id="float-console-drag-handle" hidden title="Drag to move · Double-click to center" aria-label="Move the player bar"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#grip"></use></svg></button>
           <button type="button" class="float-console-mini-play" id="float-console-mini-play-btn" hidden title="Play / Pause (Space)" aria-label="Play or Pause">
-            <svg class="ft-icon fcmp-play-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#play"></use></svg>
-            <svg class="ft-icon fcmp-pause-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#pause"></use></svg>
+            <svg class="ft-icon fcmp-play-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#play-solid"></use></svg>
+            <svg class="ft-icon fcmp-pause-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#pause-solid"></use></svg>
           </button>
           <div class="studio-scrub-track" id="studio-scrub-track" role="slider" tabindex="0" aria-label="Playback timeline" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
             <canvas class="lens-timeline" id="lens-timeline" aria-hidden="true"></canvas>
@@ -339,7 +338,7 @@
             <div class="studio-scrub-thumb" id="studio-scrub-thumb" style="left: 0%;"></div>
             <div class="studio-scrub-tooltip ltr-num" id="studio-scrub-tooltip" hidden>00:00.000</div>
           </div>
-          <button type="button" class="float-console-collapse-btn" id="float-console-collapse-btn" hidden aria-expanded="true" title="Minimize or expand the player bar" aria-label="Minimize the player bar"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#chevron-down"></use></svg></button>
+          <button type="button" class="float-console-collapse-btn" id="float-console-collapse-btn" hidden aria-expanded="true" title="Minimize or expand the player bar" aria-label="Minimize the player bar"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#chevron-down"></use></svg></button>
         </div>
 
         <!-- Shadow Pause Speaking Gap Countdown Bar -->
@@ -354,16 +353,16 @@
         <!-- Controls: listening on the left, practice and display on the right -->
         <div id="studio-control-bar" class="studio-control-bar" role="toolbar" aria-label="Playback and study controls" dir="ltr">
           <div class="pb-side" role="group" aria-label="Playback">
-            <button type="button" class="scb-btn" id="deck-prev-sent-btn" title="Previous sentence (W / ↑)" aria-label="Previous sentence"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#previous"></use></svg></button>
+            <button type="button" class="scb-btn" id="deck-prev-sent-btn" title="Previous sentence (W / ↑)" aria-label="Previous sentence"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#previous"></use></svg></button>
             <button type="button" class="scb-btn scb-btn--primary" id="deck-play-active-btn" title="Play / Pause (Space)" aria-label="Play / Pause" aria-pressed="false">
-              <svg id="deck-play-icon" class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#play"></use></svg>
-              <svg id="deck-pause-icon" class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#pause"></use></svg>
+              <svg id="deck-play-icon" class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#play-solid"></use></svg>
+              <svg id="deck-pause-icon" class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#pause-solid"></use></svg>
             </button>
-            <button type="button" class="scb-btn" id="deck-next-sent-btn" title="Next sentence (S / ↓)" aria-label="Next sentence"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#next"></use></svg></button>
-            <button type="button" class="scb-btn pb-replay" id="deck-replay-sent-btn" title="Replay this sentence (R / Backspace)" aria-label="Replay this sentence"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#replay"></use></svg></button>
-            <button type="button" class="scb-btn scb-btn--flow" id="studio-flow-btn" data-end-action="loop" data-flow-state="loop" aria-label="Sentence Flow: Loop Once" title="Sentence Flow: Loop Once (L: Loop · Shift+L: Cycle)" aria-pressed="true"></button>
+            <button type="button" class="scb-btn" id="deck-next-sent-btn" title="Next sentence (S / ↓)" aria-label="Next sentence"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#next"></use></svg></button>
+            <button type="button" class="scb-btn pb-replay" id="deck-replay-sent-btn" title="Replay this sentence (R / Backspace)" aria-label="Replay this sentence"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#replay"></use></svg></button>
+            <button type="button" class="scb-btn scb-btn--flow" id="studio-flow-btn" data-end-action="loop" data-flow-state="loop" aria-haspopup="menu" aria-expanded="false"></button>
             <div class="pb-volume" id="player-volume-group">
-              <button type="button" class="scb-btn" id="player-mute-btn" aria-pressed="false" title="Mute (M)" aria-label="Mute"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#volume-2"></use></svg></button>
+              <button type="button" class="scb-btn" id="player-mute-btn" aria-pressed="false" title="Mute (M)" aria-label="Mute"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#volume-2"></use></svg></button>
               <input type="range" class="pb-range" id="player-volume" min="0" max="100" step="1" value="100" aria-label="Volume" />
             </div>
             <span class="studio-ms-clock ltr-num"><span id="studio-clock-now">00:00.000</span><span class="clock-total"> / <span id="studio-clock-total">00:00</span></span></span>
@@ -374,21 +373,21 @@
           <div class="pb-side pb-side--end" role="group" aria-label="Practice and display">
             <button type="button" class="studio-video-toggle-pill" id="studio-mini-expand-video-btn" hidden title="Show the video">Show Video</button>
             <div class="pb-speed" id="scb-speed-group" role="group" aria-label="Playback speed">
-              <button type="button" class="scb-btn pb-step" id="scb-speed-down-btn" title="Slower by 0.05x (Q / [)" aria-label="Slower"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#minus"></use></svg></button>
-              <button type="button" class="scb-btn pb-speed-value ltr-num" id="speed-trigger-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="speed-popover" aria-label="Playback Speed: 1.00x" title="Playback speed (` cycles presets · \ resets)"><span id="scb-speed-value">1.00x</span></button>
-              <button type="button" class="scb-btn pb-step" id="scb-speed-up-btn" title="Faster by 0.05x (E / ])" aria-label="Faster"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#plus"></use></svg></button>
+              <button type="button" class="scb-btn pb-step" id="scb-speed-down-btn" title="Slower by 0.05x (Q / [)" aria-label="Slower"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#minus"></use></svg></button>
+              <button type="button" class="scb-btn pb-speed-value ltr-num" id="speed-trigger-btn" aria-haspopup="dialog" aria-expanded="false" aria-label="Playback speed: 1.00x" title="Playback speed (` cycles presets · \ resets)"><span id="scb-speed-value">1.00x</span></button>
+              <button type="button" class="scb-btn pb-step" id="scb-speed-up-btn" title="Faster by 0.05x (E / ])" aria-label="Faster"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#plus"></use></svg></button>
             </div>
-            <button type="button" class="scb-btn pb-record" id="record-toggle-btn" aria-pressed="false" title="Record your voice (V)" aria-label="Record your voice"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#mic"></use></svg><span class="pb-dot" id="scb-more-rec-dot" hidden></span></button>
+            <button type="button" class="scb-btn pb-record" id="record-toggle-btn" aria-pressed="false" title="Record your voice (V)" aria-label="Record your voice"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#mic"></use></svg><span class="pb-dot" id="scb-more-rec-dot" hidden></span></button>
             <div class="pb-zoom" id="video-zoom-hud" role="group" aria-label="Video framing">
-              <button type="button" class="scb-btn pb-mouth" id="video-zoom-mouth-quick-btn" title="Focus on the mouth (Z)" aria-label="Focus on the mouth"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#mouth"></use></svg></button>
-              <button type="button" class="scb-btn pb-zoom-level ltr-num" id="video-zoom-level-pill" aria-haspopup="dialog" aria-expanded="false" aria-controls="video-zoom-popover" title="Zoom" aria-label="Zoom"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#zoom"></use></svg><span id="video-zoom-val-text">100%</span></button>
+              <button type="button" class="scb-btn pb-mouth" id="video-zoom-mouth-quick-btn" title="Focus on the mouth (Z)" aria-label="Focus on the mouth"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#mouth"></use></svg></button>
+              <button type="button" class="scb-btn pb-zoom-level ltr-num" id="video-zoom-level-pill" aria-haspopup="dialog" aria-expanded="false" title="Zoom" aria-label="Zoom"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#zoom"></use></svg><span id="video-zoom-val-text">100%</span></button>
             </div>
             <span class="pb-sep" aria-hidden="true"></span>
-            <button type="button" class="scb-btn cine-only" id="cine-display-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="cine-display" title="Lines, transcript and picture" aria-label="Display options"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#lines"></use></svg></button>
-            <button type="button" class="scb-btn cine-only" id="cine-panel-btn" aria-pressed="true" title="Transcript window (O)" aria-label="Transcript window"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#panel-right"></use></svg></button>
-            <button type="button" class="scb-btn pb-float" id="scb-float-video-btn" hidden title="Float the video (P)" aria-label="Float the video"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#pip"></use></svg></button>
-            <button type="button" class="scb-btn pb-more" id="scb-more-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="studio-more-popover" title="More controls" aria-label="More controls"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#settings"></use></svg></button>
-            <button type="button" class="scb-btn pb-full" id="player-full-btn" title="Full screen" aria-label="Full screen"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#maximize"></use></svg></button>
+            <button type="button" class="scb-btn cine-only" id="cine-display-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="cine-display" title="Lines, transcript and picture" aria-label="Display options"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#lines"></use></svg></button>
+            <button type="button" class="scb-btn cine-only" id="cine-panel-btn" aria-pressed="true" title="Transcript window (O)" aria-label="Transcript window"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#panel-right"></use></svg></button>
+            <button type="button" class="scb-btn pb-float" id="scb-float-video-btn" hidden title="Float the video (P)" aria-label="Float the video"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#pip"></use></svg></button>
+            <button type="button" class="scb-btn pb-more" id="scb-more-btn" aria-haspopup="dialog" aria-expanded="false" title="More controls" aria-label="More controls"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#settings"></use></svg></button>
+            <button type="button" class="scb-btn pb-full" id="player-full-btn" title="Full screen" aria-label="Full screen"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#maximize"></use></svg></button>
           </div>
         </div>
 
@@ -405,11 +404,11 @@
       <!-- Cinema: the frame around the transcript. It moves and resizes; the transcript follows. -->
       <div id="cine-frame" class="cine-frame" aria-label="Transcript window">
         <div class="cf-bar">
-          <button type="button" class="cf-grip" data-window-grip title="Drag to move · Double-click for one line · Arrow keys move, Shift + arrows resize" aria-label="Move the transcript window"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#grip"></use></svg><span id="cf-title">Transcript</span></button>
+          <button type="button" class="cf-grip" data-window-grip title="Drag to move · Double-click for one line · Arrow keys move, Shift + arrows resize" aria-label="Move the transcript window"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#grip"></use></svg><span id="cf-title">Transcript</span></button>
           <div id="cf-actions" class="cf-actions"></div>
         </div>
         <div id="cf-line" class="cf-line" data-window-grip></div>
-        <button type="button" id="cf-bubble" class="cf-bubble" data-window-grip title="Show the transcript (O)" aria-label="Show the transcript"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#text"></use></svg></button>
+        <button type="button" id="cf-bubble" class="cf-bubble" data-window-grip title="Show the transcript (O)" aria-label="Show the transcript"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#text"></use></svg></button>
         <i class="cf-edge" data-window-edge="n"></i><i class="cf-edge" data-window-edge="s"></i><i class="cf-edge" data-window-edge="e"></i><i class="cf-edge" data-window-edge="w"></i><i class="cf-edge" data-window-edge="ne"></i><i class="cf-edge" data-window-edge="nw"></i><i class="cf-edge" data-window-edge="se"></i><i class="cf-edge" data-window-edge="sw"></i>
       </div>
       <div id="cine-display" class="cine-display" role="dialog" aria-label="Display options" hidden></div>
@@ -440,7 +439,7 @@
         <!-- Collapsed Slim Bar (Shown when header dock is collapsed) -->
         <div class="canvas-header-mini-bar" id="canvas-header-mini-bar" hidden>
           <button type="button" class="canvas-mini-expand-btn" id="canvas-header-expand-btn" title="Expand studio header (X)" aria-label="Expand studio header">
-            <svg width="13" height="13" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#chevron-down"></use></svg>
+            <svg width="13" height="13" aria-hidden="true" focusable="false"><use href="/icons.svg#chevron-down"></use></svg>
             <span id="canvas-mini-mode-label">Shadow</span>
           </button>
           <div class="canvas-mini-progress-wrap">
@@ -458,15 +457,15 @@
           <div id="studio-transcript-tools" class="ct-bar">
             <div class="shadow-format-switch" id="shadow-view-switch" role="tablist" aria-label="Transcript presentation">
                 <button type="button" class="shadow-format-btn active" data-shadow-format="drill" role="tab" aria-selected="true" title="Compact sentence drill lines">
-                  <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#list"></use></svg>
+                  <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#list"></use></svg>
                   <span data-i18n="surfaceDrill">Lines</span>
                 </button>
                 <button type="button" class="shadow-format-btn" data-shadow-format="flow" role="tab" aria-selected="false" title="Structured paragraph flow &amp; outlines">
-                  <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#file-text"></use></svg>
+                  <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#file-text"></use></svg>
                   <span data-i18n="surfaceFlow">Flow</span>
                 </button>
                 <button type="button" class="shadow-format-btn" data-shadow-format="minimal" role="tab" aria-selected="false" title="Minimal distraction-free paragraph reading (Shift+M)">
-                  <svg aria-hidden="true" focusable="false"><use href="/icons-fill.svg#text"></use></svg>
+                  <svg aria-hidden="true" focusable="false"><use href="/icons.svg#text"></use></svg>
                   <span data-i18n="surfaceMinimal">Minimal</span>
                 </button>
               </div>
@@ -478,7 +477,7 @@
                   <option value="speakers">Speakers</option>
                   <option value="raw">Verbatim</option>
                 </select>
-                <svg class="shadow-outline-chevron" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#chevron-down"></use></svg>
+                <svg class="shadow-outline-chevron" aria-hidden="true" focusable="false"><use href="/icons.svg#chevron-down"></use></svg>
               </label>
             <button type="button" id="canvas-active-jump-btn" class="canvas-jump-btn" title="Jump to active line (G)" aria-label="Jump to active line">
                   <span class="canvas-jump-dot" aria-hidden="true"></span>
@@ -486,14 +485,14 @@
                 </button>
             <div id="reader-bookmark-pill" class="reader-bookmark-pill shadow-bookmark-pill" hidden>
                 <button type="button" class="reader-bm-resume-btn" id="reader-bookmark-resume-btn" title="Jump back to where you stopped reading">
-                  <svg width="11" height="11" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#bookmark"></use></svg>
+                  <svg width="11" height="11" aria-hidden="true" focusable="false"><use href="/icons.svg#bookmark"></use></svg>
                   <span>Resume <strong id="reader-bookmark-label" class="ltr-num">#1</strong></span>
                 </button>
                 <button type="button" class="reader-bm-clear-btn" id="reader-bookmark-clear-btn" aria-label="Clear reading bookmark" title="Clear reading bookmark">×</button>
               </div>
             <span class="ct-space"></span>
             <div class="studio-search-wrap" role="search">
-                <svg width="12" height="12" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#search"></use></svg>
+                <svg width="12" height="12" aria-hidden="true" focusable="false"><use href="/icons.svg#search"></use></svg>
                 <input type="search" id="studio-search-input" class="studio-search-input" placeholder="Search..." aria-label="Search transcript" />
                 <span id="studio-search-count" class="studio-search-count ltr-num" hidden>0/0</span>
                 <button type="button" class="studio-search-nav-btn" id="studio-search-prev" hidden aria-label="Previous match" title="Previous match (Shift+Enter)">‹</button>
@@ -501,81 +500,17 @@
                 <button type="button" class="studio-search-nav-btn" id="studio-search-clear" hidden aria-label="Clear search" title="Clear search (Esc)">×</button>
               </div>
             <button type="button" class="studio-icon-btn studio-mobile-search-toggle" id="studio-mobile-search-toggle" aria-pressed="false" aria-label="Toggle transcript search" title="Search transcript">
-                <svg aria-hidden="true" focusable="false"><use href="/icons-fill.svg#search"></use></svg>
+                <svg aria-hidden="true" focusable="false"><use href="/icons.svg#search"></use></svg>
               </button>
             <button type="button" class="shadow-layer-btn shadow-translate-btn" id="studio-translate-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="translation-control-deck" title="Translate transcript or study guide (Shift+T)">
-                <svg width="13" height="13" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#languages"></use></svg>
+                <svg width="13" height="13" aria-hidden="true" focusable="false"><use href="/icons.svg#languages"></use></svg>
                 <span class="shadow-btn-label" data-i18n="translateBtn">Translate</span>
                 <span class="shadow-lang-tag ltr-num" id="studio-translate-lang-badge">AR</span>
               </button>
             <button type="button" class="studio-icon-btn" id="studio-tools-menu-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="studio-tools-popover" aria-label="Transcript tools" title="Transcript tools">
-                <svg aria-hidden="true" focusable="false"><use href="/icons-fill.svg#sliders"></use></svg>
+                <svg aria-hidden="true" focusable="false"><use href="/icons.svg#sliders"></use></svg>
               </button>
             <div id="studio-speaker-bar" class="studio-speaker-bar" hidden></div>
-            <div id="studio-tools-popover" class="studio-tools-popover" role="dialog" aria-label="Transcript tools" hidden>
-              <div class="studio-tools-pop-head">
-                <span class="studio-tools-pop-title" data-i18n="toolsTitle">Transcript Tools</span>
-                <button type="button" class="studio-tools-pop-close" id="studio-tools-pop-close" aria-label="Close transcript tools" title="Close">
-                  <svg aria-hidden="true" focusable="false"><use href="/icons-fill.svg#x"></use></svg>
-                </button>
-              </div>
-
-              <div class="studio-tools-field" id="canvas-progress-dock">
-                <span class="studio-tools-field-label">Show lines</span>
-                <div class="studio-comp-filter studio-clickmode-group" role="group" aria-label="Filter items by completion">
-                  <button type="button" class="studio-tool-pill comp-filter-pill active" data-studio-comp-filter="all" aria-pressed="true" aria-label="Show all items" title="Show all items">All</button>
-                  <button type="button" class="studio-tool-pill comp-filter-pill" data-studio-comp-filter="remaining" aria-pressed="false" aria-label="Show remaining items" title="Show remaining items">To do</button>
-                  <button type="button" class="studio-tool-pill comp-filter-pill" data-studio-comp-filter="completed" aria-pressed="false" aria-label="Show completed items" title="Show completed items">Done</button>
-                </div>
-              </div>
-              <div class="studio-tools-field">
-                <span class="studio-tools-field-label">Line length</span>
-                <div class="studio-pacing-group studio-clickmode-group" id="studio-pacing-group" role="radiogroup" aria-label="Sentence length" title="Short: 4–9 word drills · Normal: complete sentences">
-                <button type="button" class="studio-tool-pill active" data-pacing="short" role="radio" aria-checked="true" data-i18n="pacingShort">Short</button>
-                <button type="button" class="studio-tool-pill" data-pacing="normal" role="radio" aria-checked="false" data-i18n="pacingNormal">Normal</button>
-              </div>
-              </div>
-              <div class="studio-tools-field">
-                <span class="studio-tools-field-label" data-i18n="wordClickLabel">Word click</span>
-                <div class="studio-clickmode-group" role="group" aria-label="Word click behavior">
-                  <button type="button" class="studio-tool-pill active" data-word-click-mode="define" aria-pressed="true" data-i18n="wordClickDefine">Define</button>
-                  <button type="button" class="studio-tool-pill" data-word-click-mode="word" aria-pressed="false" data-i18n="wordClickWord">Play word</button>
-                  <button type="button" class="studio-tool-pill" data-word-click-mode="from-here" aria-pressed="false" data-i18n="wordClickFromHere">From here</button>
-                </div>
-              </div>
-
-              <div class="studio-tools-actions">
-                <button type="button" class="studio-tools-action" id="canvas-header-collapse-btn" title="Collapse header for maximum reading space (X)" aria-label="Collapse studio header" aria-expanded="true">
-                <svg width="13" height="13" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#chevron-up"></use></svg>
-              <span>Hide this toolbar</span></button>
-                <button type="button" class="studio-tools-action active" id="studio-toggle-karaoke" aria-pressed="true">
-                  <svg aria-hidden="true" focusable="false"><use href="/icons-fill.svg#highlighter"></use></svg>
-                  <span>Live Word Highlight</span>
-                </button>
-                <button type="button" class="studio-tools-action" id="studio-toggle-repairs" hidden aria-pressed="true">
-                  <svg aria-hidden="true" focusable="false"><use href="/icons-fill.svg#wand"></use></svg>
-                  <span>AI ASR Repairs (<strong id="studio-repairs-count">0</strong>)</span>
-                </button>
-                <button type="button" class="studio-tools-action" id="studio-copy-view-btn" title="Copy active view text">
-                  <svg aria-hidden="true" focusable="false"><use href="/icons-fill.svg#copy"></use></svg>
-                  <span data-i18n="copyViewBtn">Copy transcript</span>
-                </button>
-                <button type="button" class="studio-tools-action" id="studio-single-spk-btn" hidden title="Rename speaker">
-                  <svg aria-hidden="true" focusable="false"><use href="/icons-fill.svg#user"></use></svg>
-                  <span data-i18n="speakerRenameBtn">Rename speaker</span>
-                </button>
-              </div>
-
-              <div class="studio-tools-field studio-tools-field--legend">
-                <span class="studio-tools-field-label" data-i18n="legendLabel">Study Highlights</span>
-                <div class="legend-items">
-                  <span class="legend-swatch"><span class="swatch-box" style="background: var(--hl-connected-bg); border-bottom: 2px solid var(--hl-connected-line);"></span><span data-i18n="legendConnected">Connected Speech</span></span>
-                  <span class="legend-swatch"><span class="swatch-box" style="background: var(--hl-expression-bg); border-bottom: 2px solid var(--hl-expression-line);"></span><span data-i18n="legendExpressions">Expressions</span></span>
-                  <span class="legend-swatch"><span class="swatch-box" style="background: var(--hl-vocab-bg); border-bottom: 2px dashed var(--hl-vocab-line);"></span><span data-i18n="legendVocab">Vocabulary</span></span>
-                </div>
-              </div>
-              <p class="studio-tools-hint" data-i18n="clickWordTip">Tip: Click any word for contextual definition</p>
-            </div>
           </div>
           <!-- Lens rail: what has been collected from this video -->
           <div id="lens-rail" class="lens-rail" role="group" aria-label="Extracted items" hidden></div>
@@ -669,239 +604,75 @@
   <div id="minimal-item-popover" class="scb-popover deck-panel minimal-item-popover" role="dialog" aria-label="Contextual study details" hidden></div>
 
   <!-- Control Bar Floating Popovers (Mounted at body root so deck overflow/iframes never occlude them) -->
-  <!-- Floating Popover: Video Focus & Zoom -->
-  <div id="video-zoom-popover" class="scb-popover deck-panel video-zoom-popover" role="dialog" aria-label="Video Focus &amp; Zoom" hidden>
-    <div class="zoom-popover-header">
-      <span class="zoom-popover-title">Video Focus &amp; Zoom</span>
-      <div class="zoom-popover-head-right">
-        <div class="video-zoom-radar" id="video-zoom-radar" title="Mini-map: Click or drag to pan viewport" hidden>
-          <div class="video-zoom-radar-window" id="video-zoom-radar-window"></div>
-        </div>
-        <span class="zoom-popover-val ltr-num" id="zoom-popover-val">100%</span>
-      </div>
-    </div>
-
-    <div class="zoom-slider-block">
-      <input type="range" id="video-zoom-slider" class="video-zoom-range" min="100" max="1000" step="1" value="100" aria-label="Zoom percentage" />
-      <div class="zoom-slider-scale ltr-num" aria-hidden="true">
-        <span>1x</span>
-        <span>10x</span>
-      </div>
-    </div>
-
-    <div class="zoom-preset-grid" role="group" aria-label="Zoom presets">
-      <button type="button" class="zoom-preset-chip active" data-zoom="100" aria-pressed="true" aria-label="Zoom 1 times"><span class="zoom-preset-num">1</span><span class="zoom-preset-x">x</span></button>
-      <button type="button" class="zoom-preset-chip" data-zoom="200" aria-pressed="false" aria-label="Zoom 2 times"><span class="zoom-preset-num">2</span><span class="zoom-preset-x">x</span></button>
-      <button type="button" class="zoom-preset-chip" data-zoom="300" aria-pressed="false" aria-label="Zoom 3 times"><span class="zoom-preset-num">3</span><span class="zoom-preset-x">x</span></button>
-      <button type="button" class="zoom-preset-chip" data-zoom="400" aria-pressed="false" aria-label="Zoom 4 times"><span class="zoom-preset-num">4</span><span class="zoom-preset-x">x</span></button>
-      <button type="button" class="zoom-preset-chip" data-zoom="500" aria-pressed="false" aria-label="Zoom 5 times"><span class="zoom-preset-num">5</span><span class="zoom-preset-x">x</span></button>
-      <button type="button" class="zoom-preset-chip" data-zoom="600" aria-pressed="false" aria-label="Zoom 6 times"><span class="zoom-preset-num">6</span><span class="zoom-preset-x">x</span></button>
-      <button type="button" class="zoom-preset-chip" data-zoom="700" aria-pressed="false" aria-label="Zoom 7 times"><span class="zoom-preset-num">7</span><span class="zoom-preset-x">x</span></button>
-      <button type="button" class="zoom-preset-chip" data-zoom="800" aria-pressed="false" aria-label="Zoom 8 times"><span class="zoom-preset-num">8</span><span class="zoom-preset-x">x</span></button>
-      <button type="button" class="zoom-preset-chip" data-zoom="900" aria-pressed="false" aria-label="Zoom 9 times"><span class="zoom-preset-num">9</span><span class="zoom-preset-x">x</span></button>
-      <button type="button" class="zoom-preset-chip" data-zoom="1000" aria-pressed="false" aria-label="Zoom 10 times"><span class="zoom-preset-num">10</span><span class="zoom-preset-x">x</span></button>
-    </div>
-
-    <div class="zoom-focal-row">
-      <button type="button" class="zoom-focal-btn" id="zoom-focal-mouth-btn" title="Focus directly on speaker's mouth for pronunciation &amp; shadowing (Z)">
-        <svg width="13" height="13" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#mouth"></use></svg>
-        <span>Mouth 3.2x</span>
-      </button>
-      <button type="button" class="zoom-focal-btn" id="zoom-focal-face-btn" title="Focus on face &amp; expressions (Shift+Z)">
-        <svg width="13" height="13" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#face"></use></svg>
-        <span>Face 1.8x</span>
-      </button>
-    </div>
-
-    <div class="zoom-action-row">
-      <button type="button" class="zoom-action-btn" id="zoom-popover-out-btn" aria-label="Zoom out 25 percent" title="Zoom out 25%">
-        <svg width="13" height="13" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#minus"></use></svg>
-      </button>
-      <button type="button" class="zoom-action-btn zoom-action-btn--reset" id="zoom-popover-reset-btn" aria-label="Reset zoom to 100%" title="Reset zoom to 1x (0)">
-        <span>Reset 1x</span>
-      </button>
-      <button type="button" class="zoom-action-btn" id="zoom-popover-in-btn" aria-label="Zoom in 25 percent" title="Zoom in 25%">
-        <svg width="13" height="13" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#plus"></use></svg>
-      </button>
-    </div>
-  </div>
-
-  <!-- Floating Popover 0: Study Tools Menu (Icons + Labels) -->
-  <div id="studio-more-popover" class="scb-popover deck-panel more-menu-panel" role="dialog" aria-label="Study tools menu" hidden>
-    <div class="deck-panel-head more-menu-head">
-      <span class="deck-panel-label">Player</span>
-    </div>
-    <div class="more-menu-list">
-      <!-- Seek Step Row -->
-      <div class="more-menu-row more-menu-row--seek" role="group" aria-label="Seek duration controls">
-        <div class="more-menu-item-info">
-          <span class="more-menu-icon" aria-hidden="true">
-            <svg aria-hidden="true" focusable="false"><use href="/icons-fill.svg#rewind"></use></svg>
-          </span>
-          <div class="more-menu-copy">
-            <span class="more-menu-title" data-i18n="seekStepLabel">Seek Step</span>
-            <span class="more-menu-sub">A / D · ← / →</span>
-          </div>
-        </div>
-        <div class="more-seek-controls" dir="ltr">
-          <button type="button" class="more-seek-btn" id="deck-seek-back-btn" title="Rewind 2s (A / ←)" aria-label="Rewind 2 seconds">
-            <svg aria-hidden="true" focusable="false"><use href="/icons-fill.svg#rewind"></use></svg>
-          </button>
-          <div class="scb-seek-spinner" id="scb-seek-spinner" title="Seek step duration (1s to 5s, step 0.5s)">
-            <div class="scb-seek-value-wrap">
-              <span id="seek-step-label" class="scb-seek-label ltr-num" aria-hidden="true">2s</span>
-              <select id="seek-step-select" class="scb-seek-select ltr-num" aria-label="Rewind and forward duration in seconds">
-                <option value="1">1s</option>
-                <option value="1.5">1.5s</option>
-                <option value="2" selected>2s</option>
-                <option value="2.5">2.5s</option>
-                <option value="3">3s</option>
-                <option value="3.5">3.5s</option>
-                <option value="4">4s</option>
-                <option value="4.5">4.5s</option>
-                <option value="5">5s</option>
-              </select>
-            </div>
-            <div class="scb-spinner-arrows">
-              <button type="button" class="scb-spinner-btn" id="seek-step-up-btn" aria-label="Increase seek duration by 0.5s" title="Increase duration (+0.5s)">
-                <svg aria-hidden="true" focusable="false"><use href="/icons-fill.svg#chevron-up"></use></svg>
-              </button>
-              <button type="button" class="scb-spinner-btn" id="seek-step-down-btn" aria-label="Decrease seek duration by 0.5s" title="Decrease duration (-0.5s)">
-                <svg aria-hidden="true" focusable="false"><use href="/icons-fill.svg#chevron-down"></use></svg>
-              </button>
-            </div>
-          </div>
-          <button type="button" class="more-seek-btn" id="deck-seek-fwd-btn" title="Forward 2s (D / →)" aria-label="Forward 2 seconds">
-            <svg aria-hidden="true" focusable="false"><use href="/icons-fill.svg#fast-forward"></use></svg>
-          </button>
-        </div>
-      </div>
-
-      <!-- Auto-Follow Row -->
-      <button type="button" class="more-menu-item active" id="deck-auto-follow-btn" aria-pressed="true" title="Auto-Follow active sentence (F)">
-        <span class="more-menu-icon" aria-hidden="true">
-          <svg aria-hidden="true" focusable="false"><use href="/icons-fill.svg#crosshair"></use></svg>
-        </span>
-        <span class="more-menu-copy">
-          <span class="more-menu-title" data-i18n="autoFollowLabel">Auto-Follow</span>
-          <span class="more-menu-sub">F · G: Jump</span>
-        </span>
-        <span class="more-menu-pill" id="deck-auto-follow-text"><strong>ON</strong></span>
-      </button>
-
-      <!-- Voice Playback & A/B Compare Row -->
-      <button type="button" class="more-menu-item" id="voice-menu-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="voice-popover" title="Voice playback (Shift+V) &amp; A/B comparison (B)">
-        <span class="more-menu-icon" aria-hidden="true">
-          <svg aria-hidden="true" focusable="false"><use href="/icons-fill.svg#headphones"></use></svg>
-        </span>
-        <span class="more-menu-copy">
-          <span class="more-menu-title" data-i18n="voiceRecorderLabel">Voice Comparison</span>
-          <span class="more-menu-sub">B · Shift+V</span>
-        </span>
-        <span class="more-menu-right">
-          <span class="scb-dot-indicator more-menu-take-dot" id="scb-voice-dot" hidden></span>
-          <svg class="more-menu-chevron-svg" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#chevron-right"></use></svg>
-        </span>
-      </button>
-
-      <!-- Word Cushion Row (Natural -25ms/+55ms vs Exact 0ms) -->
-      <div class="more-menu-row" role="group" aria-label="Word playback cushion">
-        <div class="more-menu-item-info">
-          <span class="more-menu-icon" aria-hidden="true">
-            <svg aria-hidden="true" focusable="false"><use href="/icons-fill.svg#clock"></use></svg>
-          </span>
-          <div class="more-menu-copy">
-            <span class="more-menu-title">Word Clip Cushion</span>
-            <span class="more-menu-sub">Boundary padding for word clicks</span>
-          </div>
-        </div>
-        <div class="studio-cushion-pills">
-          <button type="button" class="studio-tool-pill active" data-word-cushion="natural" aria-pressed="true">Natural</button>
-          <button type="button" class="studio-tool-pill" data-word-cushion="exact" aria-pressed="false">Exact</button>
-        </div>
-      </div>
-
-      <!-- Hide / show the video -->
-      <button type="button" class="more-menu-item" id="studio-video-toggle-btn" hidden aria-pressed="false" title="Hide or show the video (H)">
-        <span class="more-menu-icon" aria-hidden="true"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#eye-off"></use></svg></span>
-        <span class="more-menu-copy">
-          <span class="more-menu-title" id="studio-video-toggle-label">Hide video</span>
-          <span class="more-menu-sub">H · Text and sound only</span>
-        </span>
-      </button>
-    </div>
-  </div>
-
-  <!-- Floating Popover 1: Speed Control -->
-  <div id="speed-popover" class="scb-popover deck-panel speed-panel" role="dialog" aria-label="Playback Speed" hidden>
-    <div class="deck-panel-head speed-panel-head">
-      <div class="speed-head-titles">
-        <span class="deck-panel-label speed-panel-title" data-i18n="playbackSpeedLabel">Playback Speed</span>
-        <span class="speed-panel-hint">Tap readout to reset 1.00×</span>
-      </div>
-      <div class="speed-stepper-cluster" role="group" aria-label="Fine speed adjustment">
-        <button type="button" class="speed-step-btn" id="speed-down-btn" aria-label="Decrease speed by 0.05x" title="Decrease speed (-0.05x)">
-          <svg width="11" height="11" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#minus"></use></svg>
-        </button>
-        <button type="button" id="current-speed-badge" class="speed-badge ltr-num" title="Reset speed to 1.00x" aria-label="Current speed 1.00x, click to reset">1.00x</button>
-        <button type="button" class="speed-step-btn" id="speed-up-btn" aria-label="Increase speed by 0.05x" title="Increase speed (+0.05x)">
-          <svg width="11" height="11" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#plus"></use></svg>
-        </button>
-      </div>
-    </div>
-    <div class="speed-controls-row">
-      <div class="speed-slider-track-wrap">
-        <input
-          type="range"
-          id="speed-slider"
-          class="speed-slider"
-          min="0.25"
-          max="2"
-          step="0.05"
-          value="1"
-          aria-label="Playback speed"
-        />
-      </div>
-      <div id="speed-ticks-row" class="speed-ticks-row" role="group" aria-label="Speed presets">
-        <button type="button" class="speed-tick" data-speed="0.25">0.25x</button>
-        <button type="button" class="speed-tick" data-speed="0.5">0.50x</button>
-        <button type="button" class="speed-tick" data-speed="0.75">0.75x</button>
-        <button type="button" class="speed-tick active" data-speed="1">1.00x</button>
-        <button type="button" class="speed-tick" data-speed="1.25">1.25x</button>
-        <button type="button" class="speed-tick" data-speed="1.5">1.50x</button>
-        <button type="button" class="speed-tick" data-speed="1.75">1.75x</button>
-        <button type="button" class="speed-tick" data-speed="2">2.00x</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Floating Popover 2: Voice Comparison -->
-  <div id="voice-popover" class="scb-popover deck-panel voice-panel" role="dialog" aria-label="Voice Comparison" hidden>
-    <div class="deck-panel-head">
-      <span class="deck-panel-label" data-i18n="voiceRecorderLabel">Voice Comparison</span>
-      <div class="rec-head-meta">
-        <span id="rec-timer-badge" class="rec-timer-badge ltr-num" hidden>00:00</span>
-        <span id="rec-status-label" class="rec-status-pill ltr-num" data-i18n="recReady">Ready</span>
-      </div>
-    </div>
-    <div class="recorder-actions-row">
-      <button type="button" class="btn-secondary compare-btn" id="replay-recording-btn" disabled title="Replay your recorded take (Shift+V)">
-        <svg width="12" height="12" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#play"></use></svg>
-        <span>Your Voice</span>
-      </button>
-      <button type="button" class="btn-vox compare-btn" id="ab-compare-btn" disabled title="Play Speaker then Your Voice sequentially (B)">
-        <svg width="12" height="12" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#swap"></use></svg>
-        <span>A/B Compare</span>
-      </button>
-      <button type="button" id="replay-original-btn" style="display: none;" aria-hidden="true"></button>
-    </div>
-    <div id="rec-vu-meter" class="rec-vu-meter" hidden>
-      <div id="rec-vu-fill" class="rec-vu-fill" style="width: 0%;"></div>
-    </div>
-    <audio id="recorded-audio-player" class="rec-audio-player" controls hidden></audio>
-  </div>
+  <!-- Your last recorded take. The Player window plays it. -->
+  <audio id="recorded-audio-player" hidden></audio>
 
   <!-- Floating Popover 3: 170+ World Language Translation Console -->
+  <div id="studio-tools-popover" class="scb-popover studio-tools-popover" role="dialog" aria-label="Transcript tools" hidden>
+    <div class="studio-tools-pop-head">
+      <span class="studio-tools-pop-title" data-i18n="toolsTitle">Transcript Tools</span>
+      <button type="button" class="studio-tools-pop-close" id="studio-tools-pop-close" aria-label="Close transcript tools" title="Close">
+        <svg aria-hidden="true" focusable="false"><use href="/icons.svg#x"></use></svg>
+      </button>
+    </div>
+
+    <div class="studio-tools-field" id="canvas-progress-dock">
+      <span class="studio-tools-field-label">Show lines</span>
+      <div class="studio-comp-filter studio-clickmode-group" role="group" aria-label="Filter items by completion">
+        <button type="button" class="studio-tool-pill comp-filter-pill active" data-studio-comp-filter="all" aria-pressed="true" aria-label="Show all items" title="Show all items">All</button>
+        <button type="button" class="studio-tool-pill comp-filter-pill" data-studio-comp-filter="remaining" aria-pressed="false" aria-label="Show remaining items" title="Show remaining items">To do</button>
+        <button type="button" class="studio-tool-pill comp-filter-pill" data-studio-comp-filter="completed" aria-pressed="false" aria-label="Show completed items" title="Show completed items">Done</button>
+      </div>
+    </div>
+    <div class="studio-tools-field">
+      <span class="studio-tools-field-label">Line length</span>
+      <div class="studio-pacing-group studio-clickmode-group" id="studio-pacing-group" role="radiogroup" aria-label="Sentence length" title="Short: 4–9 word drills · Normal: complete sentences">
+      <button type="button" class="studio-tool-pill active" data-pacing="short" role="radio" aria-checked="true" data-i18n="pacingShort">Short</button>
+      <button type="button" class="studio-tool-pill" data-pacing="normal" role="radio" aria-checked="false" data-i18n="pacingNormal">Normal</button>
+    </div>
+    </div>
+    <div class="studio-tools-field">
+      <span class="studio-tools-field-label" data-i18n="wordClickLabel">Word click</span>
+      <div class="studio-clickmode-group" role="group" aria-label="Word click behavior">
+        <button type="button" class="studio-tool-pill active" data-word-click-mode="define" aria-pressed="true" data-i18n="wordClickDefine">Define</button>
+        <button type="button" class="studio-tool-pill" data-word-click-mode="word" aria-pressed="false" data-i18n="wordClickWord">Play word</button>
+        <button type="button" class="studio-tool-pill" data-word-click-mode="from-here" aria-pressed="false" data-i18n="wordClickFromHere">From here</button>
+      </div>
+    </div>
+
+    <div class="studio-tools-actions">
+      <button type="button" class="studio-tools-action" id="canvas-header-collapse-btn" title="Collapse header for maximum reading space (X)" aria-label="Collapse studio header" aria-expanded="true">
+      <svg width="13" height="13" aria-hidden="true" focusable="false"><use href="/icons.svg#chevron-up"></use></svg>
+    <span>Hide this toolbar</span></button>
+      <button type="button" class="studio-tools-action active" id="studio-toggle-karaoke" aria-pressed="true">
+        <svg aria-hidden="true" focusable="false"><use href="/icons.svg#highlighter"></use></svg>
+        <span>Live Word Highlight</span>
+      </button>
+      <button type="button" class="studio-tools-action" id="studio-toggle-repairs" hidden aria-pressed="true">
+        <svg aria-hidden="true" focusable="false"><use href="/icons.svg#wand"></use></svg>
+        <span>AI ASR Repairs (<strong id="studio-repairs-count">0</strong>)</span>
+      </button>
+      <button type="button" class="studio-tools-action" id="studio-copy-view-btn" title="Copy active view text">
+        <svg aria-hidden="true" focusable="false"><use href="/icons.svg#copy"></use></svg>
+        <span data-i18n="copyViewBtn">Copy transcript</span>
+      </button>
+      <button type="button" class="studio-tools-action" id="studio-single-spk-btn" hidden title="Rename speaker">
+        <svg aria-hidden="true" focusable="false"><use href="/icons.svg#user"></use></svg>
+        <span data-i18n="speakerRenameBtn">Rename speaker</span>
+      </button>
+    </div>
+
+    <div class="studio-tools-field studio-tools-field--legend">
+      <span class="studio-tools-field-label" data-i18n="legendLabel">Study Highlights</span>
+      <div class="legend-items">
+        <span class="legend-swatch"><span class="swatch-box" style="background: var(--hl-connected-bg); border-bottom: 2px solid var(--hl-connected-line);"></span><span data-i18n="legendConnected">Connected Speech</span></span>
+        <span class="legend-swatch"><span class="swatch-box" style="background: var(--hl-expression-bg); border-bottom: 2px solid var(--hl-expression-line);"></span><span data-i18n="legendExpressions">Expressions</span></span>
+        <span class="legend-swatch"><span class="swatch-box" style="background: var(--hl-vocab-bg); border-bottom: 2px dashed var(--hl-vocab-line);"></span><span data-i18n="legendVocab">Vocabulary</span></span>
+      </div>
+    </div>
+    <p class="studio-tools-hint" data-i18n="clickWordTip">Tip: Click any word for contextual definition</p>
+  </div>
+
   <div id="translation-control-deck" class="scb-popover deck-panel translation-deck-panel" role="dialog" aria-label="Translation Console" hidden>
     <div class="trans-toolbar-row">
       <div class="trans-toolbar-select-group">
@@ -914,11 +685,11 @@
       </div>
       <div class="trans-toolbar-actions-group">
         <button type="button" class="btn-secondary side-trans-btn trans-all-btn" id="trans-all-btn" data-translate-all title="Translate all sentences in lesson">
-          <svg width="13" height="13" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#languages"></use></svg>
+          <svg width="13" height="13" aria-hidden="true" focusable="false"><use href="/icons.svg#languages"></use></svg>
           <span id="side-trans-all-btn-label" data-i18n="translateAllBtn">Translate Sentences</span>
         </button>
         <button type="button" class="btn-secondary side-trans-btn trans-guide-btn" id="trans-guide-btn" title="Translate extracted Study Guide items into your chosen language">
-          <svg width="13" height="13" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#book-open"></use></svg>
+          <svg width="13" height="13" aria-hidden="true" focusable="false"><use href="/icons.svg#book-open"></use></svg>
           <span id="trans-guide-btn-label">Translate Study Guide</span>
         </button>
         <label class="toggle-pill-label" for="side-trans-visibility-toggle" title="Toggle visibility of translated subtitles">
@@ -961,7 +732,7 @@
           <span class="shortcut-keys"><kbd class="kbd-chip">L</kbd></span>
         </div>
         <div class="shortcut-row">
-          <span class="shortcut-desc" data-i18n="keyFlowCycle">Cycle flow mode</span>
+          <span class="shortcut-desc" data-i18n="playbackFlowLabel">After each sentence</span>
           <span class="shortcut-keys"><kbd class="kbd-chip">⇧</kbd><kbd class="kbd-chip">L</kbd></span>
         </div>
         <div class="shortcut-row">
@@ -1087,19 +858,19 @@
   <!-- Studio menu: everything that is not needed on every visit -->
   <div id="studio-menu-popover" class="scb-popover deck-panel st-menu" role="dialog" aria-label="Studio options" hidden>
     <div class="st-menu-group" role="group" aria-label="Study">
-      <button type="button" class="st-menu-item" id="studio-notes-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="studio-notes-drawer"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#note"></use></svg><span>Notes</span><span class="studio-review-dot studio-notes-dot" id="studio-notes-dot" hidden></span><kbd>N</kbd></button>
-      <button type="button" class="st-menu-item" id="studio-guide-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="studio-guide-drawer"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#book-open"></use></svg><span>Study guide</span><span class="shadow-layer-count ltr-num" id="badge-guide-count" hidden>0</span><span class="shadow-guide-prog-mini ltr-num" id="studio-guide-progress-mini" hidden>0/0</span></button>
+      <button type="button" class="st-menu-item" id="studio-notes-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="studio-notes-drawer"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#note"></use></svg><span>Notes</span><span class="studio-review-dot studio-notes-dot" id="studio-notes-dot" hidden></span><kbd>N</kbd></button>
+      <button type="button" class="st-menu-item" id="studio-guide-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="studio-guide-drawer"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#book-open"></use></svg><span>Study guide</span><span class="shadow-layer-count ltr-num" id="badge-guide-count" hidden>0</span><span class="shadow-guide-prog-mini ltr-num" id="studio-guide-progress-mini" hidden>0/0</span></button>
     </div>
     <div class="st-menu-group" role="group" aria-label="Transcript">
-      <button type="button" class="st-menu-item" id="studio-review-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="studio-review-popover"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#shield-check"></use></svg><span>Transcript review</span><span class="studio-review-dot" id="studio-review-dot" hidden></span></button>
-      <button type="button" class="st-menu-item" id="studio-export-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="studio-export-popover"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#download"></use></svg><span>Export</span></button>
+      <button type="button" class="st-menu-item" id="studio-review-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="studio-review-popover"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#shield-check"></use></svg><span>Transcript review</span><span class="studio-review-dot" id="studio-review-dot" hidden></span></button>
+      <button type="button" class="st-menu-item" id="studio-export-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="studio-export-popover"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#download"></use></svg><span>Export</span></button>
     </div>
     <div class="st-menu-group" role="group" aria-label="Preferences">
       <button type="button" class="st-menu-item" id="studio-theme-toggle" title="Toggle Light / Dark theme" aria-label="Toggle color theme">
-            <svg id="studio-icon-sun" hidden aria-hidden="true" focusable="false"><use href="/icons-fill.svg#sun"></use></svg>
-            <svg id="studio-icon-moon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#moon"></use></svg>
+            <svg id="studio-icon-sun" hidden aria-hidden="true" focusable="false"><use href="/icons.svg#sun"></use></svg>
+            <svg id="studio-icon-moon" aria-hidden="true" focusable="false"><use href="/icons.svg#moon"></use></svg>
           <span>Light or dark</span></button>
-      <label class="st-menu-item"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#globe"></use></svg><span>Interface</span><select id="studio-ui-lang-select" class="ui-lang-select" aria-label="Interface language">
+      <label class="st-menu-item"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#globe"></use></svg><span>Interface</span><select id="studio-ui-lang-select" class="ui-lang-select" aria-label="Interface language">
               <option value="en">EN</option>
               <option value="ar">AR</option>
               <option value="es">ES</option>
@@ -1107,7 +878,7 @@
               <option value="de">DE</option>
               <option value="tr">TR</option>
             </select></label>
-      <button type="button" class="st-menu-item" id="studio-shortcuts-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="shortcuts-popover"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#keyboard"></use></svg><span>Shortcuts</span><kbd>?</kbd></button>
+      <button type="button" class="st-menu-item" id="studio-shortcuts-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="shortcuts-popover"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#keyboard"></use></svg><span>Shortcuts</span><kbd>?</kbd></button>
     </div>
   </div>
 
@@ -1152,7 +923,7 @@
       <!-- Task 1c: Paste / Import Transcript Inline Disclosure -->
       <div class="studio-enhance-paste-section">
         <button type="button" class="studio-enhance-link-btn" id="studio-enhance-paste-toggle" aria-expanded="false">
-          <svg width="12" height="12" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#clipboard"></use></svg>
+          <svg width="12" height="12" aria-hidden="true" focusable="false"><use href="/icons.svg#clipboard"></use></svg>
           <span>Paste or Import Transcript (SRT, VTT, or Text)</span>
         </button>
         <div class="studio-enhance-paste-box" id="studio-enhance-paste-box" hidden>
@@ -1221,7 +992,7 @@
     </div>
     <button type="button" class="studio-export-primary-btn" id="download-markdown-btn">
       <span><strong>Full Study Sheet (.md)</strong><small>Transcript, AI Coach insights &amp; personal study notes</small></span>
-      <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#download"></use></svg>
+      <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#download"></use></svg>
     </button>
     <div class="studio-export-divider"></div>
     <div class="studio-export-options">
@@ -1270,11 +1041,11 @@
       <div style="display: flex; align-items: center; gap: 6px;">
         <span id="wp-pos" class="vocab-pos"></span>
         <button type="button" class="ft-copy-btn icon-action icon-action--xs" data-copy-source="#wp-term" data-copy-state="idle" aria-label="Copy" title="Copy">
-          <span class="ft-copy-glyph is-copy" aria-hidden="true"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#copy"></use></svg></span>
-          <span class="ft-copy-glyph is-check" aria-hidden="true"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#check"></use></svg></span>
+          <span class="ft-copy-glyph is-copy" aria-hidden="true"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#copy"></use></svg></span>
+          <span class="ft-copy-glyph is-check" aria-hidden="true"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#check"></use></svg></span>
         </button>
         <button type="button" class="icon-btn" style="width: 26px; height: 26px;" id="wp-close-btn" aria-label="Close definition">
-          <svg width="13" height="13" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#x"></use></svg>
+          <svg width="13" height="13" aria-hidden="true" focusable="false"><use href="/icons.svg#x"></use></svg>
         </button>
       </div>
     </div>
@@ -1292,11 +1063,11 @@
       <div class="word-popover-action-group">
         <button type="button" class="btn-secondary" style="height: 32px; font-size: 0.78rem;" id="wp-play-btn" data-i18n="playClipBtn">Play Sentence</button>
         <button type="button" class="btn-secondary" style="height: 32px; font-size: 0.78rem;" id="wp-speak-btn" hidden>
-          <svg width="13" height="13" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#volume-2"></use></svg>
+          <svg width="13" height="13" aria-hidden="true" focusable="false"><use href="/icons.svg#volume-2"></use></svg>
           <span>Pronounce</span>
         </button>
         <button type="button" class="ft-ask-ai-chip-btn" id="wp-ask-ai-btn" style="height: 32px;" title="Ask Flaptap AI about this">
-          <svg width="13" height="13" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#message-square"></use></svg>
+          <svg width="13" height="13" aria-hidden="true" focusable="false"><use href="/icons.svg#message-square"></use></svg>
           <span>Ask AI</span>
         </button>
       </div>
@@ -1323,7 +1094,7 @@
     <span class="sfv-fab-surface">
       <span class="sfv-fab-sheen" aria-hidden="true"></span>
       <span class="sfv-fab-orb" aria-hidden="true">
-        <svg class="sfv-fab-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#pip"></use></svg>
+        <svg class="sfv-fab-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="/icons.svg#pip"></use></svg>
         <span class="sfv-fab-live-dot" id="sfv-fab-live-dot" hidden></span>
       </span>
     </span>
@@ -1341,6 +1112,11 @@
   <script defer src="/shared-utils.js"></script>
   <script defer src="/translation-prefs.js"></script>
   <script defer src="/icon.js"></script>
+  <script defer src="/popup/popup.js"></script>
+  <script defer src="/popup/choices.js"></script>
+  <script defer src="/popup/speed.js"></script>
+  <script defer src="/popup/zoom.js"></script>
+  <script defer src="/popup/settings.js"></script>
   <script defer src="/confirm-undo.js"></script>
   <script defer src="/copy.js"></script>
   <script defer src="/check-button.js"></script>
@@ -1367,6 +1143,10 @@
   <script defer src="/lenses/inspector.js"></script>
   <script defer src="/lenses/composer.js"></script>
   <script defer src="/lenses/index.js"></script>
+  <script defer src="/player/media-clock.js"></script>
+  <script defer src="/content-plus/api.js"></script>
+  <script defer src="/content-plus/watch-tracker.js"></script>
+  <script defer src="/content-plus/studio-course.js"></script>
   <script defer src="/studio.js"></script>
   <script defer src="/player/player.js"></script>
   <script defer src="/cinema/live-lines.js"></script>

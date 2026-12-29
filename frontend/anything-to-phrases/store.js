@@ -727,12 +727,6 @@
     return `${seconds.toFixed(1)}s`;
   }
 
-  function formatDuration(seconds) {
-    const total = Math.round(Number(seconds) || 0);
-    const minutes = Math.floor(total / 60);
-    const rest = total % 60;
-    return minutes > 0 ? `${minutes}m ${rest}s` : `${rest}s`;
-  }
 
   function sourceBadgeHtml(sourceType) {
     const escapeHtml = global.FlaptapUtils.escapeHtml;
@@ -836,7 +830,6 @@
     rememberSaved,
     formatDate,
     formatTime,
-    formatDuration,
     sourceBadgeHtml,
     studyStateChipHtml,
     studyStateTrackHtml,

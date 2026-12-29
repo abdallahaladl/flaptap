@@ -205,7 +205,7 @@
   background: var(--ap-blue);
   color: #fff;
   font-family: var(--ap-font-mono);
-  font-size: 0.61rem;
+  font-size: 11px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -291,7 +291,7 @@
 
 .sent-layer-chip .sent-layer-chip-count {
   font-family: var(--ap-font-mono);
-  font-size: 0.63rem;
+  font-size: 11px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   opacity: 0.8;
@@ -402,7 +402,7 @@
 
 .sent-lex-chip .sent-lex-cefr {
   font-family: var(--ap-font-mono);
-  font-size: 0.61rem;
+  font-size: 11px;
   font-weight: 700;
   color: var(--ap-green);
 }
@@ -473,7 +473,7 @@
 
 .shadow-coach-kicker {
   display: block;
-  font-size: 0.64rem;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -504,7 +504,7 @@
   border-radius: 999px;
   background: var(--ap-indigo-wash);
   color: var(--ap-indigo);
-  font-size: 0.67rem;
+  font-size: 11px;
   font-weight: 650;
   white-space: nowrap;
 }
@@ -687,7 +687,7 @@
 .shadow-layer-state {
   flex: 0 0 auto;
   font-family: var(--ap-font-mono);
-  font-size: 0.63rem;
+  font-size: 11px;
   font-weight: 600;
   color: var(--ap-text-tertiary);
   white-space: nowrap;
@@ -783,7 +783,7 @@
 
 .shadow-ai-row .shadow-layer-copy span {
   font-family: var(--ap-font-mono);
-  font-size: 0.64rem;
+  font-size: 11px;
   color: var(--ap-text-secondary);
 }
 
@@ -852,7 +852,7 @@
   gap: 10px;
   padding: 10px 16px 0;
   border-top: 1px solid var(--ap-border);
-  font-size: 0.67rem;
+  font-size: 11px;
   color: var(--ap-text-tertiary);
 }
 
@@ -881,7 +881,7 @@
 }
 
 .shadow-layers-note {
-  font-size: 0.68rem;
+  font-size: 11px;
   color: var(--ap-text-tertiary);
 }
 
@@ -930,7 +930,7 @@
 
 .shadow-lexicon-kicker {
   display: block;
-  font-size: 0.63rem;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1023,21 +1023,9 @@
 }
 
 @media (max-width: 560px) {
-  /* Two calm rows on phones: lesson identity first, controls second. */
-  .studio-body .studio-topbar-inner {
-    flex-wrap: wrap;
-    row-gap: 6px;
-    padding: 6px 8px;
-  }
 
   .studio-body .studio-lead {
     flex: 1 1 100%;
-  }
-
-  .studio-body .studio-toolbar {
-    flex: 1 1 auto;
-    justify-content: flex-end;
-    min-width: 0;
   }
 
   .studio-body .account-btn #studio-account-label {

@@ -10,9 +10,7 @@
 (function (global) {
   'use strict';
 
-  function escapeHtml(val) {
-    return global.FlaptapUtils ? global.FlaptapUtils.escapeHtml(val) : String(val ?? '');
-  }
+  const { escapeHtml } = global.FlaptapUtils;
 
   function measureTopbarHeight() {
     const topbar = document.querySelector('.workspace-topbar');

@@ -155,6 +155,26 @@ def test_error_definitions():
     print("✅ Error definitions and TranscriptError exception class")
 
 
+def test_pick_spoken_track():
+    from types import SimpleNamespace
+
+    def track(code, generated=False):
+        return SimpleNamespace(language_code=code, is_generated=generated)
+
+    def picked(*tracks):
+        chosen = extractor.pick_spoken_track(tracks)
+        return chosen and (chosen.language_code, chosen.is_generated)
+
+    assert picked(track("ar"), track("en-US"), track("en", True)) == ("en-US", False)
+    assert picked(track("en", True)) == ("en", True)
+    assert picked(track("en"), track("es", True)) == ("es", True), "translated English must not replace Spanish audio"
+    assert picked(track("en"), track("es"), track("es", True)) == ("es", False)
+    assert picked(track("fr"), track("en")) == ("en", False)
+    assert picked(track("ja")) == ("ja", False)
+    assert picked() is None
+    print("✅ Caption language — follows the spoken language, prefers captions written by a person")
+
+
 def test_fetch_youtube_transcript_mocked():
     import types
 
@@ -385,5 +405,6 @@ if __name__ == "__main__":
     test_group_cues_by_interval()
     test_extract_youtube_id()
     test_error_definitions()
+    test_pick_spoken_track()
     test_fetch_youtube_transcript_mocked()
     print("🎉 Timing extractor tests passed successfully!")

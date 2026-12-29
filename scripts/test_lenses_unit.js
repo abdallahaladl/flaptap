@@ -5,6 +5,7 @@
  *  - Quote grounding, coverage merging, chunking and overlap rules
  *  - A finished range is never requested twice, including by a wider or simultaneous run
  *  - Failed requests stay uncovered; a used-up quota stops the run at once
+ *  - Item counts agree across the chip, the list and every filter
  *  - Lens library: custom lenses, built-in edits, reset, and user isolation
  */
 
@@ -285,7 +286,66 @@ async function main() {
     assert.deepStrictEqual(service.getLessonState('ana', 'lesson').knownTerms, []);
   });
 
+  await test('chip, list and filter numbers all count items, and add up', async () => {
+    const store = await openStore();
+    const { view, known } = store.state;
+    const shown = () => store.groupItems(store.getVisible()).length;
+    const options = (set, field, values) => values.reduce((sum, v) => sum + store.countOption(set, field, v), 0);
+    const agree = () => {
+      assert.strictEqual(store.countsByLens().get('tech').shown, shown(), 'chip and list');
+      if (!view.levels.size) assert.strictEqual(options('levels', 'cefr', store.LEVELS), shown(), 'levels add up');
+      if (!view.registers.size) assert.strictEqual(options('registers', 'register', store.REGISTERS), shown(), 'styles add up');
+    };
+
+    assert.strictEqual(store.getVisible().length, 5);
+    assert.strictEqual(shown(), 3, 'a repeated term is one item');
+    agree();
+
+    for (const level of store.LEVELS) {
+      for (const register of store.REGISTERS) {
+        view.levels.clear();
+        view.registers.clear();
+        store.toggleView('levels', level);
+        agree();
+        const promised = store.countOption('registers', 'register', register);
+        store.toggleView('registers', register);
+        agree();
+        assert.strictEqual(shown(), promised, `${level} + ${register} shows what its pill promised`);
+      }
+    }
+
+    store.updateView((v) => { v.levels.clear(); v.registers.clear(); v.hideKnown = true; });
+    known.add('agent');
+    store.updateView(() => {});
+    assert.strictEqual(shown(), 2);
+    agree();
+    store.toggleView('hiddenLenses', 'tech');
+    assert.strictEqual(shown(), 0);
+  });
+
   console.log(`\n${passed} lens tests passed.`);
+}
+
+/** The browser store on a small lesson: "agent" is said three times. */
+async function openStore() {
+  const finding = (id, termKey, cefr, register) => ({ id, lensId: 'tech', termKey, cefr, register, startMs: Number(id) * 1000, endMs: Number(id) * 1000 + 500 });
+  const lesson = {
+    findings: [
+      finding('1', 'agent', 'B1', 'neutral'), finding('2', 'agent', 'B1', 'neutral'), finding('3', 'agent', 'B1', 'neutral'),
+      finding('4', 'cloud', 'B1', 'professional'), finding('5', 'prompt', 'C1', 'professional'),
+    ],
+    cards: [], coverage: [], knownTerms: [], runs: [], activeRunId: null,
+  };
+  const window = {
+    FlaptapStudioBridge: {
+      getTranslationLanguage: () => 'ar',
+      apiFetch: async (url) => (url.includes('/lessons/') ? lesson : { lenses: [{ id: 'tech' }] }),
+    },
+  };
+  const source = fs.readFileSync(path.resolve(__dirname, '../frontend/lenses/store.js'), 'utf8');
+  new Function('window', 'localStorage', source)(window, { getItem: () => null, setItem: () => {} });
+  await window.FlaptapLensStore.openLesson('lesson');
+  return window.FlaptapLensStore;
 }
 
 /** Fills whatever columns the users table requires, so schema additions do not break this suite. */

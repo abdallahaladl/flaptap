@@ -37,15 +37,7 @@
     other: 'Web Media',
   };
 
-  function escapeHtml(val) {
-    if (global.FlaptapUtils?.escapeHtml) return global.FlaptapUtils.escapeHtml(val);
-    return String(val ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
+  const { escapeHtml } = global.FlaptapUtils;
 
   function formatClockMs(ms) {
     const safe = Math.max(0, Math.round(Number(ms) || 0));
@@ -350,7 +342,7 @@
             return `
               <div class="studio-idea-sent-row" data-sentence-index="${s.index}">
                 <button type="button" class="sent-action-btn sent-icon-btn" data-play-sent="${s.index}" aria-label="Play sentence #${s.index}" title="Play sentence">
-                  <svg aria-hidden="true" focusable="false"><use href="/icons-fill.svg#play"></use></svg>
+                  <svg aria-hidden="true" focusable="false"><use href="/icons.svg#play"></use></svg>
                 </button>
                 <div class="studio-idea-sent-body">${spkHtml}<span class="studio-idea-sent-text">${wordsHtml}</span></div>
               </div>

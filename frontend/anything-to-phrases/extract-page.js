@@ -660,10 +660,10 @@
       local.aiMountReady = true;
 
       mount.innerHTML = `
-        <div class="ll-source-footer" style="margin-top:12px;">
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <div class="aex-run-row">
+          <div class="aex-run-info">
             <span id="aex-ag-link-slot"></span>
-            <span class="ll-footer-hint">Press Enter to extract · Saved privately to Library</span>
+            <span class="aex-run-hint">Press Enter to extract · Saved privately to Library</span>
           </div>
           <button type="button" class="btn-vox ll-generate-btn" id="aex-run-btn">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>

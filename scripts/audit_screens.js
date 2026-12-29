@@ -1,0 +1,488 @@
+/**
+ * Flaptap screen audit: opens every page on every supported screen and fails on layout defects.
+ *
+ *   npm run audit:screens                              every page, every screen, English
+ *   npm run audit:screens -- --quick                   one screen per class, for quick iterations
+ *   npm run audit:screens -- --page=studio,vocabulary  only pages whose name contains one of these
+ *   npm run audit:screens -- --screen=iphone,ipad      only screens whose name contains one of these
+ *   npm run audit:screens -- --lang=en,ar --theme=dark languages and theme
+ *   npm run audit:screens -- --fresh                   reload the page for every screen instead of resizing it
+ *   npm run audit:screens -- --shard=1/3               one third of the pages, to split a long run
+ *   npm run audit:screens -- --shots                   also save a screenshot of every combination
+ *
+ * It starts its own server on a temporary copy of the local database, blocks every outside
+ * request (no YouTube, no AI provider) and removes the copy afterwards. Your data is never touched.
+ * The report and screenshots land in data/audit_screenshots/ (git-ignored).
+ */
+const puppeteer = require('puppeteer');
+const { DatabaseSync } = require('node:sqlite');
+const { spawn } = require('child_process');
+const fs = require('fs');
+const net = require('net');
+const os = require('os');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..');
+const OUT_DIR = path.join(ROOT, 'data', 'audit_screenshots');
+
+/** Sizes are what the page really gets, in CSS pixels, with the browser's own bars showing. */
+const SCREENS = [
+  { name: 'phone-tiny-320', w: 320, h: 508, touch: true },
+  { name: 'fold-cover-344', w: 344, h: 748, touch: true },
+  { name: 'android-small-360', w: 360, h: 640, touch: true, quick: true },
+  { name: 'iphone-se-375', w: 375, h: 553, touch: true },
+  { name: 'iphone-393', w: 393, h: 659, touch: true, quick: true },
+  { name: 'android-412', w: 412, h: 785, touch: true },
+  { name: 'iphone-max-440', w: 440, h: 763, touch: true },
+  { name: 'android-landscape-640', w: 640, h: 312, touch: true },
+  { name: 'iphone-landscape-852', w: 852, h: 340, touch: true, quick: true },
+  { name: 'tablet-small-600', w: 600, h: 904, touch: true },
+  { name: 'fold-open-673', w: 673, h: 785, touch: true },
+  { name: 'ipad-mini-744', w: 744, h: 1059, touch: true },
+  { name: 'android-tablet-800', w: 800, h: 1204, touch: true },
+  { name: 'ipad-820', w: 820, h: 1106, touch: true, quick: true },
+  { name: 'ipad-pro-1032', w: 1032, h: 1302, touch: true },
+  { name: 'ipad-landscape-1180', w: 1180, h: 746, touch: true, quick: true },
+  { name: 'android-tablet-landscape-1280', w: 1280, h: 724, touch: true },
+  { name: 'ipad-pro-landscape-1376', w: 1376, h: 958, touch: true },
+  { name: 'window-narrow-960', w: 960, h: 700 },
+  { name: 'laptop-1280', w: 1280, h: 633, quick: true },
+  { name: 'laptop-1366', w: 1366, h: 641 },
+  { name: 'macbook-air-1470', w: 1470, h: 797, quick: true },
+  { name: 'macbook-pro-1728', w: 1728, h: 992 },
+  { name: 'monitor-1920', w: 1920, h: 945, quick: true },
+  { name: 'monitor-2560', w: 2560, h: 1305 },
+  { name: 'ultrawide-3440', w: 3440, h: 1305, quick: true },
+  { name: 'monitor-4k-3840', w: 3840, h: 2025 },
+];
+
+const click = (selector) => async (page) => {
+  const found = await page.evaluate((s) => {
+    const el = [...document.querySelectorAll(s)].find((n) => n.getClientRects().length);
+    if (el) el.click();
+    return Boolean(el);
+  }, selector);
+  return found;
+};
+
+/**
+ * `act` opens a state on top of the page; returning false means that state does not exist on this screen.
+ * `toggles` marks an act that would undo itself when run twice, so the page is reloaded before each run.
+ */
+function buildPages(ids) {
+  const studio = `/studio?id=${ids.lesson}`;
+  const layout = (name) => (page) =>
+    page.evaluate((n) => {
+      if (innerWidth <= 768) return false;
+      window.switchStudioLayout?.(n);
+      return true;
+    }, name);
+  const mode = (name) => (page) => page.evaluate((n) => (window.switchStudioMode?.(n), true), name);
+  return [
+    { name: 'media-hub', path: '/' },
+    { name: 'media-hub-drawer', path: '/', toggles: true, act: click('#mobile-nav-btn') },
+    { name: 'signed-out', path: '/', guest: true },
+    { name: 'dialogues', path: '/dialogue' },
+    { name: 'phonetics', path: '/pronunciation' },
+    { name: 'think-aloud', path: '/think' },
+    { name: 'think-aloud-spines', path: '/think/spines' },
+    { name: 'think-aloud-sessions', path: '/think/sessions' },
+    { name: 'plus', path: '/plus' },
+    ids.feed && { name: 'plus-course', path: `/plus/${ids.feed}` },
+    ids.video && { name: 'studio-course', path: `/studio?plus=${ids.video}` },
+    ids.video && { name: 'studio-course-list', path: `/studio?plus=${ids.video}`, toggles: true, act: click('#course-place') },
+    { name: 'phrase-miner', path: '/extractor' },
+    { name: 'phrase-miner-library', path: '/extractor/library' },
+    ids.note && { name: 'phrase-miner-guide', path: `/extractor/library/${ids.note}` },
+    { name: 'phrase-builder', path: '/library' },
+    { name: 'phrase-builder-browse', path: '/library/browse' },
+    ids.item && { name: 'phrase-builder-item', path: `/library/item/${ids.item}` },
+    { name: 'ai-chat', path: '/chat' },
+    ids.thread && { name: 'ai-chat-thread', path: `/chat/${ids.thread}` },
+    { name: 'vocabulary', path: '/vocabulary' },
+    { name: 'vocabulary-flashcards', path: '/vocabulary?view=flashcards' },
+    { name: 'activity', path: '/history' },
+    { name: 'ai-engines', path: '/ai-engines' },
+    { name: 'ai-engines-detail', path: '/ai-engines/antigravity' },
+    ...(ids.lesson
+      ? [
+          { name: 'studio', path: studio },
+          { name: 'studio-listen', path: studio, act: mode('listen') },
+          { name: 'studio-notes', path: studio, act: mode('notes') },
+          ...['theater', 'mirror', 'focus', 'minimal', 'cinema'].map((l) => ({
+            name: `studio-${l}`,
+            path: studio,
+            act: layout(l),
+          })),
+          ...Object.entries({
+            player: '#scb-more-btn',
+            zoom: '#video-zoom-level-pill',
+            speed: '#speed-trigger-btn',
+            'after-line': '#studio-flow-btn',
+            'layout-menu': '#studio-layout-btn',
+            menu: '#studio-menu-btn',
+            translate: '#studio-translate-btn',
+            tools: '#studio-tools-menu-btn',
+            extract: '#studio-extract-btn',
+          }).map(([name, button]) => ({ name: `studio-window-${name}`, path: studio, toggles: true, act: click(button) })),
+        ]
+      : []),
+  ].filter(Boolean);
+}
+
+/** Runs inside the page. Every rule here is a rule in AGENTS.md section 5. */
+function inspectPage(touch) {
+  const vw = document.documentElement.clientWidth;
+  const vh = window.innerHeight;
+  const issues = [];
+  const label = (el) => {
+    const cls = typeof el.className === 'string' ? el.className.trim().split(/\s+/).slice(0, 2).join('.') : '';
+    const text = (el.getAttribute('aria-label') || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 24);
+    return `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${cls ? `.${cls}` : ''}${text ? ` "${text}"` : ''}`;
+  };
+  const add = (rule, el, detail) => issues.push({ rule, target: el ? label(el) : 'page', detail });
+  const styleOf = new Map();
+  const css = (el) => {
+    if (!styleOf.has(el)) styleOf.set(el, getComputedStyle(el));
+    return styleOf.get(el);
+  };
+  const shown = (el) =>
+    el.getClientRects().length > 0 &&
+    el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+    !el.closest('[aria-hidden="true"], [inert]');
+  /** The nearest ancestor that clips or scrolls sideways, if there is one. */
+  const sideClip = (el) => {
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      if (/(auto|scroll|hidden|clip)/.test(css(p).overflowX)) return p;
+      if (css(p).position === 'fixed') return null;
+    }
+    return null;
+  };
+
+  const extra = document.documentElement.scrollWidth - vw;
+  if (extra > 1) add('page-scrolls-sideways', null, `${extra}px wider than the screen`);
+
+  const all = [...document.body.querySelectorAll('*')].filter((el) => !el.closest('svg') || el.tagName === 'svg');
+  const controls = [];
+  for (const el of all) {
+    if (!shown(el)) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) continue;
+    const st = css(el);
+
+    if (r.right > vw + 1 || r.left < -1) {
+      const clip = sideClip(el);
+      const scrolls = clip && /(auto|scroll)/.test(css(clip).overflowX);
+      const parentOut = el.parentElement && el.parentElement.getBoundingClientRect().right > vw + 1;
+      if (!scrolls && !clip && !parentOut) add('off-screen', el, `x ${Math.round(r.left)}..${Math.round(r.right)} of ${vw}`);
+    }
+
+    const isControl = el.matches(
+      'button, a[href], input:not([type=hidden]), select, textarea, summary, [role=button], [role=tab], [role=menuitem], [role=option], [role=switch], [role=slider]',
+    );
+    if (isControl && !el.disabled) controls.push(el);
+
+    const ownText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+    if (ownText || el.matches('input, textarea, select')) {
+      const size = parseFloat(st.fontSize);
+      if (size < 10.9) add('text-too-small', el, `${size}px`);
+      if (touch && el.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), textarea, select') && size < 16)
+        add('field-zooms-on-iphone', el, `${size}px`);
+    }
+    if (ownText && el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0 && st.overflowX !== 'visible' && !/(auto|scroll)/.test(st.overflowX) && st.textOverflow !== 'ellipsis' && !st.webkitLineClamp.match(/\d/))
+      add('text-cut', el, `${el.scrollWidth}px of text in ${el.clientWidth}px`);
+    if (isControl && el.matches('button, a, [role=tab]') && st.overflowX === 'visible' && el.scrollWidth > el.clientWidth + 2 && el.clientWidth > 0 && st.display !== 'inline') {
+      const spills = [...el.children].some((c) => shown(c) && css(c).position !== 'absolute' && (c.getBoundingClientRect().right > r.right + 2 || c.getBoundingClientRect().left < r.left - 2));
+      if (spills || (ownText && el.children.length === 0)) add('label-spills-out', el, `${el.scrollWidth}px in ${el.clientWidth}px`);
+    }
+  }
+
+  // Anything pinned to the screen must be reachable: it either fits or scrolls inside.
+  for (const el of all) {
+    if (css(el).position !== 'fixed' || !shown(el)) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 8 || r.height < 8 || css(el).pointerEvents === 'none') continue;
+    if ((r.bottom > vh + 2 || r.top < -2) && r.top < vh && r.bottom > 0) add('panel-taller-than-screen', el, `y ${Math.round(r.top)}..${Math.round(r.bottom)} of ${vh}`);
+  }
+
+  // Controls: big enough for a finger and not buried under something else. Lists repeat the same
+  // control hundreds of times, so check the first, middle and last of each kind.
+  const kinds = new Map();
+  for (const el of controls) {
+    const kind = `${el.tagName}.${typeof el.className === 'string' ? el.className : ''}.${el.closest('[role=dialog], aside, header, footer, nav')?.id || ''}`;
+    if (!kinds.has(kind)) kinds.set(kind, []);
+    kinds.get(kind).push(el);
+  }
+  const sample = [...kinds.values()].flatMap((list) => [...new Set([list[0], list[list.length >> 1], list[list.length - 1]])]);
+  // A toast lets taps through and leaves by itself, so it never counts as covering.
+  document.querySelectorAll('[class*=toast]').forEach((t) => t.style.setProperty('pointer-events', 'none', 'important'));
+  const topAt = (x, y) => document.elementFromPoint(Math.min(vw - 1, Math.max(0, x)), Math.min(vh - 1, Math.max(0, y)));
+  const pinned = (el) => {
+    for (let p = el; p && p !== document.body; p = p.parentElement) if (css(p).position === 'fixed') return p;
+    return null;
+  };
+  for (const el of sample) {
+    if (!el.isConnected || css(el).pointerEvents === 'none') continue;
+    el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+    const r = el.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    if (cx < 0 || cy < 0 || cx >= vw || cy >= vh) {
+      add('unreachable', el, `center ${Math.round(cx)},${Math.round(cy)} on ${vw}x${vh}`);
+      continue;
+    }
+    const wrap = el.closest('label');
+    const hits = (x, y) => {
+      const t = topAt(x, y);
+      return Boolean(t) && (el === t || el.contains(t) || Boolean(wrap && wrap.contains(t)));
+    };
+    /** The same, but an open window over the edge of a control does not make the control small. */
+    const reaches = (x, y) => {
+      const open = topAt(x, y)?.closest('dialog, [role=dialog], [role=menu], [popover]');
+      return hits(x, y) || Boolean(open && !open.contains(el));
+    };
+    const top = topAt(cx, cy);
+    if (top && !hits(cx, cy) && !top.contains(el)) {
+      // An open window or menu covers the page behind it until it is closed.
+      const open = top.closest('dialog, [role=dialog], [role=menu], [popover]');
+      if (open && !open.contains(el)) continue;
+      // A sheet or dialog on top of the page is supposed to cover it.
+      const layer = pinned(top);
+      if (!(layer && !layer.contains(el)) && !el.matches('input[type=checkbox], input[type=radio], input[type=file]')) add('covered', el, `by ${label(top)}`);
+      else if (layer && !layer.contains(el) && !layer.closest('[role=dialog], [aria-modal=true]') && layer.getBoundingClientRect().height < vh * 0.5) add('covered', el, `by ${label(layer)}`);
+      continue;
+    }
+    if (!touch || el.matches('input[type=range]') || (el.tagName === 'A' && css(el).display === 'inline')) continue;
+    const box = wrap && el.matches('input') ? wrap.getBoundingClientRect() : r;
+    // A pseudo-element may widen the real hit area, so ask the page itself.
+    const wide = box.width >= 39.5 || (reaches(cx - 19, cy) && reaches(cx + 19, cy));
+    const tall = box.height >= 39.5 || (reaches(cx, cy - 19) && reaches(cx, cy + 19));
+    if (!wide || !tall) add('hard-to-tap', el, `${Math.round(box.width)}x${Math.round(box.height)}`);
+  }
+  return issues;
+}
+
+const args = Object.fromEntries(
+  process.argv.slice(2).map((a) => {
+    const [k, v] = a.replace(/^--/, '').split('=');
+    return [k, v === undefined ? true : v];
+  }),
+);
+const listArg = (value) => (typeof value === 'string' ? value.split(',').filter(Boolean) : null);
+const matches = (name, wanted) => !wanted || wanted.some((w) => name.includes(w));
+
+function freePort() {
+  return new Promise((resolve) => {
+    const s = net.createServer();
+    s.listen(0, '127.0.0.1', () => {
+      const { port } = s.address();
+      s.close(() => resolve(port));
+    });
+  });
+}
+
+async function startIsolatedServer() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaptap-screens-'));
+  const dbPath = path.join(dir, 'audit.sqlite');
+  const source = path.join(ROOT, 'data', 'flaptap.sqlite');
+  if (fs.existsSync(source)) {
+    const src = new DatabaseSync(source, { readOnly: true });
+    src.exec(`VACUUM INTO '${dbPath.replace(/'/g, "''")}'`);
+    src.close();
+  }
+  const port = await freePort();
+  const server = spawn(process.execPath, [path.join(ROOT, 'backend', 'dist', 'main.js')], {
+    cwd: path.join(ROOT, 'backend'),
+    env: {
+      ...process.env,
+      PORT: String(port),
+      HOST: '127.0.0.1',
+      NODE_ENV: 'development',
+      FLAPTAP_SQLITE_PATH: dbPath,
+      FLAPTAP_LIVE_TRANSCRIPTS: 'off',
+      FLAPTAP_GUARD_STATE_PATH: path.join(dir, 'guard.json'),
+    },
+    stdio: 'ignore',
+  });
+  const base = `http://127.0.0.1:${port}`;
+  const stop = () => {
+    server.kill('SIGTERM');
+    fs.rmSync(dir, { recursive: true, force: true });
+  };
+  for (let i = 0; ; i++) {
+    try {
+      if ((await fetch(`${base}/api/auth/me`)).ok) break;
+    } catch {}
+    if (i > 100) {
+      stop();
+      throw new Error('The audit server did not start. Run `npm run build` first.');
+    }
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  const account = { email: `screens.${Date.now()}@flaptap.test`, password: `Audit-${Date.now()}-x`, name: 'Screen Audit' };
+  const auth = await (
+    await fetch(`${base}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(account),
+    })
+  ).json();
+
+  // Give the test account the busiest account's content, inside the temporary copy only.
+  const db = new DatabaseSync(dbPath);
+  db.exec('PRAGMA foreign_keys=OFF; PRAGMA busy_timeout=5000');
+  const owner = db.prepare('SELECT user_id u FROM lessons GROUP BY 1 ORDER BY COUNT(*) DESC LIMIT 1').get()?.u;
+  const busiest = db.prepare('SELECT user_id u FROM practice_logs GROUP BY 1 ORDER BY COUNT(*) DESC LIMIT 1').get()?.u || owner;
+  if (busiest) {
+    for (const t of db.prepare("SELECT name, sql FROM sqlite_master WHERE type='table'").all()) {
+      if (!/\buser_id\b/.test(t.sql) || t.name === 'auth_sessions') continue;
+      db.prepare(`UPDATE OR REPLACE "${t.name}" SET user_id = ? WHERE user_id = ?`).run(auth.user.id, busiest);
+    }
+  }
+  const first = (table, order = 'rowid DESC') =>
+    db.prepare(`SELECT id FROM ${table} WHERE user_id = ? ORDER BY ${order} LIMIT 1`).get(auth.user.id)?.id;
+  const ids = {
+    lesson: first('lessons', 'sentences_count DESC'),
+    note: first('american_extractor_notes'),
+    item: first('learning_library_items'),
+    thread: first('ai_chat_threads'),
+    feed: first('channel_feeds'),
+    video: first('channel_videos'),
+  };
+  db.close();
+  return { base, stop, auth, ids };
+}
+
+const viewport = (screen) => ({
+  width: screen.w,
+  height: screen.h,
+  isMobile: Boolean(screen.touch),
+  hasTouch: Boolean(screen.touch),
+  deviceScaleFactor: 1,
+});
+
+async function openTab(browser, env, screen, lang, theme, guest) {
+  const context = await browser.createBrowserContext();
+  const page = await context.newPage();
+  await page.setViewport(viewport(screen));
+  await page.setRequestInterception(true);
+  page.on('request', (r) => {
+    const u = r.url();
+    if (u.startsWith(env.base) || /^(data|blob|about):/.test(u)) r.continue();
+    else r.abort();
+  });
+  if (!guest) await context.setCookie({ name: 'flaptap_session', value: env.auth.token, domain: '127.0.0.1', path: '/' });
+  await page.evaluateOnNewDocument(
+    (a) => {
+      localStorage.setItem('flaptap_ui_lang', a.lang);
+      localStorage.setItem('flaptap_theme', a.theme);
+      if (a.guest) return;
+      localStorage.setItem('flaptap_auth_token', a.token);
+      localStorage.setItem('flaptap_user', JSON.stringify(a.user));
+    },
+    { lang, theme, guest, token: env.auth.token, user: env.auth.user },
+  );
+  return { context, page };
+}
+
+/** Placeholders always fit, so a page that still shows them has not been checked. */
+const isLoaded = () =>
+  !(location.pathname === '/studio' && !document.querySelector('.sentence-driller-card, .course-empty, .studio-pending-transcript-card')) &&
+  ![...document.querySelectorAll('[class*="skel"], [aria-busy="true"]')].some((el) => el.checkVisibility());
+
+async function settle(page) {
+  await page.waitForNetworkIdle({ idleTime: 150, timeout: 5000 }).catch(() => {});
+  await page.waitForFunction(isLoaded, { timeout: 15000 }).catch(() => {
+    throw new Error('still loading after 15 seconds');
+  });
+  await page.evaluate(async () => {
+    const still = Promise.all(
+      document.getAnimations().map((a) => (a.effect?.getComputedTiming().iterations === Infinity ? null : a.finished.catch(() => null))),
+    );
+    await Promise.race([still, new Promise((r) => setTimeout(r, 900))]);
+  });
+}
+
+async function run() {
+  const screens = SCREENS.filter((s) => matches(s.name, listArg(args.screen)) && (!args.quick || s.quick));
+  const langs = listArg(args.lang) || ['en'];
+  const themes = listArg(args.theme) || ['light'];
+  const env = await startIsolatedServer();
+  const pages = buildPages(env.ids).filter((p) => matches(p.name, listArg(args.page)));
+  fs.mkdirSync(OUT_DIR, { recursive: true });
+  const browser = await puppeteer.launch({ headless: true });
+  const [shard, shards] = String(args.shard || '1/1').split('/').map(Number);
+  // One job is one page on every screen of one kind: the page loads once and is then resized, the
+  // way a rotated phone or a dragged window does it.
+  const jobs = [];
+  pages.forEach((p, i) => {
+    if (i % shards !== shard - 1) return;
+    for (const lang of langs) for (const theme of themes) for (const touch of [true, false]) {
+      const list = screens.filter((s) => Boolean(s.touch) === touch);
+      if (args.fresh) jobs.push(...list.map((s) => ({ p, lang, theme, list: [s] })));
+      else if (list.length) jobs.push({ p, lang, theme, list });
+    }
+  });
+  const found = [];
+  let checked = 0;
+  const worker = async () => {
+    for (let job = jobs.shift(); job; job = jobs.shift()) {
+      const { p, lang, theme, list } = job;
+      const { context, page } = await openTab(browser, env, list[0], lang, theme, p.guest);
+      let errors = [];
+      page.on('pageerror', (e) => errors.push(String(e.message || e)));
+      for (const [i, screen] of list.entries()) {
+        const where = { page: p.name, screen: screen.name, lang, theme };
+        try {
+          await page.setViewport(viewport(screen));
+          if (i === 0 || p.toggles) await page.goto(env.base + p.path, { waitUntil: 'load', timeout: 30000 });
+          await settle(page);
+          if (p.act) {
+            if ((await p.act(page)) === false) continue;
+            await settle(page);
+          }
+          if (args.shots) await page.screenshot({ path: path.join(OUT_DIR, `${p.name}__${screen.name}__${lang}__${theme}.png`) });
+          for (const issue of await page.evaluate(inspectPage, Boolean(screen.touch))) found.push({ ...where, ...issue });
+          for (const e of errors) found.push({ ...where, rule: 'script-error', target: 'page', detail: e.slice(0, 160) });
+          await page.evaluate(() => scrollTo(0, 0));
+          checked++;
+        } catch (e) {
+          found.push({ ...where, rule: 'did-not-open', target: 'page', detail: String(e.message || e).slice(0, 160) });
+        }
+        errors = [];
+      }
+      await context.close();
+    }
+  };
+  try {
+    await Promise.all(Array.from({ length: Number(args.jobs) || Math.max(2, Math.min(6, os.cpus().length >> 1)) }, worker));
+  } finally {
+    await browser.close();
+    env.stop();
+  }
+  return { found, checked, screens: screens.length, pages: pages.length };
+}
+
+function report({ found, checked, screens, pages }) {
+  const groups = new Map();
+  for (const f of found) {
+    const key = `${f.rule}|${f.page}|${f.target.replace(/ ".*/, '')}`;
+    if (!groups.has(key)) groups.set(key, { ...f, screens: new Set() });
+    groups.get(key).screens.add(f.lang === 'en' ? f.screen : `${f.screen}/${f.lang}`);
+  }
+  const rows = [...groups.values()].sort((a, b) => a.rule.localeCompare(b.rule) || b.screens.size - a.screens.size);
+  for (const g of rows) {
+    const names = [...g.screens];
+    console.log(`${g.rule}  ${g.page}  ${g.target}  (${g.detail})  on ${names.length}: ${names.slice(0, 4).join(', ')}${names.length > 4 ? ', ...' : ''}`);
+  }
+  fs.writeFileSync(path.join(OUT_DIR, `report${args.shard ? `-${String(args.shard).replace('/', 'of')}` : ''}.json`), JSON.stringify(found, null, 1));
+  console.log(`\nChecked ${checked} page and screen combinations (${pages} pages, ${screens} screens): ${rows.length} problems.`);
+  return rows.length;
+}
+
+run()
+  .then((result) => process.exit(report(result) || !result.checked ? 1 : 0))
+  .catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });

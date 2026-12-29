@@ -1,6 +1,7 @@
 /* ==========================================================================
    FLAPTAP LENSES — INSPECTOR
-   The card behind a coloured phrase: plays it in the video and explains it.
+   The card behind a coloured phrase. Text on top, every button in the action
+   row at the bottom: nothing to press sits inside what there is to read.
    ========================================================================== */
 
 (function () {
@@ -8,10 +9,13 @@
 
   const store = window.FlaptapLensStore;
   const { escapeHtml } = window.FlaptapUtils;
-  const icon = (name) => `<svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#${name}"></use></svg>`;
+  const icon = window.FlaptapIcon;
   /** Same natural lead-in and decay the studio uses for single words. */
   const LEAD_MS = 25;
   const TAIL_MS = 55;
+  /** The line under the card finishes unfolding in this time (--ap-glide). */
+  const GLIDE_MS = 440;
+  const RTL = /[\u0590-\u08FF\uFB1D-\uFEFC]/;
 
   let root = null;
   let current = null;
@@ -19,6 +23,11 @@
   let anchor = null;
   let failure = '';
   let looping = false;
+  /** The explanation on screen, and the term that has already made its entrance. */
+  let shownCard = null;
+  let entered = null;
+  /** Stays on the same view from word to word. */
+  let view = 'meaning';
 
   const bridge = () => window.FlaptapStudioBridge;
 
@@ -32,6 +41,7 @@
     root.hidden = true;
     document.body.append(root);
     root.addEventListener('click', onClick);
+    root.addEventListener('keydown', onTabKey);
     return root;
   }
 
@@ -56,6 +66,7 @@
     position();
     if (play) playPhrase();
     requestAnimationFrame(position);
+    setTimeout(position, GLIDE_MS);
     if (!store.getCard(current)) loadCard();
   }
 
@@ -69,7 +80,8 @@
     } catch (err) {
       if (current === requested) failure = store.friendlyError(err?.message);
     }
-    if (current === requested) {
+    // The store has already drawn the explanation if it arrived.
+    if (current === requested && failure) {
       render();
       position();
     }
@@ -80,6 +92,7 @@
     root.hidden = true;
     if (looping) bridge().pausePlayback();
     current = null;
+    entered = null;
     looping = false;
     anchor = null;
     return true;
@@ -90,7 +103,13 @@
     bridge().playRange((current.startMs - LEAD_MS) / 1000, (current.endMs + TAIL_MS) / 1000, {
       rangeKey: `lens-${current.id}`, label: current.quote, loop,
     });
-    root?.querySelector('[data-lens-act="loop"]')?.setAttribute('aria-pressed', String(loop));
+    syncActions();
+  }
+
+  function stopLoop() {
+    looping = false;
+    bridge().pausePlayback();
+    syncActions();
   }
 
   function playLine() {
@@ -98,7 +117,7 @@
     bridge().playRange(current.lineStartMs / 1000, current.lineEndMs / 1000, {
       rangeKey: `lens-line-${current.id}`, label: 'Full line',
     });
-    render();
+    syncActions();
   }
 
   function step(delta) {
@@ -113,110 +132,190 @@
     }
   }
 
-  async function onClick(e) {
-    const tab = e.target.closest('[data-lens-tab]');
-    if (tab) return show(siblings[Number(tab.dataset.lensTab)], { play: false });
-    const act = e.target.closest('[data-lens-act]')?.dataset.lensAct;
-    if (!act) return;
+  function setView(next) {
+    view = next;
+    root.querySelector('.li-views')?.style.setProperty('--at', views(shownCard).findIndex((v) => v.id === next));
+    root.querySelectorAll('[data-lens-view]').forEach((tab) => {
+      const on = tab.dataset.lensView === next;
+      tab.setAttribute('aria-selected', String(on));
+      tab.tabIndex = on ? 0 : -1;
+    });
+    root.querySelectorAll('.li-panel').forEach((panel) => panel.classList.toggle('is-on', panel.id === `li-panel-${next}`));
+  }
+
+  function onTabKey(e) {
+    const tab = e.target.closest('[data-lens-view]');
+    const delta = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!tab || !delta) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const tabs = [...root.querySelectorAll('[data-lens-view]')];
+    const next = tabs.at((tabs.indexOf(tab) + delta) % tabs.length);
+    setView(next.dataset.lensView);
+    next.focus();
+  }
+
+  function openMore() {
     const finding = current;
-    const card = store.getCard(finding);
+    window.FlaptapPopup.choose({
+      anchor: () => root.querySelector('[data-lens-act="more"]'),
+      title: 'More actions',
+      options: [
+        { id: 'line', icon: 'play', label: 'Play full sentence' },
+        { id: 'remove', icon: 'trash', label: 'Remove from list' },
+      ],
+      onPick: (id) => run(id, finding),
+    });
+  }
+
+  const ACTIONS = {
+    close,
+    play: () => playPhrase(),
+    loop: () => (looping ? stopLoop() : playPhrase({ loop: true })),
+    line: playLine,
+    next: () => step(1),
+    prev: () => step(-1),
+    retry: loadCard,
+    more: openMore,
+    known: (finding) => store.setKnown(finding.termKey, !store.state.known.has(finding.termKey)),
+    async remove(finding) {
+      await store.removeFinding(finding);
+      close();
+    },
+    async save(finding) {
+      const card = store.getCard(finding);
+      await bridge().saveVocabulary({
+        term: finding.quote,
+        ipa: card?.ipa,
+        partOfSpeech: finding.kind,
+        definition: card?.meaning,
+        translation: card?.gloss,
+        contextSentence: finding.lineText,
+        timestampSec: finding.startMs / 1000,
+      });
+      if (current) syncActions();
+    },
+    ask(finding) {
+      close();
+      bridge().openAskAi(`Explain "${finding.quote}" as used here: "${finding.lineText}"`);
+    },
+  };
+
+  async function run(act, finding) {
     try {
-      if (act === 'close') close();
-      else if (act === 'play') playPhrase();
-      else if (act === 'loop') looping ? (bridge().pausePlayback(), (looping = false), render()) : playPhrase({ loop: true });
-      else if (act === 'line') playLine();
-      else if (act === 'next') step(1);
-      else if (act === 'prev') step(-1);
-      else if (act === 'retry') loadCard();
-      else if (act === 'known') {
-        await store.setKnown(finding.termKey, !store.state.known.has(finding.termKey));
-        render();
-      } else if (act === 'remove') {
-        await store.removeFinding(finding);
-        close();
-      } else if (act === 'save') {
-        await bridge().saveVocabulary({
-          term: finding.quote,
-          ipa: card?.ipa,
-          partOfSpeech: finding.kind,
-          definition: card?.meaning,
-          translation: card?.gloss,
-          contextSentence: finding.lineText,
-          timestampSec: finding.startMs / 1000,
-        });
-        render();
-      } else if (act === 'ask') {
-        close();
-        bridge().openAskAi(`Explain "${finding.quote}" as used here: "${finding.lineText}"`);
-      }
+      await ACTIONS[act](finding);
     } catch (err) {
       bridge().showToast(err?.message || 'That did not work. Try again.');
     }
   }
 
+  function onClick(e) {
+    const lensTab = e.target.closest('[data-lens-tab]');
+    if (lensTab) return show(siblings[Number(lensTab.dataset.lensTab)], { play: false });
+    const viewTab = e.target.closest('[data-lens-view]');
+    if (viewTab) return setView(viewTab.dataset.lensView);
+    const act = e.target.closest('[data-lens-act]')?.dataset.lensAct;
+    if (act && current) run(act, current);
+  }
+
+  /* ---- Drawing ---- */
+
   function render() {
-    const lens = store.getLens(current.lensId);
     const card = store.getCard(current);
-    const all = occurrences();
-    const known = store.state.known.has(current.termKey);
-    const saved = bridge().isTermSaved(current.quote);
-    root.style.setProperty('--lens', lens.color);
+    shownCard = card;
+    root.style.setProperty('--lens', store.getLens(current.lensId).color);
+    root.classList.toggle('is-fresh', Boolean(card) && entered !== current.termKey);
+    if (card) entered = current.termKey;
     root.innerHTML = `
-      <header class="li-head">
-        ${
-          siblings.length > 1
-            ? `<div class="li-tabs" role="tablist">${siblings.map((f, i) => {
-                const l = store.getLens(f.lensId);
-                return `<button type="button" role="tab" data-lens-tab="${i}" aria-selected="${f === current}" style="--lens:${l.color}"><i class="lens-dot"></i>${escapeHtml(l.name)}</button>`;
-              }).join('')}</div>`
-            : `<span class="li-lens"><i class="lens-dot"></i>${escapeHtml(lens.name)}</span>`
-        }
-        <span class="li-tags">
-          ${current.kind ? `<span>${escapeHtml(current.kind)}</span>` : ''}
-          ${current.cefr ? `<span class="ltr-num">${escapeHtml(current.cefr)}</span>` : ''}
-          <span>${escapeHtml(current.register)}</span>
-        </span>
-        <button type="button" class="li-icon" data-lens-act="close" aria-label="Close">${icon('x')}</button>
-      </header>
-      <div class="li-term">
-        <strong dir="ltr">${escapeHtml(current.quote)}</strong>
-        ${card?.ipa ? `<span class="li-ipa" dir="ltr">${escapeHtml(card.ipa)}</span>` : ''}
-      </div>
-      <div class="li-transport" role="group" aria-label="Play in the video">
-        <button type="button" class="li-play" data-lens-act="play">${icon('play')}<span>Phrase</span></button>
-        <button type="button" data-lens-act="loop" aria-pressed="${looping}">${icon('repeat')}<span>Loop</span></button>
-        <button type="button" data-lens-act="line">${icon('volume-2')}<span>Line</span></button>
-        ${
-          all.length > 1
-            ? `<span class="li-steps"><button type="button" class="li-icon" data-lens-act="prev" aria-label="Previous time it is said">${icon('chevron-left')}</button>
-               <span class="ltr-num">${all.indexOf(current) + 1}/${all.length}</span>
-               <button type="button" class="li-icon" data-lens-act="next" aria-label="Next time it is said">${icon('chevron-right')}</button></span>`
-            : ''
-        }
+      ${renderHead()}
+      <div class="li-term" dir="ltr">
+        <strong>${escapeHtml(current.quote)}</strong>
+        ${card?.ipa ? `<span>${escapeHtml(card.ipa)}</span>` : ''}
       </div>
       ${card ? renderCard(card) : failure ? renderFailure() : renderSkeleton()}
-      <footer class="li-foot">
-        <button type="button" data-lens-act="save" ${saved ? 'disabled' : ''}>${icon('bookmark')}<span>${saved ? 'Saved' : 'Save'}</span></button>
-        <button type="button" data-lens-act="known" aria-pressed="${known}">${icon('check')}<span>${known ? 'Known' : 'I know this'}</span></button>
-        <button type="button" data-lens-act="ask">${icon('message-square')}<span>Ask AI</span></button>
-        <button type="button" class="li-icon li-remove" data-lens-act="remove" title="Not useful: remove it" aria-label="Remove this item">${icon('trash')}</button>
-      </footer>`;
+      <div class="li-actions" role="group" aria-label="Actions">
+        ${actionButton('play', 'volume-2', 'Listen')}
+        ${actionButton('loop', 'repeat', 'Repeat')}
+        ${actionButton('save', 'bookmark', 'Save')}
+        ${actionButton('known', 'check', 'I know it')}
+        ${actionButton('ask', 'message-square', 'Ask AI')}
+      </div>`;
+    syncActions();
+    if (card) setView(views(card).some((v) => v.id === view) ? view : 'meaning');
+  }
+
+  function renderHead() {
+    const all = occurrences();
+    const lensLabel = (f) => `<i class="lens-dot"></i>${escapeHtml(store.getLens(f.lensId).name)}`;
+    const lenses = siblings.length > 1
+      ? `<div class="li-lenses" role="tablist" aria-label="Lens">${siblings.map((f, i) => `
+          <button type="button" role="tab" data-lens-tab="${i}" aria-selected="${f === current}" style="--lens:${store.getLens(f.lensId).color}">${lensLabel(f)}</button>`).join('')}</div>`
+      : `<span class="li-lens">${lensLabel(current)}</span>`;
+    return `
+      <header class="li-head">
+        ${lenses}
+        ${current.cefr ? `<span class="li-level ltr-num" title="Level">${escapeHtml(current.cefr)}</span>` : ''}
+        <span class="li-tools">
+          ${all.length > 1
+            ? `<button type="button" class="li-icon" data-lens-act="prev" title="Previous mention" aria-label="Previous mention">${icon('chevron-left')}</button>
+               <span class="li-count ltr-num">${all.indexOf(current) + 1} of ${all.length}</span>
+               <button type="button" class="li-icon" data-lens-act="next" title="Next mention" aria-label="Next mention">${icon('chevron-right')}</button>`
+            : ''}
+          <button type="button" class="li-icon" data-lens-act="more" title="More" aria-label="More" aria-haspopup="menu" aria-expanded="false">${icon('more-horizontal')}</button>
+          <button type="button" class="li-icon" data-lens-act="close" title="Close" aria-label="Close">${icon('x')}</button>
+        </span>
+      </header>`;
+  }
+
+  const actionButton = (act, glyph, label) => `
+    <button type="button" class="li-action" data-lens-act="${act}"><i aria-hidden="true">${icon(glyph)}</i><span>${label}</span></button>`;
+
+  /** Pressed states change in place, so the button you pressed keeps focus and can animate. */
+  function syncActions() {
+    if (!root || !current) return;
+    const mark = (act, on, label) => {
+      const button = root.querySelector(`[data-lens-act="${act}"]`);
+      if (!button) return null;
+      button.setAttribute('aria-pressed', String(on));
+      button.querySelector('span').textContent = label;
+      return button;
+    };
+    const saved = bridge().isTermSaved(current.quote);
+    const known = store.state.known.has(current.termKey);
+    mark('loop', looping, 'Repeat');
+    mark('known', known, known ? 'Known' : 'I know it');
+    const save = mark('save', saved, saved ? 'Saved' : 'Save');
+    if (save) save.disabled = saved;
+  }
+
+  /** The three things to know about a word. One is on screen at a time. */
+  function views(card) {
+    // One direction for everything written in the reader's language, so its edge never moves.
+    const dir = RTL.test(`${card.gloss || ''}${card.explanation || ''}`) ? 'rtl' : 'ltr';
+    const text = (tag, cls, value, d = dir) => (value ? `<${tag} class="${cls}" dir="${d}">${escapeHtml(value)}</${tag}>` : '');
+    return [
+      { id: 'meaning', label: 'Meaning', html: text('p', 'li-lead', card.gloss || card.meaning, card.gloss ? dir : 'ltr') + text('p', 'li-text', card.explanation) },
+      {
+        id: 'example',
+        label: 'Example',
+        html: card.example
+          ? text('p', 'li-lead is-sentence', card.example, 'ltr') + text('p', 'li-text', card.exampleGloss)
+            + (card.alternatives?.length ? `<p class="li-similar" dir="ltr"><span>Similar</span>${card.alternatives.map((a) => `<b>${escapeHtml(a)}</b>`).join('')}</p>` : '')
+          : '',
+      },
+      { id: 'sound', label: 'Pronunciation', html: text('p', 'li-lead', card.spokenForm, 'ltr') + text('p', 'li-text', card.soundTip) },
+    ].filter((v) => v.html);
   }
 
   function renderCard(card) {
-    const row = (label, html) => (html ? `<div class="li-row"><dt>${label}</dt><dd>${html}</dd></div>` : '');
-    const auto = (text) => `<span dir="auto">${escapeHtml(text)}</span>`;
+    const list = views(card);
     return `
-      <div class="li-body">
-        ${card.gloss ? `<p class="li-gloss" dir="auto">${escapeHtml(card.gloss)}</p>` : ''}
-        <p class="li-meaning" dir="ltr">${escapeHtml(card.meaning)}</p>
-        <dl>
-          ${row('Here', card.explanation && auto(card.explanation))}
-          ${row('Say it', [card.spokenForm && `<b dir="ltr">${escapeHtml(card.spokenForm)}</b>`, card.soundTip && auto(card.soundTip)].filter(Boolean).join('<br>'))}
-          ${row('Example', card.example && [`<span dir="ltr">${escapeHtml(card.example)}</span>`, card.exampleGloss && `<small dir="auto">${escapeHtml(card.exampleGloss)}</small>`].filter(Boolean).join(''))}
-          ${row('Or say', card.alternatives.map((a) => `<span class="li-alt" dir="ltr">${escapeHtml(a)}</span>`).join(''))}
-        </dl>
-      </div>`;
+      ${list.length > 1
+        ? `<div class="lc-seg li-views" role="tablist" aria-label="About this phrase" style="--of:${list.length}">${list.map((v) => `
+            <button type="button" role="tab" id="li-tab-${v.id}" aria-controls="li-panel-${v.id}" data-lens-view="${v.id}">${v.label}</button>`).join('')}</div>`
+        : ''}
+      <div class="li-body">${list.map((v) => `
+        <section class="li-panel" role="tabpanel" id="li-panel-${v.id}" aria-label="${v.label}">${v.html}</section>`).join('')}</div>`;
   }
 
   const renderFailure = () => `
@@ -229,7 +328,8 @@
   /** Next to the phrase where there is room; CSS turns it into a bottom sheet on phones. */
   function position() {
     if (!root || root.hidden || window.innerWidth <= 768) return;
-    const box = root.getBoundingClientRect();
+    // Layout size: the opening animation scales the drawn box.
+    const box = { width: root.offsetWidth, height: root.offsetHeight };
     const word = anchor?.isConnected && anchor.offsetParent ? anchor.getBoundingClientRect() : null;
     // Opens below the whole line, so the sentence and its controls stay in view.
     const line = word && (anchor.closest('.sentence-driller-card')?.getBoundingClientRect() || word);
@@ -243,19 +343,23 @@
       top = target.bottom + 10;
       if (top > maxTop) top = target.top - box.height - 10 >= margin ? target.top - box.height - 10 : maxTop;
     }
+    // It grows out of the phrase that opened it.
+    const above = target && top < target.top;
+    if (word) root.style.transformOrigin = `${Math.round(word.left + word.width / 2 - left)}px ${above ? '100%' : '0'}`;
+    root.style.setProperty('--li-from', above ? '10px' : '-10px');
     root.style.left = `${Math.round(left)}px`;
     root.style.top = `${Math.round(top)}px`;
   }
 
   store.subscribe((reason) => {
     if (!current || root.hidden || reason === 'run') return;
-    if (reason === 'cards' && !root.querySelector('.li-skeleton')) return;
     if (!store.state.findings.includes(current)) {
       const same = store.state.findings.find((f) => f.id === current.id);
       if (!same) return void close();
       siblings = siblings.map((s) => (s === current ? same : s));
       current = same;
     }
+    if (store.getCard(current) === shownCard) return void syncActions();
     render();
     position();
   });

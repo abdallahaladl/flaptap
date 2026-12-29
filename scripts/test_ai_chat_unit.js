@@ -113,6 +113,7 @@ function run() {
     const vm = require('vm');
     const src = fs.readFileSync(${JSON.stringify(markdownPath)}, 'utf8');
     const sandbox = { window: {} };
+    vm.runInNewContext(fs.readFileSync(${JSON.stringify(path.resolve(__dirname, '../frontend/shared-utils.js'))}, 'utf8'), sandbox);
     vm.runInNewContext(src, sandbox);
     const Md = sandbox.window.FlaptapAiChatMarkdown;
     const fixture = [

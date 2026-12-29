@@ -569,7 +569,7 @@
             <span id="wp-pos" class="vocab-pos"></span>
             ${window.FlaptapCopy ? window.FlaptapCopy.sourceButtonHtml('#wp-term', { className: 'icon-action icon-action--xs' }) : ''}
             <button type="button" class="icon-btn" style="width: 26px; height: 26px;" id="wp-close-btn" aria-label="Close definition">
-              <svg width="13" height="13" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#x"></use></svg>
+              <svg width="13" height="13" aria-hidden="true" focusable="false"><use href="/icons.svg#x"></use></svg>
             </button>
           </div>
         </div>
@@ -636,7 +636,7 @@
           speakBtn.style.cssText = 'height: 32px; font-size: 0.78rem;';
           speakBtn.hidden = true;
           speakBtn.innerHTML =
-            '<svg width="13" height="13" aria-hidden="true" focusable="false"><use href="/icons-fill.svg#volume-2"></use></svg> <span>Pronounce</span>';
+            '<svg width="13" height="13" aria-hidden="true" focusable="false"><use href="/icons.svg#volume-2"></use></svg> <span>Pronounce</span>';
           playBtn.insertAdjacentElement('afterend', speakBtn);
         }
       }

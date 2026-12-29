@@ -201,6 +201,7 @@
     const busy =
       document.querySelector('.scb-popover:not([hidden]), .studio-slide-drawer:not([hidden]), dialog[open]') ||
       window.FlaptapLensInspector.isOpen() ||
+      window.FlaptapPopup.isOpen() ||
       document.querySelector(':is(.studio-topbar, .studio-media-console, .cine-frame .cf-bar):is(:hover, :has(:focus-visible))');
     if (playing && !busy) document.documentElement.setAttribute('data-cinema-idle', '');
     else idleTimer = setTimeout(rest, IDLE_MS);

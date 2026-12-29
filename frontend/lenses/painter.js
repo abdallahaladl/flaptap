@@ -44,8 +44,20 @@
         if (endMs <= f.endMs + ROUNDING_MS) hits.push(f);
       }
       if (!hits.length) return;
-      paintWord(word, hits, startMs, endMs);
+      paintWord(word, hits);
       painted.add(word);
+    });
+    markEnds(words);
+  }
+
+  /** A phrase starts and ends where its neighbours stop sharing it. Word times can fall short of the finding's. */
+  function markEnds(words) {
+    const phrase = (word) => word?.dataset.lensIds?.split(' ')[0];
+    words.forEach((word, i) => {
+      const own = phrase(word);
+      if (!own) return;
+      word.classList.toggle('is-lens-start', phrase(words[i - 1]) !== own);
+      word.classList.toggle('is-lens-end', phrase(words[i + 1]) !== own);
     });
   }
 
@@ -60,11 +72,9 @@
     return low;
   }
 
-  function paintWord(word, hits, startMs, endMs) {
+  function paintWord(word, hits) {
     const [first, second] = hits;
     word.classList.add('lens-mark');
-    word.classList.toggle('is-lens-start', startMs <= first.startMs + ROUNDING_MS);
-    word.classList.toggle('is-lens-end', endMs >= first.endMs - ROUNDING_MS);
     word.classList.toggle('has-more-lenses', Boolean(second));
     word.classList.toggle('is-lens-known', store.state.known.has(first.termKey));
     word.style.setProperty('--lens', store.getLens(first.lensId).color);

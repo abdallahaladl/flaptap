@@ -235,7 +235,7 @@ export class TranscriptService {
 
     if (!data?.cues?.length) {
       throw new UnprocessableEntityException({
-        message: 'This video has no English captions available to shadow.',
+        message: 'This video has no captions available to shadow.',
         code: 'no_captions',
       });
     }

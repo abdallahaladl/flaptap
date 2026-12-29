@@ -15,7 +15,7 @@
   --ft-done-border: rgba(22, 163, 106, 0.30);
   --ft-done-wash: rgba(22, 163, 106, 0.12);
   --ft-done-glow: rgba(22, 163, 106, 0.08);
-  --ft-sticky-top: 55px;
+  --ft-sticky-top: calc(55px + env(safe-area-inset-top, 0px));
   --ft-scroll-clearance: 188px;
 }
 
@@ -201,7 +201,7 @@
 .ft-ring-pct {
   position: absolute;
   font-family: var(--ap-font-mono);
-  font-size: 0.62rem;
+  font-size: 0.6875rem;
   font-weight: 700;
   color: var(--ap-text-primary);
 }
@@ -598,6 +598,10 @@
 }
 
 @media (max-width: 640px) {
+  .ft-dock-toggles {
+    flex-shrink: 1;
+  }
+
   .ft-sticky-dock {
     padding: 10px 12px;
     border-radius: 18px;

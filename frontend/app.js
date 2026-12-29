@@ -21,7 +21,7 @@
       navDialogue: 'Dialogues',
       navPronunciation: 'Phonetics',
       navThinkAloud: 'Think Aloud',
-      navChannels: 'Study Radar',
+      navContentPlus: 'Content Plus',
       navExtractor: 'Phrase Miner',
       navLearningLibrary: 'Phrase Builder',
       navAiChat: 'AI Chat',
@@ -196,7 +196,7 @@
       navDialogue: 'الحوارات',
       navPronunciation: 'الصوتيات',
       navThinkAloud: 'فكّر بصوت عالٍ',
-      navChannels: 'رادار الدراسة',
+      navContentPlus: 'Content Plus',
       navExtractor: 'استخراج العبارات',
       navLearningLibrary: 'بناء العبارات',
       navAiChat: 'محادثة AI',
@@ -315,7 +315,7 @@
       navDialogue: 'Diálogos',
       navPronunciation: 'Fonética',
       navThinkAloud: 'Think Aloud',
-      navChannels: 'Study Radar',
+      navContentPlus: 'Content Plus',
       navExtractor: 'Extractor',
       navLearningLibrary: 'Creador',
       navAiChat: 'Chat IA',
@@ -349,7 +349,7 @@
       navDialogue: 'Dialogues',
       navPronunciation: 'Phonétique',
       navThinkAloud: 'Think Aloud',
-      navChannels: 'Study Radar',
+      navContentPlus: 'Content Plus',
       navExtractor: 'Extracteur',
       navLearningLibrary: 'Générateur',
       navAiChat: 'Chat IA',
@@ -383,7 +383,7 @@
       navDialogue: 'Dialoge',
       navPronunciation: 'Phonetik',
       navThinkAloud: 'Think Aloud',
-      navChannels: 'Study Radar',
+      navContentPlus: 'Content Plus',
       navExtractor: 'Phrase Miner',
       navLearningLibrary: 'Phrase Builder',
       navAiChat: 'KI-Chat',
@@ -417,7 +417,7 @@
       navDialogue: 'Diyaloglar',
       navPronunciation: 'Fonetik',
       navThinkAloud: 'Sesli Düşün',
-      navChannels: 'Study Radar',
+      navContentPlus: 'Content Plus',
       navExtractor: 'İfade Çıkarıcı',
       navLearningLibrary: 'İfade Üretici',
       navAiChat: 'YZ Sohbet',
@@ -839,7 +839,7 @@
       'dialogue',
       'pronunciation',
       'think-aloud',
-      'channels',
+      'content-plus',
       'ai-chat',
       'vocabulary',
       'history',
@@ -857,7 +857,7 @@
     document.body.classList.toggle('is-extractor-view', section === 'american-extractor');
     document.body.classList.toggle('is-library-view', section === 'learning-library');
     document.body.classList.toggle('is-think-aloud-view', section === 'think-aloud');
-    document.body.classList.toggle('is-channels-view', section === 'channels');
+    document.body.classList.toggle('is-content-plus-view', section === 'content-plus');
     document.body.classList.toggle('is-ai-chat-view', section === 'ai-chat');
     document.body.classList.toggle('is-ai-engines-view', section === 'ai-engines');
     validSections.forEach((name) => {
@@ -870,7 +870,7 @@
     if (section !== 'media-hub') lessonsStickyDock?.disconnect?.();
     if (section !== 'vocabulary') vocabStickyDock?.disconnect?.();
     if (section !== 'think-aloud') window.FlaptapThinkAloud?.onDeactivate?.();
-    if (section !== 'channels') window.FlaptapChannels?.onDeactivate?.();
+    if (section !== 'content-plus') window.FlaptapContentPlus?.onDeactivate?.();
     if (section !== 'ai-chat') window.FlaptapAiChat?.unmountFullPage?.();
     return section;
   }
@@ -944,8 +944,8 @@
       await window.FlaptapLearningLibrary?.init?.(routeState);
     } else if (resolved === 'think-aloud') {
       await window.FlaptapThinkAloud?.init?.(routeState);
-    } else if (resolved === 'channels') {
-      await window.FlaptapChannels?.init?.(routeState);
+    } else if (resolved === 'content-plus') {
+      await window.FlaptapContentPlus?.init?.(routeState);
     } else if (resolved === 'ai-chat') {
       window.FlaptapAiChat?.mountFullPage?.({ threadId: routeState?.noteId || '' });
     } else if (resolved === 'ai-engines') {
@@ -1775,7 +1775,7 @@
          </div>`;
 
     const playOverlayHtml = opts.applePlayOverlay
-      ? `<span class="apple-card-play-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v14l11-7-11-7z"/></svg></span>`
+      ? `<span class="apple-card-play-badge" aria-hidden="true"><svg><use href="/icons.svg#play-solid"></use></svg></span>`
       : '';
 
     const sentencesCount = Number(item.sentencesCount || item.stats?.sentencesCount || 0);
@@ -1828,7 +1828,7 @@
             </div>
             <span class="card-open-cue">
               <span>${escapeHtml(t('openLesson'))}</span>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="5" y1="12" x2="19" y2="12"></line>
                 <polyline points="12 5 19 12 12 19"></polyline>
               </svg>
@@ -2387,7 +2387,7 @@
         return `
           <div class="history-ledger-row${isDone ? ' is-item-completed' : ''}" data-ledger-row="${escapeHtml(item.id)}">
             <div class="ledger-row-left">
-              <input type="checkbox" data-ledger-check="${escapeHtml(item.id)}" ${checked} aria-label="Select ${escapeHtml(item.title)}" />
+              <label class="tap-check"><input type="checkbox" data-ledger-check="${escapeHtml(item.id)}" ${checked} aria-label="Select ${escapeHtml(item.title)}" /></label>
               <div class="ledger-row-main">
                 <div class="ledger-title-check-row">
                   <a href="/studio?id=${encodeURIComponent(item.id)}" class="ledger-row-title">${escapeHtml(item.title)}</a>
@@ -2643,12 +2643,12 @@
           <article class="vocab-card${isDone ? ' is-item-completed' : ''}" data-vocab-id="${escapeHtml(v.id)}">
             <div class="vocab-card-head">
               <div style="display:inline-flex;align-items:center;gap:8px;min-width:0;">
-                <input type="checkbox" class="vocab-select-cb" data-vocab-select="${escapeHtml(v.id)}" ${isSelected ? 'checked' : ''} aria-label="Select ${escapeHtml(v.term)}" />
+                <label class="tap-check"><input type="checkbox" class="vocab-select-cb" data-vocab-select="${escapeHtml(v.id)}" ${isSelected ? 'checked' : ''} aria-label="Select ${escapeHtml(v.term)}" /></label>
                 <h3 class="vocab-term">${escapeHtml(v.term)}</h3>
               </div>
               <div class="vocab-card-top-actions">
                 <button type="button" class="ft-ask-ai-icon-btn" data-vocab-ask-ai="${escapeHtml(v.id)}" aria-label="Ask AI about ${escapeHtml(v.term)}" title="Ask AI about ${escapeHtml(v.term)}">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3Z"></path></svg>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3Z"></path></svg>
                 </button>
                 ${window.FlaptapCopy ? window.FlaptapCopy.buttonHtml(v.term, { className: 'icon-action icon-action--xs' }) : ''}
                 ${v.partOfSpeech ? `<span class="vocab-pos">${escapeHtml(v.partOfSpeech)}</span>` : ''}

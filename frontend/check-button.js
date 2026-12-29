@@ -24,17 +24,7 @@
   const CHECK_ANIM_MS = 560;
   const UNCHECK_ANIM_MS = 260;
 
-  function escapeHtml(value) {
-    if (typeof global.FlaptapUtils?.escapeHtml === 'function') {
-      return global.FlaptapUtils.escapeHtml(value);
-    }
-    return String(value ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
+  const { escapeHtml } = global.FlaptapUtils;
 
   function defaultLabel(checked) {
     return checked ? 'Completed' : 'Mark complete';

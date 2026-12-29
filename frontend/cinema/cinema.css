@@ -26,7 +26,7 @@
 
 /* ---- Cinema ---- */
 
-html[data-cinema] { --cine-bar: 92px; --cine-top: 60px; background: #000; }
+html[data-cinema] { --cine-bar: 92px; --cine-top: 68px; background: #000; }
 html[data-cinema] .studio-body { background: #000; }
 html[data-cinema] .studio-body .cine-only { display: inline-flex; align-items: center; justify-content: center; }
 
@@ -73,9 +73,9 @@ html[data-cinema] [data-cine-place="below"]:not([data-cine-captions="off"], [dat
 html[data-cinema] .studio-body .studio-topbar { position: fixed; inset: 0 0 auto; background: linear-gradient(to bottom, rgba(0, 0, 0, 0.72), transparent); transition: opacity 0.3s, transform 0.3s var(--ap-ease); }
 html[data-cinema] .st-bar { height: var(--cine-top); }
 html[data-cinema] .st-lead .back-library-link { display: none; }
-html[data-cinema] .cine-exit { width: 40px; height: 40px; background: rgba(255, 255, 255, 0.16); color: #fff; }
+html[data-cinema] .cine-exit { background: rgba(255, 255, 255, 0.16); color: #fff; }
 html[data-cinema] .cine-exit:hover { background: rgba(255, 255, 255, 0.28); }
-html[data-cinema] :is(.st-modes, .st-right .studio-progress-pill, .st-right .studio-layout-trigger, .st-right .st-icon) { background: rgba(255, 255, 255, 0.12); }
+html[data-cinema] :is(.st-dock, .st-right .studio-progress-pill, .st-right .studio-layout-trigger, .st-right .st-icon) { background: rgba(255, 255, 255, 0.12); }
 [dir="rtl"] .cine-exit svg { transform: scaleX(-1); }
 
 /* Bottom bar */

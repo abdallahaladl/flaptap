@@ -53,14 +53,7 @@
     return global.FlaptapStudioBridge || null;
   }
 
-  function escapeHtml(value) {
-    if (global.FlaptapUtils?.escapeHtml) return global.FlaptapUtils.escapeHtml(value);
-    return String(value ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
+  const { escapeHtml } = global.FlaptapUtils;
 
   function normWord(value) {
     return String(value || '')

@@ -347,8 +347,8 @@ check(
   arPrompt.systemPrompt.includes('"localizedMeaning"') &&
     arPrompt.systemPrompt.includes('"contextTranslation"') &&
     arPrompt.systemPrompt.includes('"exampleTranslation"') &&
-    /standalone general/i.test(arPrompt.systemPrompt) &&
-    /separated by commas/i.test(arPrompt.systemPrompt) &&
+    /standalone equivalent/i.test(arPrompt.systemPrompt) &&
+    /separated by Arabic commas/i.test(arPrompt.systemPrompt) &&
     !arPrompt.systemPrompt.includes('"contextSentence"'),
   'Non-English prompt enforces standalone comma-separated term meanings plus context/example translations while omitting contextSentence',
 );

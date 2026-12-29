@@ -429,7 +429,7 @@
           <div class="aex-note-title-row">
             <h2 class="aex-note-title" id="aex-note-title">${escapeHtml(note.title || 'Study guide')}</h2>
             <button type="button" class="aex-icon-btn aex-title-edit-btn" id="aex-detail-rename-btn" title="Rename guide" aria-label="Rename guide">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
             </button>
           </div>
         `;
@@ -837,8 +837,8 @@
           )}" aria-pressed="${clipPlaying ? 'true' : 'false'}" aria-label="Play original clip (${clipTimeLabel})" title="Play original audio segment (${clipTimeLabel}–${
             global.FlaptapA2PMediaPlayer?.formatTs?.(item.endSec) || clipTimeLabel
           })">
-            <svg class="aex-clip-ico-play" width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"${clipPlaying ? ' hidden' : ''}><path d="M7.5 4.8v14.4a.9.9 0 0 0 1.38.76l11.2-7.2a.9.9 0 0 0 0-1.52l-11.2-7.2a.9.9 0 0 0-1.38.76Z"></path></svg>
-            <svg class="aex-clip-ico-pause" width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"${clipPlaying ? '' : ' hidden'}><rect x="6" y="4.5" width="4" height="15" rx="1.2"></rect><rect x="14" y="4.5" width="4" height="15" rx="1.2"></rect></svg>
+            <svg class="aex-clip-ico-play" width="13" height="13" aria-hidden="true"${clipPlaying ? ' hidden' : ''}><use href="/icons.svg#play"></use></svg>
+            <svg class="aex-clip-ico-pause" width="13" height="13" aria-hidden="true"${clipPlaying ? '' : ' hidden'}><use href="/icons.svg#pause"></use></svg>
             <span class="ltr-num">${escapeHtml(clipTimeLabel)}</span>
           </button>`
         : '';
@@ -1073,7 +1073,7 @@
         ['Order', opts.orderLabel || ''],
         ['Source words', meta.wordCount ? Number(meta.wordCount).toLocaleString() : '—'],
         ['Sections analyzed', meta.chunkCount > 1 ? String(meta.chunkCount) : ''],
-        ['Duration', meta.durationSeconds ? store.formatDuration(meta.durationSeconds) : ''],
+        ['Duration', meta.durationSeconds ? U.formatDuration(meta.durationSeconds) : ''],
         ['Platform', meta.platform || ''],
         ['Engine', meta.engine || meta.ocrModel || ''],
         ['Model', note.modelUsed || ''],

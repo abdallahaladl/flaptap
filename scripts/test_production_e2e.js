@@ -730,7 +730,7 @@ async function runProductionE2ETest() {
         deckPrevBtn: Boolean(document.getElementById('deck-prev-sent-btn')),
         deckNextBtn: Boolean(document.getElementById('deck-next-sent-btn')),
         deckPlayBtn: Boolean(document.getElementById('deck-play-active-btn')),
-        deckAutoFollowBtn: Boolean(document.getElementById('deck-auto-follow-btn')),
+        playerSettingsBtn: Boolean(document.getElementById('scb-more-btn')),
         flowBtn: Boolean(document.getElementById('studio-flow-btn')),
         barHeight: bottoms.length ? Math.max(...bottoms) - Math.min(...tops) : 999,
         barOverflow: bar ? bar.scrollWidth - bar.clientWidth : 999,
@@ -745,7 +745,7 @@ async function runProductionE2ETest() {
       iconButtonsCheck.deckPrevBtn &&
       iconButtonsCheck.deckNextBtn &&
       iconButtonsCheck.deckPlayBtn &&
-      iconButtonsCheck.deckAutoFollowBtn &&
+      iconButtonsCheck.playerSettingsBtn &&
       iconButtonsCheck.flowBtn &&
       iconButtonsCheck.barHeight <= 44 &&
       iconButtonsCheck.barOverflow <= 2 &&
@@ -772,14 +772,14 @@ async function runProductionE2ETest() {
     );
 
     const setStudioFlow = async (targetFlow) => {
-      for (let i = 0; i < 4; i++) {
-        const cur = await page.evaluate(
-          () => document.getElementById('studio-flow-btn')?.getAttribute('data-flow-state'),
-        );
-        if (cur === targetFlow) return;
-        await page.click('#studio-flow-btn');
-      }
-      throw new Error(`Could not cycle #studio-flow-btn to "${targetFlow}"`);
+      await page.click('#studio-flow-btn');
+      await page.waitForSelector(`.fp:popover-open [data-fp-choice="${targetFlow}"]`, { visible: true, timeout: 5000 });
+      await page.click(`[data-fp-choice="${targetFlow}"]`);
+      await page.waitForFunction(
+        (flow) => !document.querySelector('.fp:popover-open') && document.getElementById('studio-flow-btn').dataset.flowState === flow,
+        { timeout: 5000 },
+        targetFlow,
+      );
     };
 
     // Default flow state on load must be 'loop' (Loop Once)
@@ -1243,7 +1243,7 @@ async function runProductionE2ETest() {
     await page.click('#scb-speed-down-btn');
     const inlineDown = await page.evaluate(() => ({
       pill: document.getElementById('scb-speed-value')?.textContent,
-      popoverHidden: document.getElementById('speed-popover')?.hidden,
+      popoverHidden: !document.querySelector('.fp:popover-open'),
     }));
     assert(
       inlineDown.pill === '0.95x' && inlineDown.popoverHidden === true,
@@ -1256,14 +1256,14 @@ async function runProductionE2ETest() {
     );
 
     await page.click('#speed-trigger-btn');
-    await page.waitForFunction(() => document.getElementById('speed-popover')?.hidden === false, {
+    await page.waitForFunction(() => document.querySelector('.fp:popover-open .fp-speed'), {
       timeout: 5000,
     });
     await page.evaluate(() => window.setStudioSpeed(0.85));
     const exact005Speed = await page.evaluate(() => ({
-      badge: document.getElementById('current-speed-badge')?.textContent,
+      badge: document.querySelector('.fp-speed-value')?.textContent,
       pill: document.getElementById('scb-speed-value')?.textContent,
-      slider: document.getElementById('speed-slider')?.value,
+      slider: document.querySelector('.fp-range')?.value,
     }));
     assert(
       exact005Speed.badge === '0.85x' && exact005Speed.pill === '0.85x' && exact005Speed.slider === '0.85',
@@ -1271,9 +1271,9 @@ async function runProductionE2ETest() {
     );
 
     // Test Steppers: [−] and [+] flanking speed badge
-    await page.click('#speed-up-btn');
+    await page.click('[data-fp-step="1"]');
     const steppedUp = await page.evaluate(() => ({
-      badge: document.getElementById('current-speed-badge')?.textContent,
+      badge: document.querySelector('.fp-speed-value')?.textContent,
       pill: document.getElementById('scb-speed-value')?.textContent,
     }));
     assert(
@@ -1281,18 +1281,18 @@ async function runProductionE2ETest() {
       `Step up (+0.05x) failed: expected 0.90x, got ${JSON.stringify(steppedUp)}`,
     );
 
-    await page.click('#speed-down-btn');
-    const steppedDown = await page.evaluate(() => document.getElementById('current-speed-badge')?.textContent);
+    await page.click('[data-fp-step="-1"]');
+    const steppedDown = await page.evaluate(() => document.querySelector('.fp-speed-value')?.textContent);
     assert(steppedDown === '0.85x', `Step down (-0.05x) failed: expected 0.85x, got ${steppedDown}`);
 
     await page.evaluate(() => window.setStudioSpeed(1.5));
     const presetSpeed = await page.evaluate(() => ({
       state: window.studioState.speed,
       pill: document.getElementById('scb-speed-value')?.textContent,
-      activeTick: document.querySelector('#speed-ticks-row .speed-tick.active')?.textContent,
+      activeTick: document.querySelector('.fp-presets [aria-pressed="true"]')?.textContent,
     }));
     assert(
-      presetSpeed.state === 1.5 && presetSpeed.pill === '1.50x' && presetSpeed.activeTick === '1.50x',
+      presetSpeed.state === 1.5 && presetSpeed.pill === '1.50x' && presetSpeed.activeTick === '1.5x',
       '1.50x preset failed.',
     );
     await page.evaluate(() => window.setStudioSpeed(1.0));

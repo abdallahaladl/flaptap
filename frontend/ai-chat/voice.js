@@ -37,14 +37,12 @@
       return uiLang === 'ar' ? 'ar-EG' : 'en-US';
     }
 
-    function cycleLang() {
-      const order = ['auto', 'en-US', 'ar-EG'];
-      state.lang = order[(order.indexOf(state.lang) + 1) % order.length];
+    function setLang(lang) {
+      state.lang = lang;
       try {
         localStorage.setItem('flaptap_ask_voice_lang', state.lang);
       } catch {}
       opts.onStateChange?.({ active: state.active, lang: state.lang, status: '' });
-      return state.lang;
     }
 
     function getLangBadge() {
@@ -275,7 +273,7 @@
       getSpeakingMessageId: () => state.speakingId,
       getLang: () => state.lang,
       getLangBadge,
-      cycleLang,
+      setLang,
       start,
       stop,
       speak,

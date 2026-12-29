@@ -184,6 +184,9 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  flex-wrap: wrap;
+  justify-content: center;
+  min-width: 0;
 }
 
 .ft-page-num-btn {
@@ -248,6 +251,12 @@
   .ft-pagination-controls {
     width: 100%;
     justify-content: space-between;
+  }
+
+  .ft-page-numbers {
+    flex: 1 1 100%;
+    max-width: 100%;
+    order: -1;
   }
 }
 
