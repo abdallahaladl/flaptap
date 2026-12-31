@@ -21,10 +21,15 @@ const OWN = ['home', 'media-hub', 'speaking', 'vocabulary', 'progress', 'setting
 const files = ['index.html', ...OWN.flatMap((dir) => fs.readdirSync(path.join(FRONTEND, dir)).map((file) => `${dir}/${file}`))].filter(
   (file) => /\.(js|html)$/.test(file) && file !== 'shell/i18n.js',
 );
+/** An older feature may still borrow a name from this table in its page. */
+const borrowed = fs
+  .globSync('*/page.html', { cwd: FRONTEND })
+  .map((file) => fs.readFileSync(path.join(FRONTEND, file), 'utf8'))
+  .join('\n');
 const source = files.map((file) => fs.readFileSync(path.join(FRONTEND, file), 'utf8')).join('\n');
 
 const asked = new Set([
-  ...[...source.matchAll(/data-i18n(?:-placeholder|-label)?="(\w+)"/g)].map((match) => match[1]),
+  ...[...(source + borrowed).matchAll(/data-i18n(?:-placeholder|-label)?="(\w+)"/g)].map((match) => match[1]),
   ...[...source.matchAll(/\bt\('(\w+)'/g)].map((match) => match[1]),
   ...Object.values(PAGES).map((page) => page.label),
 ]);

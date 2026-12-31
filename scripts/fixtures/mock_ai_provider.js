@@ -34,9 +34,32 @@ const DIALOGUE = {
     { term: 'grab', ipa: '/ɡræb/', partOfSpeech: 'verb', definition: 'to get quickly', sentenceIndex: 1 }],
 };
 
+/** Phrases found in the text the browser suite pastes. */
+const EXTRACTION = {
+  title: 'Planning the Launch', summary: 'A team decides when to ship.', speakerStyle: 'Friendly team meeting',
+  items: [
+    { term: 'circle back', surface: 'circle back', category: 'phrasal_verbs', partOfSpeech: 'phrasal_verb', register: 'casual', cefr: 'B2', frequency: 'very common', ipa: '/ˈsɝkəl bæk/', meaning: 'talk about it again later', localizedMeaning: 'نرجع للموضوع', contextTranslation: 'خلينا نرجع للموضوع بكرة.', usageNote: 'Said to pause a topic politely.', spokenNote: '', example: 'Can we circle back on Friday?', exampleTranslation: 'ممكن نرجع للموضوع يوم الجمعة؟' },
+    { term: 'on the same page', surface: 'on the same page', category: 'idioms', partOfSpeech: 'idiom', register: 'casual', cefr: 'B2', frequency: 'very common', ipa: '/ɑn ðə seɪm peɪdʒ/', meaning: 'agreeing about something', localizedMeaning: 'متفقين', contextTranslation: 'المهم نكون متفقين.', usageNote: 'Common in meetings.', spokenNote: '', example: 'Let us get on the same page.', exampleTranslation: 'خلينا نتفق.' },
+  ],
+};
+
+const expression = (text, meaning, ipa) => ({
+  expression: text, patternSlots: [], localizedMeaning: 'معنى', categoryId: 'conversational_patterns', register: 'Everyday Spoken', tone: 'easy', level: 'Everyday native', cefr: 'B2', ipa,
+  spokenForm: text, phoneticBreakdown: 'Link the words.', coreMeaning: meaning, textbookEquivalent: 'I will consider it', nativeContext: 'Friends making plans', mistakesToAvoid: 'Do not add "to".',
+  variations: [], combinations: [], usagePatterns: [], relatedExpressions: [],
+  examples: [{ speakerContext: 'Group chat', sentence: `Yeah, ${text}.`, translation: 'أيوه.', explanation: 'Relaxed.' }, { speakerContext: 'At work', sentence: `Honestly, ${text}.`, translation: 'بصراحة.', explanation: 'Friendly.' }],
+});
+const GENERATION = { items: [
+  expression('let me sleep on it', 'I will decide tomorrow', '/lɛt mi slip ɑn ɪt/'),
+  expression('count me in', 'I want to join', '/kaʊnt mi ɪn/'),
+  expression('it slipped my mind', 'I forgot', '/ɪt slɪpt maɪ maɪnd/'),
+] };
+
 function answerFor(body) {
   const text = JSON.stringify(body);
   if (/spoken American English dialogue lesson for/.test(text)) return JSON.stringify(DIALOGUE);
+  if (/Anything to Phrases/.test(text)) return JSON.stringify(EXTRACTION);
+  if (/REUSABLE PATTERN LAW/.test(text)) return JSON.stringify(GENERATION);
   if (/OUTPUT FORMAT REQUIREMENT/.test(text)) return '{"ok":true,"answer":"mock"}';
   return 'Hello from the mock provider.';
 }

@@ -1,12 +1,9 @@
 <section id="section-learning-library" hidden>
   <div class="editorial-desk ll-desk" data-ll-active="generate">
-    <!-- Unified Page Header Row: Left Title & Subtitle + Right Generate/Library Switcher -->
-    <header class="ll-shell-bar" id="ll-page-header">
-      <div class="ll-extract-hero">
-        <h1 class="ll-headline" id="ll-domain-headline">Phrase Builder</h1>
-        <p class="ll-subcopy" id="ll-domain-subcopy">
-          Author authentic American fillers, discourse markers, reductions, slang, and reusable patterns with IPA &amp; idiomatic sentence translations.
-        </p>
+    <header class="page-head" id="ll-page-header">
+      <div>
+        <h1 data-i18n="navLearningLibrary">Phrase Builder</h1>
+        <p>Create natural phrases for any situation or topic.</p>
       </div>
 
       <nav class="lexicon-view-nav ll-top-view-nav" role="tablist" aria-label="Phrase Builder pages">
@@ -16,7 +13,7 @@
         </button>
         <button type="button" class="lexicon-view-tab" id="ll-tab-library" data-ll-view="browse" role="tab" aria-selected="false">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
-          <span>Library</span>
+          <span>Saved</span>
           <span class="lexicon-badge-pill ltr-num" id="ll-nav-library-count">0</span>
         </button>
       </nav>
@@ -163,7 +160,7 @@
 
           <!-- Clean Studio Footer Action Bar (Mirrors Anything to Phrases Extract CTA) -->
           <div class="ll-source-footer">
-            <span class="ll-footer-hint">Press Enter to generate · Zero duplicates · Saved privately to Library</span>
+            <span class="ll-footer-hint">Press Enter to create. No repeats, and only you can see them.</span>
             <button type="submit" class="btn-vox ll-generate-btn" id="ll-generate-btn">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
               <span id="ll-generate-btn-label">Generate 8 Expressions</span>
@@ -205,7 +202,7 @@
         <div class="recent-shelf-head">
           <div class="ll-section-label">Recent Expressions</div>
           <button type="button" class="btn-link" id="ll-jump-library">
-            <span>Open Library (<span id="ll-recent-total">0</span>)</span>
+            <span>All saved (<span id="ll-recent-total">0</span>)</span>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
           </button>
         </div>
@@ -230,7 +227,7 @@
         <div class="ll-library-head">
           <div class="ll-library-title-group">
             <div class="ll-library-title-row">
-              <h2 class="ll-library-title" id="ll-library-heading">Expressions Library</h2>
+              <h2 class="ll-library-title" id="ll-library-heading">Saved expressions</h2>
               <span class="ll-count-badge ltr-num" id="ll-library-count-label">0</span>
             </div>
             <p class="ll-library-sub" id="ll-library-sub">Natural American English · 0 expressions</p>
@@ -267,7 +264,7 @@
             </button>
 
             <div class="ll-more-wrap" id="ll-more-menu-wrap">
-              <button type="button" class="ll-icon-btn" id="ll-more-menu-btn" aria-haspopup="menu" aria-expanded="false" aria-label="Library actions" title="Save all, export, or clear library">
+              <button type="button" class="ll-icon-btn" id="ll-more-menu-btn" aria-haspopup="menu" aria-expanded="false" aria-label="More actions" title="Save all, export, or clear library">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1.2"></circle><circle cx="19" cy="12" r="1.2"></circle><circle cx="5" cy="12" r="1.2"></circle></svg>
               </button>
               <div class="ll-more-menu" id="ll-more-menu" role="menu" hidden>
@@ -290,7 +287,7 @@
                 </button>
                 <button type="button" class="ll-more-item is-danger" id="ll-clear-domain-btn" role="menuitem">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>
-                  <span>Clear Domain Library</span>
+                  <span>Clear this topic</span>
                 </button>
                 <button type="button" class="ll-more-item is-danger" id="ll-clear-all-domains-btn" role="menuitem">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><line x1="9" y1="3" x2="15" y2="3"></line></svg>
@@ -365,7 +362,7 @@
                   <svg class="ll-filters-chevron" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
                 </button>
 
-                <div class="ll-filters-popover" id="ll-filters-popover" role="dialog" aria-label="Library filters and sorting" hidden>
+                <div class="ll-filters-popover" id="ll-filters-popover" role="dialog" aria-label="Filters and sorting" hidden>
                   <div class="ll-filters-popover-head">
                     <span class="ll-filters-popover-title">Filters &amp; Sort</span>
                     <button type="button" class="ll-popover-reset-btn" id="ll-popover-reset-btn" hidden>Reset</button>
@@ -434,7 +431,7 @@
 
         <!-- Tailored Empty State -->
         <div id="ll-browse-empty" class="empty-ledger ll-empty-card" hidden>
-          <h3 id="ll-empty-title">Your Expressions Library is empty</h3>
+          <h3 id="ll-empty-title">No saved expressions yet</h3>
           <p id="ll-empty-desc">Generate your first batch of authentic American expressions, IPA, and translated examples.</p>
           <div class="ll-empty-actions">
             <button type="button" class="btn-vox btn-sm" id="ll-empty-new-btn">New Generation</button>
@@ -469,13 +466,12 @@
         </nav>
       </div>
 
-      <div id="ll-auth-gate-card" class="signed-out-gate-card ll-auth-gate-card" hidden>
-        <div class="gate-card-kicker" data-i18n="authRequiredKicker">Account Required</div>
-        <h3>Sign in to access your Generate Phrases Library</h3>
-        <p>Every generated expression, sentence translation, study check, and personal memory note syncs privately to your account.</p>
-        <div class="gate-card-actions">
-          <button type="button" class="btn-vox" data-open-auth="login" data-i18n="signInToContinue">Sign in to continue</button>
-          <button type="button" class="btn-secondary" data-open-auth="register" data-i18n="createFreeAccount">Create account</button>
+      <div id="ll-auth-gate-card" class="empty-state" hidden>
+        <h2>Sign in to see your expressions</h2>
+        <p data-i18n="accountWhy">An account keeps your lessons, words and progress together.</p>
+        <div class="empty-state-actions">
+          <button type="button" class="btn-vox" data-open-auth="login" data-i18n="signIn">Sign in</button>
+          <button type="button" class="btn-secondary" data-open-auth="register" data-i18n="createAccount">Create account</button>
         </div>
       </div>
     </div>

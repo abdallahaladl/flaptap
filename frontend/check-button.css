@@ -148,10 +148,6 @@
   overflow: visible;
 }
 
-.item-check-btn .chk-dash {
-  display: none;
-}
-
 .item-check-btn .ft-check-tick,
 .item-check-btn .chk-tick {
   stroke: currentColor;

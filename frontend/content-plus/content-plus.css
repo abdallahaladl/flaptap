@@ -50,9 +50,6 @@
 
 /* ---- Add ---- */
 
-.cp-desk.editorial-desk { margin: 0; padding: 32px 32px 20px; }
-.cp-desk.editorial-desk .desk-headline { margin-bottom: 18px; font-size: clamp(1.75rem, 3cqi + 1rem, 2.5rem); }
-.cp-desk.editorial-desk .desk-subcopy { margin-bottom: 22px; }
 .cp-found { max-width: 740px; margin-inline: auto; text-align: start; }
 .cp-found:has(> :not(.cp-quiet)) { display: grid; gap: 14px; padding: 20px 8px 8px; }
 .cp-quiet { display: block; min-height: 40px; margin: 4px auto 0; padding: 0 12px; border-radius: var(--ap-radius-pill); color: var(--ap-text-secondary); font: 500 13px/1.3 var(--ap-font-text); }
@@ -66,7 +63,6 @@
 .cp-found-head strong { display: block; font: 600 17px/1.3 var(--ap-font-display); overflow-wrap: anywhere; }
 .cp-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .cp-page .cp-actions .btn-secondary { height: 44px; padding-inline: 20px; font-size: 0.92rem; }
-.gate-card-actions.cp-actions { justify-content: center; }
 
 .cp-options { display: flex; flex-wrap: wrap; gap: 8px; }
 .cp-option { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: var(--ap-radius-pill); background: var(--ap-fill-subtle); font: 500 14px/1 var(--ap-font-text); transition: background-color 0.18s, color 0.18s; }
@@ -224,7 +220,6 @@
 /* ---- Phones ---- */
 
 @container cp (max-width: 560px) {
-  .cp-desk.editorial-desk { padding: 20px 14px 10px; }
   .cp-section-head, .cp-tools { width: 100%; }
   .cp-tools .search-box { flex: 1 1 180px; }
   .cp-tools[data-part="tools"] .search-box { flex-basis: 100%; }

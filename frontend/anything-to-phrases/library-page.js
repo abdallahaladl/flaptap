@@ -65,7 +65,7 @@
       nextId: 'aex-lib-next-btn',
       pageSizePillsId: 'aex-lib-page-size-pills',
       pageSizeOptions: PAGE_SIZE_OPTIONS,
-      ariaLabel: 'Phrase Library pagination',
+      ariaLabel: 'Guide pages',
     });
 
     const skeletonGate = P.createSkeletonGate(190);
@@ -170,7 +170,7 @@
       } catch (err) {
         if (seq !== local.fetchSeq) return;
         if (err?.status !== 401) {
-          local.error = err?.message || 'Could not load your Library.';
+          local.error = err?.message || 'Could not load your guides.';
         }
       } finally {
         if (seq === local.fetchSeq) {
@@ -367,7 +367,7 @@
           const p = el('aex-library-empty-desc');
           const newBtn = el('aex-library-new-btn');
           const clearBtn = el('aex-library-clear-filters-btn');
-          if (h3) h3.textContent = filtered ? 'No matching guides' : 'Your Library is empty';
+          if (h3) h3.textContent = filtered ? 'No matching guides' : 'No guides yet';
           if (p) {
             p.textContent = filtered
               ? 'No saved guides match your current search or filter settings.'

@@ -15,6 +15,10 @@
   gap: 18px;
 }
 
+.home-columns > :empty {
+  display: none;
+}
+
 .home-goal,
 .home-next {
   display: flex;

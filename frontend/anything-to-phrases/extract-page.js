@@ -663,7 +663,7 @@
         <div class="aex-run-row">
           <div class="aex-run-info">
             <span id="aex-ag-link-slot"></span>
-            <span class="aex-run-hint">Press Enter to extract · Saved privately to Library</span>
+            <span class="aex-run-hint">Press Enter to extract. Only you can see it.</span>
           </div>
           <button type="button" class="btn-vox ll-generate-btn" id="aex-run-btn">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
@@ -907,7 +907,7 @@
         }
 
         if (note.cached) {
-          showToast(`Loaded instantly from Library (${note.itemCount} phrases)`);
+          showToast(`Already saved (${note.itemCount} phrases)`);
         } else if (note.fallbackFrom) {
           showToast(`Extracted ${note.itemCount} phrases (failover from ${note.fallbackFrom})`);
         } else {

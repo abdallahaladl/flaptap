@@ -409,8 +409,8 @@
 
     const audioStage = document.getElementById('studio-audio-stage');
     if (audioStage) {
-      const videoHidden = Boolean(window.studioState?.videoHidden);
-      audioStage.hidden = active ? true : !videoHidden;
+      const isAudioOnly = Boolean(document.querySelector('.player-frame-card.is-audio-only-media'));
+      audioStage.hidden = active || !(isAudioOnly || window.studioState?.videoHidden);
     }
 
     const zoomHud = document.getElementById('video-zoom-hud');

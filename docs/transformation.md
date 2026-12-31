@@ -7,16 +7,16 @@ Branch `feat/flaptap-2`, started from the checkpoint `cad0e71`. Delete this file
 | 0 Checkpoint, isolated test server, `npm test` | done |
 | 1 One route list, practice ledger, security | done |
 | 2 Shell split, new navigation, features load on demand | done |
-| 3 Home (`backend/src/modules/home`, `frontend/home`) | done, needs the browser walkthrough |
-| 4 Speaking, Phrases, Progress, Settings | done, needs the browser walkthrough |
-| 5 Compact headers in the older tools, unused styles and functions | open |
-| 6 Browser suites, full audit, AGENTS.md, README, release | open |
+| 3 Home (`backend/src/modules/home`, `frontend/home`) | done |
+| 4 Speaking, Phrases, Progress, Settings | done |
+| 5 Compact headers in the older tools, unused styles and functions | done |
+| 6 Walkthrough by hand, full 27-screen audit, AGENTS.md, README, release | open |
 
 ## How to go on
 
 1. `npm run build && npm test`
 2. `npm run audit:screens -- --quick`
-3. The browser suites in `scripts/*_e2e.js` still expect the old shell in places.
+3. `npm run test:e2e` (three older suites need a live AI account and are no longer part of it)
 
 ## Decisions worth knowing
 

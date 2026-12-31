@@ -71,13 +71,9 @@
       const domain = store.getActiveDomain();
       if (!domain) return;
 
-      const subcopyEl = el('ll-domain-subcopy');
       const capHintEl = el('ll-source-cap-hint');
       const focusInput = el('ll-focus-topic-input');
 
-      if (subcopyEl) {
-        subcopyEl.textContent = domain.subtitle;
-      }
       if (capHintEl) {
         const catCount = Array.isArray(domain.categories) ? domain.categories.length : 8;
         const regCount = Array.isArray(domain.registers) ? domain.registers.length : 5;
@@ -532,7 +528,7 @@
               `${ev.totalSavedCount} / ${targetCount} saved`,
               `Saved ${ev.totalSavedCount} of ${targetCount} expressions…`,
               ev.totalSavedCount >= targetCount
-                ? 'All passes complete — opening your Library.'
+                ? 'All passes complete — opening your expressions.'
                 : 'Streaming live · each expression & translated sentence saves immediately.',
               ev.totalSavedCount >= targetCount ? 4 : 3,
             );
@@ -554,7 +550,7 @@
         if (completedResult) {
           const fulfilled = Number(completedResult.fulfilledCount) || 0;
           const requested = Number(completedResult.requestedCount) || countVal;
-          setProgressUi(100, `${fulfilled} / ${requested} saved`, 'Completed!', 'Opening your Library…', 4);
+          setProgressUi(100, `${fulfilled} / ${requested} saved`, 'Completed!', 'Opening your expressions…', 4);
           await nav.onGenerationComplete(completedResult);
         }
       } catch (err) {

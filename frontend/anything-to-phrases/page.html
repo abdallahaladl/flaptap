@@ -1,12 +1,9 @@
 <section id="section-american-extractor" hidden>
   <div class="editorial-desk aex-desk" data-aex-active="extract">
-    <!-- Unified Page Header Row: Left Title & Subtitle + Right Extract/Library Switcher -->
-    <header class="aex-shell-bar" id="aex-page-header">
-      <div class="aex-extract-hero">
-        <h1 class="aex-headline">Phrase Miner</h1>
-        <p class="aex-subcopy">
-          Drop any video, article, podcast, screenshot, or text for source-grounded American phrases &amp; IPA.
-        </p>
+    <header class="page-head" id="aex-page-header">
+      <div>
+        <h1 data-i18n="navExtractor">Phrase Miner</h1>
+        <p>Find the phrases worth learning in a video, article, file or text.</p>
       </div>
 
       <nav class="lexicon-view-nav aex-view-nav" role="tablist" aria-label="Phrase Miner pages">
@@ -16,7 +13,7 @@
         </button>
         <button type="button" class="lexicon-view-tab" id="aex-tab-library" data-aex-view="library" role="tab" aria-selected="false">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
-          <span>Library</span>
+          <span>Guides</span>
           <span class="lexicon-badge-pill ltr-num" id="aex-library-count">0</span>
         </button>
       </nav>
@@ -254,7 +251,7 @@
               </div>
               <label class="aex-force-toggle">
                 <input type="checkbox" id="aex-force-fresh" />
-                <span>Bypass Library cache and re-extract fresh</span>
+                <span>Extract again, even if this source is saved</span>
               </label>
             </div>
           </div>
@@ -310,7 +307,7 @@
         <div class="recent-shelf-head">
           <div class="aex-section-label">Recent Guides</div>
           <button type="button" class="btn-link" id="aex-jump-library">
-            <span>Open Library (<span id="aex-recent-total">0</span>)</span>
+            <span>All guides (<span id="aex-recent-total">0</span>)</span>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
           </button>
         </div>
@@ -328,7 +325,7 @@
       <div class="aex-library-card">
         <div class="aex-library-head">
           <div>
-            <h1 class="aex-library-title">Phrase Library</h1>
+            <h2 class="aex-library-title">Saved guides</h2>
             <p class="aex-library-sub" id="aex-library-total">0 guides</p>
           </div>
           <div class="aex-library-head-actions">
@@ -384,7 +381,7 @@
 
         <div class="aex-inline-error" id="aex-library-error" role="alert" hidden>
           <div class="inline-err-content">
-            <div class="inline-err-title">Could not load Library</div>
+            <div class="inline-err-title">Could not load your guides</div>
             <div class="inline-err-msg" id="aex-library-error-msg"></div>
           </div>
           <button type="button" class="btn-micro" id="aex-library-retry-btn">Retry</button>
@@ -392,10 +389,10 @@
 
         <div class="aex-library-grid" id="aex-library-grid"></div>
 
-        <nav class="ft-pagination-bar" id="aex-library-pagination" aria-label="Phrase Library pagination" hidden></nav>
+        <nav class="ft-pagination-bar" id="aex-library-pagination" aria-label="Guide pages" hidden></nav>
 
         <div class="aex-library-empty" id="aex-library-empty" hidden>
-          <h3 id="aex-library-empty-title">Your Library is empty</h3>
+          <h3 id="aex-library-empty-title">No guides yet</h3>
           <p id="aex-library-empty-desc">Extract phrases from any video, article, audio, screenshot, or text and reopen them anytime.</p>
           <div class="aex-empty-actions">
             <button type="button" class="btn-vox btn-sm" id="aex-library-new-btn">New Extraction</button>
@@ -403,13 +400,12 @@
           </div>
         </div>
 
-        <div class="signed-out-gate-card" id="aex-library-auth-gate" hidden>
-          <div class="gate-card-kicker">Account Required</div>
-          <h3>Sign in to access your Anything to Phrases Library</h3>
-          <p>Every extracted study guide, study progress, and custom title syncs privately to your account.</p>
-          <div class="gate-card-actions">
-            <button type="button" class="btn-vox" data-open-auth="login">Sign in</button>
-            <button type="button" class="btn-secondary" data-open-auth="register">Create account</button>
+        <div class="empty-state" id="aex-library-auth-gate" hidden>
+          <h2>Sign in to see your guides</h2>
+          <p data-i18n="accountWhy">An account keeps your lessons, words and progress together.</p>
+          <div class="empty-state-actions">
+            <button type="button" class="btn-vox" data-open-auth="login" data-i18n="signIn">Sign in</button>
+            <button type="button" class="btn-secondary" data-open-auth="register" data-i18n="createAccount">Create account</button>
           </div>
         </div>
       </div>
@@ -436,7 +432,7 @@
         <h2 id="aex-detail-error-title">Study guide not found</h2>
         <p id="aex-detail-error-msg">This study guide could not be loaded.</p>
         <div class="aex-empty-actions">
-          <button type="button" class="btn-vox btn-sm" id="aex-detail-back-err">Back to Library</button>
+          <button type="button" class="btn-vox btn-sm" id="aex-detail-back-err">Back to guides</button>
           <button type="button" class="btn-secondary btn-sm" id="aex-detail-retry-err">Retry</button>
         </div>
       </div>
@@ -455,7 +451,7 @@
               <div class="aex-note-breadcrumbs">
                 <button type="button" class="btn-back-crumb" id="aex-back-to-library">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
-                  <span>Library</span>
+                  <span>Guides</span>
                 </button>
                 <span class="crumb-sep">/</span>
                 <span class="crumb-current" id="aex-note-creator">Source</span>

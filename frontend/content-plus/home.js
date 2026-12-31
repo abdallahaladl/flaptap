@@ -83,11 +83,8 @@
       root = into;
       root.innerHTML = `
         <div class="cp-page">
-          <section class="editorial-desk apple-centered-hero cp-desk">
-            <h1 class="desk-headline">${text(COPY.title)}</h1>
-            <p class="desk-subcopy" data-part="intro">${text(COPY.intro)}</p>
-            <div data-part="add"></div>
-          </section>
+          <header class="page-head"><div><h1>${text(COPY.title)}</h1><p>${text(COPY.intro)}</p></div></header>
+          <section class="panel cp-add" data-part="add"></section>
           <div class="cp-home" data-part="body">
             <section data-part="continue" hidden></section>
             <section data-part="following" aria-labelledby="cp-following" hidden>
@@ -140,7 +137,6 @@
       if (!root) return;
       if (!user()) overview = null;
       const hasSources = Boolean(overview && sources().length);
-      at('intro').hidden = hasSources || (Boolean(user()) && !overview);
       at('following').hidden = !hasSources;
       P.swap(at('state'), hasSources ? '' : stateHtml());
       const next = hasSources ? continueHtml() : '';
@@ -164,10 +160,10 @@
     function stateHtml() {
       if (!user()) {
         return `
-          <div class="signed-out-gate-card">
-            <h3>${text(COPY.signedOutTitle)}</h3>
+          <div class="empty-state">
+            <h2>${text(COPY.signedOutTitle)}</h2>
             <p>${text(COPY.signedOutBody)}</p>
-            <div class="gate-card-actions cp-actions">
+            <div class="empty-state-actions">
               <button type="button" class="btn-vox" data-open-auth="login">${text(COPY.signIn)}</button>
               <button type="button" class="btn-secondary" data-open-auth="register">${text(COPY.createAccount)}</button>
             </div>

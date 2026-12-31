@@ -69,18 +69,11 @@
       recordFirstHint: 'Record yourself first to hear and compare your take.',
       preparingLesson: 'Preparing Studio',
       extractingTimings: 'Extracting verbatim speech and exact word timings.',
-      backToLibrary: 'Back to Library',
+      backToLibrary: 'Back to Media Hub',
       tryAgain: 'Try Again',
-      libraryBack: 'Library',
-      layoutSide: 'Transcript',
-      layoutTheater: 'Theater',
-      layoutTop: 'Top',
-      layoutFocus: 'Focus',
+      libraryBack: 'Media Hub',
       keyLayout: 'Layout',
-      masterTransportLabel: 'Master Transport',
       signIn: 'Sign in',
-      exportMd: 'Export .md',
-      completeSession: 'Complete',
       ttsHint: 'Powered by browser speech synthesis synced to your speed setting.',
       playbackFlowLabel: 'After each sentence',
       flowLoop: 'Loop',
@@ -96,16 +89,10 @@
       playbackSpeedLabel: 'Playback speed',
       sentenceSpeedLabel: 'Speed for this sentence',
       resetSpeedBtn: 'Reset',
-      menuBtnLabel: 'Menu',
-      studyToolsLabel: 'Study Tools',
       seekStepLabel: 'Seek step',
       autoFollowLabel: 'Auto-follow',
-      voiceRecorderSub: 'Shadow & compare',
-      translationMenuLabel: 'Translation',
       shortcutsMenuLabel: 'Keyboard Shortcuts',
-      mouthFocusBtn: 'Mouth',
       recRecording: 'Recording...',
-      hearSpeaker: 'Speaker',
       replayBtn: 'Replay',
       keyPlay: 'Play / Pause',
       keyReplay: 'Replay from start',
@@ -139,38 +126,14 @@
       shortcutsCatVideoModes: 'Video & Modes',
       modeShadow: 'Shadow',
       modeTest: 'Test',
-      modeRead: 'Read',
-      modeListen: 'Test',
-      modeInsights: 'Insights',
-      modeExtract: 'Study Guide',
-      modeCoach: 'Study Guide',
       modeNotes: 'Notes',
-      modeFlow: 'Flow',
       surfaceDrill: 'Lines',
       surfaceFlow: 'Flow',
       surfaceMinimal: 'Minimal',
       translateBtn: 'Translate',
-      studyGuideBtn: 'Study Guide',
-      layersBtn: 'Study Guide',
-      lexiconBtn: 'Study Guide',
-      layersTitle: 'Study layers',
-      layersSub: 'Optional. AI runs only when you ask.',
-      layerTranslations: 'Translations',
-      layerTranslationsSub: 'Saved per line · no AI when cached',
-      layerCoach: 'Coach',
-      layerCoachSub: 'Prosody, connected speech & idioms',
-      layerLexicon: 'Lexicon',
-      layerLexiconSub: 'A1–C2 words, idioms & structures',
-      layersFooter: 'Nothing runs until you ask.',
-      lexiconKicker: 'Lesson lexicon',
-      lexiconTitle: 'Words, idioms & structures',
       translationLangLabel: 'Language',
       transLangNone: 'None (Off)',
-      translateActiveBtn: 'Translate Active',
-      activeDoneBtn: 'Active Done',
-      activeSentenceDoneHint: 'Active sentence is translated and saved permanently',
       showTranslationsLabel: 'Show translations',
-      translateSentenceBtn: 'Translate',
       translateAllBtn: 'Translate All',
       translateRemainingBtn: 'Translate Remaining',
       translatingShort: 'Translating...',
@@ -198,26 +161,10 @@
       highlightOffToast: 'Live word highlight off',
       prevBtn: 'Prev',
       nextBtn: 'Next',
-      dictEasy: 'Easy',
-      dictMedium: 'Medium',
-      dictHard: 'Hard',
       playClipBtn: 'Play Sentence',
       pauseClipBtn: 'Pause',
-      checkAnswerBtn: 'Check Answer',
       revealBtn: 'Reveal',
-      coachAnalyzingTitle: 'Analyzing speaker prosody & connected speech...',
-      coachAnalyzingDesc: 'Extracting verbatim reductions, expressions, and contextual vocabulary for this lesson.',
-      prosodyBriefKicker: 'Speaker & Prosody Brief',
-      refreshAnalysis: 'Refresh',
-      coachConnectedHeading: 'Connected Speech & Mouth Mechanics',
-      coachExpressionsHeading: 'Expressions, Phrasal Verbs & Idioms',
-      coachVocabHeading: 'Key Contextual Vocabulary',
-      coachConnectedSub: 'Linking, flapping, reductions, and elision in real speech.',
-      coachExpressionsSub: 'Idioms, phrasal verbs, and slang worth reusing.',
-      coachVocabSub: "High-value words in this speaker's voice.",
-      coachSelectionHint: 'Click any word or select any text for instant contextual translation.',
       coachHearPhrase: 'Hear pronunciation',
-      coachFocusTips: 'Practice focus',
       notebookHeading: 'Study Notebook',
       notebookSub: 'Saved automatically to your library and included in Markdown exports.',
       savedStatus: 'Saved',
@@ -227,18 +174,14 @@
       savedInVocabBtn: '✓ Saved in Vault',
       savedWordToast: 'Saved to Vocabulary Vault',
       mdExportedToast: 'Study sheet downloaded successfully (.md)',
-      sessionCompletedToast: 'Practice session recorded',
       sentencesUnit: 'sentences',
       playBtn: 'Play',
-      playingBtn: 'Playing',
       pauseBtn: 'Pause',
       replayStartBtn: 'Play from start',
       jumpPlayTitle: 'Play or pause sentence',
       loopBtn: 'Loop',
       saveBtn: '+ Save',
-      savedShortBtn: '✓ Saved',
       translatingStatus: 'Translating...',
-      translatedReady: 'Translated',
       errUnavailableHeadline: 'Video unavailable',
       errUnavailableDetail: 'This YouTube video is private, removed, or unavailable in this region.',
       errNoCaptionsHeadline: 'No English captions found',
@@ -252,15 +195,11 @@
       markComplete: 'Mark done',
       completedLabel: 'Done',
       filterAll: 'All',
-      filterRemaining: 'Left',
-      filterDone: 'Done',
       showAllItemsBtn: 'Show All',
       emptyRemaining: 'Every item in this section is checked off.',
       emptyCompleted: 'No completed items here yet.',
-      jumpActiveTitle: 'Jump to active line',
       pacingShort: 'Short',
       pacingNormal: 'Normal',
-      pacingSwitched: 'Switched line length',
       pacingSwitchFailed: 'Could not switch sentence length.',
       clearLessonCachesBtn: 'Clear Caches',
       deleteLessonBtn: 'Delete Lesson',
@@ -289,18 +228,11 @@
       recordFirstHint: 'سجّل صوتك أولاً لتسمعه وتقارنه.',
       preparingLesson: 'تجهيز الاستوديو',
       extractingTimings: 'استخراج النص الحرفي والتوقيت الدقيق لكل كلمة.',
-      backToLibrary: 'العودة للمكتبة',
+      backToLibrary: 'العودة إلى Media Hub',
       tryAgain: 'إعادة المحاولة',
-      libraryBack: 'المكتبة',
-      layoutSide: 'تفريغ',
-      layoutTheater: 'مسرح',
-      layoutTop: 'علوي',
-      layoutFocus: 'تركيز',
+      libraryBack: 'Media Hub',
       keyLayout: 'تخطيط العرض',
-      masterTransportLabel: 'التحكم الرئيسي',
       signIn: 'تسجيل الدخول',
-      exportMd: 'تصدير .md',
-      completeSession: 'إتمام التدريب',
       ttsHint: 'يعمل عبر النطق الصوتي للمتصفح متزامناً مع السرعة المحددة.',
       playbackFlowLabel: 'بعد كل جملة',
       flowLoop: 'تكرار',
@@ -316,16 +248,10 @@
       playbackSpeedLabel: 'سرعة التشغيل',
       sentenceSpeedLabel: 'سرعة هذه الجملة',
       resetSpeedBtn: 'إعادة ضبط',
-      menuBtnLabel: 'القائمة',
-      studyToolsLabel: 'أدوات الدراسة',
       seekStepLabel: 'خطوة التقديم/التأخير',
       autoFollowLabel: 'المتابعة التلقائية',
-      voiceRecorderSub: 'سجّل وقارن نطقك',
-      translationMenuLabel: 'الترجمة',
       shortcutsMenuLabel: 'اختصارات لوحة المفاتيح',
-      mouthFocusBtn: 'الفم',
       recRecording: 'يسجل...',
-      hearSpeaker: 'المتحدث',
       replayBtn: 'إعادة',
       keyPlay: 'تشغيل / إيقاف',
       keyReplay: 'إعادة الجملة من البداية',
@@ -358,19 +284,10 @@
       shortcutsCatStudy: 'الدراسة والترجمة',
       shortcutsCatVideoModes: 'الفيديو والأوضاع',
       modeShadow: 'الترديد',
-      modeRead: 'القراءة',
-      modeListen: 'الإملاء',
-      modeInsights: 'التحليل',
-      modeExtract: 'المعجم',
-      modeCoach: 'النطق',
       modeNotes: 'الملاحظات',
       translationLangLabel: 'اللغة',
       transLangNone: 'بدون ترجمة (إيقاف)',
-      translateActiveBtn: 'ترجمة الجملة',
-      activeDoneBtn: 'تمت ترجمة الجملة',
-      activeSentenceDoneHint: 'الجملة الحالية مترجمة ومحفوظة نهائياً',
       showTranslationsLabel: 'إظهار الترجمة',
-      translateSentenceBtn: 'ترجمة',
       translateAllBtn: 'ترجمة الكل',
       translateRemainingBtn: 'ترجمة المتبقي',
       translatingShort: 'جارٍ الترجمة...',
@@ -398,26 +315,10 @@
       highlightOffToast: 'التظليل الحي متوقف',
       prevBtn: 'السابق',
       nextBtn: 'التالي',
-      dictEasy: 'سهل',
-      dictMedium: 'متوسط',
-      dictHard: 'متقدم',
       playClipBtn: 'تشغيل الجملة',
       pauseClipBtn: 'إيقاف مؤقت',
-      checkAnswerBtn: 'تحقق من الإجابة',
       revealBtn: 'إظهار الحل',
-      coachAnalyzingTitle: 'جارٍ تحليل إيقاع المتحدث والكلام المتصل...',
-      coachAnalyzingDesc: 'استخراج الاختصارات الصوتية والتعبيرات والمفردات السياقية بالذكاء الاصطناعي.',
-      prosodyBriefKicker: 'ملخص الأداء الصوتي',
-      refreshAnalysis: 'تحديث',
-      coachConnectedHeading: 'الكلام المتصل وميكانيكا النطق',
-      coachExpressionsHeading: 'التعبيرات والأفعال المركبة',
-      coachVocabHeading: 'المفردات السياقية المهمة',
-      coachConnectedSub: 'الربط والقلب والاختزال في الكلام الطبيعي.',
-      coachExpressionsSub: 'تعبيرات وأفعال مركبة وعامية قابلة لإعادة الاستخدام.',
-      coachVocabSub: 'كلمات عالية القيمة من صوت المتحدث.',
-      coachSelectionHint: 'اضغط على أي كلمة أو حدّد نصاً للترجمة الفورية في السياق.',
       coachHearPhrase: 'اسمع النطق',
-      coachFocusTips: 'تركيز التدريب',
       notebookHeading: 'دفتر الملاحظات',
       notebookSub: 'يُحفظ تلقائياً في قاعدة البيانات ويُدرج في ملف التصدير.',
       savedStatus: 'تم الحفظ',
@@ -427,18 +328,14 @@
       savedInVocabBtn: '✓ محفوظ في المفردات',
       savedWordToast: 'تم الحفظ في خزنة المفردات',
       mdExportedToast: 'تم تحميل ملخص الدرس بنجاح (.md)',
-      sessionCompletedToast: 'تم تسجيل إتمام الجلسة',
       sentencesUnit: 'جملة',
       playBtn: 'تشغيل',
-      playingBtn: 'يعمل',
       pauseBtn: 'إيقاف',
       replayStartBtn: 'التشغيل من البداية',
       jumpPlayTitle: 'تشغيل أو إيقاف الجملة',
       loopBtn: 'تكرار',
       saveBtn: '+ حفظ',
-      savedShortBtn: '✓ محفوظ',
       translatingStatus: 'جارٍ الترجمة...',
-      translatedReady: 'مترجم',
       errUnavailableHeadline: 'الفيديو غير متاح',
       errUnavailableDetail: 'هذا الفيديو غير متاح أو خاص أو تم حذفه من يوتيوب.',
       errNoCaptionsHeadline: 'لا يتوفر نص إنجليزي',
@@ -453,7 +350,6 @@
       completedLabel: 'مكتمل',
       pacingShort: 'قصيرة',
       pacingNormal: 'عادية',
-      pacingSwitched: 'تم تبديل طول السطور',
       pacingSwitchFailed: 'تعذر تغيير طول السطور.',
       clearLessonCachesBtn: 'مسح الكاش',
       deleteLessonBtn: 'حذف الدرس',
@@ -480,29 +376,18 @@
       playMyTake: 'Mi grabación',
       compareTake: 'Comparar',
       recordFirstHint: 'Grábate primero para escucharte y comparar.',
-      libraryBack: 'Biblioteca',
+      libraryBack: 'Media Hub',
       modeShadow: 'Sombra',
-      modeRead: 'Lectura',
-      modeListen: 'Dictado',
-      modeInsights: 'Análisis',
-      modeExtract: 'Léxico',
-      modeCoach: 'Prosodia',
       modeNotes: 'Notas',
       translationLangLabel: 'Idioma',
       transLangNone: 'Ninguno (Desactivado)',
-      translateActiveBtn: 'Traducir activa',
-      activeDoneBtn: 'Activa lista',
-      activeSentenceDoneHint: 'La frase activa está traducida y guardada',
       showTranslationsLabel: 'Mostrar traducciones',
-      translateSentenceBtn: 'Traducir',
       translateAllBtn: 'Traducir todo',
       translateRemainingBtn: 'Traducir restantes',
       allTranslatedBtn: 'Todo traducido',
-      completeSession: 'Completar',
       mdExportedToast: 'Study sheet downloaded successfully (.md)',
       pacingShort: 'Cortas',
       pacingNormal: 'Normal',
-      pacingSwitched: 'Longitud de líneas actualizada',
       pacingSwitchFailed: 'No se pudo cambiar la longitud.',
       toolsTitle: 'Herramientas de transcripción',
       wordClickLabel: 'Clic en palabra',
@@ -539,29 +424,18 @@
       playMyTake: 'Ma prise',
       compareTake: 'Comparer',
       recordFirstHint: 'Enregistrez-vous d’abord pour vous écouter et comparer.',
-      libraryBack: 'Bibliothèque',
+      libraryBack: 'Media Hub',
       modeShadow: 'Shadowing',
-      modeRead: 'Lecture',
-      modeListen: 'Dictée',
-      modeInsights: 'Analyse',
-      modeExtract: 'Lexique',
-      modeCoach: 'Prosodie',
       modeNotes: 'Notes',
       translationLangLabel: 'Langue',
       transLangNone: 'Aucun (Désactivé)',
-      translateActiveBtn: 'Traduire active',
-      activeDoneBtn: 'Active faite',
-      activeSentenceDoneHint: 'La phrase active est traduite et enregistrée',
       showTranslationsLabel: 'Afficher les traductions',
-      translateSentenceBtn: 'Traduire',
       translateAllBtn: 'Tout traduire',
       translateRemainingBtn: 'Traduire le reste',
       allTranslatedBtn: 'Tout traduit',
-      completeSession: 'Terminer',
       mdExportedToast: 'Study sheet downloaded successfully (.md)',
       pacingShort: 'Courtes',
       pacingNormal: 'Normal',
-      pacingSwitched: 'Longueur des lignes mise à jour',
       pacingSwitchFailed: 'Impossible de changer la longueur.',
       toolsTitle: 'Outils de transcription',
       wordClickLabel: 'Clic sur un mot',
@@ -598,29 +472,18 @@
       playMyTake: 'Meine Aufnahme',
       compareTake: 'Vergleichen',
       recordFirstHint: 'Nimm dich zuerst auf, um dich zu hören und zu vergleichen.',
-      libraryBack: 'Bibliothek',
+      libraryBack: 'Media Hub',
       modeShadow: 'Shadowing',
-      modeRead: 'Lesen',
-      modeListen: 'Diktat',
-      modeInsights: 'Analyse',
-      modeExtract: 'Lexikon',
-      modeCoach: 'Prosodie',
       modeNotes: 'Notizen',
       translationLangLabel: 'Sprache',
       transLangNone: 'Keine (Aus)',
-      translateActiveBtn: 'Aktiv übersetzen',
-      activeDoneBtn: 'Aktiv fertig',
-      activeSentenceDoneHint: 'Aktiver Satz ist übersetzt und gespeichert',
       showTranslationsLabel: 'Übersetzungen anzeigen',
-      translateSentenceBtn: 'Übersetzen',
       translateAllBtn: 'Alle übersetzen',
       translateRemainingBtn: 'Restliche übersetzen',
       allTranslatedBtn: 'Alle übersetzt',
-      completeSession: 'Abschließen',
       mdExportedToast: 'Study sheet downloaded successfully (.md)',
       pacingShort: 'Kurz',
       pacingNormal: 'Normal',
-      pacingSwitched: 'Zeilenlänge gewechselt',
       pacingSwitchFailed: 'Zeilenlänge konnte nicht geändert werden.',
       toolsTitle: 'Transkript-Werkzeuge',
       wordClickLabel: 'Wortklick',
@@ -657,29 +520,18 @@
       playMyTake: 'Kaydımı çal',
       compareTake: 'Karşılaştır',
       recordFirstHint: 'Dinlemek ve karşılaştırmak için önce sesini kaydet.',
-      libraryBack: 'Kitaplık',
+      libraryBack: 'Media Hub',
       modeShadow: 'Gölgeleme',
-      modeRead: 'Okuma',
-      modeListen: 'Dikte',
-      modeInsights: 'Analiz',
-      modeExtract: 'Sözlük',
-      modeCoach: 'Prozodi',
       modeNotes: 'Notlar',
       translationLangLabel: 'Dil',
       transLangNone: 'Yok (Kapalı)',
-      translateActiveBtn: 'Aktifi Çevir',
-      activeDoneBtn: 'Aktif Tamam',
-      activeSentenceDoneHint: 'Aktif cümle çevrildi ve kaydedildi',
       showTranslationsLabel: 'Çevirileri göster',
-      translateSentenceBtn: 'Çevir',
       translateAllBtn: 'Tümünü Çevir',
       translateRemainingBtn: 'Kalanları Çevir',
       allTranslatedBtn: 'Tümü Çevrildi',
-      completeSession: 'Tamamla',
       mdExportedToast: 'Study sheet downloaded successfully (.md)',
       pacingShort: 'Kısa',
       pacingNormal: 'Normal',
-      pacingSwitched: 'Satır uzunluğu değiştirildi',
       pacingSwitchFailed: 'Satır uzunluğu değiştirilemedi.',
       toolsTitle: 'Transkript Araçları',
       wordClickLabel: 'Kelime tıklaması',
@@ -6865,48 +6717,6 @@
     syncDictationCompletionButtonDom();
   }
 
-  function checkDictationAnswers(revealAll) {
-    const inputs = Array.from(document.querySelectorAll('#dictation-sentence-area .cloze-input'));
-    if (inputs.length === 0) return;
-
-    let correctCount = 0;
-    const norm = (s) =>
-      String(s || '')
-        .trim()
-        .toLowerCase()
-        .replace(/[\u2018\u2019]/g, "'");
-
-    for (const inp of inputs) {
-      const expected = inp.dataset.answer || '';
-      if (revealAll) {
-        inp.value = expected;
-        inp.classList.remove('incorrect');
-        inp.classList.add('correct');
-        correctCount++;
-      } else if (norm(inp.value) === norm(expected)) {
-        inp.classList.remove('incorrect');
-        inp.classList.add('correct');
-        correctCount++;
-      } else {
-        inp.classList.remove('correct');
-        inp.classList.add('incorrect');
-      }
-    }
-
-    const feedback = document.getElementById('dict-feedback-text');
-    if (feedback) {
-      feedback.textContent = revealAll
-        ? `Revealed (${inputs.length} words)`
-        : `${correctCount} / ${inputs.length} correct`;
-      feedback.style.color =
-        correctCount === inputs.length ? 'var(--status-success)' : 'var(--status-danger)';
-    }
-
-    if (!revealAll && inputs.length > 0 && correctCount === inputs.length) {
-      setStudioItemCompletion('listen', studioState.dictationIndex, true);
-    }
-  }
-
   /* ========================================================================
      MODE 4: DYNAMIC AI COACH
      ======================================================================== */
@@ -7065,95 +6875,6 @@
       >${renderCoachSaveInner(isSaved)}</button>`;
   }
 
-  function renderCoachCardHtml({
-    section,
-    index,
-    sentenceIndex,
-    phraseText,
-    quote = false,
-    tag,
-    tagClass = '',
-    ipa,
-    bodyHtml,
-    glossKey = '',
-    saveKind = null,
-    isSaved = false,
-    isDone = false,
-    startSec,
-    endSec,
-    rangeKey = '',
-    playLabel = '',
-  }) {
-    const kind = section.kind;
-    const subject = section.subject;
-    const idx = Number(sentenceIndex) || 1;
-    const num = String(idx).padStart(2, '0');
-    const phraseHtml = renderCoachInteractiveText(phraseText, idx);
-    const hasRange =
-      Number.isFinite(Number(startSec)) &&
-      Number.isFinite(Number(endSec)) &&
-      Number(endSec) > Number(startSec);
-    const rangeAttrs = hasRange
-      ? ` data-coach-start="${Number(startSec).toFixed(3)}" data-coach-end="${Number(endSec).toFixed(3)}" data-coach-key="${escapeHtml(rangeKey)}" data-coach-label="${escapeHtml(playLabel || phraseText)}"`
-      : '';
-    const glossText =
-      glossKey && studioState.coachGlosses?.entries?.[glossKey]
-        ? String(studioState.coachGlosses.entries[glossKey]).trim()
-        : '';
-    const glossLang = studioState.coachGlosses?.language || studioState.translationLang || 'ar';
-    const glossDir = studioState.coachGlosses?.rtl ?? studioState.translationRtl ? 'rtl' : 'ltr';
-    return `
-      <article
-        class="coach-item-card coach-item-card--${kind}${isDone ? ' is-item-completed' : ''}"
-        data-coach-kind="${kind}"
-        data-coach-sentence="${idx}"
-        style="--coach-card-order: ${Math.min(Number(index) || 0, 10)}"
-      >
-        <div class="coach-row-rail">
-          <span class="coach-sentence-chip ltr-num">${num}</span>
-        </div>
-        <div class="coach-row-body">
-          <div class="coach-item-head">
-            <div class="coach-phrase-col">
-              <div class="coach-phrase-wrap">
-                <span class="coach-phrase" dir="ltr">${quote ? `“${phraseHtml}”` : phraseHtml}</span>
-                <button
-                  type="button"
-                  class="coach-say-btn"
-                  data-coach-say="${escapeHtml(phraseText)}"
-                  aria-label="${escapeHtml(t('coachHearPhrase'))}"
-                  title="${escapeHtml(t('coachHearPhrase'))}"
-                >${SPEAKER_ICON_SVG}</button>
-              </div>
-              ${glossKey ? `<p class="coach-gloss" dir="${glossDir}" lang="${escapeHtml(glossLang)}" data-coach-gloss="${escapeHtml(glossKey)}"${glossText ? '' : ' hidden'}>${escapeHtml(glossText)}</p>` : ''}
-            </div>
-            ${tag ? `<span class="coach-tag${tagClass}" title="${escapeHtml(tag)}">${escapeHtml(tag)}</span>` : ''}
-          </div>
-          ${ipa ? `<div class="coach-ipa ltr-num">${escapeHtml(ipa)}</div>` : ''}
-          ${bodyHtml}
-          <div class="coach-item-actions">
-            <div class="coach-action-group">
-              ${renderCoachClipButtonHtml(idx, { startSec, endSec, rangeKey, playLabel })}
-              <button
-                type="button"
-                class="coach-loop-btn icon-action icon-action--sm"
-                data-coach-loop="${idx}"
-                data-coach-loop-key="${escapeHtml(rangeKey || `coach-${kind}-${idx}-${index}`)}"
-                data-coach-loop-label="${escapeHtml(phraseText)}"
-                ${rangeAttrs}
-                aria-pressed="false"
-                aria-label="${hasRange ? 'Loop phrase' : `Loop sentence #${num}`}"
-                title="${hasRange ? 'Loop this phrase' : `Loop sentence #${num} for shadowing`}"
-              >${LOOP_ICON_SVG}</button>
-              ${renderStudioCopyBtnHtml(phraseText, 'coach-copy-btn icon-action icon-action--sm')}
-              ${renderCoachSaveButtonHtml({ saveKind, index, isSaved })}
-            </div>
-            <span class="coach-done-wrap">${renderStudioCheckBtnHtml({ checked: isDone, subject, index })}</span>
-          </div>
-        </div>
-      </article>`;
-  }
-
   /**
    * Arabic meaning for the learnable Coach items (expressions and key
    * vocabulary), authored by the model from the same analysis and cached
@@ -7294,15 +7015,6 @@
 
     coachGlossInFlight = { stamp, promise };
     return promise;
-  }
-
-  function scheduleCoachGlossHydration(analysis) {
-    if (!analysis) return;
-    hydrateCoachGlossesFromCacheOnly(analysis);
-  }
-
-  function syncInsightsCombinedBadge() {
-    syncStudyGuideBadgeUi();
   }
 
   function syncCoachBadgeFromAnalysis(_analysis) {
@@ -7959,10 +7671,6 @@
     return null;
   }
 
-  async function maybeAutoCloudTranscribe() {
-    return;
-  }
-
   async function runSelectedEnhancements() {
     if (studioState.enhancementsInFlight || !studioState.item?.id) return;
     const doRetry = Boolean(document.getElementById('enhance-check-retry-captions')?.checked);
@@ -8213,7 +7921,8 @@
       window.FlaptapStudioLayouts?.setFloatingVideo?.(false, { persist: false, animate: false });
     }
     const isFloating = Boolean(window.FlaptapStudioLayouts?.isFloatingVideoActive?.());
-    if (audioStage) audioStage.hidden = isFloating ? true : !nextHidden;
+    const isAudioOnly = card.classList.contains('is-audio-only-media');
+    if (audioStage) audioStage.hidden = isFloating || !(isAudioOnly || nextHidden);
     if (zoomHud) zoomHud.hidden = isFloating ? false : nextHidden;
     window.FlaptapPopup.sync();
     if (opts.persist !== false) {

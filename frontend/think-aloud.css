@@ -46,68 +46,9 @@
 }
 
 .ta-desk {
-  max-width: 1080px;
-  margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: 18px;
-}
-
-/* --------------------------------------------------------------------------
-   1. SPLIT HEADER & SEGMENTED NAVIGATION (1:1 Parity with Lab & Studio)
-   -------------------------------------------------------------------------- */
-
-.ta-shell-bar {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 20px;
-  flex-wrap: wrap;
-}
-
-.ta-hero-copy {
-  max-width: 660px;
-}
-
-.ta-kicker-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 5px 11px;
-  border-radius: var(--ap-radius-pill);
-  background: var(--ap-fill-subtle);
-  border: 1px solid var(--ap-border);
-  color: var(--ap-text-secondary);
-  font-size: 0.72rem;
-  font-weight: 620;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  margin-bottom: 10px;
-}
-
-.ta-kicker-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--ap-blue);
-  box-shadow: 0 0 0 3px var(--ap-blue-wash);
-}
-
-.ta-headline {
-  margin: 0 0 6px;
-  font-family: var(--ap-font-display);
-  font-size: clamp(1.65rem, 2.7vw, 2.2rem);
-  font-weight: 740;
-  letter-spacing: -0.03em;
-  line-height: 1.15;
-  color: var(--ap-text-primary);
-}
-
-.ta-subcopy {
-  margin: 0;
-  font-size: 0.94rem;
-  line-height: 1.5;
-  color: var(--ap-text-secondary);
 }
 
 .ta-view-nav {

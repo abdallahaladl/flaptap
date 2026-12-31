@@ -2,20 +2,22 @@
  * Runs every offline suite, a few at a time, and ends with one count.
  *
  *   npm test                 all unit suites
+ *   npm run test:e2e         all browser suites, on isolated servers
  *   npm test -- home,plus    only suites whose name contains one of these
  */
 const { execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
-const wanted = (process.argv[2] || '').split(',').filter(Boolean);
-const suites = fs
-  .readdirSync(__dirname)
-  .filter((f) => /^test_.*_unit\.js$/.test(f) || f === 'test_timing_extractor.py')
+const args = process.argv.slice(2);
+const inBrowser = args.includes('--e2e');
+const wanted = (args.find((arg) => !arg.startsWith('--')) || '').split(',').filter(Boolean);
+const BROWSER_SUITES = ['test_media_hub_e2e.js', 'test_journeys_e2e.js', 'test_phrases_e2e.js', 'test_ai_chat_e2e.js'];
+const suites = (inBrowser ? BROWSER_SUITES : fs.readdirSync(__dirname).filter((f) => /^test_.*_unit\.js$/.test(f) || f === 'test_timing_extractor.py'))
   .filter((f) => !wanted.length || wanted.some((w) => f.includes(w)));
 
 /** Every suite has its own temporary database, so they never wait for each other. */
-const WORKERS = 6;
+const WORKERS = inBrowser ? 4 : 6;
 const failed = [];
 
 function runSuite(file) {

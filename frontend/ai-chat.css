@@ -1197,39 +1197,18 @@ html.ft-ai-resizing .ft-ai-resize-handle::after {
   gap: 12px;
 }
 
-.ft-ai-model-panel .ft-ai-selector {
-  margin-top: 0;
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
 .ft-ai-model-panel .ft-ai-head {
   margin-bottom: 10px;
   gap: 8px;
 }
 
-.ft-ai-model-panel .ft-ai-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
-  gap: 8px;
-}
-
-.ft-ai-model-panel .ft-ai-select,
-.ft-ai-model-panel .ft-ai-selector--compact .ft-ai-select {
+.ft-ai-model-panel .ft-ai-select {
   width: 100%;
   height: 34px;
   min-height: 34px;
   font-size: 0.78rem;
   border-radius: 10px;
   text-overflow: ellipsis;
-}
-
-.ft-ai-model-panel .ft-ai-col:has(> .ft-ai-select)::after {
-  height: 32px;
-  bottom: 1px;
 }
 
 .ft-ai-mode-hint {

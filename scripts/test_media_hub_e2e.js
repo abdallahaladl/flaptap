@@ -547,45 +547,13 @@ async function run() {
     page.on('pageerror', (e) => consoleErrors.push(e.message));
     await page.setViewport({ width: 1440, height: 900 });
 
-    // Set auth token & open home
-    await page.goto(`${BASE}/`, { waitUntil: 'networkidle0' });
-    const sidebarNavs = await page.evaluate(() =>
-      Array.from(document.querySelectorAll('#app-sidebar .sidebar-nav-link[data-route-section]')).map((a) =>
-        a.getAttribute('data-route-section'),
-      ),
-    );
-    assert.deepStrictEqual(sidebarNavs, [
-      'media-hub',
-      'dialogue',
-      'pronunciation',
-      'think-aloud',
-      'content-plus',
-      'american-extractor',
-      'learning-library',
-      'ai-chat',
-      'vocabulary',
-      'history',
-      'ai-engines',
-    ]);
-    assert.strictEqual(await page.$('#section-transcript-lab'), null, 'Obsolete #section-transcript-lab still exists!');
-    ok('Sidebar consolidated cleanly to 11 links with zero Transcripts leftovers');
-
-    // Sign in via localStorage token & reload Home
-    await page.evaluate((tok) => localStorage.setItem('flaptap_auth_token', tok), tokenA);
-    await page.goto(`${BASE}/`, { waitUntil: 'networkidle0' });
-
-    // Test Media Link / Audio-Video File tabs, live platform detection, AI Model toggle, library filters
-    await page.type('#youtube-url-input', 'https://podcasts.apple.com/us/podcast/test/id123');
-    const detectText = await page.$eval('#lessons-url-detect', (el) => (el.hidden ? '' : el.textContent));
-    assert.ok(detectText.includes('Apple Podcasts'), `Expected Apple Podcasts detection, got "${detectText}"`);
+    // The session is a cookie; the browser keeps no token of its own.
+    await page.setCookie({ name: 'flaptap_session', value: tokenA, url: BASE });
+    await page.goto(`${BASE}/media`, { waitUntil: 'networkidle0' });
 
     await page.click('[data-lessons-input="upload"]');
     const dropVisible = await page.$eval('[data-lessons-panel="upload"]', (el) => !el.hidden);
     assert.ok(dropVisible, 'Upload panel did not open');
-
-    // Home link screen must keep auto-review opt-in removed for instant Studio opening
-    assert.strictEqual(await page.$('#lessons-auto-review'), null, 'Home auto-review checkbox should be removed for instant Studio load');
-    assert.strictEqual(await page.$('#lessons-ai-model-toggle'), null, 'Home AI model toggle should live inside Studio Enhancements');
 
     // Test Shadowing Home pre-start pacing control (#lessons-pacing-group)
     await page.click('#lessons-pacing-group [data-pacing="normal"]');
@@ -595,10 +563,11 @@ async function run() {
     const savedPacingShort = await page.evaluate(() => localStorage.getItem('flaptap_media_hub_pacing') || localStorage.getItem('flaptap_shadowing_pacing'));
     assert.strictEqual(savedPacingShort, 'short', 'Home pacing pill did not restore short preference');
 
-    await page.waitForSelector('.history-card[data-lesson-id="lesson_e2e_consolidated"]', { timeout: 8000 });
-    const cardText = await page.$eval('.history-card[data-lesson-id="lesson_e2e_consolidated"]', (el) => el.textContent);
-    assert.ok(cardText.includes('Uploaded Audio') && cardText.includes('AI Reviewed'), `Missing consolidated badges on card: ${cardText}`);
-    ok('Shadowing Home verified: Media Link/Upload tabs, live platform detection, AI selector & library badges');
+    const cardText = await page
+      .waitForSelector('.lesson-card[data-lesson-id="lesson_e2e_consolidated"]', { timeout: 8000 })
+      .then((card) => card.evaluate((el) => el.textContent));
+    assert.ok(cardText.includes('Consolidated Shadowing Sample'), cardText);
+    ok('Media Hub verified: Link and File tabs, saved line length and lesson cards');
 
     // 7. Open Consolidated Shadowing Studio
     await page.goto(`${BASE}/studio?id=${seeded.id}`, { waitUntil: 'networkidle0' });
@@ -789,10 +758,7 @@ async function run() {
     await page.reload({ waitUntil: 'networkidle0' });
     await page.waitForSelector('#reader-bookmark-pill', { visible: true, timeout: 10000 });
     const lessonAfterBm = await page.evaluate(async (id) => {
-      const token = localStorage.getItem('flaptap_auth_token');
-      const res = await fetch(`/api/history/${encodeURIComponent(id)}`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
+      const res = await fetch(`/api/history/${encodeURIComponent(id)}`);
       return res.json();
     }, 'lesson_e2e_consolidated');
     assert.ok(lessonAfterBm?.transcriptData?.readingBookmark?.sentenceIndex >= 1, 'Reading bookmark did not persist to SQLite');

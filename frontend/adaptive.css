@@ -87,18 +87,12 @@
     margin-inline-start: -9px;
   }
 
-  .ledger-row-title {
-    padding-block: 10px;
-    margin-block: -10px;
-  }
-
-  .item-check-btn--sm::after {
+.item-check-btn--sm::after {
     inset: -9px;
   }
 
   /* A few pixels wide by design: a progress picture on touch, not a control. */
-  .ft-pip,
-  .ch-seg {
+  .ft-pip {
     pointer-events: none;
   }
 

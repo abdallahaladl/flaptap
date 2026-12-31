@@ -47,6 +47,8 @@ const { registerAccount, startTestServer } = require('./lib/test_server');
     // Only the page's own inline scripts carry the one-time key, and it changes every time.
     const page = await fetch(`${base}/vocabulary`);
     const nonce = /'nonce-([^']+)'/.exec(page.headers.get('content-security-policy'))[1];
+    const policy = page.headers.get('content-security-policy');
+    assert(policy.includes("connect-src 'self' https://www.youtube.com;"), 'the player reads video titles from YouTube');
     const html = await page.text();
     const inline = [...html.matchAll(/<script(?![^>]*\bsrc=)([^>]*)>/g)];
     assert(inline.length > 0 && inline.every(([, attrs]) => attrs.includes(`nonce="${nonce}"`)), 'an inline script has no key');

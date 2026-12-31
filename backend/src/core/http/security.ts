@@ -47,7 +47,8 @@ export function contentSecurityPolicy(nonce: string): string {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "media-src 'self' data: blob:",
-    "connect-src 'self'",
+    // The player reads a video's title and channel from YouTube itself.
+    "connect-src 'self' https://www.youtube.com",
     "font-src 'self' data:",
     'frame-src https://www.youtube.com https://www.youtube-nocookie.com',
     "worker-src 'self' blob:",

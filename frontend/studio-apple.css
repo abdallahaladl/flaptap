@@ -111,8 +111,7 @@ html:has(.studio-body),
   outline-offset: 2px;
 }
 
-.studio-body .ltr-num,
-.studio-body .mono-num {
+.studio-body .ltr-num {
   font-family: var(--ap-font-text);
 }
 
@@ -122,14 +121,6 @@ html:has(.studio-body),
 
 .studio-body .loader-overlay {
   background: var(--ap-canvas);
-}
-
-.studio-body .loader-sheet {
-  background: var(--ap-surface);
-  border: 1px solid var(--ap-border);
-  border-radius: 24px;
-  box-shadow: var(--ap-shadow-popover), var(--ap-specular);
-  padding: 36px 34px 32px;
 }
 
 .studio-body .loader-spinner {
@@ -230,14 +221,6 @@ html:has(.studio-body),
   backdrop-filter: saturate(180%) blur(24px);
   -webkit-backdrop-filter: saturate(180%) blur(24px);
   border-bottom: 1px solid var(--ap-border);
-}
-
-.studio-body .studio-lead {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  flex: 1 1 0;
 }
 
 .studio-body .back-library-link {
@@ -630,78 +613,9 @@ html:has(.studio-body),
   color: #FFFFFF;
 }
 
-/* Unit 2: Unified Utility Capsule (Export · Language · Theme) */
-.studio-body .topbar-utility-capsule {
-  display: inline-flex;
-  align-items: center;
-  height: 34px;
-  padding: 3px;
-  gap: 2px;
-  border-radius: 980px;
-  border: 1px solid var(--ap-border);
-  background: var(--ap-surface);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-}
-
-.studio-body .topbar-cap-btn {
-  width: 28px;
-  height: 28px;
-  min-width: 28px;
-  min-height: 28px;
-  padding: 0;
-  border: none;
-  border-radius: 980px;
-  background: transparent;
-  color: var(--ap-text-secondary);
-  box-shadow: none;
-  transition: background-color 0.15s var(--ap-ease), color 0.15s var(--ap-ease), transform 0.12s var(--ap-ease);
-}
-
-.studio-body .topbar-cap-btn:hover {
-  background: var(--ap-fill);
-  border-color: transparent;
-  color: var(--ap-text-primary);
-}
-
-.studio-body .topbar-cap-btn.is-open {
-  background: var(--ap-blue-wash);
-  color: var(--ap-blue);
-}
-
-.studio-body .topbar-cap-btn:active {
-  transform: scale(0.92);
-}
-
-.studio-body .topbar-cap-sep {
-  width: 1px;
-  height: 16px;
-  margin: 0 2px;
-  background: var(--ap-border-strong);
-  flex-shrink: 0;
-}
-
-.studio-body .topbar-lang-wrap {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  height: 28px;
-  border-radius: 980px;
-  transition: background-color 0.15s var(--ap-ease);
-}
-
-.studio-body .topbar-lang-wrap:hover {
-  background: var(--ap-fill);
-}
-
 /* Unit 3: Clean Account Pill */
 .studio-body .account-btn.authenticated #studio-guest-icon {
   display: none !important;
-}
-
-@media (max-width: 1320px) {
-  .studio-body .layout-pill-ratio {
-    display: none;
-  }
 }
 
 @media (max-width: 1120px) {
@@ -716,7 +630,6 @@ html:has(.studio-body),
 }
 
 @media (max-width: 900px) {
-
   .studio-body .back-library-link span[data-i18n="libraryBack"] {
     display: none;
   }
@@ -812,50 +725,6 @@ html:has(.studio-body),
 /* ==========================================================================
    5. UNDER-VIDEO LIVE SUBTITLE CARD & RECORDING BAR
    ========================================================================== */
-
-.studio-body .deck-live-subtitle {
-  margin-top: 2px;
-  padding: 15px 18px 15px 20px;
-  border-radius: 18px;
-  border: 1px solid var(--ap-border);
-  background: var(--ap-surface);
-  box-shadow: inset 3.5px 0 0 var(--ap-blue), var(--ap-shadow-card), var(--ap-specular);
-  gap: 7px;
-}
-
-.studio-body .deck-live-num {
-  font-family: var(--ap-font-mono);
-  font-size: 0.72rem;
-  font-weight: 700;
-  padding: 2px 9px;
-  border-radius: 980px;
-  background: var(--ap-blue-wash);
-  color: var(--ap-blue);
-}
-
-.studio-body .deck-live-time {
-  font-family: var(--ap-font-mono);
-  font-size: 0.72rem;
-  color: var(--ap-text-tertiary);
-}
-
-.studio-body .deck-live-quote {
-  font-family: var(--ap-font-display);
-  font-size: 1.16rem;
-  font-weight: 600;
-  line-height: 1.48;
-  letter-spacing: -0.018em;
-  font-feature-settings: "kern" 1, "liga" 1;
-  color: var(--ap-text-primary);
-}
-
-.studio-body .deck-live-trans {
-  font-size: 0.92rem;
-  line-height: 1.55;
-  color: var(--ap-text-secondary);
-  padding-top: 7px;
-  border-top: 1px solid var(--ap-border);
-}
 
 .studio-body .rec-live-floating {
   padding: 8px 14px;
@@ -1107,10 +976,6 @@ html[lang="ar"] .studio-body .trans-switch-input:checked + .trans-switch-track .
   border-radius: 3px;
 }
 
-.studio-body .legend-word-tip {
-  color: var(--ap-text-tertiary);
-}
-
 /* Sticky Progress & Completion Filter Dock */
 .studio-body .canvas-progress-dock {
   padding: 9px 16px;
@@ -1331,48 +1196,6 @@ html[lang="ar"] .studio-body .trans-switch-input:checked + .trans-switch-track .
    10. MODE 3: LISTEN (ACTIVE CLOZE DICTATION)
    ========================================================================== */
 
-.studio-body .dictation-toolbar {
-  border-bottom: 1px solid var(--ap-border);
-}
-
-.studio-body .dictation-toolbar .filter-pills {
-  padding: 3px;
-  border-radius: 980px;
-  border: 1px solid var(--ap-border);
-  background: var(--ap-fill);
-}
-
-.studio-body .dictation-toolbar .filter-pill {
-  border-radius: 980px;
-  padding: 5px 13px;
-  color: var(--ap-text-secondary);
-}
-
-.studio-body .dictation-toolbar .filter-pill.active {
-  background: var(--ap-surface-elevated);
-  color: var(--ap-text-primary);
-  box-shadow: var(--ap-shadow-pill);
-}
-
-.studio-body .dictation-card {
-  background: var(--ap-surface-subtle);
-  border: 1px solid var(--ap-border);
-  border-radius: 20px;
-  padding: 26px 24px;
-}
-
-.studio-body .dictation-card.is-item-completed {
-  background: var(--ap-green-wash);
-  border-color: rgba(52, 199, 89, 0.34);
-}
-
-.studio-body .dictation-sentence-Area {
-  font-family: var(--ap-font-display);
-  font-size: 1.24rem;
-  line-height: 2.1;
-  color: var(--ap-text-primary);
-}
-
 .studio-body .cloze-input {
   font-family: var(--ap-font-text);
   background: var(--ap-surface);
@@ -1399,117 +1222,9 @@ html[lang="ar"] .studio-body .trans-switch-input:checked + .trans-switch-track .
   color: var(--ap-red);
 }
 
-.studio-body .dictation-controls-row .btn-primary,
-.studio-body .dictation-controls-row .btn-secondary {
-  height: 36px !important;
-  padding: 0 16px !important;
-  border-radius: 980px;
-}
-
 /* ==========================================================================
    11. MODE 4: COACH (APPLE INTELLIGENCE INSIGHTS)
    ========================================================================== */
-
-.studio-body .coach-view .empty-ledger {
-  background: var(--ap-surface-subtle);
-  border: 1px solid var(--ap-border);
-  border-radius: 20px;
-  padding: 40px 24px;
-}
-
-.studio-body .coach-view .section-heading {
-  font-family: var(--ap-font-display);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-
-.studio-body .coach-brief-card {
-  border-radius: 16px;
-  border: 1px solid var(--ap-border);
-  border-inline-start: 3.5px solid var(--ap-blue);
-  background: var(--ap-surface-subtle);
-  padding: 18px 20px 16px;
-  box-shadow: none;
-}
-
-.studio-body .coach-brief-kicker {
-  font-family: var(--ap-font-text);
-  font-size: 0.74rem;
-  font-weight: 600;
-  text-transform: none;
-  letter-spacing: -0.005em;
-  color: var(--ap-blue);
-}
-
-.studio-body .coach-style-title {
-  font-family: var(--ap-font-display);
-  font-size: 1.38rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: var(--ap-text-primary);
-}
-
-.studio-body .coach-summary-text {
-  color: var(--ap-text-secondary);
-}
-
-.studio-body .coach-cefr-box {
-  border: 1px solid var(--ap-border);
-  background: var(--ap-surface);
-}
-
-.studio-body .coach-tips-list li::before {
-  background: var(--ap-blue);
-  color: #FFFFFF;
-  font-family: var(--ap-font-text);
-}
-
-.studio-body .coach-section--connected {
-  --coach-accent: var(--ap-orange);
-}
-
-.studio-body .coach-section--expression {
-  --coach-accent: var(--ap-pink);
-}
-
-.studio-body .coach-section--vocabulary {
-  --coach-accent: var(--ap-blue);
-}
-
-.studio-body .coach-section-head {
-  border-bottom: 1px solid var(--ap-border);
-}
-
-.studio-body .coach-section-icon {
-  border-radius: 10px;
-}
-
-.studio-body .coach-section-title {
-  font-family: var(--ap-font-display);
-  font-size: 1.12rem;
-  font-weight: 600;
-  letter-spacing: -0.015em;
-}
-
-.studio-body .coach-count-pill {
-  border: none;
-  font-family: var(--ap-font-text);
-}
-
-.studio-body .coach-section-head-end {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.studio-body .coach-section-mini-progress {
-  margin: 0 !important;
-  padding: 0 !important;
-  border: none !important;
-  background: transparent !important;
-  box-shadow: none !important;
-}
 
 .studio-body .coach-mini-prog {
   display: inline-flex;
@@ -1527,16 +1242,6 @@ html[lang="ar"] .studio-body .trans-switch-input:checked + .trans-switch-track .
 
 .studio-body .coach-mini-prog strong {
   color: var(--ap-text-primary);
-}
-
-.studio-body .coach-section-mini-progress.is-all-done .coach-mini-prog {
-  background: var(--ap-green-wash);
-  border-color: rgba(52, 199, 89, 0.28);
-  color: var(--ap-green);
-}
-
-.studio-body .coach-section-mini-progress.is-all-done .coach-mini-prog strong {
-  color: var(--ap-green);
 }
 
 .studio-body .coach-item-card.is-search-hit {
@@ -1586,11 +1291,6 @@ html[lang="ar"] .studio-body .trans-switch-input:checked + .trans-switch-track .
   border-color: var(--ap-border);
   padding-inline-start: 12px;
   box-shadow: inset 3px 0 0 rgba(48, 209, 88, 0.72);
-}
-
-.studio-body .coach-sentence-chip {
-  border-radius: 980px;
-  border: none;
 }
 
 .studio-body .coach-phrase {
@@ -1645,12 +1345,6 @@ html[lang="ar"] .studio-body .trans-switch-input:checked + .trans-switch-track .
 /* ==========================================================================
    12. MODE 5: NOTES (APPLE NOTES PAD)
    ========================================================================== */
-
-.studio-body .notes-view .section-heading {
-  font-family: var(--ap-font-display);
-  font-weight: 600;
-  letter-spacing: -0.018em;
-}
 
 .studio-body #notes-save-indicator {
   font-family: var(--ap-font-text) !important;
@@ -1810,46 +1504,17 @@ html[lang="ar"] .studio-body .trans-switch-input:checked + .trans-switch-track .
   }
 }
 
-.studio-body .studio-workspace[data-layout="theater"] .coach-item-head {
-  flex-wrap: wrap;
-  gap: 6px 10px;
-}
-
 .studio-body .studio-workspace[data-layout="theater"] .coach-tag {
   max-width: 100%;
   white-space: normal;
 }
 
 @media (max-width: 768px) {
-
   .studio-body .studio-progress-pill {
     height: 32px;
     min-height: 32px;
     padding: 0 9px 0 7px;
     gap: 5px;
-  }
-
-  .studio-body .topbar-utility-capsule {
-    height: 32px;
-    padding: 2px;
-    gap: 1px;
-  }
-
-  .studio-body .topbar-cap-btn {
-    width: 26px;
-    height: 26px;
-    min-width: 26px;
-    min-height: 26px;
-    padding: 0;
-  }
-
-  .studio-body .topbar-shortcuts-btn,
-  .studio-body .topbar-shortcuts-sep {
-    display: none;
-  }
-
-  .studio-body .topbar-lang-wrap {
-    height: 26px;
   }
 }
 
@@ -2086,10 +1751,6 @@ html[lang="ar"] .studio-body .trans-switch-input:checked + .trans-switch-track .
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--ap-green-solid) 22%, transparent);
 }
 
-.studio-body .studio-review-trigger {
-  position: relative;
-}
-
 .studio-body .studio-review-dot {
   position: absolute;
   top: 4px;
@@ -2178,21 +1839,6 @@ html[lang="ar"] .studio-body .trans-switch-input:checked + .trans-switch-track .
 }
 
 /* Integrated Active Sentence Subtitle Footer Inside Unified Media Console */
-.studio-body .studio-media-console .deck-live-subtitle {
-  margin-top: 0;
-  padding: 12px 15px 13px 16px;
-  border: 0;
-  border-top: 1px solid var(--ap-border);
-  border-radius: 0;
-  background: color-mix(in srgb, var(--ap-blue-wash) 34%, transparent);
-  box-shadow: inset 3px 0 0 var(--ap-blue);
-  gap: 5px;
-}
-
-.studio-body .studio-media-console .deck-live-quote {
-  font-size: 1.04rem;
-  line-height: 1.44;
-}
 
 .studio-body .studio-media-console .studio-shadow-pause-bar,
 .studio-body .studio-media-console .rec-live-floating {
@@ -2286,48 +1932,6 @@ html[lang="ar"] .studio-body .trans-switch-input:checked + .trans-switch-track .
   border-bottom: 1px solid var(--ap-border);
 }
 
-.studio-body .studio-read-subbar {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  padding: 3px;
-  border-radius: 980px;
-  background: var(--ap-fill-subtle);
-  border: 1px solid var(--ap-border);
-}
-
-.studio-body .studio-subtab-btn {
-  flex: 1 1 auto;
-  height: 26px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 980px;
-  background: transparent;
-  color: var(--ap-text-secondary);
-  font-size: 0.73rem;
-  font-weight: 560;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.studio-body .studio-subtab-btn.active {
-  background: var(--ap-surface);
-  color: var(--ap-text-primary);
-  font-weight: 650;
-  box-shadow: var(--ap-shadow-pill);
-}
-
-[data-theme="dark"] .studio-body .studio-subtab-btn.active {
-  background: var(--ap-surface-elevated);
-}
-
-.studio-body .studio-tools-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
 .studio-body .studio-search-wrap {
   flex: 1 1 120px;
   min-width: 96px;
@@ -2371,15 +1975,6 @@ html[lang="ar"] .studio-body .trans-switch-input:checked + .trans-switch-track .
   line-height: 1;
   padding: 0 3px;
   cursor: pointer;
-}
-
-.studio-body .studio-tools-pills {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: nowrap;
-  gap: 4px;
-  flex: 0 0 auto;
-  max-width: 100%;
 }
 
 .studio-body .studio-clickmode-group {
@@ -2455,7 +2050,6 @@ html[lang="ar"] .studio-body .trans-switch-input:checked + .trans-switch-track .
 }
 
 /* Compact icon toggles & tools trigger (lightweight, tooltip-first) */
-.studio-body .studio-icon-toggle,
 .studio-body .studio-icon-btn {
   display: inline-flex;
   align-items: center;
@@ -2477,39 +2071,19 @@ html[lang="ar"] .studio-body .trans-switch-input:checked + .trans-switch-track .
     box-shadow 0.15s var(--ap-ease);
 }
 
-.studio-body .studio-icon-toggle svg,
 .studio-body .studio-icon-btn svg {
   width: 15px;
   height: 15px;
 }
 
-.studio-body .studio-icon-toggle:hover,
 .studio-body .studio-icon-btn:hover {
   color: var(--ap-text-primary);
   border-color: var(--ap-border-strong);
 }
 
-.studio-body .studio-icon-toggle:focus-visible,
 .studio-body .studio-icon-btn:focus-visible {
   outline: none;
   box-shadow: 0 0 0 2px var(--ap-blue-ring);
-}
-
-.studio-body .studio-icon-toggle.active {
-  background: var(--ap-blue-wash);
-  border-color: transparent;
-  color: var(--ap-blue);
-}
-
-.studio-body .studio-icon-toggle[hidden] {
-  display: none;
-}
-
-.studio-body .studio-icon-count {
-  font-family: var(--ap-font-mono);
-  font-size: 11px;
-  font-weight: 650;
-  line-height: 1;
 }
 
 /* Transcript tools popover */
@@ -3002,20 +2576,6 @@ html[lang="ar"] .studio-body .trans-switch-input:checked + .trans-switch-track .
   color: var(--ap-green);
 }
 
-.studio-body .studio-review-ai-mount .ft-ai-selector {
-  padding: 10px;
-  border-radius: 12px;
-  border: 1px solid var(--ap-border);
-  background: var(--ap-surface-subtle);
-  margin-bottom: 10px;
-}
-
-.studio-body .studio-review-ai-mount .ft-ai-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 8px;
-}
-
 .studio-body .studio-review-ai-mount .ft-ai-select {
   width: 100%;
   height: 32px;
@@ -3025,11 +2585,6 @@ html[lang="ar"] .studio-body .trans-switch-input:checked + .trans-switch-track .
   background: var(--ap-surface);
   color: var(--ap-text-primary);
   font-size: 0.78rem;
-}
-
-.studio-body .studio-review-popover-actions {
-  display: flex;
-  gap: 8px;
 }
 
 .studio-body .studio-export-primary-btn {
@@ -3124,39 +2679,21 @@ html[lang="ar"] .studio-body .trans-switch-input:checked + .trans-switch-track .
 }
 
 @media (max-width: 640px) {
-
   .studio-body .studio-transcript-tools {
     padding: 6px 8px;
   }
 
-  .studio-body .studio-tools-row {
-    gap: 5px;
-  }
-
-  .studio-body .studio-search-wrap {
+.studio-body .studio-search-wrap {
     flex: 1 1 100%;
     order: -1;
   }
 
-  .studio-body .studio-tools-pills {
-    width: 100%;
-    gap: 4px;
-  }
-
-  .studio-body .studio-tools-pills .studio-pacing-group {
-    margin-inline-end: auto;
-  }
-
-  .studio-body .studio-tool-pill {
+.studio-body .studio-tool-pill {
     padding: 0 7px;
     font-size: 11px;
   }
 
-  .studio-body .studio-read-subbar {
-    overflow-x: auto;
-  }
-
-  .studio-body .tts-audio-stage {
+.studio-body .tts-audio-stage {
     padding: 14px 16px;
     gap: 6px;
   }

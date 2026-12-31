@@ -250,7 +250,7 @@
       const headEl = el('ll-library-heading');
       const countEl = el('ll-library-count-label');
       const subEl = el('ll-library-sub');
-      if (headEl) headEl.textContent = `${plural} Library`;
+      if (headEl) headEl.textContent = `Saved ${plural.toLowerCase()}`;
       if (countEl) countEl.textContent = String(total);
       if (subEl) {
         const parts = [
@@ -619,7 +619,7 @@
                 ? 'All expressions studied!'
                 : filtered
                   ? 'No matching expressions'
-                  : 'Your Expressions Library is empty';
+                  : 'No saved expressions yet';
           }
           if (p) {
             p.textContent =

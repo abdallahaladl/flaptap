@@ -23,40 +23,11 @@
   font-size: 11px;
 }
 
-.studio-body .studio-notes-trigger {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 28px;
-  padding: 0 10px;
-  border-radius: var(--ap-radius-pill);
-  border: 1px solid var(--ap-border);
-  background: var(--ap-fill-subtle);
-  color: var(--ap-text-primary);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 140ms var(--ap-ease), border-color 140ms var(--ap-ease);
-}
-
-.studio-body .studio-notes-trigger:hover,
-.studio-body .studio-notes-trigger.is-active {
-  background: var(--ap-blue-wash);
-  border-color: var(--ap-blue-ring);
-  color: var(--ap-blue);
-}
-
 .studio-body .studio-notes-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: var(--ap-blue);
-}
-
-.scb-pill-btn {
-  height: 30px;
-  font-size: 12px;
 }
 
 .studio-body #translation-control-deck {
@@ -161,23 +132,6 @@
   display: none !important;
 }
 
-.canvas-nav-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-  min-width: 0;
-}
-
-.canvas-nav-right {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex-wrap: wrap;
-  min-width: 0;
-}
-
 .studio-body .mode-tab-btn {
   height: 28px;
   min-height: 28px;
@@ -233,42 +187,6 @@
 }
 
 /* Override legacy grid template areas from studio-shadow-workspace.css */
-.studio-body .studio-transcript-tools.shadow-workspace-bar {
-  display: flex !important;
-  flex-direction: row !important;
-  flex-wrap: wrap !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  gap: 6px 8px !important;
-  padding: 4px 0 0 !important;
-  border-bottom: none !important;
-  min-height: 28px;
-  min-width: 0;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.studio-body .studio-transcript-tools.shadow-workspace-bar[hidden] {
-  display: none !important;
-}
-
-.canvas-tools-left {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  min-width: 0;
-  flex: 1 1 auto;
-}
-
-.canvas-tools-right {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex-wrap: wrap;
-  min-width: 0;
-  max-width: 100%;
-}
 
 .studio-body .canvas-progress-dock {
   display: flex;
@@ -278,11 +196,6 @@
   padding: 0 !important;
   background: transparent;
   min-width: 0;
-}
-
-.studio-body .canvas-progress-dock .canvas-progress-bars {
-  flex: 0 1 116px;
-  min-width: 76px;
 }
 
 .studio-body .canvas-progress-dock .studio-progress-strip {
@@ -309,8 +222,7 @@
   max-width: 185px;
 }
 
-.shadow-translate-btn,
-.shadow-guide-btn {
+.shadow-translate-btn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -328,18 +240,10 @@
 }
 
 .shadow-translate-btn:hover,
-.shadow-guide-btn:hover,
-.shadow-translate-btn.is-active,
-.shadow-guide-btn.is-active {
+.shadow-translate-btn.is-active {
   background: var(--ap-blue-wash);
   border-color: var(--ap-blue-ring);
   color: var(--ap-blue);
-}
-
-.shadow-guide-btn.is-all-done {
-  background: var(--ap-green-wash);
-  border-color: rgba(36, 138, 61, 0.35);
-  color: var(--ap-green);
 }
 
 .shadow-lang-tag,
@@ -1147,7 +1051,6 @@ html[data-studio-minimal="1"] .studio-body .studio-workspace:not([data-video-flo
 
 /* 8. Responsive Tuning (<=768px down to 360px) */
 @media (max-width: 768px) {
-
   .studio-body .studio-meta-line #studio-platform-badge,
   .studio-body .studio-meta-line #studio-wpm,
   .studio-body .studio-meta-line .studio-meta-sep {
@@ -1167,9 +1070,3 @@ html[data-studio-minimal="1"] .studio-body .studio-workspace:not([data-video-flo
   }
 }
 
-@media (max-width: 520px) {
-
-  .studio-body .studio-notes-trigger span:not(.studio-notes-dot) {
-    display: none;
-  }
-}
