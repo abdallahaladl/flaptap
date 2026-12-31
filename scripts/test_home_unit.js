@@ -72,6 +72,8 @@ async function main() {
       ${item('No date', 'soon')}${item('Bad address', 'Thu, 31 Dec 2026 10:00:00 GMT', 'javascript:alert(1)')}</rss>`;
     assert.deepStrictEqual(newestEntry(xml), { title: 'New & true', url: 'https://example.test/b', publishedAt: '2026-12-30T10:00:00.000Z' });
     assert.strictEqual(newestEntry('<html>Not a feed</html>'), null);
+    const coded = newestEntry(item('It&#8217;s &#x201C;fine&#x201D; &#99999999;', 'Wed, 30 Dec 2026 10:00:00 GMT', 'https://example.test/?p=1&#038;utm=2'));
+    assert.deepStrictEqual([coded.title, coded.url], ['It’s “fine” &#99999999;', 'https://example.test/?p=1&utm=2']);
   });
 
   await test('English today leaves out a silent feed, is asked for once, and stays off when live reads are off', async () => {

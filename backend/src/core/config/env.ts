@@ -46,6 +46,8 @@ function parseEnvFile(content: string): Record<string, string> {
 export function loadEnvironment(): void {
   if (loaded) return;
   loaded = true;
+  // A test must behave the same in every folder and never see the owner's real keys.
+  if (process.env.NODE_ENV === 'test') return;
 
   const rootEnv = path.resolve(__dirname, '../../../../.env'); // repository root
   const backendEnv = path.resolve(__dirname, '../../../.env'); // backend/.env

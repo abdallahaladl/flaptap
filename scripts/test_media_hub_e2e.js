@@ -24,7 +24,7 @@
 'use strict';
 
 const assert = require('assert');
-const { spawn, spawnSync } = require('child_process');
+const { spawn } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -76,20 +76,6 @@ async function api(urlPath, opts = {}, token = '') {
     json = JSON.parse(text);
   } catch {}
   return { status: res.status, ok: res.ok, text, json, headers: res.headers };
-}
-
-function generateTestAudioMp3() {
-  const aiff = path.join(TMP_DIR, 'sample.aiff');
-  const mp3 = path.join(TMP_DIR, 'sample.mp3');
-  const sayRes = spawnSync('say', [
-    '-o',
-    aiff,
-    'Welcome back to Flaptap Shadowing Studio. Practice real American English with millisecond word timing.',
-  ]);
-  if (sayRes.status !== 0 || !fs.existsSync(aiff)) return null;
-  const ffRes = spawnSync('ffmpeg', ['-y', '-i', aiff, '-codec:a', 'libmp3lame', '-b:a', '96k', mp3]);
-  if (ffRes.status !== 0 || !fs.existsSync(mp3)) return null;
-  return mp3;
 }
 
 async function seedLessonViaSqlite(userId) {
@@ -400,6 +386,7 @@ async function run() {
     cwd: ROOT,
     env: Object.assign({}, process.env, {
       PORT: String(PORT),
+      NODE_ENV: 'test',
       FLAPTAP_SQLITE_PATH: DB_PATH,
       FLAPTAP_LIVE_TRANSCRIPTS: 'off',
       FLAPTAP_GUARD_STATE_PATH: path.join(TMP_DIR, 'guard-state.json'),
@@ -505,27 +492,6 @@ async function run() {
     assert.strictEqual(spkRes.json.data.sentences[0].speaker, 'Lex');
     assert.strictEqual(spkRes.json.data.sentences[1].speaker, 'Andrej');
     ok('PATCH /api/tracks/media-hub/:id/speakers propagates speaker renames cleanly');
-
-    // Optional live audio upload test (only if OPENAI_API_KEY / GROQ_API_KEY configured)
-    const sampleMp3 = generateTestAudioMp3();
-    if (sampleMp3 && (process.env.OPENAI_API_KEY || process.env.GROQ_API_KEY)) {
-      const form = new FormData();
-      form.append('file', new Blob([fs.readFileSync(sampleMp3)], { type: 'audio/mpeg' }), 'sample.mp3');
-      const upRes = await fetch(`${BASE}/api/tracks/media-hub/upload`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${tokenA}` },
-        body: form,
-      });
-      if (upRes.ok) {
-        const upJson = await upRes.json();
-        assert.ok(upJson.id && upJson.media?.streamUrl);
-        const rangeRes = await fetch(`${BASE}${upJson.media.streamUrl}`, {
-          headers: { Authorization: `Bearer ${tokenA}`, Range: 'bytes=0-1023' },
-        });
-        assert.strictEqual(rangeRes.status, 206);
-        ok('Live audio upload + HTTP 206 Range media streaming verified');
-      }
-    }
 
     // 6. Headless Puppeteer UI Verification
     browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox'] });
