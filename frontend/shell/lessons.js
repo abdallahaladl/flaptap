@@ -69,8 +69,13 @@
     return loading;
   }
 
+  /** Uploaded files have an id too. Only a YouTube one may be sent to YouTube. */
+  const youtubePicture = (videoId) =>
+    /^[\w-]{11}$/.test(videoId || '') ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : '';
+  const pictureOf = (item) => item.thumbnailUrl || youtubePicture(item.videoId);
+
   function cardHtml(item) {
-    const picture = item.thumbnailUrl || (item.videoId ? `https://i.ytimg.com/vi/${encodeURIComponent(item.videoId)}/hqdefault.jpg` : '');
+    const picture = pictureOf(item);
     const { done, total } = doneOf(item);
     const isDone = Boolean(item.isCompleted);
     const share = isDone ? 100 : total ? Math.round((done / total) * 100) : 0;
@@ -147,6 +152,8 @@
     load,
     remove,
     cardHtml,
+    pictureOf,
+    youtubePicture,
     isMedia,
     trackName,
     platformOf,

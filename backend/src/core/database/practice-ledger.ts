@@ -22,6 +22,8 @@ export interface PracticeDay {
   recall: number;
   seconds: number;
   items: number;
+  /** Enough was done for the day to count towards the streak. */
+  counts: boolean;
 }
 
 export interface PracticeSummary {
@@ -33,6 +35,10 @@ export interface PracticeSummary {
 }
 
 const DAY_MS = 86_400_000;
+/** Opening a page is not practice: a day counts from one finished item or one full minute. */
+const STREAK_SECONDS = 60;
+const countsForStreak = (day: { seconds: number; items: number }) =>
+  Number(day.items) > 0 || Number(day.seconds) >= STREAK_SECONDS;
 const formatters = new Map<string, Intl.DateTimeFormat>();
 
 export function isTimeZone(value: unknown): value is string {
@@ -90,7 +96,7 @@ export function practiceDays(db: DatabaseSync, userId: string, count: number, at
   const days = new Map<string, PracticeDay>();
   for (let i = 0; i < count; i++) {
     const day = shiftDay(from, i);
-    days.set(day, { day, listening: 0, speaking: 0, recall: 0, seconds: 0, items: 0 });
+    days.set(day, { day, listening: 0, speaking: 0, recall: 0, seconds: 0, items: 0, counts: false });
   }
   const rows = db
     .prepare('SELECT day, skill, seconds, items FROM practice_days WHERE user_id = ? AND day >= ?')
@@ -101,6 +107,7 @@ export function practiceDays(db: DatabaseSync, userId: string, count: number, at
     day[row.skill] = Number(row.seconds);
     day.seconds += Number(row.seconds);
     day.items += Number(row.items);
+    day.counts = countsForStreak(day);
   }
   return [...days.values()];
 }
@@ -120,12 +127,12 @@ export function streakOf(practised: Iterable<string>, today: string): number {
 export function practiceSummary(db: DatabaseSync, userId: string, at: Date = new Date()): PracticeSummary {
   const today = dayIn(timeZoneOf(db, userId), at);
   const rows = db
-    .prepare('SELECT day, SUM(seconds) AS seconds FROM practice_days WHERE user_id = ? GROUP BY day ORDER BY day')
-    .all(userId) as Array<{ day: string; seconds: number }>;
+    .prepare('SELECT day, SUM(seconds) AS seconds, SUM(items) AS items FROM practice_days WHERE user_id = ? GROUP BY day ORDER BY day')
+    .all(userId) as Array<{ day: string; seconds: number; items: number }>;
   return {
     todaySeconds: Number(rows.find((r) => r.day === today)?.seconds) || 0,
     totalSeconds: rows.reduce((sum, r) => sum + Number(r.seconds), 0),
-    streakDays: streakOf(rows.map((r) => r.day), today),
+    streakDays: streakOf(rows.filter(countsForStreak).map((r) => r.day), today),
     measuredSince: rows.find((r) => Number(r.seconds) > 0)?.day || '',
   };
 }

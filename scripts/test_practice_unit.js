@@ -43,6 +43,15 @@ try {
     [['2026-12-29', 0, 0], ['2026-12-30', 60, 0], ['2026-12-31', 0, 1]],
   );
 
+  // A glance at a page does not earn a day; a full minute does.
+  addUser(db, 'glance', 'UTC');
+  const noon = new Date('2026-12-31T12:00:00Z');
+  Ledger.addPractice(db, 'glance', { skill: 'recall', seconds: 2 }, noon);
+  const glance = () => [Ledger.practiceSummary(db, 'glance', noon).streakDays, Ledger.practiceDays(db, 'glance', 1, noon)[0].counts];
+  assert.deepStrictEqual(glance(), [0, false]);
+  Ledger.addPractice(db, 'glance', { skill: 'listening', seconds: 58 }, noon);
+  assert.deepStrictEqual(glance(), [1, true]);
+
   // A report never adds more than the time that really passed, from however many tabs.
   const practice = new PracticeService({ db });
   const start = Date.parse('2026-12-31T10:00:00Z');

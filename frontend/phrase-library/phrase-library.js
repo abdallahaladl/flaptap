@@ -128,7 +128,7 @@
     }
   });
 
-  const refresh = () => Shell.state.section === 'phrase-library' && void load();
+  const refresh = () => Shell.isOpen('phrase-library') && void load();
   global.addEventListener('flaptap:auth-changed', refresh);
   global.addEventListener('flaptap:data-purged', refresh);
   global.addEventListener('flaptap:words-changed', () => everything && render());

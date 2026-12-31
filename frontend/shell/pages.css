@@ -350,6 +350,10 @@ form.panel.command-form {
   margin-block-start: 10px;
 }
 
+.empty-state-actions > * {
+  min-height: 44px;
+}
+
 /* ---------- Lesson and video cards --------------------------------------- */
 
 .lesson-card {

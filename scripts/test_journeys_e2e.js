@@ -164,9 +164,10 @@ runSuite('Journeys', (ok) => {
       await fill('#ft-ai-input', 'How do Americans say this?');
       await press('#ft-ai-send-btn');
       await shows('main', 'Hello from the mock provider.');
+      await shows('#ft-ai-thread-list', 'How do Americans say this?');
       await page.reload({ waitUntil: 'networkidle2' });
       await shows('main', 'Hello from the mock provider.');
-      ok('AI Chat answers a question, and the conversation is still there after a reload');
+      ok('AI Chat answers a question, lists the conversation at once, and still has it after a reload');
 
       /* ---------- Progress and Settings ---------- */
       await go('/history');

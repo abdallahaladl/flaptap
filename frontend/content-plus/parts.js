@@ -105,7 +105,7 @@
   }
 
   const thumbImage = (url, videoId = '') => {
-    const fallback = videoId ? `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/hqdefault.jpg` : '';
+    const fallback = window.FlaptapLessons.youtubePicture(videoId);
     const src = url || fallback;
     return src ? `<img src="${esc(src)}" data-fallback="${esc(fallback)}" alt="" loading="lazy" decoding="async">` : '';
   };

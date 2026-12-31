@@ -277,7 +277,7 @@
     overview = null;
     runs = null;
     const route = global.FlaptapRouter.getCurrentRoute();
-    if (route.section === 'ai-engines') init(route);
+    if (global.FlaptapShell.isOpen('ai-engines')) init(route);
   });
 
   // A switch made from the popover while this page is open.

@@ -242,6 +242,9 @@
 
 @media (max-width: 768px) { .pb-full { display: none !important; } }
 
+/* A recording has no picture to zoom into. */
+.studio-workspace[data-has-video="0"] .pb-zoom { display: none; }
+
 /* ---- Reading: no docked picture, the bar stays at the foot of the text ---- */
 
 @media (min-width: 769px) and (min-height: 551px) {

@@ -303,7 +303,9 @@
   }
 
   function hasVideoMedia() {
-    return Boolean(window.studioState?.item?.videoId || window.studioState?.item?.media?.hasVideo);
+    const item = window.studioState?.item;
+    if (item?.media?.mediaKind === 'audio') return false;
+    return Boolean(item?.videoId || item?.media?.hasVideo);
   }
 
   function isVideoPaneRemoved() {

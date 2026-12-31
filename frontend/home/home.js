@@ -18,9 +18,9 @@
   let data = null;
   let english = [];
 
-  const isOpen = () => Shell.state.section === 'home';
+  const isOpen = () => Shell.isOpen('home');
   const isEnglishOn = () => localStorage.getItem(ENGLISH_KEY) !== 'off';
-  const picture = (item) => item.thumbnailUrl || (item.videoId ? `https://i.ytimg.com/vi/${encodeURIComponent(item.videoId)}/hqdefault.jpg` : '');
+  const picture = (item) => global.FlaptapLessons.pictureOf(item);
 
   function videoUrl(video) {
     const source = video.lessonId ? `id=${encodeURIComponent(video.lessonId)}` : `url=${encodeURIComponent(video.url)}`;
@@ -91,7 +91,7 @@
           <ul class="home-week">
             ${practice.days
               .map((day, i) => {
-                const isDone = day.seconds > 0 || day.items > 0;
+                const isDone = day.counts;
                 const name = formatDay(day.day, { weekday: 'long' });
                 return `<li class="${isDone ? 'is-done' : ''}${i === practice.days.length - 1 ? ' is-today' : ''}"><span class="home-day-mark" role="img" aria-label="${escapeHtml(`${name}: ${global.FlaptapWidgets.duration(day.seconds)}`)}">${isDone ? icon('check') : ''}</span><span aria-hidden="true">${escapeHtml(formatDay(day.day, { weekday: 'short' }))}</span></li>`;
               })
@@ -238,7 +238,9 @@
       render();
     } catch (error) {
       if (error.status !== 401) showToast(error.message);
+      return;
     }
+    void loadEnglish();
   }
 
   Chart.bindTips(root);
@@ -258,7 +260,6 @@
       if (!isEnglishOn()) english = [];
       if (data || !Shell.state.user) render();
       await load();
-      void loadEnglish();
     },
   });
 })(window);

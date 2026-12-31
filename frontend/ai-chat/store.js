@@ -284,6 +284,7 @@
       if (Boolean(b.isPinned) !== Boolean(a.isPinned)) return b.isPinned ? 1 : -1;
       return String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''));
     });
+    emit('threads');
   }
 
   async function sendMessage(rawText) {

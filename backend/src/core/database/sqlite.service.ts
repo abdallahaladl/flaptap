@@ -560,6 +560,8 @@ export class SqliteService implements OnModuleDestroy {
         ON channel_videos(channel_id, position_index DESC, status);
       CREATE INDEX IF NOT EXISTS idx_channel_videos_user
         ON channel_videos(user_id, status, updated_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_channel_videos_user_key
+        ON channel_videos(user_id, video_key);
 
       CREATE TABLE IF NOT EXISTS channel_removed_videos (
         channel_id TEXT NOT NULL REFERENCES channel_feeds(id) ON DELETE CASCADE,

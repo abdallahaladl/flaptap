@@ -1603,7 +1603,8 @@ export class HistoryRepository {
             SELECT
               p.id,
               p.lesson_id AS lessonId,
-              COALESCE(l.title, NULLIF(t.prompt_title, ''), v.title, '') AS lessonTitle,
+              COALESCE(l.title, NULLIF(t.prompt_title, ''),
+                (SELECT title FROM channel_videos WHERE user_id = p.user_id AND video_key = p.lesson_id LIMIT 1), '') AS lessonTitle,
               COALESCE(l.track, CASE p.mode WHEN 'think_aloud' THEN 'think_aloud' WHEN 'channels' THEN 'content_plus' ELSE 'media_hub' END) AS track,
               p.mode,
               p.drills_count AS drillsCount,
@@ -1612,9 +1613,7 @@ export class HistoryRepository {
             FROM practice_logs p
             LEFT JOIN lessons l ON l.id = p.lesson_id
             LEFT JOIN think_aloud_sessions t ON t.id = p.lesson_id
-            LEFT JOIN channel_videos v ON v.user_id = p.user_id AND v.video_key = p.lesson_id
             WHERE p.user_id = ?
-            GROUP BY p.id
             ORDER BY p.created_at DESC
             LIMIT 80
           `)

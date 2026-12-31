@@ -1817,8 +1817,16 @@ html[lang="ar"] .studio-body .trans-switch-input:checked + .trans-switch-track .
   min-height: 112px;
 }
 
-.studio-body .player-frame-card.is-audio-only-media .video-aspect-box {
+/* A recording is one line of text, not a picture: the box is as tall as that text in every layout. */
+.studio-body .studio-workspace .player-frame-card.is-audio-only-media,
+.studio-body .studio-workspace .player-frame-card.is-audio-only-media .video-aspect-box {
+  background: var(--ap-surface);
+}
+
+.studio-body .studio-workspace .player-frame-card.is-audio-only-media .video-aspect-box {
   aspect-ratio: auto;
+  width: 100%;
+  max-width: 100%;
   min-height: 92px;
 }
 

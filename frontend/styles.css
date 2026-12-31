@@ -1102,6 +1102,7 @@ html[data-sidebar="collapsed"] .sidebar-nav-link {
 }
 
 .auth-note {
+  margin-block-start: 14px;
   font-size: 0.8rem;
   color: var(--ink-muted);
   line-height: 1.45;

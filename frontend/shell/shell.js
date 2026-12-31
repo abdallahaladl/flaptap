@@ -227,11 +227,15 @@
       global.scrollTo({ top: 0, behavior: 'instant' });
     }
     state.section = section;
+    state.opened = '';
     document.body.dataset.activeSection = section;
     document.querySelectorAll('main > section[id^="section-"]').forEach((panel) => {
       panel.hidden = panel.id !== `section-${section}`;
     });
   }
+
+  /** True once a page has been opened, not while it is still on its way. */
+  const isOpen = (section) => state.opened === section;
 
   function openPage(route) {
     showPanel(route.section);
@@ -243,6 +247,7 @@
         // A slow page must not open over the one the learner moved on to.
         if (state.section !== route.section) return;
         if (panel) I18n.apply(panel);
+        state.opened = route.section;
         await feature?.open?.(route);
         global.FlaptapAiChat?.notifyContextChanged?.();
       } catch (error) {
@@ -310,6 +315,7 @@
     showToast,
     withButtonLoading,
     requireAuth,
+    isOpen,
     resumePending,
     forgetPending: () => savePending(null),
     setUser,

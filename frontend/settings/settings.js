@@ -26,7 +26,7 @@
   let shown = PAGE_SIZE;
   const list = { query: '', sort: 'recent', selected: new Set() };
 
-  const isOpen = () => Shell.state.section === 'settings';
+  const isOpen = () => Shell.isOpen('settings');
   const post = (url, body) => apiFetch(url, { method: 'POST', body: JSON.stringify(body || {}) });
 
   const row = (title, hint, control) => `

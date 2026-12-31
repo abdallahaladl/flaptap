@@ -124,7 +124,8 @@
 
   async function onLessonRendered() {
     const videoId = window.FlaptapStudioBridge?.getItem()?.videoId;
-    if (!videoId || videoId === openVideoId || el('studio-html5-player')) return;
+    // An uploaded file has an id too, and its name is nobody else's business.
+    if (!/^[\w-]{11}$/.test(videoId || '') || videoId === openVideoId || el('studio-html5-player')) return;
     openVideoId = videoId;
     await shapePicture(videoId);
     if (!window.studioState.isPlaying) await showCover(videoId);

@@ -315,7 +315,7 @@
       'recall',
       () =>
         Boolean(review?.queue[review.at]) &&
-        Shell.state.section === 'vocabulary' &&
+        Shell.isOpen('vocabulary') &&
         !document.hidden &&
         Date.now() - lastTouch < IDLE_AFTER_MS,
     );

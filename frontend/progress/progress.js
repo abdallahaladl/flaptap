@@ -19,7 +19,7 @@
   let practice = null;
   let usage = null;
 
-  const isOpen = () => Shell.state.section === 'history';
+  const isOpen = () => Shell.isOpen('history');
 
   async function load() {
     const isGuest = !Shell.state.user;
