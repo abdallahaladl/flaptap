@@ -46,6 +46,24 @@
     min-width: var(--tap) !important;
   }
 
+  /* Links that stand on their own are buttons to a finger. */
+  .text-link,
+  .crumb-parent,
+  .streak-pill,
+  .hub-tabs a,
+  .segmented-item,
+  .storage-text a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
+  }
+
+  .crumb-parent {
+    flex-shrink: 0;
+    justify-content: center;
+    min-width: var(--tap);
+  }
+
   /* iPhone zooms the whole page into any field with text under 16px. */
   input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='hidden']),
   textarea,

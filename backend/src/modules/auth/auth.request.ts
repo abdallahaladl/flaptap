@@ -62,16 +62,12 @@ export function extractGuestToken(req: Request): string | null {
 
 export function extractClientMeta(req: Request): SessionClientMeta {
   const ua = String(req.headers?.['user-agent'] || '').slice(0, 240);
-  const forwarded = String(req.headers?.['x-forwarded-for'] || '').split(',')[0].trim();
-  const ip = (forwarded || req.ip || req.socket?.remoteAddress || '').slice(0, 64);
+  const ip = String(req.ip || '').slice(0, 64);
   return { userAgent: ua, ipAddress: ip };
 }
 
 export function isSecureRequest(req?: Request): boolean {
-  if (!req) return false;
-  if (req.secure) return true;
-  const proto = String(req.headers?.['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
-  return proto === 'https';
+  return Boolean(req?.secure);
 }
 
 export function resolveRequestIdentity(req: Request, authService: AuthService): ResolvedRequestIdentity {

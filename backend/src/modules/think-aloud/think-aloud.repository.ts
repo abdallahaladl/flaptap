@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
+import { addPractice } from '../../core/database/practice-ledger';
 import { SqliteService } from '../../core/database/sqlite.service';
 import {
   BUILT_IN_SPINE_PACKS,
@@ -93,37 +94,14 @@ export class ThinkAloudRepository {
         now,
       );
 
-    this.recordPracticeAndStreak(input.userId, id, input.metrics.totalDurationSec);
+    addPractice(this.sqlite.db, input.userId, {
+      skill: 'speaking',
+      seconds: Math.min(3600, input.metrics.totalDurationSec),
+      items: 1,
+      event: { mode: 'think_aloud', refId: id },
+    });
 
     return this.getSessionById(input.userId, id)!;
-  }
-
-  recordPracticeAndStreak(userId: string, sessionId: string, durationSec: number): void {
-    const now = new Date().toISOString();
-    const safeSec = Math.max(15, Math.min(3600, Math.round(Number(durationSec) || 60)));
-
-    this.sqlite.db
-      .prepare(
-        `INSERT INTO practice_logs (id, user_id, lesson_id, mode, drills_count, duration_sec, created_at)
-         VALUES (?, ?, ?, 'think_aloud', 1, ?, ?)`,
-      )
-      .run(`pl_${randomUUID().replace(/-/g, '').slice(0, 14)}`, userId, sessionId, safeSec, now);
-
-    const user = this.sqlite.db
-      .prepare('SELECT streak_days, last_practice_date FROM users WHERE id = ?')
-      .get(userId) as Record<string, any> | undefined;
-    if (!user) return;
-
-    const today = now.slice(0, 10);
-    const last = user.last_practice_date ? String(user.last_practice_date) : '';
-    if (last === today) return;
-
-    const yesterdayDate = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-    const nextStreak = last === yesterdayDate ? Number(user.streak_days || 0) + 1 : 1;
-
-    this.sqlite.db
-      .prepare('UPDATE users SET streak_days = ?, last_practice_date = ? WHERE id = ?')
-      .run(nextStreak, today, userId);
   }
 
   getSessionById(userId: string, id: string): ThinkAloudSessionRecord | null {

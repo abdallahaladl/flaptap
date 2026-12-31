@@ -1,0 +1,55 @@
+/* Progress: the activity list. Numbers and panels come from shell/pages.css. */
+
+#progress-root .panel > h2 {
+  margin-block-end: 16px;
+}
+
+.activity-list {
+  border: 1px solid var(--ap-border);
+  border-radius: var(--ap-radius-lg);
+  background: var(--ap-surface);
+  list-style: none;
+}
+
+.activity-list li {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px 14px;
+  min-height: 48px;
+  padding: 6px 10px 6px 18px;
+  font-size: 0.89rem;
+}
+
+[dir='rtl'] .activity-list li {
+  padding: 6px 18px 6px 10px;
+}
+
+.activity-list li + li {
+  border-block-start: 1px solid var(--ap-border);
+}
+
+.activity-mode,
+.activity-when {
+  color: var(--ap-text-secondary);
+  font-size: 0.82rem;
+}
+
+.activity-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .activity-list li {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    padding-block: 10px;
+  }
+
+  .activity-title {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    white-space: normal;
+  }
+}

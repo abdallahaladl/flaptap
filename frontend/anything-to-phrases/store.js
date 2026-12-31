@@ -701,11 +701,7 @@
 
     if (ws()?.isVocabularySaved?.(term)) return true;
 
-    const vocabulary = global.flaptapState?.vocabItems;
-    if (Array.isArray(vocabulary) && signature) {
-      return vocabulary.some((entry) => termSignature(entry?.term) === signature);
-    }
-    return false;
+    return Boolean(signature) && global.FlaptapVocabulary.all().some((entry) => termSignature(entry.term) === signature);
   }
 
   function rememberSaved(term) {

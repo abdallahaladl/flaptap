@@ -48,6 +48,8 @@ export interface VideoCard {
   isUpNext: boolean;
   lessonId: string;
   notes: string;
+  /** Empty until it was opened. */
+  studiedAt: string;
 }
 
 export interface Totals {

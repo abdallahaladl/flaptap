@@ -1,0 +1,197 @@
+/* Home: the page's own layout. Panels and cards come from shell/pages.css. */
+
+#home-root {
+  gap: 32px;
+}
+
+#home-root .page-head {
+  margin-block-end: -10px;
+}
+
+.home-today,
+.home-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 18px;
+}
+
+.home-goal,
+.home-next {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.home-goal h2,
+.home-next h2 {
+  font-family: var(--ap-font-display);
+  font-size: 1.32rem;
+  line-height: 1.25;
+}
+
+.home-next h2 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.home-next p {
+  color: var(--ap-text-secondary);
+  line-height: 1.5;
+}
+
+.home-next .btn-vox {
+  align-self: flex-start;
+  margin-block-start: auto;
+}
+
+.home-next-label {
+  color: var(--ap-blue);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.home-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  list-style: none;
+}
+
+.home-week li {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  color: var(--ap-text-secondary);
+  font-size: 0.75rem;
+}
+
+.home-day-mark {
+  display: grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: 50%;
+  background: var(--ap-fill);
+}
+
+.home-day-mark .ft-icon {
+  --ft-icon-size: 15px;
+}
+
+.home-week .is-done .home-day-mark {
+  background: var(--ap-green-wash);
+  color: var(--ap-green);
+}
+
+.home-week .is-today {
+  color: var(--ap-text-primary);
+  font-weight: 650;
+}
+
+.home-week .is-today .home-day-mark {
+  box-shadow: 0 0 0 2px var(--ap-blue);
+}
+
+.home-streak {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ap-text-secondary);
+  font-size: 0.86rem;
+}
+
+.home-streak .ft-icon {
+  --ft-icon-size: 16px;
+  color: var(--ap-orange);
+}
+
+/* One row on a wide page, swiped sideways on a phone. */
+.home-cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+}
+
+@media (max-width: 640px) {
+  .home-cards {
+    grid-auto-flow: column;
+    grid-auto-columns: min(76%, 270px);
+    grid-template-columns: none;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+
+  .home-cards > .lesson-card {
+    scroll-snap-align: start;
+  }
+}
+
+.home-english {
+  display: grid;
+  gap: 16px;
+  list-style: none;
+}
+
+.home-english li {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 12px;
+}
+
+.home-english li > .ft-icon {
+  --ft-icon-size: 20px;
+  margin-block-start: 1px;
+  color: var(--ap-text-secondary);
+}
+
+.home-english li > div {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+}
+
+.home-english a {
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.home-english a:hover {
+  color: var(--ap-blue);
+}
+
+.home-english-kind,
+.home-english-source {
+  color: var(--ap-text-secondary);
+  font-size: 0.8rem;
+}
+
+.home-intro {
+  display: grid;
+  gap: 18px;
+  max-width: 720px;
+  margin-block: clamp(20px, 9vh, 110px) 0;
+}
+
+.home-intro h1 {
+  font-family: var(--ap-font-display);
+  font-size: clamp(1.9rem, 1.3rem + 2.6vw, 3rem);
+  font-weight: 700;
+  letter-spacing: -0.028em;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+.home-intro > p:not(.list-note) {
+  max-width: 56ch;
+  color: var(--ap-text-secondary);
+  font-size: 1.05rem;
+  line-height: 1.5;
+}
+
+.home-intro .command-form {
+  max-width: none;
+  margin: 0;
+}

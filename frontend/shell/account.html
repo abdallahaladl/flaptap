@@ -1,0 +1,107 @@
+<div class="drawer-backdrop" id="account-drawer-backdrop" hidden>
+  <aside class="account-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+    <div class="drawer-header">
+      <h2 class="drawer-title" id="drawer-title" data-i18n="accountTitle">Account</h2>
+      <button type="button" class="icon-btn" id="close-account-btn" aria-label="Close"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#x"></use></svg></button>
+    </div>
+
+    <div id="drawer-guest-view">
+      <div id="auth-gate-banner" class="auth-gate-banner" hidden>
+        <strong data-i18n="authGateTitle">Sign in to continue</strong>
+        <p id="auth-gate-desc"></p>
+      </div>
+      <div class="auth-tabs" role="tablist">
+        <button type="button" class="auth-tab active" data-auth-tab="login" role="tab" aria-selected="true" data-i18n="signIn">Sign in</button>
+        <button type="button" class="auth-tab" data-auth-tab="register" role="tab" aria-selected="false" data-i18n="createAccount">Create account</button>
+      </div>
+      <div id="auth-error-box" class="form-error" role="alert" hidden></div>
+      <form id="login-form" class="form-stack">
+        <div class="field-group">
+          <label class="field-label" for="login-email" data-i18n="emailLabel">Email</label>
+          <input class="field-input" type="email" id="login-email" autocomplete="email" required />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="login-password" data-i18n="passwordLabel">Password</label>
+          <input class="field-input" type="password" id="login-password" autocomplete="current-password" required />
+        </div>
+        <button type="submit" class="btn-primary" data-i18n="signIn">Sign in</button>
+      </form>
+      <form id="register-form" class="form-stack" hidden>
+        <div class="field-group">
+          <label class="field-label" for="reg-name" data-i18n="nameLabel">Full name</label>
+          <input class="field-input" type="text" id="reg-name" autocomplete="name" required />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="reg-email" data-i18n="emailLabel">Email</label>
+          <input class="field-input" type="email" id="reg-email" autocomplete="email" required />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="reg-password" data-i18n="passwordMinLabel">Password (8+ characters)</label>
+          <input class="field-input" type="password" id="reg-password" autocomplete="new-password" minlength="8" required />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="reg-native-lang" data-i18n="nativeLangLabel">Translation language</label>
+          <div class="tp-dual-row">
+            <select class="field-input" id="reg-native-lang"></select>
+            <select class="field-input tp-dialect-select" id="reg-native-dialect" aria-label="Dialect"></select>
+          </div>
+        </div>
+        <button type="submit" class="btn-primary" data-i18n="createAccount">Create account</button>
+      </form>
+      <p class="auth-note" data-i18n="accountWhy">An account keeps your lessons, words and progress together.</p>
+    </div>
+
+    <div id="drawer-profile-view" hidden>
+      <div class="profile-card profile-card-row">
+        <div class="profile-avatar-fallback" id="profile-avatar-fallback" aria-hidden="true"></div>
+        <div class="profile-card-text">
+          <div class="profile-name" id="profile-name" dir="auto"></div>
+          <div class="profile-email" id="profile-email"></div>
+        </div>
+      </div>
+      <div class="drawer-tabs" role="tablist">
+        <button type="button" class="drawer-tab active" data-drawer-tab="profile" role="tab" aria-selected="true" data-i18n="tabProfile">Profile</button>
+        <button type="button" class="drawer-tab" data-drawer-tab="security" role="tab" aria-selected="false" data-i18n="tabSecurity">Security</button>
+      </div>
+
+      <div data-drawer-panel="profile">
+        <form id="profile-form" class="form-stack">
+        <div class="field-group">
+          <label class="field-label" for="pref-name" data-i18n="nameLabel">Full name</label>
+          <input class="field-input" type="text" id="pref-name" autocomplete="name" required />
+        </div>
+          <button type="submit" class="btn-primary" data-i18n="save">Save</button>
+        </form>
+        <div class="drawer-section-divider"></div>
+        <div class="form-stack">
+          <a class="btn-secondary" href="/settings" data-route-section="settings"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#settings"></use></svg><span data-i18n="navSettings">Settings</span></a>
+          <button type="button" class="btn-secondary" id="logout-btn"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#log-out"></use></svg><span data-i18n="signOut">Sign out</span></button>
+        </div>
+      </div>
+
+      <div data-drawer-panel="security" hidden>
+        <form id="password-change-form" class="form-stack">
+          <div class="field-group" id="current-password-group">
+            <label class="field-label" for="current-password-input" data-i18n="currentPasswordLabel">Current password</label>
+            <input class="field-input" type="password" id="current-password-input" autocomplete="current-password" />
+          </div>
+        <div class="field-group">
+          <label class="field-label" for="new-password-input" data-i18n="newPasswordLabel">New password (8+ characters)</label>
+          <input class="field-input" type="password" id="new-password-input" autocomplete="new-password" minlength="8" required />
+        </div>
+          <button type="submit" class="btn-primary" data-i18n="updatePasswordBtn">Update password</button>
+        </form>
+        <div class="drawer-section-divider"></div>
+        <div class="sessions-head">
+          <span class="drawer-subhead" data-i18n="activeSessionsHeading">Signed-in devices</span>
+          <button type="button" class="btn-secondary btn-xs" id="revoke-other-sessions-btn" hidden data-i18n="revokeOtherSessionsBtn">Sign out others</button>
+        </div>
+        <div id="active-sessions-list" class="sessions-list"></div>
+        <div class="drawer-danger-zone">
+          <p data-i18n="confirmDeleteAccount">This permanently deletes your account with every lesson, note and word. It cannot be undone.</p>
+          <button type="button" class="btn-danger-ghost" id="delete-account-btn" data-i18n="deleteAccountHeading">Delete account</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+</div>

@@ -15,8 +15,6 @@
       try {
         const guest = localStorage.getItem('flaptap_guest_token');
         if (guest) base['x-guest-token'] = guest;
-        const tok = localStorage.getItem('flaptap_auth_token');
-        if (tok) base.Authorization = `Bearer ${tok}`;
       } catch {}
     }
     return Object.assign(base, extra || {});

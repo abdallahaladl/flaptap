@@ -77,10 +77,14 @@ function buildPages(ids) {
     }, name);
   const mode = (name) => (page) => page.evaluate((n) => (window.switchStudioMode?.(n), true), name);
   return [
-    { name: 'media-hub', path: '/' },
-    { name: 'media-hub-drawer', path: '/', toggles: true, act: click('#mobile-nav-btn') },
-    { name: 'signed-out', path: '/', guest: true },
+    { name: 'home', path: '/' },
+    { name: 'home-signed-out', path: '/', guest: true },
+    { name: 'home-menu', path: '/', toggles: true, act: click('#mobile-nav-btn') },
     { name: 'install-window', path: '/', toggles: true, act: click('#pwa-install-btn') },
+    { name: 'sign-in', path: '/media', guest: true, toggles: true, act: click('[data-open-auth="login"]') },
+    { name: 'account', path: '/', toggles: true, act: click('#open-account-btn') },
+    { name: 'media-hub', path: '/media' },
+    { name: 'media-hub-file', path: '/media', act: click('[data-lessons-input="upload"]') },
     { name: 'dialogues', path: '/dialogue' },
     { name: 'phonetics', path: '/pronunciation' },
     { name: 'think-aloud', path: '/think' },
@@ -99,8 +103,12 @@ function buildPages(ids) {
     { name: 'ai-chat', path: '/chat' },
     ids.thread && { name: 'ai-chat-thread', path: `/chat/${ids.thread}` },
     { name: 'vocabulary', path: '/vocabulary' },
-    { name: 'vocabulary-flashcards', path: '/vocabulary?view=flashcards' },
-    { name: 'activity', path: '/history' },
+    { name: 'vocabulary-review', path: '/vocabulary/review', act: click('[data-review="reveal"]') },
+    { name: 'phrase-library', path: '/phrases/library' },
+    { name: 'progress', path: '/progress' },
+    { name: 'settings', path: '/settings' },
+    { name: 'settings-storage', path: '/settings/storage' },
+    { name: 'settings-data', path: '/settings/data' },
     { name: 'ai-engines', path: '/ai-engines' },
     { name: 'ai-engines-detail', path: '/ai-engines/antigravity' },
     ...(ids.lesson
@@ -322,11 +330,8 @@ async function openTab(browser, env, screen, lang, theme, guest) {
     (a) => {
       localStorage.setItem('flaptap_ui_lang', a.lang);
       localStorage.setItem('flaptap_theme', a.theme);
-      if (a.guest) return;
-      localStorage.setItem('flaptap_auth_token', a.token);
-      localStorage.setItem('flaptap_user', JSON.stringify(a.user));
     },
-    { lang, theme, guest, token: env.auth.token, user: env.auth.user },
+    { lang, theme },
   );
   return { context, page };
 }

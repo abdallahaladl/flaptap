@@ -38,15 +38,11 @@
   /* ---------- Requests ---------- */
 
   async function api(path, options = {}) {
-    const token = localStorage.getItem('flaptap_auth_token');
     const res = await fetch(`/api/ai-engines${path}`, {
       credentials: 'same-origin',
       method: options.method || 'GET',
       signal: options.signal,
-      headers: {
-        ...(options.body ? { 'Content-Type': 'application/json' } : {}),
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
+      headers: options.body ? { 'Content-Type': 'application/json' } : {},
       body: options.body ? JSON.stringify(options.body) : undefined,
     });
     const data = await res.json().catch(() => ({}));

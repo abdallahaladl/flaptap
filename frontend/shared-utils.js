@@ -92,7 +92,6 @@
       ? Object.assign({}, config.extra || {})
       : Object.assign({ 'Content-Type': 'application/json' }, config.extra || {});
     if (config.guestToken) headers['x-guest-token'] = config.guestToken;
-    if (config.authToken) headers['Authorization'] = `Bearer ${config.authToken}`;
     return headers;
   }
 
@@ -108,7 +107,6 @@
       ? config.getHeaders(opts.headers)
       : buildAuthHeaders({
           guestToken: config.guestToken,
-          authToken: config.authToken,
           extra: opts.headers,
           skipContentType: isFormData,
         });

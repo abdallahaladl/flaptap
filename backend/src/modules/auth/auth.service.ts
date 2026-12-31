@@ -17,7 +17,7 @@ export interface UserProfile {
   nativeLanguage: string;
   uiLanguage: string;
   dailyGoalMinutes: number;
-  streakDays: number;
+  timeZone: string;
   lastLoginAt: string | null;
   createdAt: string;
 }
@@ -105,7 +105,7 @@ export class AuthService {
       nativeLanguage: String(row.native_language || 'ar'),
       uiLanguage: String(row.ui_language || 'en'),
       dailyGoalMinutes: Number(row.daily_goal_minutes) || 15,
-      streakDays: Number(row.streak_days) || 0,
+      timeZone: String(row.time_zone || ''),
       lastLoginAt: row.last_login_at ? String(row.last_login_at) : null,
       createdAt: String(row.created_at),
     };
@@ -126,41 +126,9 @@ export class AuthService {
       throw new BadRequestException('Password must be at least 8 characters long.');
     }
 
-    const existing = this.sqlite.db
-      .prepare('SELECT id, password_hash FROM users WHERE email = ?')
-      .get(email) as Record<string, any> | undefined;
-    if (existing) {
-      if (this.hasUsablePassword(String(existing.password_hash || ''))) {
-        throw new ConflictException('An account with this email already exists. Please sign in instead.');
-      }
-
-      // Upgrade a legacy passwordless account to email+password without losing existing lessons
-      const existingId = String(existing.id);
-      const now = new Date().toISOString();
-      const passwordHash = this.hashPassword(password);
-      const nativeLanguage = (input.nativeLanguage || 'ar').trim() || 'ar';
-      const uiLanguage = (input.uiLanguage || 'en').trim() || 'en';
-      this.sqlite.db
-        .prepare(`
-          UPDATE users
-          SET name = ?,
-              password_hash = ?,
-              native_language = ?,
-              ui_language = ?,
-              auth_provider = 'email',
-              last_login_at = ?
-          WHERE id = ?
-        `)
-        .run(name, passwordHash, nativeLanguage, uiLanguage, now, existingId);
-
-      if (input.guestToken) {
-        this.claimGuestData(input.guestToken, existingId);
-      }
-
-      const token = this.createSession(existingId, meta);
-      const user = this.getUserById(existingId)!;
-      this.logger.log(`Set email password for existing user account: ${email}`);
-      return { user, token };
+    // Also refused when the account has no password: an email address alone never proves who owns it.
+    if (this.sqlite.db.prepare('SELECT 1 FROM users WHERE email = ?').get(email)) {
+      throw new ConflictException('An account with this email already exists. Please sign in instead.');
     }
 
     const userId = uuidv4();
@@ -208,7 +176,7 @@ export class AuthService {
     const storedHash = String(row.password_hash || '');
     if (!this.hasUsablePassword(storedHash)) {
       throw new UnauthorizedException(
-        'This account does not have a password yet. Switch to "Create account" with this email to set a password.',
+        'This account has no password. Please contact whoever runs this Flaptap to get back in.',
       );
     }
 

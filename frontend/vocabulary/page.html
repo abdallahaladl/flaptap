@@ -1,0 +1,44 @@
+<section id="section-vocabulary" hidden>
+  <header class="page-head">
+    <div>
+      <h1 data-i18n="navVocabulary">Vocabulary</h1>
+      <p data-i18n="vocabSub">Saved words and phrases, brought back right before you forget them.</p>
+    </div>
+    <div class="page-head-actions">
+      <button type="button" class="btn-vox" id="vocab-review-btn" hidden></button>
+    </div>
+  </header>
+
+  <div id="review-stage" class="review-stage" hidden></div>
+  <div class="list-toolbar" id="vocab-toolbar" hidden>
+        <div class="filter-pills" id="vocab-filter">
+          <button type="button" class="filter-pill active" data-vocab-filter="all" aria-pressed="true" data-i18n="filterAll">All</button>
+          <button type="button" class="filter-pill" data-vocab-filter="due" aria-pressed="false" data-i18n="vocabFilterDue">Due</button>
+          <button type="button" class="filter-pill" data-vocab-filter="mastered" aria-pressed="false" data-i18n="vocabFilterMastered">Mastered</button>
+        </div>
+        <label class="search-box"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#search"></use></svg><input type="search" id="vocab-search-input" data-i18n-placeholder="searchPlaceholder" placeholder="Search" /></label>
+  </div>
+    <div class="bulk-bar" id="vocab-bulk-bar" hidden>
+      <label class="bulk-select-label">
+        <input type="checkbox" id="vocab-select-all" />
+        <span data-i18n="selectAllLabel">Select all</span>
+        <span class="section-count ltr-num" id="vocab-selected-count"></span>
+      </label>
+      <button type="button" class="apple-action-pill is-danger" id="vocab-bulk-delete-btn" disabled><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#trash"></use></svg><span data-i18n="delete">Delete</span></button>
+    </div>
+  <div id="vocab-grid" class="card-grid vocab-grid"></div>
+  <div id="vocab-pagination"></div>
+  <div id="vocab-empty-state" class="empty-state" hidden>
+    <h2 data-i18n="emptyVocabTitle">No saved words yet</h2>
+    <p data-i18n="emptyVocabDesc">Tap any word in a lesson to see its meaning and save it.</p>
+    <div class="empty-state-actions"><a class="btn-vox" href="/media" data-route-section="media-hub" data-i18n="navMediaHub">Media Hub</a></div>
+  </div>
+  <div id="vocab-auth-gate-card" class="empty-state" hidden>
+    <h2 data-i18n="gateVocabTitle">Your words live in your account</h2>
+    <p data-i18n="accountWhy">An account keeps your lessons, words and progress together.</p>
+    <div class="empty-state-actions">
+      <button type="button" class="btn-vox" data-open-auth="login" data-i18n="signIn">Sign in</button>
+      <button type="button" class="btn-secondary" data-open-auth="register" data-i18n="createAccount">Create account</button>
+    </div>
+  </div>
+</section>

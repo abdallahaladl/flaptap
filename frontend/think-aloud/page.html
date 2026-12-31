@@ -1,0 +1,57 @@
+<section id="section-think-aloud" hidden>
+  <div class="editorial-desk ta-desk">
+    <header class="ta-shell-bar">
+      <div class="ta-hero-copy">
+        <div class="ta-kicker-pill">
+          <span class="ta-kicker-dot" aria-hidden="true"></span>
+          <span>Direct L2 Automaticity Studio</span>
+        </div>
+        <h1 class="ta-headline">Think Aloud</h1>
+        <p class="ta-subcopy">
+          Train spontaneous American English thinking without mental translation—using 4/3/2 time compression, Stanford speaking frameworks, taboo circumlocution, and unscripted camera Q&amp;A.
+        </p>
+      </div>
+
+      <nav class="lexicon-view-nav ta-view-nav" role="tablist" aria-label="Think Aloud views">
+        <button type="button" class="lexicon-view-tab active" id="ta-tab-practice" role="tab" aria-selected="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+          <span>Practice</span>
+        </button>
+        <button type="button" class="lexicon-view-tab" id="ta-tab-spines" role="tab" aria-selected="false">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect></svg>
+          <span>Spines</span>
+        </button>
+        <button type="button" class="lexicon-view-tab" id="ta-tab-sessions" role="tab" aria-selected="false">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"></path><path d="m19 9-5 5-4-4-3 3"></path></svg>
+          <span>Sessions</span>
+          <span class="lexicon-badge-pill ltr-num" id="ta-nav-sessions-count">0</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- Subview 1: Practice Arena (/think) -->
+    <div id="ta-view-practice" class="ta-view-panel" style="display:flex;flex-direction:column;gap:16px;">
+      <div id="ta-ritual-host"></div>
+      <div id="ta-configurator-host"></div>
+      <div id="ta-ai-selector-mount"></div>
+      <div id="ta-arena-host"></div>
+      <div id="ta-report-host"></div>
+    </div>
+
+    <!-- Subview 2: Interactive Thinking Spines Playbook (/think/spines) -->
+    <div id="ta-view-spines" class="ta-view-panel" hidden style="display:flex;flex-direction:column;gap:16px;">
+      <div id="ta-spine-ai-mount"></div>
+      <div id="ta-spines-host" style="display:flex;flex-direction:column;gap:16px;"></div>
+    </div>
+
+    <!-- Subview 3: Sessions & Progress (/think/sessions) -->
+    <div id="ta-view-sessions" class="ta-view-panel" hidden style="display:flex;flex-direction:column;gap:16px;">
+      <div id="ta-sessions-host" style="display:flex;flex-direction:column;gap:16px;"></div>
+    </div>
+
+    <!-- Subview 4: Session Detail (/think/session/:id) -->
+    <div id="ta-view-detail" class="ta-view-panel" hidden style="display:flex;flex-direction:column;gap:16px;">
+      <div id="ta-detail-host"></div>
+    </div>
+  </div>
+</section>

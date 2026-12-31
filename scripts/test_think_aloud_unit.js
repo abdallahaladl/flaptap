@@ -7,7 +7,7 @@
  *  - AI Coaching Report normalization & clamping
  *  - ThinkAloudRepository against isolated temp SQLite:
  *    CRUD, strict user_id isolation, daily 3-step ritual derivation,
- *    child-derived spine pack completion, and practice_logs + streak_days update
+ *    child-derived spine pack completion, and the practice ledger
  *  - frontend-routes.ts route resolution for /think, /think/spines, /think/sessions, /think/session/:id
  */
 
@@ -245,9 +245,9 @@ test('ThinkAloudRepository enforces strict user isolation, derives daily ritual,
     assert.strictEqual(ovA.dailyRitual.completedCount, 3);
     assert.strictEqual(ovA.dailyRitual.isComplete, true);
 
-    // Check streak_days & practice_logs updated for User A
-    const userARow = sqlite.db.prepare('SELECT streak_days FROM users WHERE id = ?').get('user_a');
-    assert.strictEqual(userARow.streak_days, 1);
+    // The three sessions count as one day of practice for User A
+    const { practiceSummary } = require('../backend/dist/core/database/practice-ledger');
+    assert.strictEqual(practiceSummary(sqlite.db, 'user_a').streakDays, 1);
     const logsCount = sqlite.db
       .prepare("SELECT COUNT(*) AS cnt FROM practice_logs WHERE user_id = ? AND mode = 'think_aloud'")
       .get('user_a');

@@ -188,7 +188,7 @@
    -------------------------------------------------------------------------- */
 
 /* Compact workspace top padding so Extract header sits tight under the topbar */
-body.is-extractor-view .workspace-main,
+[data-active-section='american-extractor'] .workspace-main,
 body:has(#section-american-extractor:not([hidden])) .workspace-main {
   padding-top: 12px;
 }
@@ -3512,18 +3512,18 @@ body:has(#section-american-extractor:not([hidden])) .workspace-main {
 }
 
 @media (max-width: 640px) {
-  body.is-extractor-view .topbar-breadcrumb > :not(.crumb-current),
+  [data-active-section='american-extractor'] .topbar-breadcrumb > :not(.crumb-current),
   body:has(#section-american-extractor:not([hidden])) .topbar-breadcrumb > :not(.crumb-current) {
     display: none;
   }
 
-  body.is-extractor-view .topbar-breadcrumb .crumb-current,
+  [data-active-section='american-extractor'] .topbar-breadcrumb .crumb-current,
   body:has(#section-american-extractor:not([hidden])) .topbar-breadcrumb .crumb-current {
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
-  body.is-extractor-view .ui-lang-select,
+  [data-active-section='american-extractor'] .ui-lang-select,
   body:has(#section-american-extractor:not([hidden])) .ui-lang-select {
     height: 34px;
     min-height: 34px;
@@ -4269,7 +4269,7 @@ body:has(#section-american-extractor:not([hidden])) .workspace-main {
 
 /* Mobile Touch Target Compliance (>= 44px) & Clean Stacking */
 @media (max-width: 640px) {
-  body.is-extractor-view .workspace-topbar {
+  [data-active-section='american-extractor'] .workspace-topbar {
     background: var(--ap-surface);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
@@ -4392,9 +4392,9 @@ body:has(#section-american-extractor:not([hidden])) .workspace-main {
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  body.is-extractor-view .app-sidebar,
+  [data-active-section='american-extractor'] .app-sidebar,
   body:has(#section-american-extractor:not([hidden])) .app-sidebar,
-  body.is-extractor-view .workspace-topbar,
+  [data-active-section='american-extractor'] .workspace-topbar,
   body:has(#section-american-extractor:not([hidden])) .workspace-topbar,
   #section-american-extractor .aex-source-meta-card,
   #section-american-extractor .aex-sticky-dock.is-stuck {

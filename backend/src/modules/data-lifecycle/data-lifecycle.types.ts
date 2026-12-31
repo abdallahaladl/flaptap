@@ -7,6 +7,7 @@ export type AuditFeature =
   | 'learning_library'
   | 'vocabulary'
   | 'shared_sources'
+  | 'content_plus'
   | 'activity'
   | 'workspace';
 
@@ -21,6 +22,7 @@ export type AuditScope =
 
 export interface PurgeCounts {
   lessons?: number;
+  contentSources?: number;
   practiceLogs?: number;
   sharedSources?: number;
   transcriptCaches?: number;
@@ -56,6 +58,7 @@ export interface LifecycleSummary {
     street_talk: number;
     phonetics: number;
     lessonsTotal: number;
+    contentSources: number;
     thinkAloudSessions: number;
     thinkAloudCustomSpines: number;
     americanExtractorNotes: number;
@@ -84,6 +87,7 @@ export interface WorkspaceResetOptions {
   includePhraseBuilder?: boolean;
   includeVocabulary?: boolean;
   includeSharedSources?: boolean;
+  includeContentPlus?: boolean;
   includePracticeAndStreak?: boolean;
   includeAuditLog?: boolean;
   includeAiKeys?: boolean;

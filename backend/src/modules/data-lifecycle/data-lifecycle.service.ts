@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { clearWordLookupCache } from '../../core/ai/word-lookup.service';
 import { CacheClearScope, HistoryRepository } from '../../core/database/history.repository';
+import { countPractice } from '../../core/database/practice-ledger';
 import { SqliteService } from '../../core/database/sqlite.service';
 import { AntigravityService } from '../antigravity/antigravity.service';
 import { MediaTranscriptionService } from '../american-extractor/sources/media-transcription.service';
@@ -106,10 +107,11 @@ export class DataLifecycleService {
       `SELECT COUNT(*) AS cnt FROM shared_sources WHERE user_id = ?`,
       userId,
     );
-    const practiceLogs = countQuery(
-      `SELECT COUNT(*) AS cnt FROM practice_logs WHERE user_id = ?`,
+    const contentSources = countQuery(
+      `SELECT COUNT(*) AS cnt FROM channel_feeds WHERE user_id = ?`,
       userId,
     );
+    const practiceLogs = countPractice(this.sqlite.db, userId);
     const auditEvents = this.auditLog.count(userId);
     const aiKeys =
       countQuery(`SELECT COUNT(*) AS cnt FROM antigravity_config WHERE user_id = ?`, userId) +
@@ -126,6 +128,7 @@ export class DataLifecycleService {
         street_talk,
         phonetics,
         lessonsTotal: mediaHub + street_talk + phonetics,
+        contentSources,
         thinkAloudSessions,
         thinkAloudCustomSpines,
         americanExtractorNotes,
@@ -809,7 +812,7 @@ export class DataLifecycleService {
         scope: 'item',
         targetId: itemId,
         targetLabel: String(row.term || 'Word'),
-        summary: `Removed "${row.term || itemId}" from Vocabulary Vault`,
+        summary: `Removed "${row.term || itemId}" from Vocabulary`,
         purged,
       });
     }
@@ -837,7 +840,7 @@ export class DataLifecycleService {
             feature: 'vocabulary',
             scope: 'bulk',
             targetLabel: `${affected} word(s)`,
-            summary: `Removed ${affected} saved word${affected === 1 ? '' : 's'} from Vocabulary Vault`,
+            summary: `Removed ${affected} saved word${affected === 1 ? '' : 's'} from Vocabulary`,
             purged,
           })
         : undefined;
@@ -861,8 +864,8 @@ export class DataLifecycleService {
         action: 'clear_all_vocabulary',
         feature: 'vocabulary',
         scope: 'feature',
-        targetLabel: 'Vocabulary Vault',
-        summary: `Cleared all ${removedCount} words from Vocabulary Vault`,
+        targetLabel: 'Vocabulary',
+        summary: `Cleared all ${removedCount} words from Vocabulary`,
         purged,
       });
     }
@@ -1234,6 +1237,30 @@ export class DataLifecycleService {
     return { removedCount, purged, auditEvent };
   }
 
+  /** Removes every followed source and everything watched from them. */
+  purgeContentPlus(
+    userId: string,
+    opts: { skipAudit?: boolean } = {},
+  ): { removedCount: number; purged: PurgeCounts; auditEvent?: AuditEventRecord } {
+    const removedCount = Number(
+      this.sqlite.db.prepare('DELETE FROM channel_feeds WHERE user_id = ?').run(userId).changes,
+    );
+    this.sqlite.db.prepare('DELETE FROM video_progress WHERE user_id = ?').run(userId);
+    const purged: PurgeCounts = { contentSources: removedCount };
+    const auditEvent =
+      !opts.skipAudit && removedCount > 0
+        ? this.auditLog.record(userId, {
+            action: 'clear_content_plus',
+            feature: 'content_plus',
+            scope: 'feature',
+            targetLabel: 'Content Plus',
+            summary: `Removed ${removedCount} followed source${removedCount === 1 ? '' : 's'} and their watch progress`,
+            purged,
+          })
+        : undefined;
+    return { removedCount, purged, auditEvent };
+  }
+
   purgeFeature(
     userId: string,
     feature: string,
@@ -1287,6 +1314,8 @@ export class DataLifecycleService {
         return this.purgeAllVocabulary(userId);
       case 'shared_sources':
         return this.purgeAllSharedSources(userId, { cascadeLinked: opts.cascadeLinked });
+      case 'content_plus':
+        return this.purgeContentPlus(userId);
       case 'practice_logs': {
         const removedCount = this.historyRepo.clearActivityLogs({ userId });
         const purged: PurgeCounts = { practiceLogs: removedCount };
@@ -1296,8 +1325,8 @@ export class DataLifecycleService {
                 action: 'clear_activity_logs',
                 feature: 'activity',
                 scope: 'feature',
-                targetLabel: 'Practice Timeline & Streak',
-                summary: `Cleared ${removedCount} practice activity logs and reset streak`,
+                targetLabel: 'Practice history',
+                summary: `Cleared ${removedCount} practice records and reset the streak`,
                 purged,
               })
             : undefined;
@@ -1327,6 +1356,7 @@ export class DataLifecycleService {
     const includePhraseBuilder = options.includePhraseBuilder !== false;
     const includeVocabulary = options.includeVocabulary !== false;
     const includeSharedSources = options.includeSharedSources !== false;
+    const includeContentPlus = options.includeContentPlus !== false;
     const includePracticeAndStreak = options.includePracticeAndStreak !== false;
     const includeAuditLog = Boolean(options.includeAuditLog);
     const includeAiKeys = Boolean(options.includeAiKeys);
@@ -1356,6 +1386,9 @@ export class DataLifecycleService {
     }
     if (includeSharedSources) {
       mergeCounts(purged, this.purgeAllSharedSources(userId, { skipAudit: true }).purged);
+    }
+    if (includeContentPlus) {
+      mergeCounts(purged, this.purgeContentPlus(userId, { skipAudit: true }).purged);
     }
     if (includePracticeAndStreak) {
       const logsCleared = this.historyRepo.clearActivityLogs({ userId });

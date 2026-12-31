@@ -14,6 +14,7 @@ import {
 } from '@nestjs/common';
 import { Request } from 'express';
 import { v4 as uuidv4 } from 'uuid';
+import { addPractice } from '../../core/database/practice-ledger';
 import { SqliteService } from '../../core/database/sqlite.service';
 import { RequestIdentityScope } from '../../core/database/history.repository';
 import { AuthService } from '../auth/auth.service';
@@ -95,10 +96,10 @@ export class VocabularyService {
     let sql = `SELECT * FROM vocabulary_items WHERE ${where.sql}`;
 
     if (filter === 'due') {
-      sql += ' AND next_review_at <= ?';
+      sql += ' AND is_completed = 0 AND next_review_at <= ?';
       params.push(new Date().toISOString());
     } else if (filter === 'mastered') {
-      sql += ' AND mastery_level >= 3';
+      sql += ' AND (mastery_level >= 3 OR is_completed = 1)';
     }
 
     if (query && query.trim()) {
@@ -236,6 +237,15 @@ export class VocabularyService {
     this.sqlite.db
       .prepare('UPDATE vocabulary_items SET mastery_level = ?, next_review_at = ? WHERE id = ?')
       .run(nextLevel, nextReviewAt, id);
+    if (scope?.userId) {
+      this.sqlite.db
+        .prepare(
+          `INSERT INTO review_events (user_id, item_id, rating, level_before, level_after, created_at)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+        )
+        .run(scope.userId, id, rating, currentLevel, nextLevel, new Date().toISOString());
+      addPractice(this.sqlite.db, scope.userId, { skill: 'recall', items: 1 });
+    }
 
     const updated = this.sqlite.db.prepare('SELECT * FROM vocabulary_items WHERE id = ?').get(id);
     return this.rowToVocab(updated!);

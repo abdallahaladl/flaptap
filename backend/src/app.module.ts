@@ -29,6 +29,9 @@ import { SharedSourcesModule } from './modules/shared-sources/shared-sources.mod
 import { ThinkAloudModule } from './modules/think-aloud/think-aloud.module';
 import { DataLifecycleModule } from './modules/data-lifecycle/data-lifecycle.module';
 import { AiChatModule } from './modules/ai-chat/ai-chat.module';
+import { HomeModule } from './modules/home/home.module';
+import { PhrasesModule } from './modules/phrases/phrases.module';
+import { PracticeModule } from './modules/practice/practice.module';
 import { ContentPlusModule } from './modules/content-plus/content-plus.module';
 
 @Module({
@@ -43,6 +46,9 @@ import { ContentPlusModule } from './modules/content-plus/content-plus.module';
     ThinkAloudModule,
     ContentPlusModule,
     LensModule,
+    PracticeModule,
+    HomeModule,
+    PhrasesModule,
   ],
   controllers: [
     HealthController,

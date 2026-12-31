@@ -119,7 +119,7 @@
     if (Store().state.displayMode === 'fullpage' && global.FlaptapWorkspace?.navigateToSection) {
       Store().setDisplayMode(modeId);
       Store().state.isOpen = true;
-      global.FlaptapWorkspace.navigateToSection('lessons');
+      global.FlaptapWorkspace.navigateToSection('home');
       Ui().syncDisplayHost();
       return;
     }

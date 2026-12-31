@@ -104,6 +104,7 @@ function toCard(row: Row): VideoCard {
     isUpNext: Number(row.is_up_next) === 1,
     lessonId: String(row.live_lesson_id || ''),
     notes: String(row.shared_notes),
+    studiedAt: String(row.studied_at || ''),
   };
 }
 
@@ -335,6 +336,20 @@ export class ContentPlusRepository {
            ) c WHERE copy = 1 ORDER BY last_watched_at DESC LIMIT ?`,
         )
         .all(userId, limit) as Row[]
+    ).map(toCard);
+  }
+
+  /** Unwatched videos that a followed channel or feed published since `since`, newest first. */
+  public newVideos(userId: string, since: string, limit: number): VideoCard[] {
+    return (
+      this.db
+        .prepare(
+          `SELECT c.*, ${LESSON_SQL} AS live_lesson_id FROM (
+             SELECT *, ROW_NUMBER() OVER (PARTITION BY video_key ORDER BY created_at) AS copy
+             FROM (${CARDS_SQL}) WHERE state = 'new' AND origin != 'manual' AND (is_fresh = 1 OR published_at >= ?)
+           ) c WHERE copy = 1 ORDER BY published_at DESC, created_at DESC LIMIT ?`,
+        )
+        .all(userId, since, limit) as Row[]
     ).map(toCard);
   }
 

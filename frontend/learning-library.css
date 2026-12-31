@@ -2986,7 +2986,7 @@
        (1:1 Visual Harmony with Anything to Phrases)
    ========================================================================== */
 
-body.is-library-view .workspace-main,
+[data-active-section='learning-library'] .workspace-main,
 body:has(#section-learning-library:not([hidden])) .workspace-main {
   padding-top: 12px;
 }

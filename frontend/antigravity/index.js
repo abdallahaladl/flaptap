@@ -39,10 +39,7 @@
   const esc = global.FlaptapUtils.escapeHtml;
 
   function apiHeaders(extra = {}) {
-    const headers = { 'Content-Type': 'application/json', ...extra };
-    const token = localStorage.getItem('flaptap_auth_token');
-    if (token) headers.Authorization = `Bearer ${token}`;
-    return headers;
+    return { 'Content-Type': 'application/json', ...extra };
   }
 
   async function apiJson(url, options = {}) {
@@ -914,7 +911,7 @@
   }
 
   global.addEventListener('flaptap:auth-changed', () => {
-    if (state.mounted && global.FlaptapRouter?.getCurrent?.()?.noteId === 'antigravity') {
+    if (state.mounted && global.FlaptapRouter.getCurrentRoute().noteId === 'antigravity') {
       loadAll(false);
     }
   });

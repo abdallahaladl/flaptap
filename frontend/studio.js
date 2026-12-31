@@ -725,7 +725,6 @@
     uiLang: localStorage.getItem('flaptap_ui_lang') || 'en',
     theme: localStorage.getItem('flaptap_theme') || 'light',
     guestToken: localStorage.getItem('flaptap_guest_token') || '',
-    authToken: localStorage.getItem('flaptap_auth_token') || '',
     user: null,
     item: null,
     mode: 'shadow',
@@ -949,7 +948,6 @@
   function apiHeaders(extra) {
     return U.buildAuthHeaders({
       guestToken: studioState.guestToken,
-      authToken: studioState.authToken,
       extra,
     });
   }
@@ -4748,6 +4746,17 @@
 
   const playbackClock = window.FlaptapMediaClock.create();
 
+  /** Practice is time in which something was heard or said: pressing play on a video that is still loading is not. */
+  let lastHeardAt = -1;
+  window.FlaptapPracticeClock.track('listening', () => {
+    if (!studioState.ytPlayer) return Boolean(studioState.isPlaying && window.speechSynthesis?.speaking);
+    const at = Number(studioState.ytPlayer.getCurrentTime?.() || 0);
+    const isMoving = studioState.isPlaying && at !== lastHeardAt;
+    lastHeardAt = at;
+    return isMoving;
+  });
+  window.FlaptapPracticeClock.track('speaking', () => studioState.mediaRecorder?.state === 'recording');
+
   /** The voice's real position: the player's own reading, carried forward between its updates. */
   function getSmoothedPlaybackTimeSec(rawSec) {
     const raw = Math.max(0, Number(rawSec) || 0);
@@ -8027,7 +8036,7 @@
     const prevMode = normalizePacingMode(item.pacingMode || 'short');
     if (prevMode === targetMode) return;
 
-    if (!studioState.user && !studioState.authToken) {
+    if (!studioState.user) {
       redirectToSignInGate();
       return;
     }
@@ -8737,137 +8746,54 @@
       }
     };
 
-    if (id && studioState.authToken) {
-      try {
-        const [me, item] = await Promise.all([
-          apiFetch('/api/auth/me', { method: 'GET' }),
-          apiFetch(`/api/history/${encodeURIComponent(id)}`, { method: 'GET' }),
-        ]);
-        if (!me?.authenticated || !me?.user) {
-          redirectToSignInGate();
-          return;
-        }
-        studioState.user = me.user;
-        renderStudioUserProfile(me);
-        const healedItem = await healLegacyLessonPacing(item);
-        hydrateStudioItem(healedItem);
-        void fetchShadowingConfig();
-        maybeAutoReview(healedItem);
-      } catch (error) {
-        showFatalLoaderError(error);
-      }
+    if (!id && !rawUrl) {
+      window.location.href = '/media';
       return;
     }
 
-    if (rawUrl && studioState.authToken) {
-      try {
-        const pacingMode = normalizePacingMode(params.get('pacing') || getSavedPacingMode());
-        const [me, item] = await Promise.all([
-          apiFetch('/api/auth/me', { method: 'GET' }),
-          apiFetch('/api/tracks/media-hub/process', {
-            method: 'POST',
-            body: JSON.stringify({
-              url: rawUrl,
-              force: forceExtract,
-              pacingMode,
-              allowInstantOpen: true,
-            }),
-          }),
-        ]);
-        if (!me?.authenticated || !me?.user) {
-          redirectToSignInGate();
-          return;
-        }
-        studioState.user = me.user;
-        renderStudioUserProfile(me);
-        const nextUrl = new URL(window.location.href);
-        nextUrl.searchParams.delete('url');
-        nextUrl.searchParams.delete('force');
-        nextUrl.searchParams.delete('autoreview');
-        nextUrl.searchParams.delete('pacing');
-        nextUrl.searchParams.set('id', item.id);
-        nextUrl.searchParams.set('mode', studioState.mode);
-        if (studioState.mode === 'shadow') {
-          nextUrl.searchParams.set('surface', studioState.shadowSurface);
-          if (studioState.shadowSurface === 'flow') {
-            nextUrl.searchParams.set('outline', studioState.readView || 'paragraphs');
-          }
-        }
-        window.history.replaceState({}, '', nextUrl.toString());
-
-        hydrateStudioItem(item);
-        void fetchShadowingConfig();
-        maybeAutoReview(item);
-      } catch (error) {
-        showFatalLoaderError(error);
-      }
-      return;
-    }
-
-    // Hard Auth Gate BEFORE processing or opening any lesson
     try {
-      const me = await apiFetch('/api/auth/me', { method: 'GET' });
-      if (!me?.authenticated || !me?.user) {
+      // The sign-in check and the lesson travel together, so the lesson opens after one trip.
+      const [me, item] = await Promise.all([
+        apiFetch('/api/auth/me', { method: 'GET' }),
+        id
+          ? apiFetch(`/api/history/${encodeURIComponent(id)}`, { method: 'GET' }).then(healLegacyLessonPacing)
+          : apiFetch('/api/tracks/media-hub/process', {
+              method: 'POST',
+              body: JSON.stringify({
+                url: rawUrl,
+                force: forceExtract,
+                pacingMode: normalizePacingMode(params.get('pacing') || getSavedPacingMode()),
+                allowInstantOpen: true,
+              }),
+            }),
+      ]);
+      if (!me?.user) {
         redirectToSignInGate();
         return;
       }
       studioState.user = me.user;
       renderStudioUserProfile(me);
-    } catch {
-      redirectToSignInGate();
-      return;
+      if (!id) showLessonAddress(item.id);
+      hydrateStudioItem(item);
+      void fetchShadowingConfig();
+      maybeAutoReview(item);
+    } catch (error) {
+      // A 401 is already on its way to the sign-in page.
+      if (error?.status !== 401) showFatalLoaderError(error);
     }
+  }
 
-    if (id) {
-      try {
-        const item = await apiFetch(`/api/history/${encodeURIComponent(id)}`, { method: 'GET' });
-        const healedItem = await healLegacyLessonPacing(item);
-        hydrateStudioItem(healedItem);
-        void fetchShadowingConfig();
-        maybeAutoReview(healedItem);
-      } catch (error) {
-        showFatalLoaderError(error);
-      }
-      return;
+  /** The address of a lesson opened from a link becomes the lesson's own, so a reload does not read the source again. */
+  function showLessonAddress(lessonId) {
+    const address = new URL(window.location.href);
+    ['url', 'force', 'autoreview', 'pacing'].forEach((name) => address.searchParams.delete(name));
+    address.searchParams.set('id', lessonId);
+    address.searchParams.set('mode', studioState.mode);
+    if (studioState.mode === 'shadow') {
+      address.searchParams.set('surface', studioState.shadowSurface);
+      if (studioState.shadowSurface === 'flow') address.searchParams.set('outline', studioState.readView || 'paragraphs');
     }
-
-    if (rawUrl) {
-      try {
-        const pacingMode = normalizePacingMode(params.get('pacing') || getSavedPacingMode());
-        const item = await apiFetch('/api/tracks/media-hub/process', {
-          method: 'POST',
-          body: JSON.stringify({
-            url: rawUrl,
-            force: forceExtract,
-            pacingMode,
-            allowInstantOpen: true,
-          }),
-        });
-        const nextUrl = new URL(window.location.href);
-        nextUrl.searchParams.delete('url');
-        nextUrl.searchParams.delete('force');
-        nextUrl.searchParams.delete('autoreview');
-        nextUrl.searchParams.delete('pacing');
-        nextUrl.searchParams.set('id', item.id);
-        nextUrl.searchParams.set('mode', studioState.mode);
-        if (studioState.mode === 'shadow') {
-          nextUrl.searchParams.set('surface', studioState.shadowSurface);
-          if (studioState.shadowSurface === 'flow') {
-            nextUrl.searchParams.set('outline', studioState.readView || 'paragraphs');
-          }
-        }
-        window.history.replaceState({}, '', nextUrl.toString());
-
-        hydrateStudioItem(item);
-        void fetchShadowingConfig();
-        maybeAutoReview(item);
-      } catch (error) {
-        showFatalLoaderError(error);
-      }
-      return;
-    }
-
-    window.location.href = '/';
+    window.history.replaceState({}, '', address.toString());
   }
 
   /* ========================================================================
@@ -9327,7 +9253,7 @@
 
     // User Profile Topbar Button
     document.getElementById('studio-account-btn')?.addEventListener('click', () => {
-      if (studioState.authToken || studioState.user) {
+      if (studioState.user) {
         window.location.href = '/?account=open';
       } else {
         redirectToSignInGate();
@@ -10375,7 +10301,7 @@
             localStorage.removeItem(`notes_${lessonId}`);
           } catch {}
           window.FlaptapWordLookup?.clearCache?.();
-          window.location.href = '/';
+          window.location.href = '/media';
         },
         onError: (err) => {
           showToast(err?.message || 'Could not delete lesson.');

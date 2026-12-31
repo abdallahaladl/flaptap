@@ -361,7 +361,7 @@
 }
 
 /* Keep bottom-end toast notifications cleanly above the floating AI launcher */
-body:not(.is-ai-chat-view) .editorial-toast {
+html:not([data-active-section="ai-chat"]) .editorial-toast {
   bottom: 78px !important;
 }
 
@@ -391,7 +391,7 @@ html[data-ai-chat-mode="split"] .workspace-main {
   padding-inline: 20px;
 }
 
-html[data-ai-chat-mode="split"] body:not(.is-ai-chat-view) .editorial-toast,
+html[data-ai-chat-mode="split"]:not([data-active-section="ai-chat"]) .editorial-toast,
 html[data-ai-chat-mode="split"] .studio-body .floating-jump-pill {
   inset-inline-end: calc(min(var(--ft-ai-split-width, 430px), var(--ft-ai-split-cap, 52vw)) + 20px) !important;
 }

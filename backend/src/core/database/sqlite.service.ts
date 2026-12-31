@@ -2,6 +2,7 @@ import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { DatabaseSync } from 'node:sqlite';
 import * as fs from 'fs';
 import * as path from 'path';
+import { importPracticeLogs } from './practice-ledger';
 
 @Injectable()
 export class SqliteService implements OnModuleDestroy {
@@ -34,6 +35,36 @@ export class SqliteService implements OnModuleDestroy {
     if (!exists) {
       this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition};`);
     }
+  }
+
+  /** Practice per day and skill, and every answer given in a review. */
+  private createPracticeLedger(): void {
+    const isNew = !this.db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'practice_days'").get();
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS practice_days (
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        day TEXT NOT NULL,
+        skill TEXT NOT NULL,
+        seconds INTEGER NOT NULL DEFAULT 0,
+        items INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (user_id, day, skill)
+      ) WITHOUT ROWID;
+
+      CREATE TABLE IF NOT EXISTS review_events (
+        id INTEGER PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        item_id TEXT NOT NULL,
+        rating TEXT NOT NULL,
+        level_before INTEGER NOT NULL,
+        level_after INTEGER NOT NULL,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_review_events_user ON review_events(user_id, created_at);
+      CREATE TRIGGER IF NOT EXISTS vocabulary_item_removed AFTER DELETE ON vocabulary_items BEGIN
+        DELETE FROM review_events WHERE user_id = OLD.user_id AND item_id = OLD.id;
+      END;
+    `);
+    if (isNew) importPracticeLogs(this.db);
   }
 
   private initializeSchema(): void {
@@ -565,6 +596,8 @@ export class SqliteService implements OnModuleDestroy {
     this.ensureColumn('users', 'auth_provider', "TEXT NOT NULL DEFAULT 'email'");
     this.ensureColumn('users', 'email_verified', 'INTEGER NOT NULL DEFAULT 0');
     this.ensureColumn('users', 'last_login_at', 'TEXT');
+    this.ensureColumn('users', 'time_zone', "TEXT NOT NULL DEFAULT ''");
+    this.createPracticeLedger();
 
     this.ensureColumn('auth_sessions', 'session_id', "TEXT NOT NULL DEFAULT ''");
     this.ensureColumn('auth_sessions', 'user_agent', "TEXT NOT NULL DEFAULT ''");

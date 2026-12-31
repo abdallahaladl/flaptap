@@ -33,5 +33,6 @@ import { ContentPlusSyncService } from './content-plus.sync.service';
     ContentPlusFreshnessService,
     ContentPlusService,
   ],
+  exports: [ContentPlusRepository, ContentPlusFetchService],
 })
 export class ContentPlusModule {}

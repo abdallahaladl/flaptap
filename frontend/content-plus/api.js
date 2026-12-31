@@ -10,16 +10,8 @@
   const BASE = '/api/content-plus';
   const enc = encodeURIComponent;
 
-  const headers = (extra) =>
-    global.FlaptapWorkspace?.getAuthHeaders?.() ||
-    global.FlaptapUtils.buildAuthHeaders({ authToken: localStorage.getItem('flaptap_auth_token') || '', extra });
-
   const request = (method, url, body, options = {}) =>
-    global.FlaptapUtils.apiFetch(
-      url,
-      { method, ...options, ...(body === undefined ? {} : { body: JSON.stringify(body) }) },
-      { getHeaders: headers },
-    );
+    global.FlaptapUtils.apiFetch(url, { method, ...options, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 
   const send = (method, path, body, options) => request(method, `${BASE}${path}`, body, options);
 

@@ -36,60 +36,21 @@
 
     const sec =
       global.FlaptapRouter?.parseLocation?.(global.location)?.section ||
-      document.documentElement.getAttribute('data-active-section') ||
-      'media-hub';
+      document.documentElement.getAttribute('data-active-section');
 
     const map = {
-      'media-hub': {
-        type: 'media_hub',
-        label: 'Media Hub',
-        subtitle: 'Video, podcast & audio study studio',
-      },
-      lessons: {
-        type: 'media_hub',
-        label: 'Media Hub',
-        subtitle: 'Video, podcast & audio study studio',
-      },
-      dialogue: {
-        type: 'dialogue',
-        label: 'Dialogues',
-        subtitle: 'Conversational American roleplay',
-      },
-      pronunciation: {
-        type: 'phonetics',
-        label: 'Phonetics',
-        subtitle: 'Articulatory mouth mechanics & rhythm',
-      },
-      'think-aloud': {
-        type: 'think_aloud',
-        label: 'Think Aloud',
-        subtitle: 'Spontaneous English thinking & speaking',
-      },
-      'american-extractor': {
-        type: 'phrase_miner',
-        label: 'Phrase Miner',
-        subtitle: 'Real-world phrase extraction',
-      },
-      'learning-library': {
-        type: 'phrase_builder',
-        label: 'Phrase Builder',
-        subtitle: 'Natural American expressions & patterns',
-      },
-      vocabulary: {
-        type: 'vocabulary',
-        label: 'Vocabulary Vault',
-        subtitle: 'Saved words & active recall flashcards',
-      },
-      history: {
-        type: 'general',
-        label: 'Activity & Cache',
-        subtitle: 'Study progress & history',
-      },
-      'ai-chat': {
-        type: 'general',
-        label: 'Flaptap AI',
-        subtitle: 'Full-workspace AI mentor',
-      },
+      home: { type: 'general', label: 'Home', subtitle: 'Your practice today' },
+      'media-hub': { type: 'media_hub', label: 'Media Hub', subtitle: 'Video, podcast and audio lessons' },
+      'content-plus': { type: 'general', label: 'Content Plus', subtitle: 'Channels, playlists and courses' },
+      dialogue: { type: 'dialogue', label: 'Dialogues', subtitle: 'American conversations' },
+      pronunciation: { type: 'phonetics', label: 'Phonetics', subtitle: 'Sounds, mouth positions and rhythm' },
+      'think-aloud': { type: 'think_aloud', label: 'Think Aloud', subtitle: 'Thinking and speaking in English' },
+      'american-extractor': { type: 'phrase_miner', label: 'Phrase Miner', subtitle: 'Phrases from real sources' },
+      'learning-library': { type: 'phrase_builder', label: 'Phrase Builder', subtitle: 'Natural American expressions' },
+      'phrase-library': { type: 'phrase_builder', label: 'Phrase Library', subtitle: 'Every phrase you saved' },
+      vocabulary: { type: 'vocabulary', label: 'Vocabulary', subtitle: 'Saved words and review' },
+      history: { type: 'general', label: 'Progress', subtitle: 'What you practiced' },
+      'ai-chat': { type: 'general', label: 'Flaptap AI', subtitle: 'Your English mentor' },
     };
 
     return map[sec] || { type: 'general', label: 'Flaptap AI', subtitle: 'Spoken English Studio' };

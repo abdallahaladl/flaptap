@@ -1,0 +1,55 @@
+<section id="section-dialogue" data-generator="dialogue" hidden>
+  <header class="page-head">
+    <div>
+      <h1 data-i18n="navDialogue">Dialogues</h1>
+      <p data-i18n="dialogueSub">Describe a situation and get a natural American conversation to listen to and repeat.</p>
+    </div>
+    <div class="page-head-actions">
+      <span data-slot="engine" class="ag-feature-link-slot"></span>
+    </div>
+  </header>
+
+  <form class="panel command-form" data-slot="form" novalidate>
+    <div class="command-input-wrap">
+      <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#message-square"></use></svg>
+      <input type="text" class="command-input" name="request" data-i18n-placeholder="dialoguePlaceholder" placeholder="Describe the conversation you want to practice" autocomplete="off" required />
+    </div>
+    <button type="submit" class="btn-vox"><span data-i18n="createDialogueBtn">Create dialogue</span></button>
+  </form>
+  <div class="section-head">
+    <h2><span data-i18n="dialogueHeading">Your dialogues</span> <span class="section-count ltr-num" data-slot="count"></span></h2>
+  </div>
+  <div class="card-grid" data-slot="grid"></div>
+  <div class="empty-state" data-slot="empty" hidden>
+    <h2 data-i18n="emptyDialogueTitle">No dialogues yet</h2>
+    <p data-i18n="emptyDialogueDesc">Describe a situation above to create your first one.</p>
+  </div>
+</section>
+
+<section id="section-pronunciation" data-generator="pronunciation" hidden>
+  <header class="page-head">
+    <div>
+      <h1 data-i18n="navPronunciation">Phonetics</h1>
+      <p data-i18n="pronunciationSub">Pick a sound or rhythm and train it with mouth positions and spoken drills.</p>
+    </div>
+    <div class="page-head-actions">
+      <span data-slot="engine" class="ag-feature-link-slot"></span>
+    </div>
+  </header>
+
+  <form class="panel command-form" data-slot="form" novalidate>
+    <div class="command-input-wrap">
+      <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#mouth"></use></svg>
+      <input type="text" class="command-input" name="request" data-i18n-placeholder="pronunciationPlaceholder" placeholder="A sound, rhythm or linking pattern" autocomplete="off" required />
+    </div>
+    <button type="submit" class="btn-vox"><span data-i18n="createWorkoutBtn">Create workout</span></button>
+  </form>
+  <div class="section-head">
+    <h2><span data-i18n="pronunciationHeading">Your workouts</span> <span class="section-count ltr-num" data-slot="count"></span></h2>
+  </div>
+  <div class="card-grid" data-slot="grid"></div>
+  <div class="empty-state" data-slot="empty" hidden>
+    <h2 data-i18n="emptyPronunciationTitle">No workouts yet</h2>
+    <p data-i18n="emptyPronunciationDesc">Name a sound above to create your first one.</p>
+  </div>
+</section>

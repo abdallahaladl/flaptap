@@ -1,0 +1,483 @@
+<section id="section-learning-library" hidden>
+  <div class="editorial-desk ll-desk" data-ll-active="generate">
+    <!-- Unified Page Header Row: Left Title & Subtitle + Right Generate/Library Switcher -->
+    <header class="ll-shell-bar" id="ll-page-header">
+      <div class="ll-extract-hero">
+        <h1 class="ll-headline" id="ll-domain-headline">Phrase Builder</h1>
+        <p class="ll-subcopy" id="ll-domain-subcopy">
+          Author authentic American fillers, discourse markers, reductions, slang, and reusable patterns with IPA &amp; idiomatic sentence translations.
+        </p>
+      </div>
+
+      <nav class="lexicon-view-nav ll-top-view-nav" role="tablist" aria-label="Phrase Builder pages">
+        <button type="button" class="lexicon-view-tab active" id="ll-tab-generate" data-ll-view="generate" role="tab" aria-selected="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+          <span>Generate</span>
+        </button>
+        <button type="button" class="lexicon-view-tab" id="ll-tab-library" data-ll-view="browse" role="tab" aria-selected="false">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+          <span>Library</span>
+          <span class="lexicon-badge-pill ltr-num" id="ll-nav-library-count">0</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- ============================================================== -->
+    <!-- PAGE 1: GENERATE STUDIO (/library)                             -->
+    <!-- ============================================================== -->
+    <div id="ll-view-generate" class="ll-view-panel">
+      <div class="ll-source-card ll-command-desk">
+        <!-- Domain Tabs in Card Topbar (Mirrors Link | Text | File in Anything to Phrases) -->
+        <div class="ll-source-topbar">
+          <div class="ll-source-tabs" id="ll-domain-pills" role="tablist" aria-label="Learning Domain"></div>
+          <span class="ll-source-cap-hint" id="ll-source-cap-hint">8 categories · 5 registers · IPA &amp; sentence translations</span>
+        </div>
+
+        <form class="ll-generate-form" id="ll-generate-form" novalidate>
+          <div class="ll-source-body">
+            <!-- Full-width Topic Focus Input (Zero button collision!) -->
+            <div class="ll-focus-block">
+              <div class="ll-label-row">
+                <label class="ll-field-label" for="ll-focus-topic-input">Situation or topic focus</label>
+                <span class="ll-field-hint">Optional — leave blank for a balanced mix across categories</span>
+              </div>
+              <div class="command-input-wrap ll-url-wrap">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"></path>
+                </svg>
+                <input
+                  type="text"
+                  id="ll-focus-topic-input"
+                  class="command-input"
+                  placeholder="Optional situation or topic (e.g. Hanging out with friends, tech standups)"
+                  autocomplete="off"
+                />
+                <button type="button" class="ll-input-clear-btn" id="ll-focus-clear-btn" aria-label="Clear focus topic" title="Clear" hidden>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Batch Size Row -->
+            <div class="ll-batch-row">
+              <span class="ll-field-label">Batch size</span>
+              <div class="ll-items-controls">
+                <div class="ll-count-pills" id="ll-count-pills" role="group" aria-label="Items per generation">
+                  <button type="button" class="ll-count-pill" data-ll-count="3">3</button>
+                  <button type="button" class="ll-count-pill" data-ll-count="5">5</button>
+                  <button type="button" class="ll-count-pill active" data-ll-count="8">8</button>
+                  <button type="button" class="ll-count-pill" data-ll-count="12">12</button>
+                  <button type="button" class="ll-count-pill" data-ll-count="20">20</button>
+                </div>
+                <input type="number" id="ll-count-input" class="ll-custom-count-input ltr-num" min="1" max="25" value="8" aria-label="Custom item count" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Smart Defaults + Progressive Disclosure (Mirrors Anything to Phrases) -->
+          <div class="ll-options-section">
+            <div class="ll-options-head">
+              <span class="ll-options-title">Study Preferences</span>
+              <div class="ll-options-head-actions">
+                <button type="button" class="ll-reset-options-btn" id="ll-reset-options-btn" hidden>Reset</button>
+                <button
+                  type="button"
+                  class="ll-customize-toggle"
+                  id="ll-options-toggle"
+                  aria-expanded="false"
+                  aria-controls="ll-advanced-options"
+                >
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>
+                  <span>Fine-tune</span>
+                  <span class="ll-custom-count ltr-num" id="ll-custom-count" hidden>0</span>
+                  <svg class="ll-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Primary 2-Column Row: Translation Language + Learner Level (CEFR) -->
+            <div class="ll-options-grid ll-options-primary">
+              <div class="ll-option-group">
+                <label class="ll-option-label" for="ll-target-lang-select">Translate meanings &amp; sentences to</label>
+                <div class="tp-dual-row">
+                  <select id="ll-target-lang-select" class="ll-select">
+                    <option value="ar">Arabic (العربية)</option>
+                  </select>
+                  <select id="ll-target-dialect-select" class="ll-select tp-dialect-select" aria-label="Dialect"></select>
+                  <button type="button" id="ll-target-lang-reset-btn" class="tp-reset-btn" hidden title="Use global default language">Global</button>
+                </div>
+              </div>
+
+              <div class="ll-option-group">
+                <label class="ll-option-label" for="ll-gen-level-select">Learner level (CEFR)</label>
+                <select id="ll-gen-level-select" class="ll-select">
+                  <option value="all">Adaptive (All levels)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Collapsible Fine-Tune Drawer -->
+            <div class="ll-advanced-options" id="ll-advanced-options">
+              <div class="ll-advanced-options-inner">
+                <div class="ll-options-grid ll-options-secondary">
+                  <div class="ll-option-group">
+                    <label class="ll-option-label" for="ll-gen-category-select">Target category</label>
+                    <select id="ll-gen-category-select" class="ll-select">
+                      <option value="all">All Categories</option>
+                    </select>
+                  </div>
+                  <div class="ll-option-group">
+                    <label class="ll-option-label" for="ll-register-select">Spoken register</label>
+                    <select id="ll-register-select" class="ll-select">
+                      <option value="">Any Register</option>
+                    </select>
+                  </div>
+                  <div class="ll-option-group">
+                    <label class="ll-option-label" for="ll-gen-goal-select">Study goal</label>
+                    <select id="ll-gen-goal-select" class="ll-select">
+                      <option value="full">Full study guide (Default)</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Inline Non-blocking Error Banner -->
+          <div id="ll-inline-error" class="lexicon-inline-error ll-inline-error" role="alert" hidden>
+            <div class="inline-err-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+            </div>
+            <div class="inline-err-content">
+              <div class="inline-err-title" id="ll-inline-err-title">Generation Error</div>
+              <div class="inline-err-msg" id="ll-inline-err-msg">Unable to generate expressions.</div>
+            </div>
+            <div class="inline-err-actions">
+              <button type="button" class="btn-micro" id="ll-btn-err-retry">Retry</button>
+              <button type="button" class="btn-micro-ghost" id="ll-btn-err-dismiss">Dismiss</button>
+            </div>
+          </div>
+
+          <!-- Unified AI Provider, Model & Thinking Selector -->
+          <div id="ll-ai-selector-mount"></div>
+
+          <!-- Clean Studio Footer Action Bar (Mirrors Anything to Phrases Extract CTA) -->
+          <div class="ll-source-footer">
+            <span class="ll-footer-hint">Press Enter to generate · Zero duplicates · Saved privately to Library</span>
+            <button type="submit" class="btn-vox ll-generate-btn" id="ll-generate-btn">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+              <span id="ll-generate-btn-label">Generate 8 Expressions</span>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- 4-Stage Live Streaming Progress Card -->
+      <div id="ll-progress-card" class="ll-progress-card" hidden aria-live="polite">
+        <div class="ll-progress-top">
+          <div class="ll-progress-head-left">
+            <div class="editor-spinner" aria-hidden="true"></div>
+            <div class="ll-progress-copy">
+              <div class="ll-progress-title" id="ll-progress-title">Generating unique expressions…</div>
+              <div class="ll-progress-sub" id="ll-progress-sub">Checking against your saved library to avoid duplicates.</div>
+            </div>
+          </div>
+          <div class="ll-progress-head-right">
+            <span class="ll-progress-counter ltr-num" id="ll-progress-counter">0 / 8 saved</span>
+            <span class="ll-progress-elapsed ltr-num" id="ll-progress-elapsed">0.0s</span>
+            <button type="button" class="btn-secondary btn-xs" id="ll-cancel-btn">Cancel</button>
+          </div>
+        </div>
+        <div class="ll-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="8" id="ll-progress-bar-role">
+          <div class="ll-progress-fill" id="ll-progress-fill" style="width: 8%;"></div>
+        </div>
+        <div class="ll-progress-steps">
+          <div class="ll-pstep is-active" id="ll-step-1"><span class="ll-pstep-num">1</span><span>Check library</span></div>
+          <div class="ll-pstep" id="ll-step-2"><span class="ll-pstep-num">2</span><span>Author phrases</span></div>
+          <div class="ll-pstep" id="ll-step-3"><span class="ll-pstep-num">3</span><span>Translate &amp; stream</span></div>
+          <div class="ll-pstep" id="ll-step-4"><span class="ll-pstep-num">4</span><span>Save &amp; sync</span></div>
+        </div>
+        <div class="ll-progress-live" id="ll-progress-live" aria-live="polite" hidden></div>
+      </div>
+
+      <!-- Recent Expressions Strip (Mirrors Recent Guides in Anything to Phrases) -->
+      <div class="ll-recent-shelf">
+        <div class="recent-shelf-head">
+          <div class="ll-section-label">Recent Expressions</div>
+          <button type="button" class="btn-link" id="ll-jump-library">
+            <span>Open Library (<span id="ll-recent-total">0</span>)</span>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          </button>
+        </div>
+        <div class="ll-recent-row" id="ll-recent-row"></div>
+        <div class="ll-empty-recent" id="ll-empty-recent" hidden>
+          <p>Your generated American phrases will appear here for one-click study.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================== -->
+    <!-- PAGE 2: EXPRESSIONS LIBRARY & STICKY STUDY WORKSPACE           -->
+    <!-- (/library/browse)                                              -->
+    <!-- ============================================================== -->
+    <div id="ll-view-library" class="ll-view-panel" data-guide-state="new" hidden>
+      <div class="ll-library-card" id="ll-library-header-card" data-guide-state="new">
+        <div class="ll-guide-top-rail" aria-hidden="true">
+          <div class="ll-guide-top-fill" id="ll-guide-top-fill" style="width: 0%"></div>
+        </div>
+        <div class="ll-guide-ambient" aria-hidden="true"></div>
+
+        <div class="ll-library-head">
+          <div class="ll-library-title-group">
+            <div class="ll-library-title-row">
+              <h2 class="ll-library-title" id="ll-library-heading">Expressions Library</h2>
+              <span class="ll-count-badge ltr-num" id="ll-library-count-label">0</span>
+            </div>
+            <p class="ll-library-sub" id="ll-library-sub">Natural American English · 0 expressions</p>
+          </div>
+
+          <div class="ll-library-head-actions" id="ll-library-head-actions">
+            <div class="lexicon-lang-pill tp-pill-group" title="Translation language">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="m5 8 6 6"></path><path d="m4 14 6-6 2-3"></path><path d="M2 5h12"></path><path d="M7 2h1"></path><path d="m22 22-5-10-5 10"></path><path d="M14 18h6"></path></svg>
+              <select id="ll-lib-lang-select" aria-label="Study translation language"></select>
+              <select id="ll-lib-dialect-select" class="tp-dialect-inline" aria-label="Study translation dialect"></select>
+              <button type="button" id="ll-lib-lang-reset-btn" class="tp-reset-btn tp-reset-btn--inline" hidden title="Use global default language">Global</button>
+            </div>
+
+            <button type="button" class="btn-secondary btn-sm ll-translate-batch-btn" id="ll-translate-missing-btn" hidden title="Translate untranslated example sentences on this page">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 6 6"></path><path d="m4 14 6-6 2-3"></path><path d="M2 5h12"></path><path d="M7 2h1"></path><path d="m22 22-5-10-5 10"></path><path d="M14 18h6"></path></svg>
+              <span class="ll-tr-btn-text">Translate missing</span>
+              <span class="ll-tr-count ltr-num" id="ll-translate-missing-count">0</span>
+            </button>
+
+            <div class="ll-view-nav" role="group" aria-label="View mode">
+              <button type="button" class="ll-view-tab filter-pill active" id="ll-view-table-btn" aria-pressed="true" title="Full-width detailed phrase cards">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
+                <span>List</span>
+              </button>
+              <button type="button" class="ll-view-tab filter-pill" id="ll-view-cards-btn" aria-pressed="false" title="2-column study grid">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect></svg>
+                <span>Cards</span>
+              </button>
+            </div>
+
+            <button type="button" class="btn-vox btn-sm" id="ll-lib-new-btn">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+              <span>New</span>
+            </button>
+
+            <div class="ll-more-wrap" id="ll-more-menu-wrap">
+              <button type="button" class="ll-icon-btn" id="ll-more-menu-btn" aria-haspopup="menu" aria-expanded="false" aria-label="Library actions" title="Save all, export, or clear library">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1.2"></circle><circle cx="19" cy="12" r="1.2"></circle><circle cx="5" cy="12" r="1.2"></circle></svg>
+              </button>
+              <div class="ll-more-menu" id="ll-more-menu" role="menu" hidden>
+                <button type="button" class="ll-more-item" id="ll-save-all-btn" role="menuitem">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>
+                  <span>Save Page to Vocabulary</span>
+                </button>
+                <button type="button" class="ll-more-item" id="ll-export-md-btn" role="menuitem">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                  <span>Export Markdown (.md)</span>
+                </button>
+                <button type="button" class="ll-more-item" id="ll-export-json-btn" role="menuitem">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+                  <span>Export JSON (.json)</span>
+                </button>
+                <div class="ll-more-divider"></div>
+                <button type="button" class="ll-more-item" id="ll-reset-domain-progress-btn" role="menuitem">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+                  <span>Reset Domain Progress</span>
+                </button>
+                <button type="button" class="ll-more-item is-danger" id="ll-clear-domain-btn" role="menuitem">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>
+                  <span>Clear Domain Library</span>
+                </button>
+                <button type="button" class="ll-more-item is-danger" id="ll-clear-all-domains-btn" role="menuitem">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><line x1="9" y1="3" x2="15" y2="3"></line></svg>
+                  <span>Clear All Domains</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Compact Domain Switcher Strip inside Library Header -->
+        <div class="filter-pills ll-lib-domain-pills" id="ll-lib-domain-pills" role="group" aria-label="Switch domain"></div>
+
+        <!-- Newly Generated Highlight Banner -->
+        <div id="ll-latest-batch-banner" class="ll-batch-banner" hidden>
+          <div class="ll-batch-banner-head">
+            <span class="ll-batch-kicker">New Batch Added</span>
+            <button type="button" class="btn-micro-ghost" id="ll-dismiss-batch-banner">Dismiss</button>
+          </div>
+          <div class="ll-batch-banner-lead">
+            <div class="ll-batch-banner-title" id="ll-latest-batch-title">Added new expressions</div>
+            <div class="ll-batch-banner-meta" id="ll-latest-batch-meta"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Root-Aligned Sticky Progress Dock + Phrase Cards (1:1 parity with Anything to Phrases) -->
+      <div class="ll-items-root" id="ll-items-root">
+        <div class="ft-sticky-sentinel" id="ll-sticky-sentinel" aria-hidden="true"></div>
+        <div class="ft-sticky-dock ll-sticky-dock" id="ll-sticky-dock" role="region" aria-label="Study progress and filters">
+          <!-- Tier 1: Botanical Emerald Progress Ring + Pips + Scope Toggles -->
+          <div class="ft-dock-progress-row">
+            <div id="ll-browse-progress-bar" class="ft-dock-progress-slot subject-progress-bar" hidden></div>
+            <div class="ft-dock-toggles">
+              <button type="button" class="ft-scope-toggle" id="ll-scope-remaining-btn" aria-pressed="false" title="Show only expressions you haven't studied yet">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 14"></polyline></svg>
+                <span>Remaining only</span>
+                <span class="ft-scope-count ltr-num" id="ll-remaining-count">0</span>
+              </button>
+              <button type="button" class="ft-scope-toggle" id="ll-scope-favorites-btn" aria-pressed="false" title="Show only favorited expressions">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                <span>Favorites</span>
+                <span class="ft-scope-count ltr-num" id="ll-favorites-count">0</span>
+              </button>
+              <button type="button" class="ft-scope-toggle" id="ll-recall-toggle-btn" aria-pressed="false" title="Hide meanings & translations to test active recall">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                <span>Recall mode</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Tier 2: Combined Category Rail + Filters Popover + Search + Reset -->
+          <div class="ft-dock-toolbar">
+            <div class="ft-filter-rail-wrap" id="ll-filter-rail-wrap">
+              <button type="button" class="ft-rail-scroll-btn ft-rail-scroll-btn--prev" id="ll-filter-scroll-left" aria-label="Scroll categories left" tabindex="-1">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+              </button>
+              <div class="filter-pills ft-filter-rail" id="ll-category-filters" role="group" aria-label="Filter by category"></div>
+              <button type="button" class="ft-rail-scroll-btn ft-rail-scroll-btn--next" id="ll-filter-scroll-right" aria-label="Scroll categories right" tabindex="-1">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+              </button>
+            </div>
+
+            <span class="ll-dock-toolbar-sep" aria-hidden="true"></span>
+
+            <div class="ft-dock-toolbar-right">
+              <div class="ll-filters-popover-wrap" id="ll-filters-popover-wrap">
+                <button type="button" class="ft-scope-toggle ll-filters-trigger" id="ll-filters-popover-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="ll-filters-popover" title="Filter by CEFR level, register, status, or sort order">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>
+                  <span>Filters</span>
+                  <span class="ft-scope-count ltr-num" id="ll-filters-active-count" hidden>0</span>
+                  <svg class="ll-filters-chevron" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                </button>
+
+                <div class="ll-filters-popover" id="ll-filters-popover" role="dialog" aria-label="Library filters and sorting" hidden>
+                  <div class="ll-filters-popover-head">
+                    <span class="ll-filters-popover-title">Filters &amp; Sort</span>
+                    <button type="button" class="ll-popover-reset-btn" id="ll-popover-reset-btn" hidden>Reset</button>
+                  </div>
+                  <div class="ll-filters-popover-grid">
+                    <label class="ll-popover-field" id="ll-popover-field-level" hidden>
+                      <span class="ll-popover-label">CEFR Level</span>
+                      <select id="ll-browse-level-select" class="ll-select ll-dock-select" aria-label="Filter by CEFR level" hidden></select>
+                    </label>
+                    <label class="ll-popover-field" id="ll-popover-field-register">
+                      <span class="ll-popover-label">Register</span>
+                      <select id="ll-browse-register-select" class="ll-select ll-dock-select" aria-label="Filter by register">
+                        <option value="all">All Registers</option>
+                      </select>
+                    </label>
+                    <label class="ll-popover-field">
+                      <span class="ll-popover-label">Status</span>
+                      <select id="ll-browse-status-select" class="ll-select ll-dock-select" aria-label="Filter by status">
+                        <option value="all">All status</option>
+                        <option value="pending">To Study</option>
+                        <option value="completed">Completed</option>
+                        <option value="favorites">Favorites</option>
+                      </select>
+                    </label>
+                    <label class="ll-popover-field">
+                      <span class="ll-popover-label">Sort by</span>
+                      <select id="ll-browse-sort-select" class="ll-select ll-dock-select" aria-label="Sort library">
+                        <option value="newest">Newest first</option>
+                        <option value="alphabetical">A–Z</option>
+                        <option value="mastery">To Study First</option>
+                      </select>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <div class="ll-item-search">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                <input type="search" id="ll-browse-search-input" placeholder="Filter expressions..." aria-label="Filter expressions" autocomplete="off" />
+              </div>
+              <button type="button" class="ft-clear-filters-btn" id="ll-clear-filters-btn" hidden title="Clear active filters">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+                <span>Reset</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bulk Selection Bar -->
+        <div class="bulk-actions-bar ft-compact-bulk-bar" id="ll-browse-bulk-bar" hidden>
+          <label class="bulk-select-label">
+            <input type="checkbox" id="ll-browse-select-all" />
+            <span>Select all visible</span>
+            <span class="section-count ltr-num" id="ll-browse-selected-count">(0 selected)</span>
+          </label>
+          <div class="bulk-buttons-group">
+            <button type="button" class="apple-action-pill is-danger" id="ll-browse-bulk-delete-btn" disabled>
+              <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#trash"></use></svg>
+              <span>Delete Selected</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Items List / Cards Container -->
+        <div id="ll-browse-items-container" class="ll-items-list"></div>
+
+        <!-- Tailored Empty State -->
+        <div id="ll-browse-empty" class="empty-ledger ll-empty-card" hidden>
+          <h3 id="ll-empty-title">Your Expressions Library is empty</h3>
+          <p id="ll-empty-desc">Generate your first batch of authentic American expressions, IPA, and translated examples.</p>
+          <div class="ll-empty-actions">
+            <button type="button" class="btn-vox btn-sm" id="ll-empty-new-btn">New Generation</button>
+            <button type="button" class="btn-secondary btn-sm" id="ll-empty-clear-btn" hidden>Clear Filters</button>
+          </div>
+        </div>
+
+        <!-- Pro Apple Pagination Bar -->
+        <nav class="ll-pagination-bar ft-pagination-bar" id="ll-browse-pagination" aria-label="Expressions pagination" hidden>
+          <div class="ll-pagination-meta ft-pagination-meta">
+            <span class="ll-page-info ft-page-info ltr-num" id="ll-page-info">Showing 1–10 of 10</span>
+            <div class="ll-page-size-wrap ft-page-size-wrap" role="group" aria-label="Expressions per page">
+              <span class="ll-page-size-label ft-page-size-label">Per page</span>
+              <div class="ll-page-size-pills ft-page-size-pills" id="ll-page-size-pills">
+                <button type="button" class="ll-page-size-pill ft-page-size-pill active" data-ll-page-size="10" aria-pressed="true">10</button>
+                <button type="button" class="ll-page-size-pill ft-page-size-pill" data-ll-page-size="20" aria-pressed="false">20</button>
+                <button type="button" class="ll-page-size-pill ft-page-size-pill" data-ll-page-size="50" aria-pressed="false">50</button>
+              </div>
+            </div>
+          </div>
+          <div class="ll-pagination-controls ft-pagination-controls">
+            <button type="button" class="btn-secondary btn-sm ll-page-nav-btn ft-page-nav-btn" id="ll-page-prev-btn">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+              <span>Previous</span>
+            </button>
+            <div class="ll-page-numbers ft-page-numbers" id="ll-page-numbers" role="group" aria-label="Page numbers"></div>
+            <button type="button" class="btn-secondary btn-sm ll-page-nav-btn ft-page-nav-btn" id="ll-page-next-btn">
+              <span>Next</span>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </button>
+          </div>
+        </nav>
+      </div>
+
+      <div id="ll-auth-gate-card" class="signed-out-gate-card ll-auth-gate-card" hidden>
+        <div class="gate-card-kicker" data-i18n="authRequiredKicker">Account Required</div>
+        <h3>Sign in to access your Generate Phrases Library</h3>
+        <p>Every generated expression, sentence translation, study check, and personal memory note syncs privately to your account.</p>
+        <div class="gate-card-actions">
+          <button type="button" class="btn-vox" data-open-auth="login" data-i18n="signInToContinue">Sign in to continue</button>
+          <button type="button" class="btn-secondary" data-open-auth="register" data-i18n="createFreeAccount">Create account</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

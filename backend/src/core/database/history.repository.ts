@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { v4 as uuidv4 } from 'uuid';
 import { SqliteService } from './sqlite.service';
+import { addPractice, clearPractice, practiceSummary } from './practice-ledger';
 import { escapeTranscriptHtml, highlightsAreVerbatim, sanitizeVerbatimHtml } from '../linguistics/highlights';
 import {
   formatTimestampMs,
@@ -1384,6 +1385,7 @@ export class HistoryRepository {
         : [],
     );
 
+    const isNewlyDone = completed && !existing.has(index);
     if (completed) {
       existing.add(index);
     } else {
@@ -1395,8 +1397,8 @@ export class HistoryRepository {
     this.insertOrReplaceRow(item, scope);
 
     const logUserId = scope?.userId || item.userId || null;
-    if (completed && logUserId) {
-      this.updateUserStreak(logUserId);
+    if (isNewlyDone && logUserId) {
+      addPractice(this.sqlite.db, logUserId, { skill: 'speaking', items: 1 });
     }
 
     const itemProgress = this.computeLessonProgress(item);
@@ -1450,9 +1452,10 @@ export class HistoryRepository {
     item.testProgress = testProgress;
     this.insertOrReplaceRow(item, scope);
 
-    if (completedSet.size > (prev.completedIds?.length || 0)) {
-      const logUserId = scope?.userId || item.userId || null;
-      if (logUserId) this.updateUserStreak(logUserId);
+    const newlyDone = completedSet.size - (prev.completedIds?.length || 0);
+    const logUserId = scope?.userId || item.userId || null;
+    if (newlyDone > 0 && logUserId) {
+      addPractice(this.sqlite.db, logUserId, { skill: 'recall', items: newlyDone });
     }
 
     return {
@@ -1488,24 +1491,6 @@ export class HistoryRepository {
     return this.findById(id, scope);
   }
 
-  private updateUserStreak(userId: string): void {
-    const user = this.sqlite.db
-      .prepare('SELECT streak_days, last_practice_date FROM users WHERE id = ?')
-      .get(userId) as Record<string, any> | undefined;
-    if (!user) return;
-
-    const today = new Date().toISOString().slice(0, 10);
-    const last = user.last_practice_date ? String(user.last_practice_date) : '';
-    if (last === today) return;
-
-    const yesterdayDate = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-    const nextStreak = last === yesterdayDate ? Number(user.streak_days || 0) + 1 : 1;
-
-    this.sqlite.db
-      .prepare('UPDATE users SET streak_days = ?, last_practice_date = ? WHERE id = ?')
-      .run(nextStreak, today, userId);
-  }
-
   deleteActivityLog(logId: string, scope?: RequestIdentityScope): boolean {
     if (!logId || !scope?.userId) return false;
     const res = this.sqlite.db
@@ -1515,21 +1500,13 @@ export class HistoryRepository {
   }
 
   clearActivityLogs(scope?: RequestIdentityScope): number {
-    if (!scope?.userId) return 0;
-    const res = this.sqlite.db
-      .prepare('DELETE FROM practice_logs WHERE user_id = ?')
-      .run(scope.userId);
-    this.sqlite.db
-      .prepare('UPDATE users SET streak_days = 0, last_practice_date = NULL WHERE id = ?')
-      .run(scope.userId);
-    return Number(res.changes) || 0;
+    return scope?.userId ? clearPractice(this.sqlite.db, scope.userId) : 0;
   }
 
   getStats(scope?: RequestIdentityScope) {
     if (!scope?.userId) {
       return {
         lessonsCount: 0,
-        completedDrills: 0,
         vocabularyCount: 0,
         dueVocabularyCount: 0,
         practiceMinutes: 0,
@@ -1551,49 +1528,33 @@ export class HistoryRepository {
     const vocabRow = this.sqlite.db
       .prepare(
         `SELECT COUNT(*) AS total,
-                COALESCE(SUM(CASE WHEN next_review_at <= ? THEN 1 ELSE 0 END), 0) AS due,
-                COALESCE(SUM(CASE WHEN mastery_level >= 3 THEN 1 ELSE 0 END), 0) AS mastered
+                COALESCE(SUM(CASE WHEN next_review_at <= ? AND is_completed = 0 THEN 1 ELSE 0 END), 0) AS due,
+                COALESCE(SUM(CASE WHEN mastery_level >= 3 OR is_completed = 1 THEN 1 ELSE 0 END), 0) AS mastered
          FROM vocabulary_items WHERE user_id = ?`,
       )
       .get(nowIso, scope.userId) as Record<string, any> | undefined;
 
-    const logsRow = this.sqlite.db
-      .prepare(
-        `SELECT COALESCE(SUM(duration_sec), 0) AS totalSec FROM practice_logs WHERE user_id = ?`,
-      )
+    const user = this.sqlite.db
+      .prepare('SELECT daily_goal_minutes FROM users WHERE id = ?')
       .get(scope.userId) as Record<string, any> | undefined;
-
-    const todayPrefix = `${new Date().toISOString().slice(0, 10)}%`;
-    const todayLogsRow = this.sqlite.db
-      .prepare(
-        `SELECT COALESCE(SUM(duration_sec), 0) AS todaySec FROM practice_logs WHERE user_id = ? AND created_at LIKE ?`,
-      )
-      .get(scope.userId, todayPrefix) as Record<string, any> | undefined;
-
-    let streakDays = 0;
-    let dailyGoalMinutes = 15;
-    const u = this.sqlite.db
-      .prepare('SELECT streak_days, daily_goal_minutes FROM users WHERE id = ?')
+    const videoRow = this.sqlite.db
+      .prepare('SELECT COUNT(*) AS finished FROM video_progress WHERE user_id = ? AND done = 1')
       .get(scope.userId) as Record<string, any> | undefined;
-    if (u) {
-      streakDays = Number(u.streak_days) || 0;
-      dailyGoalMinutes = Number(u.daily_goal_minutes) || 15;
-    }
+    const practice = practiceSummary(this.sqlite.db, scope.userId);
 
     return {
       lessonsCount: Number(lessonRow?.lessonsCount) || 0,
-      completedDrills: Number(lessonRow?.completedLessonsCount) || 0,
-      completedItemsCount: Number(lessonRow?.completedItemsCount) || 0,
+      lessonsFinished: Number(lessonRow?.completedLessonsCount) || 0,
+      sentencesFinished: Number(lessonRow?.completedItemsCount) || 0,
+      videosFinished: Number(videoRow?.finished) || 0,
       vocabularyCount: Number(vocabRow?.total) || 0,
       dueVocabularyCount: Number(vocabRow?.due) || 0,
       masteredVocabularyCount: Number(vocabRow?.mastered) || 0,
-      practiceMinutes: Math.max(
-        Math.round((Number(logsRow?.totalSec) || 0) / 60),
-        Number(lessonRow?.completedLessonsCount) || 0,
-      ),
-      todayMinutes: Math.round((Number(todayLogsRow?.todaySec) || 0) / 60),
-      streakDays,
-      dailyGoalMinutes,
+      practiceMinutes: Math.floor(practice.totalSeconds / 60),
+      todayMinutes: Math.floor(practice.todaySeconds / 60),
+      streakDays: practice.streakDays,
+      measuredSince: practice.measuredSince,
+      dailyGoalMinutes: Number(user?.daily_goal_minutes) || 15,
     };
   }
 
@@ -1642,15 +1603,18 @@ export class HistoryRepository {
             SELECT
               p.id,
               p.lesson_id AS lessonId,
-              COALESCE(l.title, 'Deleted Lesson') AS lessonTitle,
-              COALESCE(l.track, 'media_hub') AS track,
+              COALESCE(l.title, NULLIF(t.prompt_title, ''), v.title, '') AS lessonTitle,
+              COALESCE(l.track, CASE p.mode WHEN 'think_aloud' THEN 'think_aloud' WHEN 'channels' THEN 'content_plus' ELSE 'media_hub' END) AS track,
               p.mode,
               p.drills_count AS drillsCount,
-              p.duration_sec AS durationSec,
+              CASE WHEN p.mode = 'think_aloud' THEN p.duration_sec ELSE 0 END AS durationSec,
               p.created_at AS createdAt
             FROM practice_logs p
             LEFT JOIN lessons l ON l.id = p.lesson_id
+            LEFT JOIN think_aloud_sessions t ON t.id = p.lesson_id
+            LEFT JOIN channel_videos v ON v.user_id = p.user_id AND v.video_key = p.lesson_id
             WHERE p.user_id = ?
+            GROUP BY p.id
             ORDER BY p.created_at DESC
             LIMIT 80
           `)
@@ -1691,6 +1655,14 @@ export class HistoryRepository {
       .prepare('SELECT * FROM practice_logs WHERE user_id = ? ORDER BY created_at DESC')
       .all(scope.userId);
 
+    const practiceDays = this.sqlite.db
+      .prepare('SELECT day, skill, seconds, items FROM practice_days WHERE user_id = ? ORDER BY day DESC, skill')
+      .all(scope.userId);
+
+    const reviewEvents = this.sqlite.db
+      .prepare('SELECT item_id, rating, level_before, level_after, created_at FROM review_events WHERE user_id = ? ORDER BY id DESC')
+      .all(scope.userId);
+
     const thinkAloudSessions = this.sqlite.db
       .prepare('SELECT * FROM think_aloud_sessions WHERE user_id = ? ORDER BY created_at DESC')
       .all(scope.userId);
@@ -1715,6 +1687,20 @@ export class HistoryRepository {
       .prepare('SELECT * FROM shared_sources WHERE user_id = ? ORDER BY created_at DESC')
       .all(scope.userId);
 
+    const contentSources = this.sqlite.db
+      .prepare('SELECT * FROM channel_feeds WHERE user_id = ? ORDER BY created_at DESC')
+      .all(scope.userId);
+
+    const videoProgress = this.sqlite.db.prepare('SELECT * FROM video_progress WHERE user_id = ?').all(scope.userId);
+
+    const aiChatThreads = this.sqlite.db
+      .prepare('SELECT * FROM ai_chat_threads WHERE user_id = ? ORDER BY created_at DESC')
+      .all(scope.userId);
+
+    const aiChatMessages = this.sqlite.db
+      .prepare('SELECT * FROM ai_chat_messages WHERE user_id = ? ORDER BY created_at DESC')
+      .all(scope.userId);
+
     const auditEvents = this.sqlite.db
       .prepare('SELECT * FROM audit_events WHERE user_id = ? ORDER BY created_at DESC LIMIT 500')
       .all(scope.userId);
@@ -1722,18 +1708,24 @@ export class HistoryRepository {
     return {
       exportedAt: new Date().toISOString(),
       platform: 'Flaptap Spoken English Studio',
-      version: 3,
+      version: 4,
       user,
       stats: this.getStats(scope),
       lessons,
       vocabulary,
       practiceLogs,
+      practiceDays,
+      reviewEvents,
       thinkAloudSessions,
       thinkAloudSpinePacks,
       americanExtractorNotes,
       learningLibraryItems,
       learningLibraryBatches,
       sharedSources,
+      contentSources,
+      videoProgress,
+      aiChatThreads,
+      aiChatMessages,
       auditEvents,
     };
   }

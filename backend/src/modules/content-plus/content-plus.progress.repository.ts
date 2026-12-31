@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { addPractice } from '../../core/database/practice-ledger';
 import { SqliteService } from '../../core/database/sqlite.service';
 import { ProgressRecord, VideoStatus } from './content-plus.types';
 
@@ -140,19 +141,8 @@ export class ContentPlusProgressRepository {
     return Number(res.changes);
   }
 
-  /** A finished video counts as practice and feeds the daily streak. */
+  /** A finished video counts as practice and keeps the daily streak. Its minutes come from the practice clock. */
   public recordPractice(userId: string, videoKey: string): void {
-    const now = new Date().toISOString();
-    const { db } = this.sqlite;
-    db.prepare(
-      `INSERT INTO practice_logs (id, user_id, lesson_id, mode, drills_count, duration_sec, created_at)
-       VALUES ('pl_' || lower(hex(randomblob(7))), ?, ?, 'channels', 1, 60, ?)`,
-    ).run(userId, videoKey, now);
-    const today = now.slice(0, 10);
-    const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-    db.prepare(
-      `UPDATE users SET streak_days = CASE WHEN last_practice_date = ? THEN streak_days + 1 ELSE 1 END, last_practice_date = ?
-       WHERE id = ? AND COALESCE(last_practice_date, '') != ?`,
-    ).run(yesterday, today, userId, today);
+    addPractice(this.sqlite.db, userId, { skill: 'listening', items: 1, event: { mode: 'channels', refId: videoKey } });
   }
 }

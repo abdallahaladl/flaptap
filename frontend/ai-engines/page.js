@@ -276,7 +276,8 @@
   global.addEventListener('flaptap:auth-changed', () => {
     overview = null;
     runs = null;
-    if (global.FlaptapRouter?.getCurrent?.()?.section === 'ai-engines') init(global.FlaptapRouter.getCurrent());
+    const route = global.FlaptapRouter.getCurrentRoute();
+    if (route.section === 'ai-engines') init(route);
   });
 
   // A switch made from the popover while this page is open.

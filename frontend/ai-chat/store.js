@@ -117,14 +117,7 @@
     if (global.FlaptapWorkspace?.getUser) {
       return Boolean(global.FlaptapWorkspace.getUser());
     }
-    if (global.studioState && 'user' in global.studioState) {
-      return Boolean(global.studioState.user);
-    }
-    try {
-      return Boolean(localStorage.getItem('flaptap_auth_token'));
-    } catch {
-      return false;
-    }
+    return Boolean(global.studioState?.user);
   }
 
   function getEffectiveContext() {

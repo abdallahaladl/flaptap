@@ -1,0 +1,25 @@
+<section id="section-settings" hidden>
+  <header class="page-head">
+    <div>
+      <h1 data-i18n="navSettings">Settings</h1>
+      <p data-i18n="settingsSub">How Flaptap works for you, and what it keeps.</p>
+    </div>
+    <div class="page-head-actions">
+      <nav class="segmented">
+        <a class="segmented-item" href="/settings" data-route-section="settings" data-route-subview="" data-settings-tab="" data-i18n="tabPreferences">Preferences</a>
+        <a class="segmented-item" href="/settings/storage" data-route-section="settings" data-route-subview="storage" data-settings-tab="storage" data-i18n="viewStorage">Storage</a>
+        <a class="segmented-item" href="/settings/data" data-route-section="settings" data-route-subview="data" data-settings-tab="data" data-i18n="viewData">Your Data</a>
+      </nav>
+    </div>
+  </header>
+
+  <div id="settings-root"></div>
+  <div id="settings-gate" class="empty-state" hidden>
+    <h2 data-i18n="gateSettingsTitle">Sign in to change your settings</h2>
+    <p data-i18n="accountWhy">An account keeps your lessons, words and progress together.</p>
+    <div class="empty-state-actions">
+      <button type="button" class="btn-vox" data-open-auth="login" data-i18n="signIn">Sign in</button>
+      <button type="button" class="btn-secondary" data-open-auth="register" data-i18n="createAccount">Create account</button>
+    </div>
+  </div>
+</section>
