@@ -14,7 +14,7 @@ const item = (title, date, link = 'https://example.test/a') =>
 
 async function main() {
   const plus = await startContentPlus();
-  const { app, sqlite, repo, service } = plus;
+  const { sqlite, repo, service } = plus;
   const { db } = sqlite;
   ['new', 'busy', 'other'].forEach(plus.addUser);
   const home = new HomeService(sqlite, repo);
@@ -119,7 +119,7 @@ async function main() {
     assert.deepStrictEqual([phrases.list('busy', { limit: 1 }).items.length, phrases.list('busy', { limit: 1 }).total], [1, 3]);
   });
 
-  await app?.close?.();
+  await plus.close();
   summary();
 }
 
