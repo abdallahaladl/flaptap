@@ -4,6 +4,7 @@
  *   npm test                 all unit suites
  *   npm run test:e2e         all browser suites, on isolated servers
  *   npm test -- home,plus    only suites whose name contains one of these
+ *   --workers=2              how many suites run at once
  */
 const { execFile } = require('child_process');
 const fs = require('fs');
@@ -17,7 +18,7 @@ const suites = (inBrowser ? BROWSER_SUITES : fs.readdirSync(__dirname).filter((f
   .filter((f) => !wanted.length || wanted.some((w) => f.includes(w)));
 
 /** Every suite has its own temporary database, so they never wait for each other. */
-const WORKERS = inBrowser ? 4 : 6;
+const WORKERS = Number(args.find((arg) => arg.startsWith('--workers='))?.split('=')[1]) || (inBrowser ? 4 : 6);
 const failed = [];
 
 function runSuite(file) {

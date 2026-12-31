@@ -79,9 +79,9 @@ data/                   local database and caches (never committed)
 ## Tests
 
 ```bash
-npm test                # all unit suites, offline
-npm run test:e2e        # real journeys in a headless browser
-npm run audit:screens   # every page on 27 screens
+npm run check           # what your change needs, about a minute
+npm run check:push      # build, all unit suites and all journeys; the git hook runs it before a push
+npm run check:release   # the same, then every page on 27 screens; run it before a deploy
 ```
 
 All of them start their own server with a temporary database and a stand-in AI provider. No account, API key or running Flaptap is needed.

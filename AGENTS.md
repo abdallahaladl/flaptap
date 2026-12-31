@@ -137,7 +137,7 @@ Every AI agent modifying, renaming, or adding any workspace feature MUST follow 
 
 ## 5. All Screens Law (Mandatory for Every Agent and Every UI Change)
 
-Flaptap is used on external monitors, MacBooks, laptops, iPads, Android tablets, iPhones and Android phones of every size. **Every UI change is designed, written and tested for all of them in the same piece of work.** The user never has to ask for it, and a change that was only seen on one screen is not done.
+Flaptap is used on external monitors, MacBooks, laptops, iPads, Android tablets, iPhones and Android phones of every size. **Every UI change is designed and written for all of them from the start.** How much of that is tested, and when, is section 6.
 
 1. **Design for every size first**
    - Decide how the feature looks on a phone, a phone on its side, a tablet, a laptop and a wide monitor before writing it. Small screens get a layout of their own, not a squeezed desktop; wide monitors use their room and keep lines of text readable.
@@ -148,20 +148,28 @@ Flaptap is used on external monitors, MacBooks, laptops, iPads, Android tablets,
    - Nothing depends on hover alone. Drag, resize and right-click always have a tap alternative.
    - Respect notches (`env(safe-area-inset-*)`), use `dvh` instead of `vh`, and remember the on-screen keyboard.
    - Check both directions (English and Arabic) and both themes on small and large screens.
-3. **Test it before saying it is done**
-   - While working: `npm run audit:screens -- --quick --page=<page>` (nine screens).
-   - Before finishing: `npm run audit:screens -- --page=<page>` on all 27 screens, then again with `--lang=ar --theme=dark`. For a change to shared styles, the shell or the player, leave out `--page`. One run opens up to 6 tabs; set `--jobs=N` when several run at once, and split long runs with `--shard=1/3`. It must report `0 problems`.
-   - The audit cannot judge beauty: also open the page in a browser at a phone, a tablet, a laptop and a monitor size, use it, and look at it.
-   - A new page, dialog, drawer or state is added to the page list in [`scripts/audit_screens.js`](file:///Users/abdallah/workspace/flaptap/scripts/audit_screens.js) in the same change.
-   - The final report names the sizes that were checked and anything that was not.
+3. **Test it at the right moment**
+   - Finishing a change: `npm run check` opens the pages it touched on a phone, a tablet and a laptop. That is enough to call it done.
+   - The full matrix (27 screens, then Arabic and dark) runs in `npm run check:release`, before a deploy. Run it earlier only for a redesign of the shell, `adaptive.css` or the design tokens, or when the user asks.
+   - The audit cannot judge beauty: look once, at the end, at a part whose look has changed. A change that nobody can see needs no look.
+   - A new page, dialog, drawer or state is added to the page list in [`scripts/audit_screens.js`](file:///Users/abdallah/workspace/flaptap/scripts/audit_screens.js) in the same change, and a new frontend folder to `AREAS` in [`scripts/check.js`](file:///Users/abdallah/workspace/flaptap/scripts/check.js).
 
 ---
 
 ## 6. Verification & Hygiene
 
-- Typecheck & build: `npm run build` (`cd backend && npm run build`)
-- All unit suites, offline: `npm test` (one suite: `npm test -- <name>`)
-- Browser journeys: `npm run test:e2e`. They run on an isolated server with a temporary database (`scripts/lib/test_server.js`), stored transcripts and `scripts/fixtures/mock_ai_provider.js`. A test never talks to port 3333, a real account, or YouTube.
-- Every page on every screen: `npm run audit:screens` (section 5)
+Checks run in stages, so an edit is never held up by a check that belongs to a release. Each stage is one command, and its parts already run side by side.
+
+| Moment | Command | What runs | Time |
+| :--- | :--- | :--- | :--- |
+| While editing | `npm test -- <name>` | the one suite that covers the edit | seconds |
+| Task finished | `npm run check` | unit suites, plus the journeys and screens the changed files touch | about a minute |
+| Push | the git hook runs `npm run check:push` | build, all unit suites, all journeys | about a minute |
+| Before a deploy | `npm run check:release` | the push checks, then every page on 27 screens, twice | many minutes, run in the background |
+
+- Run `npm run check` once, when the task is finished, not after every edit. Do not repeat a check that passed unless the code it covers has changed.
+- A failing check is fixed, never skipped: no `--no-verify`, no deleted assertion.
+- After cloning: `npm install` turns the git hook on.
+- Journeys run on an isolated server with a temporary database (`scripts/lib/test_server.js`), stored transcripts and `scripts/fixtures/mock_ai_provider.js`. A test never talks to port 3333, a real account, or YouTube.
 - A new route, table, page or user journey comes with its check in the same change.
 - Never commit `.env`, API keys, `data/*.sqlite*`, or temporary artifacts.

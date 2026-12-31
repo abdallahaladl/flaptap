@@ -1,0 +1,3 @@
+#!/bin/sh
+# Fast gate, about a minute. Screens are checked by `npm run check` and before a release.
+exec npm run --silent check:push
