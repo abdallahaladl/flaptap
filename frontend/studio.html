@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#141413" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
-  <link rel="apple-touch-icon" sizes="192x192" href="/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
   <link rel="manifest" href="/manifest.json" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -297,7 +297,6 @@
             <!-- Our own cover: hides the provider's start and end screens -->
             <button type="button" class="player-poster" id="player-poster" aria-label="Play" hidden>
               <img id="player-poster-img" draggable="false" alt="" />
-              <span class="player-poster-play"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#play-solid"></use></svg></span>
             </button>
 
             <!-- Interactive Gesture Surface (Captures wheel, pinch, drag to pan, double-click focus) -->
@@ -306,7 +305,7 @@
             <!-- Autofocus / Focal Pulse Ring -->
             <div class="video-focal-ring" id="video-focal-ring" aria-hidden="true" hidden></div>
 
-            <!-- Single-Click Action Flash (Play / Pause Indicator) -->
+            <!-- Action flash (replay, mute); play and pause show only in the bar, never over the speaker -->
             <div class="video-action-flash" id="video-action-flash" aria-hidden="true" hidden></div>
           </div>
           <div id="studio-audio-stage" class="studio-audio-stage" hidden>

@@ -14,7 +14,7 @@
   <meta name="twitter:description" content="Master spoken English from real videos, interactive dialogues, and articulatory workouts with millisecond precision." />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
-  <link rel="apple-touch-icon" sizes="192x192" href="/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
   <link rel="manifest" href="/manifest.json" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -26,45 +26,10 @@
         navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});
       }
       window.__deferredPwaPrompt = null;
-      function syncInstallBtn() {
-        var btn = document.getElementById('pwa-install-btn');
-        if (!btn) return;
-        var isStandalone =
-          (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
-          window.navigator.standalone === true;
-        if (isStandalone) {
-          btn.hidden = true;
-          return;
-        }
-        if (window.__deferredPwaPrompt) {
-          btn.hidden = false;
-        }
-      }
+      // Can fire before any other script has loaded; install/install.js takes it from here.
       window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault();
         window.__deferredPwaPrompt = e;
-        syncInstallBtn();
-      });
-      window.addEventListener('appinstalled', function () {
-        window.__deferredPwaPrompt = null;
-        var btn = document.getElementById('pwa-install-btn');
-        if (btn) btn.hidden = true;
-      });
-      window.addEventListener('DOMContentLoaded', function () {
-        syncInstallBtn();
-        var btn = document.getElementById('pwa-install-btn');
-        if (btn) {
-          btn.addEventListener('click', function () {
-            if (window.__deferredPwaPrompt) {
-              window.__deferredPwaPrompt.prompt();
-              window.__deferredPwaPrompt.userChoice.then(function (choice) {
-                if (choice && choice.outcome === 'accepted') {
-                  window.__deferredPwaPrompt = null;
-                  btn.hidden = true;
-                }
-              }).catch(function () {});
-            }
-          });
-        }
       });
     })();
   </script>
@@ -128,6 +93,7 @@
   <link rel="stylesheet" href="/celebration.css" />
   <link rel="stylesheet" href="/confirm-undo.css" />
   <link rel="stylesheet" href="/popup/popup.css" />
+  <link rel="stylesheet" href="/install/install.css" />
   <link rel="stylesheet" href="/ai-chat.css" />
   <link rel="stylesheet" href="/antigravity.css" />
   <link rel="stylesheet" href="/ai-engines.css" />
@@ -386,13 +352,9 @@
               </svg>
             </button>
 
-            <button type="button" class="pwa-install-btn" id="pwa-install-btn" hidden aria-label="Install Flaptap App" title="Install Flaptap as an app">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                <polyline points="7 10 12 15 17 10"></polyline>
-                <line x1="12" y1="15" x2="12" y2="3"></line>
-              </svg>
-              <span>Install App</span>
+            <button type="button" class="pwa-install-btn" id="pwa-install-btn" hidden aria-haspopup="dialog" aria-expanded="false" aria-label="Install app" title="Install app">
+              <svg class="ft-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="/icons.svg#download"></use></svg>
+              <span>Install app</span>
             </button>
 
             <span class="topbar-divider" aria-hidden="true"></span>
@@ -2782,6 +2744,7 @@
   <script defer src="/ai-chat/store.js"></script>
   <script defer src="/ai-chat/ui.js"></script>
   <script defer src="/ai-chat/index.js"></script>
+  <script defer src="/install/install.js"></script>
   <script defer src="/app.js"></script>
 </body>
 </html>

@@ -8,11 +8,17 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui"],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
   "orientation": "any",
-  "background_color": "#F6F4EE",
-  "theme_color": "#141413",
-  "categories": ["education", "productivity"],
+  "background_color": "#F5F5F7",
+  "theme_color": "#F5F5F7",
+  "categories": [
+    "education",
+    "productivity"
+  ],
   "prefer_related_applications": false,
   "icons": [
     {
@@ -49,47 +55,71 @@
   "screenshots": [
     {
       "src": "/screenshot-mobile.png",
-      "sizes": "540x960",
+      "sizes": "1080x1920",
       "type": "image/png",
       "form_factor": "narrow",
-      "label": "Flaptap Spoken English Studio on Android Phone"
+      "label": "Flaptap on a phone"
     },
     {
       "src": "/screenshot-wide.png",
-      "sizes": "1280x800",
+      "sizes": "1920x1200",
       "type": "image/png",
       "form_factor": "wide",
-      "label": "Flaptap Spoken English Studio on Android Tablet"
+      "label": "Flaptap on a tablet"
     }
   ],
   "shortcuts": [
     {
       "name": "Media Hub",
       "short_name": "Media Hub",
-      "description": "Open your universal Media Hub library and start a new interactive study session",
+      "description": "Open your lessons or start one from a link",
       "url": "/",
-      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     },
     {
-      "name": "Interactive Dialogue",
-      "short_name": "Dialogue",
+      "name": "Content Plus",
+      "short_name": "Content Plus",
+      "description": "Continue your tracked courses",
+      "url": "/plus",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Dialogues",
+      "short_name": "Dialogues",
       "description": "Practice spoken American English dialogues",
       "url": "/dialogue",
-      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     },
     {
-      "name": "Pronunciation Workout",
-      "short_name": "Pronunciation",
-      "description": "Train physical mouth mechanics and IPA targets",
-      "url": "/pronunciation",
-      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
-    },
-    {
-      "name": "Generate Phrases",
-      "short_name": "Generate Phrases",
-      "description": "Generate and browse natural American English expressions",
-      "url": "/library",
-      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+      "name": "Vocabulary",
+      "short_name": "Vocabulary",
+      "description": "Review your saved words",
+      "url": "/vocabulary",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }

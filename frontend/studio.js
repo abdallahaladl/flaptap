@@ -3965,19 +3965,7 @@
   function showActionFlash(kind) {
     const flash = document.getElementById('video-action-flash');
     if (!flash) return;
-    let iconHtml = PLAY_ICON_SVG;
-    if (kind === 'replay') {
-      iconHtml = REPLAY_START_ICON_SVG;
-    } else if (kind === 'mute') {
-      iconHtml = MUTE_ICON_SVG;
-    } else if (kind === 'unmute') {
-      iconHtml = SPEAKER_ICON_SVG;
-    } else if (kind === 'pause' || kind === false) {
-      iconHtml = PAUSE_ICON_SVG;
-    } else {
-      iconHtml = PLAY_ICON_SVG;
-    }
-    flash.innerHTML = iconHtml;
+    flash.innerHTML = { replay: REPLAY_START_ICON_SVG, mute: MUTE_ICON_SVG, unmute: SPEAKER_ICON_SVG }[kind];
     flash.hidden = false;
     flash.classList.remove('animate');
     void flash.offsetWidth;
@@ -4525,6 +4513,8 @@
           if (player) delete player.__flaptapAwaitingReady;
           if (studioState.ytPlayer) delete studioState.ytPlayer.__flaptapAwaitingReady;
           studioState.ytReady = true;
+          // Keyboard focus inside the frame would bring its buttons back.
+          player?.getIframe?.()?.setAttribute('tabindex', '-1');
           enforceHd1080Quality(player);
           try {
             studioState.ytPlayer.setPlaybackRate(studioState.speed);
@@ -4547,6 +4537,11 @@
           }
         },
         onApiChange: (ev) => dropYoutubeCaptions(ev?.target),
+        // The provider's message and its link must stay readable and clickable.
+        onError: () => {
+          document.getElementById('video-zoom-viewport').dataset.providerError = '';
+          document.getElementById('player-poster').hidden = true;
+        },
         onPlaybackQualityChange: (ev) => {
           if (ev?.data && ev.data !== 'hd1080') {
             enforceHd1080Quality(ev?.target || studioState.ytPlayer);
@@ -10595,9 +10590,7 @@
       if (code === 'Space' && !shift) {
         e.preventDefault();
         if (e.repeat) return;
-        const wasPlayingSame = studioState.isPlaying && studioState.activeSentence?.index === currIdx;
         handleSentencePlayButtonClick(currIdx);
-        showActionFlash(wasPlayingSame ? 'pause' : 'play');
         return;
       }
 

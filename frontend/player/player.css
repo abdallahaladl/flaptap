@@ -8,18 +8,30 @@
    The provider draws its title, share button and logo at the edges of its own
    frame. The frame is taller than the picture, so those edges fall outside the
    clipped box and only the video shows. Needs the real ratio (--ratio) to
-   never cut into the picture; without it the frame simply fills the box. */
+   never cut into the picture; without it the frame simply fills the box.
+   Its play and pause buttons sit in the middle, over the speaker's mouth, and
+   cannot be styled from here. So the frame never gets the pointer (a click on
+   the picture goes to our own play button), and it is laid out --shrink times
+   larger, then scaled back: the video looks the same, the buttons are tiny. */
 
-#video-zoom-viewport { container-type: size; }
+#video-zoom-viewport { --shrink: 10; container-type: size; }
+/* YouTube picks its quality by frame size: a bigger step makes tablets and phones play 4K. */
+@media (pointer: coarse) { #video-zoom-viewport { --shrink: 2; } }
+/* Safari may keep the whole enlarged frame in memory, so it gets a small step. */
+@supports (font: -apple-system-body) { #video-zoom-viewport { --shrink: 2; } }
+#video-zoom-viewport[data-provider-error] { --shrink: 1; }
+#video-zoom-viewport #video-zoom-stage iframe { pointer-events: none; }
+#video-zoom-viewport[data-provider-error] #video-zoom-stage iframe { pointer-events: auto; }
 
 #video-zoom-viewport[data-ratio] #video-zoom-stage iframe {
   position: absolute;
   inset: 50% auto auto 50%;
-  width: min(100cqw, 100cqh * var(--ratio));
+  width: calc(min(100cqw, 100cqh * var(--ratio)) * var(--shrink));
   max-width: none;
-  height: calc(min(100cqw / var(--ratio), 100cqh) + 320px);
+  height: calc((min(100cqw / var(--ratio), 100cqh) + 320px) * var(--shrink));
   max-height: none;
   translate: -50% -50%;
+  scale: calc(1 / var(--shrink));
 }
 
 .player-poster {
@@ -43,23 +55,7 @@
   object-fit: cover;
 }
 
-.player-poster-play {
-  grid-area: 1 / 1;
-  display: grid;
-  place-items: center;
-  width: clamp(52px, 14cqh, 84px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
-  color: #111;
-  transition: transform 0.2s var(--ap-bounce);
-}
-
-.player-poster-play svg { width: 42%; height: 42%; transform: translateX(6%); }
-.player-poster:hover .player-poster-play { transform: scale(1.07); }
-.player-poster:active .player-poster-play { transform: scale(0.96); }
-.player-poster:focus-visible .player-poster-play { outline: 3px solid var(--ap-blue); outline-offset: 4px; }
+.player-poster:focus-visible { outline: 3px solid var(--ap-blue); outline-offset: -3px; }
 
 /* ---- Bar ---- */
 
@@ -212,22 +208,37 @@
 .studio-body .studio-media-console :is(.studio-shadow-pause-bar, .rec-live-floating) { margin: 0; padding: 6px 2px; border: 0; background: none; }
 
 /* A narrow bar keeps what a learner reaches for most; the rest is in the settings menu or on the keyboard. */
+@container player (max-width: 920px) { .studio-body .pb-zoom-level.is-custom { padding: 0; } .pb-zoom-level span { display: none; } }
 @container player (max-width: 860px) { .clock-total, .studio-clip-readout { display: none; } }
-@container player (max-width: 800px) { html[data-cinema] .studio-ms-clock { display: none; } }
-@container player (max-width: 660px) { .studio-ms-clock, .pb-zoom-level:not(.is-custom), .pb-sep { display: none !important; } }
-@container player (max-width: 560px) { .pb-volume, .pb-speed .pb-step { display: none !important; } }
+@container player (max-width: 760px) { .studio-ms-clock { display: none !important; } }
+/* While zoomed, the zoom button takes the mouth button's place: its window holds mouth, face and reset. */
+@container player (max-width: 660px) { .pb-zoom-level:not(.is-custom), .pb-zoom:has(.is-custom) .pb-mouth, .pb-sep { display: none !important; } }
+@container player (max-width: 610px) { .pb-volume, .pb-speed .pb-step { display: none !important; } }
 @container player (max-width: 480px) {
   .pb-replay { display: none !important; }
   .studio-control-bar { gap: 2px; }
   .pb-side { gap: 0; }
   .studio-body .scb-btn:not(.scb-btn--primary) { --size: 36px; }
 }
-@container player (max-width: 420px) { .pb-mouth, .pb-full { display: none !important; } }
+@container player (max-width: 420px) { .pb-mouth, .pb-full, .pb-zoom:has(.is-custom) ~ .pb-float { display: none !important; } }
 @container player (max-width: 345px) {
   .pb-float { display: none !important; }
   .studio-control-bar { gap: 0; margin-inline: -11px; }
   .studio-body .scb-btn--primary { --size: 44px; }
+  .pb-side:has(.pb-zoom-level.is-custom) .pb-speed { margin: 0; }
+  .studio-body .studio-control-bar:has(.pb-zoom-level.is-custom) .scb-btn--primary { margin: 0; }
+  .studio-body .pb-side:has(.pb-zoom-level.is-custom) .pb-speed .pb-speed-value { min-width: 32px; font-size: 11px; }
 }
+
+/* Cinema adds two buttons, so each step comes sooner. */
+@container player (max-width: 1100px) { html[data-cinema] .studio-body .pb-zoom-level.is-custom { padding: 0; } html[data-cinema] .pb-zoom-level span { display: none; } }
+@container player (max-width: 1000px) { html[data-cinema] :is(.clock-total, .studio-clip-readout) { display: none; } }
+@container player (max-width: 900px) { html[data-cinema] .studio-ms-clock { display: none !important; } }
+@container player (max-width: 760px) { html[data-cinema] :is(.pb-zoom-level:not(.is-custom), .pb-zoom:has(.is-custom) .pb-mouth, .pb-sep) { display: none !important; } }
+@container player (max-width: 700px) { html[data-cinema] :is(.pb-volume, .pb-speed .pb-step) { display: none !important; } }
+@container player (max-width: 600px) { html[data-cinema] .pb-replay { display: none !important; } }
+@container player (max-width: 570px) { html[data-cinema] :is(.pb-mouth, .pb-float) { display: none !important; } }
+@container player (max-width: 430px) { html[data-cinema] .pb-full { display: none !important; } html[data-cinema] .pb-speed { margin: 0; } html[data-cinema] .studio-body .pb-speed .pb-speed-value { min-width: 36px; font-size: 12px; } }
 
 @media (max-width: 768px) { .pb-full { display: none !important; } }
 
@@ -254,5 +265,5 @@
 .studio-media-console.is-console-collapsed .studio-control-bar { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .studio-body .scb-btn, .player-poster-play, .pb-range, .studio-scrub-thumb { transition: none; }
+  .studio-body .scb-btn, .pb-range, .studio-scrub-thumb { transition: none; }
 }

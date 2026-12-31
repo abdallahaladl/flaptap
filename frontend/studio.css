@@ -564,7 +564,7 @@ html:has(.studio-body),
   }
 }
 
-/* Action flash (Play / Pause Indicator) */
+/* Action flash (replay, mute) */
 .video-action-flash {
   position: absolute;
   top: 50%;

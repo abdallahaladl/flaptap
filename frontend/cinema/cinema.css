@@ -61,7 +61,7 @@ html[data-cinema] .studio-deck .player-frame-card {
 }
 
 html[data-cinema] .player-frame-card .video-aspect-box { position: absolute; inset: 0; width: 100%; max-width: none; height: 100%; max-height: none; aspect-ratio: auto; border: 0; border-radius: 0; background: #000; }
-html[data-cinema] [data-cine-picture="fill"] #video-zoom-viewport[data-ratio] #video-zoom-stage iframe { width: max(100cqw, 100cqh * var(--ratio)); height: calc(max(100cqw / var(--ratio), 100cqh) + 320px); }
+html[data-cinema] [data-cine-picture="fill"] #video-zoom-viewport[data-ratio] #video-zoom-stage iframe { width: calc(max(100cqw, 100cqh * var(--ratio)) * var(--shrink)); height: calc((max(100cqw / var(--ratio), 100cqh) + 320px) * var(--shrink)); }
 html[data-cinema] [data-cine-picture="fill"] .player-poster img { width: 100cqw; height: 100cqh; }
 
 /* Beside / below: nothing overlaps the picture. */

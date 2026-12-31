@@ -2392,7 +2392,6 @@ html[data-ai-chat-mode="split"] .studio-body.has-float-video-fab .floating-jump-
 }
 
 .studio-body .studio-workspace[data-video-float="1"] .video-zoom-stage,
-.studio-body .studio-workspace[data-video-float="1"] .video-zoom-stage #studio-youtube-player,
 .studio-body .studio-workspace[data-video-float="1"] .video-zoom-stage .studio-html5-video {
   width: 100% !important;
   height: 100% !important;

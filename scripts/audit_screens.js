@@ -82,6 +82,7 @@ function buildPages(ids) {
     { name: 'media-hub', path: '/' },
     { name: 'media-hub-drawer', path: '/', toggles: true, act: click('#mobile-nav-btn') },
     { name: 'signed-out', path: '/', guest: true },
+    { name: 'install-window', path: '/', toggles: true, act: click('#pwa-install-btn') },
     { name: 'dialogues', path: '/dialogue' },
     { name: 'phonetics', path: '/pronunciation' },
     { name: 'think-aloud', path: '/think' },

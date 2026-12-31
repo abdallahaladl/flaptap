@@ -154,6 +154,11 @@
     el('player-mute-btn').addEventListener('click', () => (volume === 0 ? setVolume(60) : window.toggleStudioMute()));
     el('player-volume').addEventListener('input', (e) => setVolume(e.target.value));
     el('player-poster').addEventListener('click', () => el('deck-play-active-btn').click());
+    // The provider's frame ignores the pointer, so a click on the picture lands here.
+    el('video-zoom-viewport').addEventListener('click', (e) => {
+      if (e.target.closest('#player-poster, #video-zoom-surface, .studio-html5-video')) return;
+      el('deck-play-active-btn').click();
+    });
     el('player-full-btn').addEventListener('click', () => window.FlaptapCinema.toggleFullscreen());
     document.addEventListener('fullscreenchange', () => {
       const full = Boolean(document.fullscreenElement);
