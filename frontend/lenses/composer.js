@@ -9,6 +9,13 @@
 
   const store = window.FlaptapLensStore;
   const { escapeHtml } = window.FlaptapUtils;
+
+  /** The colour the fewest lenses use, so a new one is easy to tell apart. */
+  function freeColor() {
+    const used = (color) => store.state.lenses.filter((l) => l.color === color).length;
+    return [...store.state.colors].sort((a, b) => used(a) - used(b))[0];
+  }
+
   const icon = (name) => `<svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#${name}"></use></svg>`;
 
   const PRESET_MINUTES = [2, 5, 10, 20];
@@ -340,12 +347,12 @@
 
   const compile = () =>
     attempt(async () => {
-      Object.assign(draft, await store.compileIdea(draft.idea));
+      Object.assign(draft, await store.compileIdea(draft.idea), draft.id ? { color: draft.color } : { color: freeColor() });
     });
 
   function writeManually() {
     Object.assign(draft, {
-      name: '', description: '', color: store.state.colors[0],
+      name: '', description: '', color: freeColor(),
       spec: { goal: draft.idea, include: [], exclude: [], kinds: [], granularity: 'phrase' },
     });
     render();

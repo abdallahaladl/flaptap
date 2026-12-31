@@ -15,7 +15,6 @@
   const icon = window.FlaptapIcon;
 
   const LIST_LIMIT = 300;
-  let sort = 'time';
   let listOpen = false;
   let framePending = false;
 
@@ -38,14 +37,15 @@
 
     const chips = withResults
       .map((l) => {
-        const { shown, total } = counts.get(l.id);
+        const { done, total } = store.progress(l.id);
         const on = !view.hiddenLenses.has(l.id);
-        return `<button type="button" class="lens-chip" data-rail-lens="${escapeHtml(l.id)}" aria-pressed="${on}" style="--lens:${l.color}" title="${on ? 'Hide' : 'Show'} ${escapeHtml(l.name)}"><i class="lens-dot"></i>${escapeHtml(l.name)}<span class="ltr-num">${shown === total ? total : `${shown}/${total}`}</span></button>`;
+        return `<button type="button" class="lens-chip" data-rail-lens="${escapeHtml(l.id)}" aria-pressed="${on}" style="--lens:${l.color};--part:${part(done, total)}" title="${on ? 'Hide' : 'Show'} ${escapeHtml(l.name)} · ${done} of ${total} studied"><i class="lens-ring${done === total ? ' is-full' : ''}"></i>${escapeHtml(l.name)}<span class="ltr-num">${done}/${total}</span></button>`;
       })
       .join('');
     const scrollLeft = rail.querySelector('.lens-chips')?.scrollLeft || 0;
     rail.innerHTML = `
       ${activeRun ? renderProgress(activeRun) : ''}
+      ${withResults.length ? renderStudied() : ''}
       <div class="lens-chips">${chips}</div>
       ${
         withResults.length
@@ -54,6 +54,17 @@
           : ''
       }`;
     rail.querySelector('.lens-chips').scrollLeft = scrollLeft;
+  }
+
+  const part = (done, total) => `${total ? Math.round((done / total) * 100) : 0}%`;
+
+  /** How much of everything found in this video has been studied. */
+  function renderStudied() {
+    const { done, total } = store.progress();
+    return `
+      <div class="lens-studied" role="progressbar" aria-label="Studied items" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}" title="${done} of ${total} items studied in this video" style="--part:${part(done, total)}">
+        ${icon(done === total ? 'trophy' : 'circle-check')}<b class="ltr-num">${done}/${total}</b><i></i>
+      </div>`;
   }
 
   function renderProgress(run) {
@@ -84,7 +95,7 @@
       <div class="lf-group"><h4>Level</h4><div class="lf-pills">${pills('levels', 'cefr', store.LEVELS)}</div></div>
       <div class="lf-group"><h4>Style</h4><div class="lf-pills">${pills('registers', 'register', store.REGISTERS)}</div></div>
       <div class="lf-foot">
-        <label class="lc-switch"><input type="checkbox" data-filter-known ${view.hideKnown ? 'checked' : ''} /><span>Hide what I know</span></label>
+        <label class="lc-switch"><input type="checkbox" data-filter-known ${view.hideKnown ? 'checked' : ''} /><span>Hide studied</span></label>
         <button type="button" class="lc-link" data-filter-reset>Show all</button>
       </div>`;
   }
@@ -108,6 +119,7 @@
     const list = el('lens-list');
     list.hidden = !listOpen;
     if (!listOpen) return;
+    const { sort } = store.state.prefs;
     const visible = store.getVisible();
     const rows = store.groupItems(visible);
     if (sort === 'often') rows.sort((a, b) => b.length - a.length);
@@ -128,9 +140,11 @@
   function renderRow(group) {
     const [first] = group;
     const card = store.getCard(first);
+    const known = store.state.known.has(first.termKey);
     return `
-      <li><button type="button" data-list-item="${first.id}" style="--lens:${store.getLens(first.lensId).color}">
-        <i class="lens-dot"></i>
+      <li class="${known ? 'is-studied' : ''}" style="${store.lensStyle(first.lensId)}">
+        <button type="button" class="ll-check" role="checkbox" aria-checked="${known}" data-list-check="${escapeHtml(first.termKey)}" aria-label="Studied: ${escapeHtml(first.quote)}" title="${known ? 'Studied' : 'Mark as studied'}"><i>${icon('check')}</i></button>
+        <button type="button" class="ll-open" data-list-item="${first.id}">
         <span class="ll-main"><strong dir="ltr">${escapeHtml(first.quote)}</strong>${card ? `<span dir="auto">${escapeHtml(card.gloss || card.meaning)}</span>` : ''}</span>
         <span class="ll-side ltr-num">${group.length > 1 ? `<b>×${group.length}</b>` : ''}${first.cefr ? `<em>${first.cefr}</em>` : ''}${composer.formatClock(first.startMs)}</span>
       </button></li>`;
@@ -151,11 +165,13 @@
     requestAnimationFrame(() => {
       framePending = false;
       painter.paint();
+      painter.setHot(inspector.anchorWord());
       paintTimeline();
     });
   }
 
   function onStoreChange(reason) {
+    if (reason === 'prefs') return renderList();
     renderRail();
     if (reason === 'run') return;
     renderFilter();
@@ -189,25 +205,46 @@
   function onListClick(e) {
     const sorter = e.target.closest('[data-list-sort]');
     if (sorter) {
-      sort = sorter.dataset.listSort;
+      store.setPref('sort', sorter.dataset.listSort);
       return renderList();
+    }
+    const check = e.target.closest('[data-list-check]');
+    if (check) {
+      const key = check.dataset.listCheck;
+      store.setKnown(key, !store.state.known.has(key)).catch((err) => bridge().showToast(err?.message || 'That did not work. Try again.'));
+      document.querySelector(`[data-list-check="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
+      return undefined;
     }
     const row = e.target.closest('[data-list-item]');
     if (row) inspector.open([row.dataset.listItem], row);
   }
 
-  /** Captures clicks on coloured words before the studio's own word handlers see them. */
+  /** The tab opens the phrase; its words keep the studio's own click. A finger has no room for the tab, so it may tap the box. */
   function onDocumentClick(e) {
-    const word = e.target.closest?.('.lens-mark');
+    const byFinger = e.pointerType ? e.pointerType !== 'mouse' : matchMedia('(hover: none)').matches;
+    const word = e.target.closest?.(byFinger ? '.lens-mark' : '.lens-tab')?.closest('.lens-mark');
     const plain = !e.altKey && !e.shiftKey && !e.metaKey && !e.ctrlKey && window.getSelection()?.isCollapsed !== false;
     if (word && plain) {
       e.preventDefault();
       e.stopPropagation();
-      inspector.open(word.dataset.lensIds.split(' '), word);
+      // Also what other lenses found inside the same box.
+      const ids = [...new Set(painter.phraseWords(word).flatMap((el) => el.dataset.lensIds.split(' ')))];
+      inspector.open([word.dataset.lensIds.split(' ')[0], ...ids.slice(1)], word);
+      painter.setHot(word);
       return;
     }
-    if (inspector.isOpen() && !inspector.contains(e.target) && !e.target.closest('[data-list-item], .fp')) inspector.close();
+    if (inspector.isOpen() && !inspector.contains(e.target) && !e.target.closest('[data-list-item], .fp')) {
+      inspector.close();
+      painter.setHot(null);
+    }
     if (!el('lens-filter').hidden && !e.target.closest('#lens-filter, #lens-rail')) toggleFilter(false);
+  }
+
+  /** The box lights up as one piece under its tab, and stays lit while its card is open. */
+  function onHover(e) {
+    const word = e.target.closest?.('.lens-tab')?.closest('.lens-mark');
+    if (word) painter.setHot(word);
+    else if (document.querySelector('.is-lens-hot')) painter.setHot(inspector.anchorWord());
   }
 
   function onKeydown(e) {
@@ -234,6 +271,8 @@
     el('lens-list').addEventListener('click', onListClick);
     el('studio-extract-btn').addEventListener('click', () => composer.open());
     document.addEventListener('click', onDocumentClick, true);
+    document.addEventListener('mouseover', onHover);
+    document.addEventListener('focusin', onHover);
     document.addEventListener('keydown', onKeydown, true);
     document.addEventListener('flaptap:transcript-rendered', onTranscriptRendered);
     document.addEventListener('flaptap:playback-frame', (e) => painter.markLive(e.detail.nowMs));

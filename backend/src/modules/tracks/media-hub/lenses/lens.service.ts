@@ -8,7 +8,7 @@ import { normalizeCefrTag } from '../../../../core/ai/translation-rules.util';
 import { HistoryItem, HistoryRepository, SentenceItem } from '../../../../core/database/history.repository';
 import { AntigravityService } from '../../../antigravity/antigravity.service';
 import { TranscriptSentence } from '../media-hub.types';
-import { BUILTIN_LENSES, LENS_COLORS } from './lens.catalog';
+import { BUILTIN_LENSES, LENS_COLORS, currentColor, isFirstPalette } from './lens.catalog';
 import { buildCardsPrompt, buildCompilePrompt, buildDetectPrompt, CardRequestTerm, PromptPair } from './lens.prompt';
 import { LensRepository, StoredLens } from './lens.repository';
 import { isHopeless, itemsPerRequest, splitEvery } from '../../../../core/ai/request-planner';
@@ -94,7 +94,8 @@ export class LensService {
       if (!edit) return base;
       const { name, description, color, idea, spec } = edit;
       return {
-        ...base, name, description, color, idea, spec,
+        ...base, name, description, idea, spec,
+        color: isFirstPalette(color) ? base.color : color,
         customized: true,
         revision: edit.specRevision > 0 ? `${base.revision}.${edit.id}.${edit.specRevision}` : base.revision,
       };
@@ -103,7 +104,7 @@ export class LensService {
       .filter((s) => !s.builtinId)
       .map((s, index): LensDefinition => ({
         id: s.id, origin: 'custom', customized: false,
-        name: s.name, description: s.description, color: s.color, idea: s.idea, spec: s.spec,
+        name: s.name, description: s.description, color: currentColor(s.color), idea: s.idea, spec: s.spec,
         revision: `c${s.specRevision}`,
         sortOrder: 100 + index,
       }));

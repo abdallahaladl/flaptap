@@ -9,7 +9,7 @@
 
   const store = window.FlaptapLensStore;
   const WORDS = '.studio-word[data-start-ms], .cine-word[data-start-ms]';
-  const MARK_CLASSES = ['lens-mark', 'is-lens-start', 'is-lens-end', 'has-more-lenses', 'is-lens-live', 'is-lens-known'];
+  const MARK_CLASSES = ['lens-mark', 'is-lens-start', 'is-lens-end', 'has-more-lenses', 'is-lens-live', 'is-lens-known', 'is-lens-hot'];
   /** Word times are rounded in the DOM. */
   const ROUNDING_MS = 2;
 
@@ -20,6 +20,8 @@
     word.classList.remove(...MARK_CLASSES);
     word.style.removeProperty('--lens');
     word.style.removeProperty('--lens-2');
+    word.style.removeProperty('--lens-ink');
+    word.querySelector('.lens-tab')?.remove();
     word.removeAttribute('data-lens-ids');
   }
 
@@ -27,6 +29,7 @@
     const findings = store.getVisible();
     const words = root.querySelectorAll(WORDS);
     if (root === document) {
+      document.querySelectorAll('.has-lens-marks').forEach((line) => line.classList.remove('has-lens-marks'));
       painted.forEach((word) => unpaint(word));
       painted = new Set();
     }
@@ -58,7 +61,50 @@
       if (!own) return;
       word.classList.toggle('is-lens-start', phrase(words[i - 1]) !== own);
       word.classList.toggle('is-lens-end', phrase(words[i + 1]) !== own);
+      if (phrase(words[i - 1]) !== own) addTab(word);
+      // Lines with boxes stand further apart, so a tab never touches the line above.
+      if (phrase(words[i - 1]) !== own) block(word).classList.add('has-lens-marks');
     });
+  }
+
+  /** The paragraph around a word, so all of its lines keep the same distance. */
+  function block(word) {
+    let el = word.parentElement;
+    while (getComputedStyle(el).display === 'inline') el = el.parentElement;
+    return el;
+  }
+
+  /** The handle that opens the whole phrase. The words under it keep their own click. */
+  function addTab(word) {
+    if (word.querySelector('.lens-tab')) return;
+    const finding = store.state.findings.find((f) => f.id === word.dataset.lensIds.split(' ')[0]);
+    const known = store.state.known.has(finding.termKey);
+    const tab = document.createElement('button');
+    tab.type = 'button';
+    tab.className = 'lens-tab';
+    tab.title = `Open “${finding.quote}”`;
+    tab.setAttribute('aria-label', `${store.getLens(finding.lensId).name}: ${finding.quote}${known ? ', studied' : ''}`);
+    tab.innerHTML = window.FlaptapIcon(known ? 'check' : 'plus');
+    word.append(tab);
+  }
+
+  /** All words of the phrase this word belongs to, on the same surface. */
+  function phraseWords(word) {
+    const all = [...(word.closest('.sentence-driller-card, .ll-line, .shadow-surface') || word.parentElement).querySelectorAll('.lens-mark')];
+    const own = word.dataset.lensIds.split(' ')[0];
+    const same = (el) => el?.dataset.lensIds?.split(' ')[0] === own;
+    let from = all.indexOf(word);
+    let to = from;
+    while (same(all[from - 1])) from -= 1;
+    while (same(all[to + 1])) to += 1;
+    return all.slice(from, to + 1);
+  }
+
+  /** Lights a phrase as one piece. Without a word, nothing stays lit. */
+  function setHot(word) {
+    const next = word ? phraseWords(word) : [];
+    document.querySelectorAll('.is-lens-hot').forEach((el) => !next.includes(el) && el.classList.remove('is-lens-hot'));
+    next.forEach((el) => el.classList.add('is-lens-hot'));
   }
 
   function firstIndexFrom(findings, startMs) {
@@ -77,7 +123,9 @@
     word.classList.add('lens-mark');
     word.classList.toggle('has-more-lenses', Boolean(second));
     word.classList.toggle('is-lens-known', store.state.known.has(first.termKey));
-    word.style.setProperty('--lens', store.getLens(first.lensId).color);
+    const { color } = store.getLens(first.lensId);
+    word.style.setProperty('--lens', color);
+    word.style.setProperty('--lens-ink', store.inkOn(color));
     if (second) word.style.setProperty('--lens-2', store.getLens(second.lensId).color);
     word.dataset.lensIds = hits.map((f) => f.id).join(' ');
   }
@@ -113,5 +161,5 @@
     });
   }
 
-  window.FlaptapLensPainter = { paint, markLive, paintTimeline };
+  window.FlaptapLensPainter = { paint, markLive, paintTimeline, phraseWords, setHot };
 })();

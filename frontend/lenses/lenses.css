@@ -54,32 +54,67 @@
 :is(.lens-composer, .lens-inspector, .lens-rail, .lens-filter, .lens-list) .ltr-num { font-family: inherit !important; font-variant-numeric: tabular-nums; }
 
 /* ---- Coloured words ----
+   A phrase is one box: a tint, a solid line under it, and a tab on top that opens it.
    Colours are mixed with the surface behind them, not made transparent: words are separate
    elements that touch, and two transparent edges would draw a visible seam. */
 
 .studio-body .lens-mark {
-  --mark: 18%;
-  padding-block: 0.12em;
+  --mark: 17%;
+  --fill: color-mix(in srgb, var(--lens) var(--mark), var(--mark-base, var(--ap-surface)));
+  position: relative;
+  padding-block: 0.1em 0.14em;
   border-radius: 0;
-  background: color-mix(in srgb, var(--lens) var(--mark), var(--mark-base, var(--ap-surface)));
-  box-shadow: none;
-  cursor: pointer;
+  background: var(--fill);
+  box-shadow: inset 0 -2px 0 var(--lens);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
 .active-drilling { --mark-base: var(--ap-surface-elevated); }
+.has-lens-marks { line-height: 2.05 !important; }
 
 /* Carries the colour across the space; the next word is opaque and paints over the overlap. */
-.studio-body .lens-mark { padding-inline-end: 0.3em; margin-inline-end: calc(var(--word-pad, 0px) - 0.3em); }
-/* A phrase is one pill. The round ends reach into the spaces, so the text does not move. */
-.studio-body .lens-mark:where(.is-lens-start) { padding-inline-start: 0.16em; margin-inline-start: calc(var(--word-pad, 0px) - 0.16em); border-start-start-radius: 0.25em; border-end-start-radius: 0.25em; }
-.studio-body .lens-mark:where(.is-lens-end) { padding-inline-end: 0.16em; margin-inline-end: calc(var(--word-pad, 0px) - 0.16em); border-start-end-radius: 0.25em; border-end-end-radius: 0.25em; }
-.studio-body .lens-mark:where(.has-more-lenses) { box-shadow: inset 0 -2px 0 -0.5px var(--lens-2); }
-.studio-body .lens-mark:hover { --mark: 34%; }
+.studio-body .lens-mark { padding-inline-end: 0.45em; margin-inline-end: calc(var(--word-pad, 0px) - 0.45em); }
+/* The round ends reach a little into the spaces, so the text does not move and two boxes never touch. */
+.studio-body .lens-mark:where(.is-lens-start) { padding-inline-start: 0.08em; margin-inline-start: calc(var(--word-pad, 0px) - 0.08em); border-start-start-radius: 0.2em; border-end-start-radius: 0.2em; }
+.studio-body .lens-mark:where(.is-lens-end) { padding-inline-end: 0.08em; margin-inline-end: calc(var(--word-pad, 0px) - 0.08em); border-start-end-radius: 0.2em; border-end-end-radius: 0.2em; }
+.studio-body .lens-mark:where(.has-more-lenses) { box-shadow: inset 0 -2px 0 var(--lens), inset 0 -4px 0 var(--lens-2); }
 /* Captions only: the transcript already marks the word being said. */
-.studio-body .cine-word.is-lens-live { --mark: 55%; }
+.studio-body .cine-word.is-lens-live { --mark: 45%; }
 /* The phrase keeps its colour behind the word being said. */
-.studio-body .lens-mark.is-speaking:not(.is-lens-end) { box-shadow: 0.3em 0 0 color-mix(in srgb, var(--lens) var(--mark), var(--mark-base, var(--ap-surface))); }
-.studio-body .lens-mark.is-lens-known { background: transparent; box-shadow: none; color: inherit; }
+.studio-body .lens-mark.is-speaking:not(.is-lens-end) { box-shadow: 0.45em 0 0 var(--fill); }
+/* Studied: the box is gone, a quiet line and a tick stay. */
+.studio-body .lens-mark.is-lens-known { background: transparent; box-shadow: inset 0 -1.5px 0 color-mix(in srgb, var(--lens) 45%, var(--mark-base, var(--ap-surface))); }
+.studio-body .lens-mark.is-speaking.is-lens-known { background: var(--ap-solid); }
+/* Pointed at by its tab, or open: one solid piece. */
+.studio-body .lens-mark.is-lens-hot { background: var(--lens); box-shadow: none; color: var(--lens-ink); }
+
+.lens-tab {
+  position: absolute;
+  z-index: 2;
+  inset-block-end: calc(100% - 1px);
+  inset-inline-start: 0;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px 4px 0 0;
+  background: var(--lens);
+  color: var(--lens-ink);
+  cursor: pointer;
+  transition: height 0.16s var(--ap-ease), width 0.16s var(--ap-ease);
+}
+
+/* Easier to hit than it looks, without covering the words. */
+.lens-tab::after { content: ""; position: absolute; inset: -7px -8px -3px; }
+.lens-tab svg { width: 10px; height: 10px; stroke-width: 3; opacity: 0; transition: opacity 0.12s; }
+.is-lens-known > .lens-tab { height: 11px; background: color-mix(in srgb, var(--lens) 45%, var(--mark-base, var(--ap-surface))); color: var(--ap-text-primary); }
+.is-lens-hot > .lens-tab { width: 26px; height: 13px; background: var(--lens); color: var(--lens-ink); }
+:is(.is-lens-known, .is-lens-hot) > .lens-tab svg { opacity: 1; }
+.lens-tab:focus-visible { outline: 2px solid var(--ap-blue); outline-offset: 2px; }
+@media (hover: none) { .studio-body .lens-mark { cursor: pointer; } .lens-tab { pointer-events: none; } }
 
 .lens-timeline { position: absolute; inset-inline: 0; bottom: 100%; width: 100%; height: 5px; margin-bottom: 4px; pointer-events: none; }
 
@@ -136,6 +171,15 @@
 .lens-spinner { width: 12px; height: 12px; border: 1.5px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: lens-spin 0.8s linear infinite; }
 @keyframes lens-spin { to { transform: rotate(1turn); } }
 
+/* Studied so far: always in view, never loud. */
+.lens-ring { flex: none; width: 12px; height: 12px; border-radius: 50%; background: conic-gradient(var(--lens) var(--part), color-mix(in srgb, var(--lens) 28%, transparent) 0); mask: radial-gradient(circle, transparent 3px, #000 3.5px); }
+.lens-ring.is-full { mask: none; }
+.lens-chip[aria-pressed="false"] { opacity: 0.55; }
+.lens-studied { position: relative; flex: none; display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; overflow: hidden; border-radius: 14px; background: var(--ap-green-wash); color: var(--ap-green); font: 600 12.5px/1 var(--ap-font-text); }
+.lens-studied b { font-weight: 600; }
+.lens-studied svg { width: 14px; height: 14px; }
+.lens-studied i { position: absolute; inset-block-end: 0; inset-inline-start: 0; width: var(--part); height: 2px; background: currentColor; transition: width 0.4s var(--ap-ease); }
+
 /* ---- Filter ---- */
 
 .lens-filter { display: grid; gap: 10px; margin-top: 10px; padding: 16px 18px; border-radius: 26px; background: var(--ap-fill-subtle); animation: lens-in 0.18s var(--ap-ease); }
@@ -171,25 +215,22 @@
 [data-lens-list] > .shadow-surface { display: none; }
 .lens-list { padding: 8px 12px 30vh; }
 .lens-list[hidden] { display: none; }
-.ll-head { display: flex; align-items: center; justify-content: space-between; margin: 4px 4px 8px; color: var(--ink-secondary); font-size: 12.5px; }
+.ll-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin: 4px 4px 8px; color: var(--ink-secondary); font-size: 12.5px; }
 .lens-list ul { margin: 0; padding: 0; list-style: none; }
 
-.lens-list li button {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 9px 18px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--ink);
-  font: 400 14px/1.4 var(--ap-font-text);
-  text-align: start;
-  cursor: pointer;
-}
+.lens-list li { display: flex; align-items: center; border-radius: 16px; }
+.lens-list li:hover { background: color-mix(in srgb, var(--lens) 12%, transparent); }
+.lens-list li button { border: 0; background: transparent; color: var(--ink); cursor: pointer; }
+.ll-open { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 44px; padding: 9px 18px 9px 6px; font: 400 14px/1.4 var(--ap-font-text); text-align: start; }
+[dir="rtl"] .ll-open { padding: 9px 6px 9px 18px; }
+.ll-check { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; }
+.ll-check i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; box-shadow: inset 0 0 0 2px var(--lens); color: transparent; transition: background 0.15s, transform 0.3s var(--ap-spring); }
+.ll-check:hover i { background: color-mix(in srgb, var(--lens) 28%, transparent); }
+.ll-check:active i { transform: scale(0.85); }
+.ll-check[aria-checked="true"] i { background: var(--lens); color: var(--lens-ink); }
+.ll-check svg { width: 14px; height: 14px; stroke-width: 3; }
+.is-studied .ll-main strong { color: var(--ink-secondary); text-decoration: line-through; text-decoration-color: var(--lens); }
 
-.lens-list li button:hover { background: color-mix(in srgb, var(--lens) 12%, transparent); }
 .ll-main { flex: 1; display: grid; justify-items: start; min-width: 0; }
 .ll-main strong { font-weight: 500; font-size: 15px; }
 .ll-main span { max-width: 100%; overflow: hidden; color: var(--ink-secondary); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
@@ -200,12 +241,11 @@
 
 /* The chosen segment is lifted: white in light mode, a lighter grey in dark. */
 .lc-seg { --seg-on: color-mix(in srgb, var(--ap-surface-elevated), #fff 16%); display: flex; gap: 2px; padding: 2px; border-radius: 999px; background: var(--ap-fill); }
-.lc-seg button { height: 26px; padding: 0 10px; border: 0; border-radius: 999px; background: transparent; color: var(--ink-secondary); font: 500 12.5px/1 var(--ap-font-text); cursor: pointer; transition: background 0.2s, color 0.2s; }
+.lc-seg button { flex: none; white-space: nowrap; height: 26px; padding: 0 10px; border: 0; border-radius: 999px; background: transparent; color: var(--ink-secondary); font: 500 12.5px/1 var(--ap-font-text); cursor: pointer; transition: background 0.2s, color 0.2s; }
 .lc-seg button[aria-selected="true"] { background: var(--seg-on); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); color: var(--ink); }
 
 /* ---- Inspector ----
-   Three fixed places: where you are (top), what to read (middle), what to
-   press (bottom). One left and right edge runs through all of them. */
+   Hear it (in the lens colour), understand it, tick it off. */
 
 .lens-inspector {
   --li-edge: 20px;
@@ -213,7 +253,7 @@
   z-index: 1300;
   display: flex;
   flex-direction: column;
-  width: min(376px, calc(100vw - 24px));
+  width: min(384px, calc(100vw - 24px));
   max-height: min(560px, calc(100dvh - 24px));
   overflow: hidden;
   border-radius: var(--ap-radius-xl);
@@ -233,56 +273,77 @@
 .lens-inspector.is-fresh .li-panel > :nth-child(1) { animation-delay: 0.05s; }
 .lens-inspector.is-fresh .li-panel > :nth-child(2) { animation-delay: 0.1s; }
 
-.li-head { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 10px 10px 0 var(--li-edge); color: var(--ap-text-secondary); font-size: 12.5px; font-weight: 500; }
-.li-lens { display: inline-flex; align-items: center; gap: 7px; min-width: 0; overflow: hidden; white-space: nowrap; }
-.li-lenses { display: flex; gap: 2px; min-width: 0; margin-inline-start: -10px; overflow-x: auto; scrollbar-width: none; }
-.li-lenses button { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: 999px; background: transparent; color: inherit; font: inherit; cursor: pointer; transition: background 0.2s, color 0.2s; }
-.li-lenses button[aria-selected="true"] { background: var(--ap-fill); color: var(--ap-text-primary); }
-.li-level { flex: none; padding: 0 6px; border-radius: 6px; background: var(--ap-fill); font-size: 11.5px; line-height: 18px; }
+.li-hero { flex: none; padding: 12px 12px 18px var(--li-edge); background: linear-gradient(150deg, color-mix(in srgb, var(--lens) 34%, var(--ap-surface-elevated)), color-mix(in srgb, var(--lens) 12%, var(--ap-surface-elevated))); }
+.li-head { display: flex; align-items: center; gap: 8px; min-height: 32px; color: var(--ap-text-primary); font-size: 12.5px; font-weight: 500; }
+.li-lens, .li-lenses button { flex: none; display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border: 0; border-radius: 999px; background: var(--lens); color: var(--lens-ink); font: 650 12px/1 var(--ap-font-text); white-space: nowrap; }
+.li-lenses { display: flex; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.li-lenses button { cursor: pointer; }
+.li-lenses button[aria-selected="false"] { background: color-mix(in srgb, var(--lens) 26%, var(--ap-surface-elevated)); color: var(--ap-text-primary); }
+.li-level { flex: none; font-weight: 650; }
 .li-tools { flex: none; display: flex; align-items: center; margin-inline-start: auto; }
-.li-tools .li-icon { width: 30px; height: 30px; }
+.li-tools .li-icon { width: 30px; height: 30px; color: inherit; }
+.li-tools .li-icon:hover { background: color-mix(in srgb, var(--lens) 30%, transparent); }
 .li-tools .li-icon svg { width: 16px; height: 16px; }
 .li-count { white-space: nowrap; }
 
-.li-term { padding: 8px var(--li-edge) 0; }
-.li-term strong { display: block; font: 700 26px/1.2 var(--ap-font-display); letter-spacing: -0.022em; overflow-wrap: anywhere; }
-.li-term span { display: block; margin-top: 3px; color: var(--ap-text-secondary); font-size: 14px; line-height: 1.4; }
+.li-term { padding: 12px 8px 0 0; }
+.li-term strong { display: block; font: 750 27px/1.18 var(--ap-font-display); letter-spacing: -0.022em; overflow-wrap: anywhere; }
+.li-term span { display: block; margin-top: 4px; color: var(--ap-text-primary); font-size: 14px; line-height: 1.4; opacity: 0.78; }
 
-/* Equal thirds, so the chosen fill can slide between them. */
-.li-views { position: relative; display: grid; grid-template-columns: repeat(var(--of), 1fr); gap: 0; margin: 16px var(--li-edge) 0; }
-.li-views::before { content: ""; position: absolute; inset-block: 2px; inset-inline-start: 2px; width: calc((100% - 4px) / var(--of)); border-radius: 999px; background: var(--seg-on); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16); transform: translateX(calc(var(--at, 0) * 100%)); transition: transform 0.32s var(--ap-spring); }
-[dir="rtl"] .li-views::before { transform: translateX(calc(var(--at, 0) * -100%)); }
-.li-views button { position: relative; height: 30px; padding: 0 6px; }
-.li-views button[aria-selected="true"] { background: none; box-shadow: none; }
+.li-listen { display: flex; gap: 8px; margin-top: 14px; }
+.li-listen button { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border: 0; border-radius: 999px; font: 600 14px/1 var(--ap-font-text); cursor: pointer; transition: transform 0.3s var(--ap-spring), background 0.15s; }
+.li-listen button:active, .li-foot button:active { transform: scale(0.95); }
+.li-listen svg { width: 16px; height: 16px; }
+.li-play { background: var(--lens); color: var(--lens-ink); }
+.li-play:hover { background: color-mix(in srgb, var(--lens) 86%, var(--ap-text-primary)); }
+.li-loop { background: color-mix(in srgb, var(--ap-surface-elevated) 72%, transparent); color: var(--ap-text-primary); }
+.li-loop:hover { background: var(--ap-surface-elevated); }
+.li-loop[aria-pressed="true"] { background: var(--ap-solid); color: var(--ap-on-solid); }
+
+/* Each view has a colour of its own, the same for every phrase. */
+.li-views { display: grid; grid-template-columns: repeat(var(--of), 1fr); gap: 6px; margin: 14px var(--li-edge) 0; }
+.li-views button, .li-panel { --tone: #F5A300; }
+.li-views [data-lens-view="example"], .li-panel[data-tone="example"] { --tone: #12A5C0; }
+.li-views [data-lens-view="sound"], .li-panel[data-tone="sound"] { --tone: #E8437F; }
+.li-views button { display: flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 6px; border: 0; border-radius: 12px; background: transparent; color: var(--ap-text-secondary); font: 600 13px/1 var(--ap-font-text); white-space: nowrap; cursor: pointer; transition: background 0.18s, color 0.18s; }
+.li-views svg { width: 16px; height: 16px; color: var(--tone); }
+.li-views button:hover { background: var(--ap-fill); }
+.li-views button[aria-selected="true"] { background: color-mix(in srgb, var(--tone) 18%, transparent); color: var(--ap-text-primary); }
 
 /* Every view shares one cell: switching never changes the card's size. */
-.li-body { flex: 1; display: grid; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 16px var(--li-edge) 18px; }
+.li-body { flex: 1; display: grid; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 14px var(--li-edge) 18px; }
 .li-panel { grid-area: 1 / 1; min-width: 0; visibility: hidden; opacity: 0; transform: translateY(4px); }
 .li-panel.is-on { visibility: visible; opacity: 1; transform: none; transition: opacity 0.2s var(--ap-ease), transform 0.3s var(--ap-spring); }
 .li-panel p { margin: 0; text-align: start; }
-.li-panel p + p { margin-top: 6px; }
-.li-lead { font-size: 17px; font-weight: 600; line-height: 1.5; }
-.li-lead.is-sentence { font-size: 15.5px; font-weight: 500; }
+.li-panel p + p { margin-top: 8px; }
+.li-lead { font-size: 18px; font-weight: 650; line-height: 1.5; }
+.li-lead.is-sentence { padding-inline-start: 12px; border-inline-start: 3px solid var(--tone); font-size: 16px; font-weight: 550; }
 .li-text { color: var(--ap-text-secondary); }
-.li-panel .li-similar { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 12px; font-size: 13.5px; }
+.li-panel .li-similar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 14px; font-size: 13px; }
 .li-similar span { color: var(--ap-text-secondary); }
-.li-similar b { font-weight: 500; }
+.li-similar b { padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, var(--tone) 15%, transparent); font-weight: 550; }
 .li-note { display: block; }
 .li-note p { margin: 0 0 12px; color: var(--ap-text-secondary); }
 .li-skeleton { align-content: start; gap: 12px; min-height: 96px; }
-.li-skeleton i { height: 14px; border-radius: 999px; background: var(--ap-fill); animation: lens-pulse 1.4s ease-in-out infinite alternate; }
+.li-skeleton i { height: 14px; border-radius: 999px; background: color-mix(in srgb, var(--lens) 22%, var(--ap-fill)); animation: lens-pulse 1.4s ease-in-out infinite alternate; }
 .li-skeleton i:nth-child(odd) { width: 70%; }
 @keyframes lens-pulse { to { opacity: 0.45; } }
 
-.li-actions { flex: none; display: grid; grid-template-columns: repeat(5, 1fr); padding: 12px 10px 14px; border-top: 1px solid var(--ap-border); }
-.li-action { display: grid; justify-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--ap-text-secondary); font: 500 11.5px/1.2 var(--ap-font-text); white-space: nowrap; cursor: pointer; }
-.li-action i { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--ap-fill); color: var(--ap-text-primary); transition: background 0.2s, color 0.2s, transform 0.3s var(--ap-spring); }
-.li-action svg { width: 18px; height: 18px; }
-.li-action:hover i { background: var(--ap-fill-hover); }
-.li-action:active i { transform: scale(0.9); transition-duration: 0.1s; }
-.li-action:is([data-lens-act="play"], [aria-pressed="true"]) i { background: var(--ap-solid); color: var(--ap-on-solid); }
-.li-action[aria-pressed="true"] { color: var(--ap-text-primary); }
-.li-actions .li-action:disabled { opacity: 1; cursor: default; }
+.li-foot { flex: none; display: grid; grid-template-columns: 1fr auto auto; gap: 8px; padding: 12px var(--li-edge) 14px; border-top: 1px solid var(--ap-border); }
+.li-foot button { border: 0; cursor: pointer; transition: transform 0.3s var(--ap-spring), background 0.18s, color 0.18s; }
+.li-studied { display: flex; align-items: center; justify-content: center; gap: 10px; height: 44px; border-radius: 14px; background: var(--ap-fill); color: var(--ap-text-primary); font: 600 14.5px/1 var(--ap-font-text); }
+.li-studied i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; box-shadow: inset 0 0 0 2px var(--lens); color: transparent; }
+.li-studied svg { width: 14px; height: 14px; stroke-width: 3; }
+.li-studied:hover { background: color-mix(in srgb, var(--lens) 20%, transparent); }
+.li-studied[aria-pressed="true"] { background: color-mix(in srgb, var(--lens) 24%, transparent); }
+.li-studied[aria-pressed="true"] i { background: var(--lens); color: var(--lens-ink); }
+.li-round { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 14px; background: var(--ap-fill); color: var(--ap-text-primary); }
+.li-round:hover { background: var(--ap-fill-hover); }
+.li-round:disabled { color: var(--ap-green); cursor: default; }
+.li-round svg { width: 18px; height: 18px; }
+.li-progress { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; color: var(--ap-text-secondary); font-size: 12px; white-space: nowrap; }
+.li-progress i { flex: 1; height: 4px; border-radius: 2px; background: linear-gradient(var(--lens) 0 0) 0 / var(--part) 100% no-repeat, var(--ap-fill-hover); }
+[dir="rtl"] .li-progress i { background-position: 100%; }
 
 /* ---- Composer ---- */
 
@@ -414,6 +475,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   :is(.lens-inspector, .lens-composer, .lens-filter, .li-skeleton i, .li-views, .li-panel > *) { animation: none !important; }
-  .lens-inspector, .lens-inspector *, .li-views::before { transition: none !important; }
+  .lens-inspector, .lens-inspector *, .lens-tab, .lens-tab svg { transition: none !important; }
   .lens-spinner { animation-duration: 2s; }
 }

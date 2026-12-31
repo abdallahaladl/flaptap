@@ -8,6 +8,7 @@
   'use strict';
 
   const VIEW_KEY = 'flaptap_lens_view';
+  const PREFS_KEY = 'flaptap_lens_prefs';
   const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
   const REGISTERS = ['slang', 'casual', 'neutral', 'professional', 'academic'];
   const RECONNECT_MS = 1500;
@@ -26,6 +27,7 @@
     runs: [],
     activeRun: null,
     view: loadView(),
+    prefs: loadPrefs(),
   };
   let visibleCache = null;
   let streamAbort = null;
@@ -48,6 +50,22 @@
     };
   }
 
+  /** Choices that stay the same from phrase to phrase, from lesson to lesson and in every open tab. */
+  function loadPrefs() {
+    let saved = {};
+    try {
+      saved = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') || {};
+    } catch {}
+    return { loop: saved.loop === true, view: String(saved.view || 'meaning'), sort: String(saved.sort || 'time') };
+  }
+
+  function setPref(name, value) {
+    state.prefs[name] = value;
+    try {
+      localStorage.setItem(PREFS_KEY, JSON.stringify(state.prefs));
+    } catch {}
+  }
+
   function saveView() {
     const { hiddenLenses, levels, registers, hideKnown } = state.view;
     try {
@@ -60,7 +78,7 @@
 
   /** Reasons: library, findings, cards, view, run. */
   function emit(reason) {
-    if (reason !== 'cards' && reason !== 'run') visibleCache = null;
+    if (!['cards', 'run', 'prefs'].includes(reason)) visibleCache = null;
     listeners.forEach((fn) => fn(reason));
   }
 
@@ -234,9 +252,17 @@
   }
 
   async function setKnown(termKey, known) {
-    await request('POST', '/known', { termKey, known });
-    state.known[known ? 'add' : 'delete'](termKey);
-    emit('view');
+    const mark = (on) => {
+      state.known[on ? 'add' : 'delete'](termKey);
+      emit('view');
+    };
+    mark(known);
+    try {
+      await request('POST', '/known', { termKey, known });
+    } catch (err) {
+      mark(!known);
+      throw err;
+    }
   }
 
   async function removeFinding(finding) {
@@ -271,6 +297,23 @@
   /* ---- View ---- */
 
   const getLens = (id) => state.lenses.find((l) => l.id === id) || null;
+
+  /** Black or white, whichever reads better on a solid lens colour. */
+  function inkOn(color) {
+    const [r, g, b] = [1, 3, 5].map((i) => (parseInt(color.slice(i, i + 2), 16) / 255) ** 2.2);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.2 ? '#14161A' : '#FFFFFF';
+  }
+
+  const lensStyle = (id) => {
+    const { color } = getLens(id);
+    return `--lens:${color};--lens-ink:${inkOn(color)}`;
+  };
+
+  /** Studied and total items, for one lens or for all of them. */
+  function progress(lensId) {
+    const items = groupItems(state.findings.filter((f) => (lensId ? f.lensId === lensId : getLens(f.lensId))));
+    return { done: items.filter(([f]) => state.known.has(f.termKey)).length, total: items.length };
+  }
 
   /** `except` leaves one filter group out, to count what each of its options would show. */
   function passesFilters(finding, except = '') {
@@ -347,7 +390,14 @@
     return Math.max(0, endMs - startMs - done);
   }
 
+  window.addEventListener('storage', (e) => {
+    if (e.key !== PREFS_KEY) return;
+    Object.assign(state.prefs, loadPrefs());
+    emit('prefs');
+  });
+
   window.FlaptapLensStore = {
+    setPref, progress, inkOn, lensStyle,
     LEVELS, REGISTERS, state, subscribe, openLesson, refresh, startRun, cancelRun, friendlyError,
     getCard, loadCard, setKnown, removeFinding, clearLens, compileIdea, saveLens, removeLens,
     getLens, getVisible, groupItems, countsByLens, countOption, updateView, toggleView, uncoveredMs,

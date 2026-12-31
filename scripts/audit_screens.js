@@ -64,6 +64,16 @@ const click = (selector) => async (page) => {
   return found;
 };
 
+/** Extracted phrases are painted a moment after the transcript. */
+const phrasesReady = (page) => page.waitForSelector('.lens-tab', { timeout: 5000 }).then(() => true, () => false);
+const openPhrase = async (page) =>
+  (await phrasesReady(page)) &&
+  page.evaluate(() => {
+    const word = [...document.querySelectorAll('.lens-tab')].find((tab) => tab.offsetParent)?.closest('.lens-mark');
+    if (word) window.FlaptapLensInspector.open(word.dataset.lensIds.split(' '), word);
+    return Boolean(word);
+  });
+
 /**
  * `act` opens a state on top of the page; returning false means that state does not exist on this screen.
  * `toggles` marks an act that would undo itself when run twice, so the page is reloaded before each run.
@@ -120,6 +130,13 @@ function buildPages(ids) {
           { name: 'studio', path: studio },
           { name: 'studio-listen', path: studio, act: mode('listen') },
           { name: 'studio-notes', path: studio, act: mode('notes') },
+          { name: 'studio-phrase-card', path: studio, toggles: true, act: openPhrase },
+          {
+            name: 'studio-phrase-list',
+            path: studio,
+            toggles: true,
+            act: async (page) => (await phrasesReady(page)) && page.evaluate(() => (window.FlaptapLenses.toggleList(true), true)),
+          },
           ...['theater', 'mirror', 'focus', 'minimal', 'cinema'].map((l) => ({
             name: `studio-${l}`,
             path: studio,

@@ -25,6 +25,7 @@ const timing = require(path.join(lensDir, 'lens-timing.util.js'));
 const { LensTaskPool, LensTaskPriority } = require(path.join(lensDir, 'lens-task-pool.js'));
 const { LensRepository } = require(path.join(lensDir, 'lens.repository.js'));
 const { LensService, toLensLines } = require(path.join(lensDir, 'lens.service.js'));
+const { BUILTIN_LENSES, LENS_COLORS, currentColor } = require(path.join(lensDir, 'lens.catalog.js'));
 const { SqliteService } = require(path.join(dist, 'core/database/sqlite.service.js'));
 const { HistoryRepository } = require(path.join(dist, 'core/database/history.repository.js'));
 
@@ -327,11 +328,36 @@ async function main() {
     assert.strictEqual(shown(), 0);
   });
 
+  await test('studied items count once per term, and a failed save is taken back', async () => {
+    const store = await openStore();
+    assert.deepStrictEqual(store.progress(), { done: 0, total: 3 });
+    await store.setKnown('agent', true);
+    assert.deepStrictEqual(store.progress('tech'), { done: 1, total: 3 });
+    const offline = await openStore({ offline: true });
+    await assert.rejects(offline.setKnown('agent', true));
+    assert.deepStrictEqual(offline.progress(), { done: 0, total: 3 });
+  });
+
+  await test('repeat is off at first, then stays as it was left', async () => {
+    const storage = {};
+    const store = await openStore({ storage });
+    assert.strictEqual(store.state.prefs.loop, false);
+    store.setPref('loop', true);
+    assert.strictEqual((await openStore({ storage })).state.prefs.loop, true);
+  });
+
+  await test('every built-in lens has a colour of its own, and first-palette colours move on', () => {
+    const colors = BUILTIN_LENSES.map((l) => l.color);
+    assert.strictEqual(new Set(colors).size, colors.length);
+    colors.forEach((c) => assert.ok(LENS_COLORS.includes(c), c));
+    assert.strictEqual(currentColor('#FFD60A'), '#FFC21A');
+  });
+
   console.log(`\n${passed} lens tests passed.`);
 }
 
 /** The browser store on a small lesson: "agent" is said three times. */
-async function openStore() {
+async function openStore({ storage = {}, offline = false } = {}) {
   const finding = (id, termKey, cefr, register) => ({ id, lensId: 'tech', termKey, cefr, register, startMs: Number(id) * 1000, endMs: Number(id) * 1000 + 500 });
   const lesson = {
     findings: [
@@ -341,13 +367,17 @@ async function openStore() {
     cards: [], coverage: [], knownTerms: [], runs: [], activeRunId: null,
   };
   const window = {
+    addEventListener: () => {},
     FlaptapStudioBridge: {
       getTranslationLanguage: () => 'ar',
-      apiFetch: async (url) => (url.includes('/lessons/') ? lesson : { lenses: [{ id: 'tech' }] }),
+      apiFetch: async (url) => {
+        if (offline && url.endsWith('/known')) throw new Error('offline');
+        return url.includes('/lessons/') ? lesson : { lenses: [{ id: 'tech', color: '#FFC21A' }] };
+      },
     },
   };
   const source = fs.readFileSync(path.resolve(__dirname, '../frontend/lenses/store.js'), 'utf8');
-  new Function('window', 'localStorage', source)(window, { getItem: () => null, setItem: () => {} });
+  new Function('window', 'localStorage', source)(window, { getItem: (k) => storage[k] ?? null, setItem: (k, v) => (storage[k] = v) });
   await window.FlaptapLensStore.openLesson('lesson');
   return window.FlaptapLensStore;
 }
