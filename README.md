@@ -42,6 +42,8 @@ Every AI feature uses the engine picked on the **AI Engines** page (`/ai-engines
 
 - Paste a key, a link, a code example or a provider name; Flaptap finds the format, checks the key and suggests a model.
 - Speed presets, per-feature engines, ordered backups and detailed settings are optional. No backup is used until you add one.
+- Every screen shows the provider, the exact model and the effort in use. New, renamed and withdrawn models are found by themselves, and nothing is swapped without telling you.
+- Set `FLAPTAP_AI_AGENTS=off` to run on API links alone.
 - Keys are encrypted at rest and are never sent back to the browser.
 
 ## Quick start

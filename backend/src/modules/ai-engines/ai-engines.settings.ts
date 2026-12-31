@@ -35,8 +35,8 @@ export function featureGroupFor(feature: string): string {
 const MODEL: AiSettingField = { key: 'model', label: 'Model', group: 'model', type: 'model', default: '' };
 const EFFORT: AiSettingField = {
   key: 'effort',
-  label: 'Thinking',
-  help: 'Used when Speed is set to Custom. More thinking is slower and usually better.',
+  label: 'Effort',
+  help: 'Used when Speed is set to Custom. Only the values this model really offers are listed.',
   group: 'model',
   type: 'effort',
   default: '',
@@ -130,7 +130,7 @@ export const API_FIELDS: AiSettingField[] = [
   TIMEOUT(90),
   { key: 'maxOutputTokens', label: 'Longest answer', help: '0 sizes each answer automatically.', group: 'limits', type: 'number', min: 0, max: 200000, step: 500, unit: 'tokens', default: 0 },
   { key: 'retries', label: 'Try again on short outages', group: 'limits', type: 'number', min: 0, max: 5, step: 1, unit: 'times', default: 2 },
-  { key: 'refusalFallback', label: 'Let Anthropic switch model if Claude declines', help: 'Only for api.anthropic.com. The other Claude model is billed at its own price.', group: 'advanced', type: 'toggle', default: true },
+  { key: 'refusalFallback', label: 'Let Anthropic switch model if Claude declines', help: 'Only for api.anthropic.com. The other Claude model is billed at its own price and named with the answer.', group: 'advanced', type: 'toggle', default: false },
   { key: 'extraHeaders', label: 'Extra headers', help: 'JSON object sent with every request.', placeholder: '{"X-Team": "study"}', group: 'advanced', type: 'json', default: '' },
   { key: 'extraQuery', label: 'Extra address parameters', help: 'JSON object, for example an API version.', placeholder: '{"api-version": "2026-10-01"}', group: 'advanced', type: 'json', default: '' },
   { key: 'extraBody', label: 'Extra request fields', help: 'JSON object merged into the request. Overrides everything above.', placeholder: '{"service_tier": "priority"}', group: 'advanced', type: 'json', default: '' },

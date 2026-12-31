@@ -750,6 +750,11 @@ export class LearningLibraryRepository {
     return this.getItemById(userId, id);
   }
 
+  setItemsModel(userId: string, ids: string[], model: string): void {
+    const stmt = this.sqlite.db.prepare('UPDATE learning_library_items SET model_name = ? WHERE user_id = ? AND id = ?');
+    for (const id of ids) stmt.run(model, userId, id);
+  }
+
   updateItem(userId: string, id: string, dto: UpdateLibraryItemDto): LearningLibraryItem | null {
     const existing = this.getItemById(userId, id);
     if (!existing) return null;

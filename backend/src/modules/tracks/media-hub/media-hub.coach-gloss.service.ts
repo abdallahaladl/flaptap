@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { getLanguage } from '../../../core/ai/languages';
 import { parseModelJsonObject } from '../../../core/ai/parse-json.util';
+import { isHopeless, itemsPerRequest, runBatches, splitEvery } from '../../../core/ai/request-planner';
 import {
   AiCoachAnalysis,
   CoachGlossBundle,
@@ -12,6 +13,7 @@ import { AntigravityService } from '../../antigravity/antigravity.service';
 
 const GLOSS_ENGINE_VERSION = 4;
 const GLOSS_BATCH_SIZE = 40;
+const GLOSS_OUTPUT_TOKENS = 75;
 const CONTEXT_SENTENCE_MAX_CHARS = 200;
 
 export interface CoachGlossOptions {
@@ -88,48 +90,48 @@ export class MediaHubCoachGlossService {
     const analysis = item.aiAnalysis;
     const sources = this.buildSources(analysis, item.sentences);
     if (sources.length === 0 || language.code === 'en') {
-      return this.respond(historyId, {}, true, analysis, language);
+      return this.respond(historyId, {}, true, '', language);
     }
 
     const stamp = this.analysisStamp(analysis);
     const cached = force ? null : this.readCache(item, stamp, sources, language.tag);
 
     if (cached && Object.keys(cached.entries).length === sources.length) {
-      return this.respond(historyId, cached.entries, true, analysis, language);
+      return this.respond(historyId, cached.entries, true, cached.aiModel, language);
     }
 
     const known: Record<string, string> = cached ? { ...cached.entries } : {};
     const missing = sources.filter((entry) => !known[entry.key]);
     if (missing.length === 0) {
-      return this.respond(historyId, known, true, analysis, language);
+      return this.respond(historyId, known, true, cached?.aiModel, language);
     }
 
     const startedAt = Date.now();
-    const generated = await this.generate(item, missing, language, options);
+    const { entries: generated, model } = await this.generate(item, missing, language, options);
 
     if (Object.keys(generated).length === 0) {
       if (Object.keys(known).length === 0) {
         throw new Error('Semantic translations are temporarily unavailable. Please try again.');
       }
-      return this.respond(historyId, known, true, analysis, language);
+      return this.respond(historyId, known, true, cached?.aiModel, language);
     }
 
     Object.assign(known, generated);
-    this.persist(item, stamp, known, language, options);
+    this.persist(item, stamp, known, language, model);
 
     this.logger.log(
       `${language.name} coach glosses ready (${Object.keys(generated).length} new, ${Object.keys(known).length} total) ` +
         `for ${historyId} in ${Date.now() - startedAt}ms`,
     );
 
-    return this.respond(historyId, known, false, analysis, language);
+    return this.respond(historyId, known, false, model, language);
   }
 
   private respond(
     historyId: string,
     glosses: Record<string, string>,
     fromCache: boolean,
-    analysis: AiCoachAnalysis | undefined,
+    author: string | undefined,
     language: ReturnType<typeof getLanguage>,
   ): CoachGlossResponse {
     return {
@@ -140,7 +142,7 @@ export class MediaHubCoachGlossService {
       rtl: Boolean(language.rtl),
       glosses,
       fromCache,
-      aiModel: analysis?.aiModel || this.ai.modelName,
+      aiModel: author || undefined,
     };
   }
 
@@ -239,14 +241,14 @@ export class MediaHubCoachGlossService {
     stamp: string,
     entries: Record<string, string>,
     language: ReturnType<typeof getLanguage>,
-    options: CoachGlossOptions,
+    model: string,
   ): void {
     if (!this.historyRepo.findById(item.id)) return;
     const bundle: CoachGlossBundle = {
       language: language.tag,
       engineVersion: GLOSS_ENGINE_VERSION,
       analysisStamp: stamp,
-      aiModel: options.model || this.ai.modelName,
+      aiModel: model,
       updatedAt: new Date().toISOString(),
       entries,
     };
@@ -260,7 +262,7 @@ export class MediaHubCoachGlossService {
     entries: CoachGlossSourceEntry[],
     language: ReturnType<typeof getLanguage>,
     options: CoachGlossOptions,
-  ): Promise<Record<string, string>> {
+  ): Promise<{ entries: Record<string, string>; model: string }> {
     const systemPrompt = [
       `You are an elite bilingual lexicographer and spoken-English teacher.`,
       `Write the ${language.displayLabel} MEANING of each study item below.`,
@@ -282,8 +284,10 @@ export class MediaHubCoachGlossService {
     }
 
     const collected: Record<string, string> = {};
-    for (let i = 0; i < entries.length; i += GLOSS_BATCH_SIZE) {
-      const batch = entries.slice(i, i + GLOSS_BATCH_SIZE);
+    const models = new Set<string>();
+    const limits = this.ai.workLimits(options.userId, 'media-hub:coach-gloss');
+    const batches = splitEvery(entries, itemsPerRequest(GLOSS_BATCH_SIZE, GLOSS_OUTPUT_TOKENS, limits));
+    const { firstError } = await runBatches(batches, { parallel: limits.parallel }, async (batch) => {
       const lines = batch
         .flatMap((entry) => [
           `- key=${entry.key} | ${entry.kind} | "${entry.phrase}" | lesson meaning: ${entry.explanation}`,
@@ -305,7 +309,7 @@ export class MediaHubCoachGlossService {
           systemPrompt,
           userPrompt,
           temperature: 0.15,
-          maxTokens: 3000,
+          maxTokens: Math.max(3000, batch.length * GLOSS_OUTPUT_TOKENS),
           timeoutMs: 30000,
           json: true,
           feature: 'media-hub:coach-gloss',
@@ -324,14 +328,17 @@ export class MediaHubCoachGlossService {
           const gloss = this.cleanGloss((dictionary as any)?.[entry.key]);
           if (gloss) collected[entry.key] = gloss;
         }
+        models.add(response.modelUsed);
       } catch (error: any) {
         this.logger.warn(
           `Coach gloss batch failed for ${item.id}: ${error?.message || error}`,
         );
+        throw error;
       }
-    }
+    });
 
-    return collected;
+    if (Object.keys(collected).length === 0 && isHopeless(firstError)) throw firstError;
+    return { entries: collected, model: [...models].join(', ') };
   }
 
   private cleanGloss(raw: unknown): string {

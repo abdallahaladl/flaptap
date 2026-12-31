@@ -4,7 +4,9 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { AntigravityService } from '../../modules/antigravity/antigravity.service';
+import { aiRequestContext } from './ai-request-context';
 import { DEFAULT_LANGUAGE, getLanguage, ResolvedLanguage } from './languages';
+import { SharedRequests } from './request-planner';
 import { buildWordLookupTranslationGuidance } from './translation-rules.util';
 
 export type WordLookupScope = 'word' | 'phrase' | 'sentence';
@@ -43,6 +45,8 @@ const VALID_SCOPES = new Set<WordLookupScope>(['word', 'phrase', 'sentence']);
 
 // Module-level cache shared across NestJS module instances so lifecycle purges clear every entry.
 const sharedWordLookupCache = new Map<string, WordDefinitionResponse>();
+
+const sharedLookups = new SharedRequests<WordDefinitionResponse>();
 
 export function clearWordLookupCache(): number {
   const count = sharedWordLookupCache.size;
@@ -104,13 +108,19 @@ export class WordLookupService {
       };
     }
 
-    const { systemPrompt, userPrompt } = this.buildPrompts({
-      text: cleanWord,
-      scope,
-      contextText,
-      lang,
-      title: req.title,
-    });
+    // A double tap, or two panels asking for one word, share a request of the same person.
+    const shared = await sharedLookups.run(`${aiRequestContext.userId() || ''}::${cacheKey}`, () =>
+      this.lookUp(req, { cleanWord, scope, contextText, lang, cacheKey }),
+    );
+    return { ...shared, sentenceIndex: req.sentenceIndex ?? shared.sentenceIndex, timestampSec: req.timestampSec ?? shared.timestampSec };
+  }
+
+  private async lookUp(
+    req: WordLookupRequest,
+    query: { cleanWord: string; scope: WordLookupScope; contextText: string; lang: ResolvedLanguage; cacheKey: string },
+  ): Promise<WordDefinitionResponse> {
+    const { cleanWord, scope, contextText, lang, cacheKey } = query;
+    const { systemPrompt, userPrompt } = this.buildPrompts({ text: cleanWord, scope, contextText, lang, title: req.title });
 
     const payload = await this.ai.chatJson<any>(systemPrompt, userPrompt, {
       temperature: 0.15,

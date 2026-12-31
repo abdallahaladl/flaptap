@@ -11,6 +11,7 @@ import { TranscriptSentence } from '../media-hub.types';
 import { BUILTIN_LENSES, LENS_COLORS } from './lens.catalog';
 import { buildCardsPrompt, buildCompilePrompt, buildDetectPrompt, CardRequestTerm, PromptPair } from './lens.prompt';
 import { LensRepository, StoredLens } from './lens.repository';
+import { isHopeless, itemsPerRequest, splitEvery } from '../../../../core/ai/request-planner';
 import { LensTaskPool, LensTaskPriority } from './lens-task-pool';
 import { CHUNK_LIMITS, chunkPendingLines, dropOverlaps, groundQuote, isLineCovered, LineChunk, mergeRanges, toTermKey } from './lens-timing.util';
 import {
@@ -31,6 +32,7 @@ import {
 
 const MAX_PARALLEL_REQUESTS = 10;
 const CARDS_PER_REQUEST = 20;
+const OUTPUT_TOKENS_PER_CARD = 220;
 const REQUEST_TIMEOUT_MS = 180_000;
 const CHUNK_ATTEMPTS = 2;
 const MAX_CUSTOM_LENSES = 60;
@@ -371,7 +373,9 @@ export class LensService {
 
   /** A used-up quota or a missing sign-in fails every later request too, so the run stops at once. */
   private stopIfFatal(run: ActiveRun, err: Error): void {
-    if (!FATAL_AI_ERROR.test(err?.message || '')) return;
+    // A passing limit clears by itself; everything else that ends all requests ends the run.
+    const hopeless = isHopeless(err) && (err as any).aiCode !== 'rate_limit';
+    if (!hopeless && !FATAL_AI_ERROR.test(err?.message || '')) return;
     run.record.error = err.message;
     run.abort.abort();
   }
@@ -514,7 +518,7 @@ export class LensService {
       else terms.set(f.termKey, { termKey: f.termKey, quote: f.quote, kind: f.kind || lens.name, lineText: f.lineText });
     }
 
-    const batches = splitEvery([...terms.values()], CARDS_PER_REQUEST).map((batch) => {
+    const batches = splitEvery([...terms.values()], itemsPerRequest(CARDS_PER_REQUEST, OUTPUT_TOKENS_PER_CARD, this.ai.workLimits(lesson.userId, 'lenses:cards'))).map((batch) => {
       const job = this.pool
         .run(priority, () => this.requestCards(lesson, language, lens, batch, signal))
         .then((cards) => {
@@ -578,7 +582,7 @@ export class LensService {
       });
       return parseModelJsonObject(response.content);
     } catch (err: any) {
-      throw new ServiceUnavailableException(String(err?.message || 'The AI engine did not answer.').slice(0, 240));
+      throw Object.assign(new ServiceUnavailableException(String(err?.message || 'The AI engine did not answer.').slice(0, 240)), { aiCode: err?.aiCode });
     }
   }
 
@@ -598,12 +602,6 @@ export class LensService {
 
 function lineKey(lesson: LessonContext, lens: LensDefinition, line: LensLine): string {
   return [lesson.userId, lesson.lessonId, lens.id, lens.revision, line.startMs].join('|');
-}
-
-function splitEvery<T>(items: T[], size: number): T[][] {
-  const batches: T[][] = [];
-  for (let i = 0; i < items.length; i += size) batches.push(items.slice(i, i + size));
-  return batches;
 }
 
 /** Full grammatical sentences with word timing, whichever transcript version the lesson has. */

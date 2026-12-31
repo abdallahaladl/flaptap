@@ -57,6 +57,10 @@ class ScriptedAi {
     this.fail = null;
   }
 
+  workLimits() {
+    return { parallel: 4, scarce: false };
+  }
+
   async executeChat(_userId, { systemPrompt, userPrompt, textOnly, signal }) {
     assert.strictEqual(textOnly, true, 'lens prompts must run without agent tools');
     await new Promise((resolve) => setTimeout(resolve, 5));

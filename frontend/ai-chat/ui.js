@@ -369,7 +369,10 @@
 
   function ensureAiSelector() {
     const lbl = el('ft-ai-model-pill-label');
-    if (lbl) lbl.textContent = global.FlaptapAiEngines?.label() || 'AI engine';
+    if (lbl) {
+      lbl.textContent = global.FlaptapAiEngines?.label() || 'AI engine';
+      lbl.title = global.FlaptapAiEngines?.describe() || '';
+    }
     Store().state.handlers.getActiveModelSelection = () => ({});
   }
 
@@ -1041,7 +1044,9 @@
             : `${Md().render(m.content, mdOpts)}${isStreamingThis ? '<span class="ft-ai-stream-cursor" aria-hidden="true"></span>' : ''}`;
 
         const metaBits = [];
+        if (m.providerName) metaBits.push(m.providerName);
         if (m.modelName) metaBits.push(m.modelName);
+        if (m.variantUsed) metaBits.push(global.FlaptapAiEngines?.effortLabel(m.variantUsed) || m.variantUsed);
         if (m.executionTimeMs) metaBits.push(`${(m.executionTimeMs / 1000).toFixed(1)}s`);
 
         const isLastAsst = idx === list.length - 1;

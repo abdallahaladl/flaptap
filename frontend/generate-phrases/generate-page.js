@@ -488,7 +488,7 @@
 
       const engine = global.FlaptapAiEngines?.getStatus();
       const providerName = engine?.name || 'AI engine';
-      const modelName = engine?.modelLabel || providerName;
+      const modelName = engine?.answersAs || engine?.model || providerName;
       setProgressUi(
         8,
         `0 / ${countVal} saved`,

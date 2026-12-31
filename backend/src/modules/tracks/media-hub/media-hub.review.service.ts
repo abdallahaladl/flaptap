@@ -226,6 +226,7 @@ export class MediaHubReviewService {
         providerName = response.providerName || providerName;
         modelName = response.modelUsed || modelName;
         reasoningLevel = response.variantUsed || reasoningLevel;
+        fallbackFrom = response.fallbackFrom || fallbackFrom;
 
         const parsed = parseTranscriptReviewResponse(response.content);
 

@@ -71,8 +71,15 @@ export interface AiUsage {
 export interface AiEngineResult {
   content: string;
   structuredOutput?: unknown;
+  /** The model that really answered, as named by the provider. */
   modelUsed: string;
+  /** The model that was asked for, when a router, alias or switch made another one answer. */
+  modelRequested?: string;
+  /** The company that ran the model, when a router says so. */
+  upstream?: string;
   effortUsed: string;
+  /** Settings the provider refused, so the answer was made without them. */
+  adjustments?: string[];
   durationMs: number;
   usage: AiUsage;
   costUsd?: number;
@@ -83,14 +90,24 @@ export interface AiModelInfo {
   name: string;
   /** Effort levels in ascending order. Empty when the model has no adjustable effort. */
   efforts: string[];
+  /** Every effort value that can really be sent, including on, off and token numbers. */
+  choices?: string[];
+  /** The level the provider uses when none is sent. */
+  defaultEffort?: string;
   /** The model can switch reasoning off entirely. */
   reasoningToggle?: boolean;
+  /** Reasoning cannot be switched off. */
+  reasoningRequired?: boolean;
   /** Older reasoning models that take a token budget instead of an effort level. */
   reasoningBudget?: boolean;
   reasoning?: boolean;
   vision?: boolean;
   structuredOutput?: boolean;
+  /** Accepts a JSON response format. */
+  jsonMode?: boolean;
   temperature?: boolean;
+  /** Request settings the provider says this model accepts. */
+  params?: string[];
   contextTokens?: number;
   maxOutputTokens?: number;
   costInput?: number;
@@ -99,6 +116,12 @@ export interface AiModelInfo {
   quality?: number;
   releaseDate?: string;
   status?: string;
+  /** The day the provider will switch the model off. */
+  expiresAt?: string;
+  /** The provider's permanent name, which stays the same when `id` is renamed. */
+  canonicalId?: string;
+  /** Nobody publishes what this model accepts, for example when its name was typed by hand. */
+  undocumented?: boolean;
   /** Set when this model must be reached through another format or link than its connection. */
   format?: AiWireFormat;
   baseUrl?: string;
@@ -155,7 +178,49 @@ export interface AiSettingField {
   default: string | number | boolean;
 }
 
-export interface AiEngineCard {
+/** What an engine is set to send, in the provider's own words. */
+export interface AiEngineFacts {
+  /** The provider or agent, whatever the person named their link. */
+  provider: string;
+  /** The exact model name that is sent. */
+  model: string;
+  modelLabel: string;
+  /** The model that answered last when `model` is empty or an alias, which the provider resolves itself. */
+  answersAs?: string;
+  /** The exact effort that is sent. Empty when none is sent. */
+  effort: string;
+  /** `preset`: chosen by Speed. `own`: set by the person. `default`: left to the provider. `fixed`: not adjustable. */
+  effortSource: 'preset' | 'own' | 'default' | 'fixed' | 'unknown';
+  defaultEffort?: string;
+  /** Other settings that change the answer, such as "web search on". */
+  config: string[];
+  /** Why the chosen model or effort cannot be used. */
+  issue?: string;
+  /** The day the provider will switch this model off. */
+  expiresAt?: string;
+}
+
+/** The newest answer of an engine, as the provider reported it. */
+export interface AiLastAnswer {
+  model: string;
+  requested?: string;
+  upstream?: string;
+  effort: string;
+  at: string;
+}
+
+export type AiModelChangeKind = 'added' | 'removed' | 'renamed' | 'changed' | 'expires';
+
+export interface AiModelChange {
+  kind: AiModelChangeKind;
+  modelId: string;
+  renamedTo?: string;
+  /** Human-readable facts, for example "efforts: low, high → low, high, max". */
+  detail: string;
+  at: string;
+}
+
+export interface AiEngineCard extends AiEngineFacts {
   id: string;
   kind: AiEngineKind;
   name: string;
@@ -168,11 +233,13 @@ export interface AiEngineCard {
   fixCommand?: string;
   /** Why the newest request failed, until one succeeds or the settings change. */
   lastError?: string;
-  model: string;
-  modelLabel: string;
-  effort: string;
   active: boolean;
   usedBy: string[];
+  lastAnswer?: AiLastAnswer;
+  /** When the model list was last read from the provider. */
+  syncedAt?: string;
+  /** Why the newest attempt to read the list failed. The last list stays in use. */
+  syncError?: string;
   providerId?: string;
   baseUrl?: string;
   format?: AiWireFormat;

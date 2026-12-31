@@ -268,7 +268,9 @@ export class AiLinkDetectorService {
     // A program on this computer rarely has a key, and a longer request could make it load a model.
     if ((nobody.refused && mine.passed) || found.baseUrl.startsWith('http:')) return 'ok';
 
-    const here = found.models.filter((m) => !m.baseUrl && !m.format);
+    // Some providers name an address for every model. Those served in this link's own format count as well.
+    const plain = found.models.filter((m) => !m.baseUrl && !m.format);
+    const here = plain.length ? plain : found.models.filter((m) => !m.format || m.format === found.format);
     const model = (pickDefaultModel(here, found.providerId) || here[0])?.id;
     if (!model) return apiKey ? 'unsure' : 'ok';
     if (apiKey) {

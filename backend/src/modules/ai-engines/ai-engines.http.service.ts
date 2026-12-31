@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
-import { AiCatalogService, isChatModelId, sortEfforts } from './ai-engines.catalog.service';
+import { AiCatalogService, isChatModelId } from './ai-engines.catalog.service';
+import { effortForSpeed, fitToFormat, isBudget, nearestEffort, sortEfforts, thinkingRoom } from './ai-engines.effort';
 import { classifyFailure, describeFailure, failureFromResponse, KEY_TROUBLE, readErrorText, safeFetch } from './ai-engines.net';
 import {
   AiAuthStyle,
@@ -13,6 +14,8 @@ import {
   AiWireFormat,
   emptyUsage,
 } from './ai-engines.types';
+
+export { effortForSpeed, nearestEffort };
 
 export interface ApiTarget {
   name: string;
@@ -29,6 +32,8 @@ export interface ApiTarget {
 export interface ApiCallOptions {
   model: AiModelInfo;
   effort: string;
+  /** The person picked this exact effort, so a refusal is reported instead of worked around. */
+  effortFixed?: boolean;
   /** Undefined leaves the choice to each feature. */
   temperature?: number;
   topP?: number;
@@ -62,18 +67,17 @@ interface Reply {
   costUsd?: number;
   finish: string;
   model?: string;
+  upstream?: string;
 }
 
 const USER_AGENT = 'ai-client/1.0';
-const THINKING_ROOM: Record<string, number> = {
-  none: 0,
-  minimal: 2048,
-  low: 4096,
-  medium: 8192,
-  high: 16384,
-  xhigh: 24576,
-  max: 32768,
+/** OpenRouter accepts every level for a model that publishes none in particular. */
+const ALL_EFFORTS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+/** The request formats Flaptap speaks, by the names OpenCode gives them. */
+const LISTED_APIS: Record<string, AiWireFormat> = {
+  'chat-completions': 'openai-chat', responses: 'openai-responses', messages: 'anthropic', 'generate-content': 'gemini',
 };
+const isOpenRouter = (baseUrl: string) => /(^|\.)openrouter\.ai$/.test(new URL(baseUrl).hostname);
 const JSON_RULE =
   'OUTPUT FORMAT REQUIREMENT: Return ONLY valid JSON with no markdown fences and no extra commentary.';
 
@@ -226,10 +230,62 @@ export class AiHttpService {
     } catch {
       throw new AiEngineError('That address answered with a web page, not an AI API.', 'bad_request', res.status);
     }
-    return this.readModelList(json, target.providerId);
+    return this.readModelList(json, target.providerId, target);
   }
 
-  readModelList(json: any, providerId: string): AiModelInfo[] {
+  /** The format and address a gateway publishes for one model, when it is one Flaptap speaks and on the link's own host. */
+  private listedApi(raw: any, target?: ApiTarget): { usable: boolean; format?: AiWireFormat; baseUrl?: string } {
+    if (!raw.api || typeof raw.api !== 'object') return { usable: true };
+    const kinds = Object.keys(raw.api).filter((k) => LISTED_APIS[k]);
+    if (kinds.length === 0) return { usable: false };
+    const kind = kinds.includes(raw.recommended_api) ? raw.recommended_api : kinds[0];
+    if (!target) return { usable: true, format: LISTED_APIS[kind] };
+    try {
+      const url = new URL(String(raw.api[kind]?.base_url || ''));
+      // The key is only ever sent to the host the person linked.
+      if (url.origin !== new URL(target.baseUrl).origin) return { usable: true };
+      return { usable: true, format: LISTED_APIS[kind], baseUrl: url.toString().replace(/\/+$/, '') };
+    } catch {
+      return { usable: true };
+    }
+  }
+
+  /** What the provider itself says about thinking. Undefined when it says nothing. */
+  private liveReasoning(raw: any): Partial<AiModelInfo> | undefined {
+    const caps = raw.capabilities || {};
+    // Anthropic lists each effort level as its own flag.
+    if (caps.effort && typeof caps.effort === 'object' && !Array.isArray(caps.effort)) {
+      const efforts = sortEfforts(Object.keys(caps.effort).filter((k) => caps.effort[k]?.supported === true));
+      return efforts.length ? { efforts, reasoning: true } : undefined;
+    }
+    if (caps.reasoning && typeof caps.reasoning === 'object') {
+      const r = caps.reasoning;
+      if (r.supported === false) return { efforts: [], reasoning: false };
+      return {
+        efforts: sortEfforts(r.effort),
+        reasoning: true,
+        reasoningToggle: r.toggle === true || undefined,
+        reasoningBudget: Boolean(r.budget) || undefined,
+        defaultEffort: r.default?.type === 'effort' ? String(r.default.value) : undefined,
+      };
+    }
+    const listed: unknown = raw.supported_parameters;
+    if (raw.reasoning === null && Array.isArray(listed) && !listed.includes('reasoning')) return { efforts: [], reasoning: false };
+    if (raw.reasoning && typeof raw.reasoning === 'object') {
+      const r = raw.reasoning;
+      return {
+        efforts: r.supported_efforts === null ? ALL_EFFORTS.filter((e) => e !== 'none' || !r.mandatory) : sortEfforts(r.supported_efforts),
+        reasoning: true,
+        reasoningRequired: r.mandatory === true || undefined,
+        reasoningToggle: r.mandatory === false || undefined,
+        reasoningBudget: r.supports_max_tokens === true || undefined,
+        defaultEffort: r.default_effort ? String(r.default_effort) : undefined,
+      };
+    }
+    return undefined;
+  }
+
+  readModelList(json: any, providerId: string, target?: ApiTarget): AiModelInfo[] {
     const rows: any[] = [json?.data, json?.models, json?.result, json].find((x) => Array.isArray(x)) || [];
     const out = new Map<string, AiModelInfo>();
     for (const row of rows) {
@@ -244,51 +300,60 @@ export class AiHttpService {
       if (raw.type && /embed|image|audio|video|moderation|rerank|tts|transcri/i.test(String(raw.type))) continue;
       const outputs = raw.architecture?.output_modalities || raw.modalities?.output;
       if (Array.isArray(outputs) && !outputs.includes('text')) continue;
+      const api = this.listedApi(raw, target);
+      if (!api.usable) continue;
 
       const known = this.catalog.model(providerId, id);
       const caps = raw.capabilities || {};
       const params: string[] = Array.isArray(raw.supported_parameters) ? raw.supported_parameters : [];
       const inputs: string[] | undefined =
         raw.architecture?.input_modalities || raw.modalities?.input || (Array.isArray(caps.input) ? caps.input : undefined);
-      // Anthropic lists each effort level as its own flag; others send a plain list.
-      const effortFlags = caps.effort && typeof caps.effort === 'object' && !Array.isArray(caps.effort)
-        ? Object.keys(caps.effort).filter((k) => caps.effort[k]?.supported === true)
-        : [];
-      const liveEfforts = sortEfforts(
-        effortFlags.length ? effortFlags : caps.reasoning?.effort || (raw.reasoning?.supported_efforts === null ? ['low', 'medium', 'high'] : raw.reasoning?.supported_efforts),
-      );
+      const live = this.liveReasoning(raw);
+      const levels = live && (live.efforts!.length || live.reasoningToggle || live.reasoningBudget || live.reasoning === false || raw.reasoning)
+        ? live
+        : { ...known, ...(live?.reasoning ? { reasoning: true } : {}) };
       const num = (...v: any[]) => v.map(Number).find((n) => Number.isFinite(n) && n > 0);
       // Routers list -1, meaning "depends on the model it picks".
       const price = (v: any) => (v !== undefined && Number(v) >= 0 ? Number((Number(v) * 1_000_000).toFixed(6)) : undefined);
+      const perMillion = (v: any) => (typeof v === 'number' && v >= 0 ? v : undefined);
+      const day = (v: any) => (v && Number.isFinite(Date.parse(String(v))) ? new Date(String(v)).toISOString().slice(0, 10) : undefined);
 
       out.set(id, {
         id,
         name: String(raw.display_name || raw.displayName || (raw.id && raw.name) || known?.name || id),
-        efforts: liveEfforts.length ? liveEfforts : known?.efforts || [],
-        reasoningToggle: known?.reasoningToggle,
-        reasoningBudget: known?.reasoningBudget,
-        reasoning: liveEfforts.length > 0 || caps.thinking?.supported || raw.thinking || known?.reasoning ||
-          params.includes('reasoning') || undefined,
-        vision: caps.image_input?.supported ?? caps.vision ?? (inputs ? inputs.includes('image') : known?.vision),
-        structuredOutput: caps.structured_outputs?.supported ?? known?.structuredOutput ??
-          (params.length ? params.includes('structured_outputs') || params.includes('response_format') : undefined),
-        temperature: params.length ? params.includes('temperature') : known?.temperature,
+        efforts: levels.efforts || [],
+        defaultEffort: levels.defaultEffort,
+        reasoningToggle: levels.reasoningToggle,
+        reasoningRequired: levels.reasoningRequired,
+        reasoningBudget: levels.reasoningBudget,
+        reasoning: levels.reasoning || caps.thinking?.supported || Boolean(raw.thinking) || params.includes('reasoning') ||
+          (live || known ? levels.reasoning : undefined),
+        vision: caps.image_input?.supported ?? caps.vision ?? (inputs ? inputs.some((i) => /^image/.test(i)) : known?.vision),
+        structuredOutput: (typeof caps.structured_output === 'boolean' ? caps.structured_output : caps.structured_outputs?.supported) ??
+          (params.length ? params.includes('structured_outputs') : known?.structuredOutput),
+        jsonMode: params.length ? params.includes('response_format') || params.includes('structured_outputs') : undefined,
+        params: params.length ? params : undefined,
+        temperature: params.length ? params.includes('temperature') : typeof caps.temperature === 'boolean' ? caps.temperature : known?.temperature,
         contextTokens: num(raw.context_length, raw.context_window, raw.max_context_length, raw.max_input_tokens,
           raw.inputTokenLimit, raw.limit?.context, known?.contextTokens),
         maxOutputTokens: num(raw.top_provider?.max_completion_tokens, raw.max_completion_tokens, raw.max_output_tokens,
           raw.display_name ? raw.max_tokens : 0, raw.outputTokenLimit, raw.limit?.output, known?.maxOutputTokens),
-        costInput: price(raw.pricing?.prompt) ?? known?.costInput,
-        costOutput: price(raw.pricing?.completion) ?? known?.costOutput,
+        costInput: price(raw.pricing?.prompt) ?? perMillion(raw.cost?.text?.input?.price) ?? known?.costInput,
+        costOutput: price(raw.pricing?.completion) ?? perMillion(raw.cost?.text?.output?.price) ?? known?.costOutput,
         quality: num(raw.benchmarks?.artificial_analysis?.intelligence_index),
-        releaseDate: known?.releaseDate ||
+        releaseDate: day(raw.release_date) || known?.releaseDate ||
           (raw.created_at ? String(raw.created_at).slice(0, 10) : undefined) ||
           (Number(raw.created) > 1e9 ? new Date(Number(raw.created) * 1000).toISOString().slice(0, 10) : undefined),
         status: known?.status,
-        format: known?.format,
-        baseUrl: known?.baseUrl,
+        expiresAt: day(raw.expiration_date),
+        canonicalId: String(raw.canonical_slug || raw.canonical_id || '') || undefined,
+        undocumented: (!known && !live && !params.length) || undefined,
+        format: api.baseUrl ? (api.format !== target!.format ? api.format : undefined) : known?.format,
+        baseUrl: api.baseUrl ? (api.baseUrl !== target!.baseUrl ? api.baseUrl : undefined) : known?.baseUrl,
       });
     }
-    return [...out.values()];
+    const models = [...out.values()];
+    return target ? models.map((m) => fitToFormat(m, target.format, isOpenRouter(target.baseUrl))) : models;
   }
 
   /**
@@ -331,7 +396,7 @@ export class AiHttpService {
 
   /** OpenRouter says for free whether an account has ever added credits. Without them only free models answer. */
   async hasNoCredits(target: ApiTarget): Promise<boolean> {
-    if (!/(^|\.)openrouter\.ai$/.test(new URL(target.baseUrl).hostname)) return false;
+    if (!isOpenRouter(target.baseUrl)) return false;
     const res = await safeFetch(this.url(target, target.baseUrl, '/key'), {
       headers: this.headers(target, target.format), signal: AbortSignal.timeout(6000), allowPrivate: target.allowPrivate,
     });
@@ -381,8 +446,11 @@ export class AiHttpService {
         return {
           content: reply.text.trim(),
           structuredOutput: reply.structured,
-          modelUsed: opts.model.id,
+          modelUsed: reply.model || opts.model.id,
+          modelRequested: reply.model && reply.model !== opts.model.id ? opts.model.id : undefined,
+          upstream: reply.upstream,
           effortUsed: learned.drop.has('effort') ? '' : learned.effort || opts.effort,
+          adjustments: this.adjustments(learned, req, opts),
           durationMs: Date.now() - startedAt,
           usage: reply.usage,
           costUsd: reply.costUsd ?? this.estimateCost(opts.model, reply.usage),
@@ -391,6 +459,10 @@ export class AiHttpService {
         if (!(err instanceof AiEngineError) || err.code === 'cancelled' || emitted) throw err;
 
         const raw = String((err as any).raw || err.message);
+        if (err.status === 404 && /requested parameters|support.{0,40}parameters/i.test(raw) && !learned.drop.has('strict')) {
+          learned.drop.add('strict');
+          continue;
+        }
         const routeMissing =
           [404, 405].includes(err.status) && !/model/i.test(raw) && adaptations < 10 && !learned.format;
         if (routeMissing) {
@@ -422,6 +494,19 @@ export class AiHttpService {
     }
   }
 
+  /** Everything the answer was made without, in plain words, so nothing changes unseen. */
+  private adjustments(learned: Learned, req: AiEngineRequest, opts: ApiCallOptions): string[] | undefined {
+    const { drop } = learned;
+    const out: string[] = [];
+    if (opts.effort && drop.has('effort')) out.push(`effort "${opts.effort}" was not accepted, so the provider's default was used`);
+    else if (opts.effort && learned.effort && learned.effort !== opts.effort) out.push(`effort "${opts.effort}" was not accepted, so "${learned.effort}" was used`);
+    if (drop.has('temperature') && (opts.temperature ?? req.temperature) !== undefined) out.push('creativity was left to the provider');
+    if (drop.has('top_p') && opts.topP !== undefined) out.push('top-p was left to the provider');
+    if (drop.has('strict') && opts.effort) out.push('the router could not guarantee every setting');
+    if (drop.has('web') && opts.webSearch && !req.textOnly) out.push('web search was not available');
+    return out.length ? out : undefined;
+  }
+
   private estimateCost(model: AiModelInfo, usage: AiUsage): number | undefined {
     if (model.costInput === undefined || model.costOutput === undefined) return undefined;
     return (usage.inputTokens * model.costInput + usage.outputTokens * model.costOutput) / 1_000_000;
@@ -430,6 +515,9 @@ export class AiHttpService {
   /** Reads a 400 answer and removes or fixes the one setting it complains about. */
   private adapt(learned: Learned, raw: string, format: AiWireFormat, req: AiEngineRequest, opts: ApiCallOptions): boolean {
     const text = raw.toLowerCase();
+    const aboutEffort = /reasoning|effort|thinking/.test(text);
+    // A level the person picked is never replaced behind their back.
+    if (aboutEffort && opts.effortFixed && opts.effort && !/max_(completion_|output_)?tokens/.test(text)) return false;
     const drop = (name: string) => {
       if (learned.drop.has(name)) return false;
       learned.drop.add(name);
@@ -459,7 +547,7 @@ export class AiHttpService {
         return true;
       }
     }
-    if (/reasoning|effort|thinking/.test(text)) {
+    if (aboutEffort) {
       const offered = sortEfforts((text.match(/\b(none|minimal|low|medium|high|xhigh|max)\b/g) || []).filter((v) => v !== opts.effort));
       if (offered.length > 0 && !learned.effort && !learned.drop.has('effort') && opts.effort) {
         learned.effort = nearestEffort(opts.effort, offered);
@@ -473,8 +561,9 @@ export class AiHttpService {
     if (/\bstream/.test(text) && drop('stream')) return true;
     // No clue in the message: try once more with only the essentials.
     if (!learned.drop.has('bare')) {
+      const keep = opts.effortFixed ? ['effort', 'thinking'] : [];
       for (const name of ['bare', 'temperature', 'top_p', 'effort', 'thinking', 'stream_options', 'cache', 'fallbacks', 'store']) {
-        learned.drop.add(name);
+        if (!keep.includes(name)) learned.drop.add(name);
       }
       if (req.json || req.jsonSchema) learned.json = 'prompt';
       return true;
@@ -488,8 +577,7 @@ export class AiHttpService {
 
   private outputBudget(req: AiEngineRequest, opts: ApiCallOptions, learned: Learned, boost: number): number {
     const model = opts.model;
-    const thinks = model.reasoning !== false && opts.effort !== 'none';
-    const room = thinks ? THINKING_ROOM[opts.effort] ?? 8192 : 0;
+    const room = model.reasoning === false ? 0 : thinkingRoom(opts.effort);
     const wanted = opts.maxOutputTokens > 0 ? opts.maxOutputTokens : (req.maxTokens ?? 8192) + room;
     const cap = Math.min(learned.maxTokens || Infinity, model.maxOutputTokens || 32_768);
     return Math.max(256, Math.min(Math.round(wanted * boost), cap));
@@ -600,8 +688,11 @@ export class AiHttpService {
     const effort = drop.has('effort') ? '' : learned.effort || opts.effort;
     const temperature = opts.temperature ?? req.temperature;
     const mayTune = model.temperature !== false && !drop.has('temperature') && temperature !== undefined;
-    const wantsJson = Boolean(req.json || req.jsonSchema) && opts.jsonMode !== 'prompt' && learned.json !== 'prompt';
-    const schema = wantsJson && opts.jsonMode === 'auto' && learned.json !== 'object' ? req.jsonSchema : undefined;
+    const wantsJson = Boolean(req.json || req.jsonSchema) && opts.jsonMode !== 'prompt' && learned.json !== 'prompt' && model.jsonMode !== false;
+    // Asking for a mode the model does not list costs a refused request first.
+    const strict = opts.jsonMode === 'auto' && learned.json !== 'object' && !(model.jsonMode && model.structuredOutput === false);
+    const schema = wantsJson && strict ? req.jsonSchema : undefined;
+    const off = effort === 'off' || effort === 'none';
     const headers: Record<string, string> = {};
     const extra = opts.extraBody || {};
     const host = new URL(target.baseUrl).host;
@@ -633,18 +724,20 @@ export class AiHttpService {
         ...(flags.stream ? { stream: true } : {}),
       };
       const outputConfig: Record<string, any> = {};
-      if (effort && model.efforts.length > 0 && effort !== 'none') outputConfig.effort = effort;
+      const named = effort && !off && effort !== 'on' && !isBudget(effort);
+      if (named) outputConfig.effort = effort;
       if (schema) outputConfig.format = { type: 'json_schema', schema: closeObjects(schema) };
       if (Object.keys(outputConfig).length > 0) body.output_config = outputConfig;
       if (!drop.has('thinking')) {
-        if (adaptive && effort) body.thinking = { type: 'adaptive' };
-        else if (!model.efforts.length && model.reasoningBudget && effort && !['none', 'minimal', 'low'].includes(effort)) {
-          const budgetTokens = Math.min(THINKING_ROOM[effort] || 8192, flags.budget - 1024);
+        if (off) body.thinking = { type: 'disabled' };
+        else if (isBudget(effort) || effort === 'on') {
+          const budgetTokens = Math.min(thinkingRoom(effort), flags.budget - 1024);
           if (budgetTokens >= 1024) body.thinking = { type: 'enabled', budget_tokens: budgetTokens };
-        }
+        } else if (adaptive && effort) body.thinking = { type: 'adaptive' };
       }
-      if (mayTune && !body.thinking) body.temperature = Math.min(1, temperature!);
-      else if (opts.topP !== undefined && model.temperature !== false && !drop.has('top_p') && !body.thinking) body.top_p = opts.topP;
+      const thinks = body.thinking && body.thinking.type !== 'disabled';
+      if (mayTune && !thinks) body.temperature = Math.min(1, temperature!);
+      else if (opts.topP !== undefined && model.temperature !== false && !drop.has('top_p') && !thinks) body.top_p = opts.topP;
       if (flags.web) {
         body.tools = [{ type: adaptive ? 'web_search_20260318' : 'web_search_20250305', name: 'web_search', max_uses: 4 }];
       }
@@ -664,11 +757,11 @@ export class AiHttpService {
         if (schema) generationConfig.responseJsonSchema = schema;
       }
       if (effort && !drop.has('thinking') && model.reasoning !== false) {
-        generationConfig.thinkingConfig = /gemini-2/i.test(model.id)
-          ? { thinkingBudget: effort === 'none' || effort === 'minimal' ? 0 : THINKING_ROOM[effort] || 8192 }
-          : effort === 'none'
-            ? { thinkingLevel: 'MINIMAL' }
-            : { thinkingLevel: effort.toUpperCase() };
+        generationConfig.thinkingConfig = isBudget(effort)
+          ? { thinkingBudget: Number(effort) }
+          : off ? { thinkingBudget: 0 }
+          : effort === 'on' ? { thinkingBudget: -1 }
+          : { thinkingLevel: effort.toUpperCase() };
       }
       const body: Record<string, any> = {
         contents: turns.map((t, i) => ({
@@ -710,7 +803,7 @@ export class AiHttpService {
         ...(drop.has('store') ? {} : { store: false }),
         ...(flags.stream ? { stream: true } : {}),
       };
-      if (effort) body.reasoning = { effort };
+      if (effort) body.reasoning = { effort: off ? 'none' : effort };
       if (mayTune) body.temperature = temperature;
       if (opts.topP !== undefined && !drop.has('top_p')) body.top_p = opts.topP;
       if (schema) body.text = { format: { type: 'json_schema', name: 'reply', schema, strict: false } };
@@ -719,6 +812,7 @@ export class AiHttpService {
       return { url: this.url(target, target.baseUrl, '/responses'), body: { ...body, ...extra }, headers };
     }
 
+    const router = isOpenRouter(target.baseUrl);
     const messages: any[] = turns.map((t) => ({
       role: t.role,
       content: t.images?.length
@@ -743,16 +837,20 @@ export class AiHttpService {
     if (schema) body.response_format = { type: 'json_schema', json_schema: { name: 'reply', schema, strict: false } };
     else if (wantsJson) body.response_format = { type: 'json_object' };
     if (effort) {
-      if (/(^|\.)openrouter\.ai$/.test(host)) body.reasoning = { effort };
-      else if (model.efforts.length > 0) body.reasoning_effort = effort;
-      else if (model.reasoningToggle && !drop.has('thinking')) {
-        // On/off models: only the quickest setting turns reasoning off.
-        const on = !['none', 'minimal', 'low'].includes(effort);
-        if (/qwen/i.test(model.id)) body.enable_thinking = on;
-        else body.thinking = { type: on ? 'enabled' : 'disabled' };
-      }
+      if (router) {
+        body.reasoning = isBudget(effort) ? { max_tokens: Number(effort) }
+          : effort === 'on' || effort === 'off' ? { enabled: effort === 'on' }
+          : { effort };
+      } else if (effort === 'on' || effort === 'off') {
+        if (!drop.has('thinking')) {
+          if (/qwen/i.test(model.id)) body.enable_thinking = effort === 'on';
+          else body.thinking = { type: effort === 'on' ? 'enabled' : 'disabled' };
+        }
+      } else body.reasoning_effort = effort;
     }
-    if (flags.web && /(^|\.)openrouter\.ai$/.test(host)) body.plugins = [{ id: 'web' }];
+    // Without this a router quietly drops settings that the company it picks does not know.
+    if (router && !drop.has('strict') && (body.reasoning || body.response_format)) body.provider = { require_parameters: true };
+    if (flags.web && router) body.plugins = [{ id: 'web' }];
     return { url: this.url(target, target.baseUrl, '/chat/completions'), body: { ...body, ...extra }, headers };
   }
 
@@ -792,6 +890,7 @@ export class AiHttpService {
         const code = classifyFailure(Number(failure.status || failure.code) || 0, `${detail} ${failure.type || ''} ${failure.code || ''}`);
         throw new AiEngineError(describeFailure(name, code, detail), code, Number(failure.status) || 0);
       }
+      this.noteModel(ev, reply);
       if (format === 'openai-chat') add(filter.push(this.readChatEvent(ev, reply)));
       else if (format === 'anthropic') add(this.readAnthropicEvent(ev, reply));
       else if (format === 'gemini') add(this.readGeminiEvent(ev, reply));
@@ -828,6 +927,7 @@ export class AiHttpService {
       const code = classifyFailure(Number(json.error.code) || 0, detail);
       throw new AiEngineError(describeFailure(name, code, detail), code);
     }
+    this.noteModel(json, reply);
     if (format === 'anthropic') {
       const blocks: any[] = Array.isArray(json?.content) ? json.content : [];
       reply.text = blocks.filter((b) => b?.type === 'text').map((b) => b.text || '').join('');
@@ -860,6 +960,13 @@ export class AiHttpService {
     if (finish === 'schema_enforcement_failed') {
       throw new AiEngineError(`${name} could not produce an answer in the needed format.`, 'overloaded');
     }
+  }
+
+  /** The model and company the provider names in its own answer. */
+  private noteModel(json: any, reply: Reply): void {
+    const model = json?.model || json?.message?.model || json?.response?.model || json?.modelVersion;
+    if (typeof model === 'string' && model.trim()) reply.model = model.trim().replace(/^models\//, '').slice(0, 200);
+    if (typeof json?.provider === 'string' && json.provider) reply.upstream = json.provider.slice(0, 80);
   }
 
   private readChatEvent(ev: any, reply: Reply): string {
@@ -949,27 +1056,4 @@ function addUsage(a: AiUsage, b: AiUsage): AiUsage {
     cacheReadTokens: a.cacheReadTokens + b.cacheReadTokens,
     totalTokens: a.totalTokens + b.totalTokens,
   };
-}
-
-const EFFORT_SCALE = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
-
-/** The offered level closest to the wanted one; ties go to the lighter level. */
-export function nearestEffort(wanted: string, offered: string[]): string {
-  if (offered.length === 0) return '';
-  if (offered.includes(wanted)) return wanted;
-  const at = EFFORT_SCALE.indexOf(wanted);
-  if (at < 0) return offered[Math.floor((offered.length - 1) / 2)];
-  return [...offered].sort((a, b) => {
-    const da = Math.abs(EFFORT_SCALE.indexOf(a) - at);
-    const db = Math.abs(EFFORT_SCALE.indexOf(b) - at);
-    return da - db || EFFORT_SCALE.indexOf(a) - EFFORT_SCALE.indexOf(b);
-  })[0];
-}
-
-export function effortForSpeed(speed: string, offered: string[]): string {
-  if (offered.length === 0) return speed === 'fast' ? 'low' : speed === 'deep' ? 'high' : 'medium';
-  const thinking = offered.filter((e) => e !== 'none' && e !== 'minimal');
-  const pool = thinking.length ? thinking : offered;
-  if (speed === 'fast') return pool[0];
-  return nearestEffort(speed === 'deep' ? 'high' : 'medium', pool);
 }

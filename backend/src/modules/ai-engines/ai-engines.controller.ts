@@ -4,9 +4,9 @@ import * as os from 'os';
 import { AntigravityService } from '../antigravity/antigravity.service';
 import { requireAuthenticatedUser, resolveRequestIdentity } from '../auth/auth.request';
 import { AuthService } from '../auth/auth.service';
-import { AiEnginesService, ConnectionInput } from './ai-engines.service';
+import { agentsAllowed, AiEnginesService, ConnectionInput } from './ai-engines.service';
 import { featureGroupFor, FEATURE_GROUPS } from './ai-engines.settings';
-import { AiEngineCard } from './ai-engines.types';
+import { AiEngineCard, AiEngineFacts } from './ai-engines.types';
 
 /** True only for a browser on the machine that runs Flaptap, never through a tunnel or proxy. */
 function isThisComputer(req: Request): boolean {
@@ -14,6 +14,13 @@ function isThisComputer(req: Request): boolean {
   const from = String(req.socket?.remoteAddress || '').replace(/^::ffff:/, '');
   if (from === '127.0.0.1' || from === '::1') return true;
   return Object.values(os.networkInterfaces()).some((list) => list?.some((a) => a.address === from));
+}
+
+function antigravityFacts(own: { model: string; modelLabel: string; effort: string }): AiEngineFacts {
+  return {
+    provider: 'Google Antigravity', model: own.model, modelLabel: own.modelLabel, effort: own.effort,
+    effortSource: own.effort ? 'own' : 'default', config: [],
+  };
 }
 
 @Controller('api/ai-engines')
@@ -37,7 +44,7 @@ export class AiEnginesController {
       state: status.installed ? 'ready' : 'missing',
       stateText: status.installed ? 'Ready' : 'Not installed',
       fixText: status.installed ? undefined : 'Install the Antigravity command line tool on the computer that runs Flaptap, then check again.',
-      model: status.model, modelLabel: status.modelLabel, effort: status.effort,
+      ...antigravityFacts(status),
       active: false, usedBy: [],
     };
   }
@@ -47,7 +54,7 @@ export class AiEnginesController {
     const cards = await this.engines.listCards(userId, this.antigravityCard(userId, wait), wait);
     // Visitors may look around, but where programs live and whose sign-in they use is not theirs to see.
     const engines = userId ? cards : cards.map(({ fixText, fixCommand, ...card }) => ({ ...card, detail: '' }));
-    return { state, engines, features: FEATURE_GROUPS.map(({ id, label, help }) => ({ id, label, help })) };
+    return { state, engines, agentsAllowed: agentsAllowed(), features: FEATURE_GROUPS.map(({ id, label, help }) => ({ id, label, help })) };
   }
 
   /** Everything the switcher needs. Signed-out visitors see the built-in engines only. */
@@ -67,7 +74,7 @@ export class AiEnginesController {
       return {
         engineId: engine.id, kind: engine.kind, name: engine.name, speed,
         ready: own.installed && !this.engines.lastError(userId, engine.id),
-        model: own.model, modelLabel: own.modelLabel, effort: own.effort,
+        ...antigravityFacts(own),
       };
     }
     return {
@@ -102,6 +109,13 @@ export class AiEnginesController {
   async providers(@Req() req: Request, @Query('q') q?: string) {
     this.user(req);
     return { providers: await this.engines.searchProviders(String(q || '').slice(0, 80)) };
+  }
+
+  /** When the public catalog was last read, and which providers appeared or left. */
+  @Get('sync')
+  sync(@Req() req: Request) {
+    this.user(req);
+    return this.engines.catalogStatus();
   }
 
   @Get('runs')

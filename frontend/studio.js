@@ -2422,7 +2422,7 @@
           <div class="guide-overview-badges">
             <span class="shadow-coach-pill">${escapeHtml(overview.cefrLevel || 'B2')}</span>
             <span class="shadow-coach-pill">${escapeHtml(overview.speakerStyle || 'Spoken English')}</span>
-            ${analysis.aiModel ? `<span class="shadow-coach-pill ltr-num">${escapeHtml(analysis.aiModel)}</span>` : ''}
+            ${analysis.aiModel ? `<span class="shadow-coach-pill ltr-num">${escapeHtml([analysis.aiModel, window.FlaptapAiEngines?.effortLabel(analysis.aiEffort)].filter(Boolean).join(' · '))}</span>` : ''}
           </div>
           <div class="guide-overview-actions">
             <button type="button" class="btn-secondary btn-xs" id="guide-ai-model-btn" title="Choose AI provider/model">AI Model</button>

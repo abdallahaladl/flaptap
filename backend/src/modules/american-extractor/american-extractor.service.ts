@@ -8,6 +8,7 @@ import { randomUUID } from 'crypto';
 import { getLanguage } from '../../core/ai/languages';
 import { WordDefinitionResponse, WordLookupService } from '../../core/ai/word-lookup.service';
 import { HistoryRepository } from '../../core/database/history.repository';
+import { runBatches } from '../../core/ai/request-planner';
 import { AntigravityService } from '../antigravity/antigravity.service';
 import { SharedSourcesService } from '../shared-sources/shared-sources.service';
 import { AmericanExtractorRepository } from './american-extractor.repository';
@@ -493,17 +494,19 @@ export class AmericanExtractorService {
     throwIfAborted(hooks.signal);
 
     const emittedPreviewKeys = new Set<string>();
-    const chunkResults: NormalizedExtraction[] = [];
     const seenTerms: string[] = [];
     let lastProviderName = '';
     let lastModelUsed = '';
     let lastVariantUsed = 'standard';
     let lastFallbackFrom: string | undefined;
 
-    for (let chunkIndex = 0; chunkIndex < chunks.length; chunkIndex++) {
+    // Sections run side by side. A section that fails ends the whole job, so the others are stopped with it.
+    const stop = new AbortController();
+    const signal = hooks.signal ? AbortSignal.any([hooks.signal, stop.signal]) : stop.signal;
+    let finished = 0;
+    const extractSection = async (chunkText: string, chunkIndex: number): Promise<NormalizedExtraction> => {
       throwIfAborted(hooks.signal);
-      const chunkText = chunks[chunkIndex];
-      const basePct = 36 + Math.round((chunkIndex / chunks.length) * 46);
+      const basePct = 36 + Math.round((finished / chunks.length) * 46);
 
       hooks.onStage?.({
         stage: 'extracting',
@@ -545,7 +548,7 @@ export class AmericanExtractorService {
           maxTokens: expanded ? 32768 : 24576,
           timeoutMs: 180000,
           json: true,
-          signal: hooks.signal,
+          signal,
           feature: 'american-extractor:extract',
           onDelta: hooks.onItemPreview
             ? (delta) => {
@@ -568,7 +571,7 @@ export class AmericanExtractorService {
       try {
         parsed = parseModelJson(aiResponse.content);
       } catch {
-        throwIfAborted(hooks.signal);
+        throwIfAborted(signal);
         this.logger.warn(
           `Extraction JSON parse failed on chunk ${chunkIndex + 1}/${chunks.length}; retrying once with larger budget.`,
         );
@@ -579,6 +582,7 @@ export class AmericanExtractorService {
       lastProviderName = aiResponse.providerName;
       lastModelUsed = aiResponse.modelUsed;
       lastVariantUsed = aiResponse.variantUsed || 'standard';
+      lastFallbackFrom = aiResponse.fallbackFrom || lastFallbackFrom;
 
       const chunkNormalized = normalizeExtraction({
         parsed,
@@ -591,12 +595,29 @@ export class AmericanExtractorService {
         allowEmpty: chunks.length > 1,
       });
 
-      chunkResults.push(chunkNormalized);
+      finished += 1;
       for (const item of chunkNormalized.items) {
         if (item.term) seenTerms.push(item.term);
         if (item.surface && item.surface !== item.term) seenTerms.push(item.surface);
       }
-    }
+      return chunkNormalized;
+    };
+
+    // The section that failed says why; the ones stopped with it only say that they were stopped.
+    let failure: unknown;
+    const { results } = await runBatches(
+      chunks,
+      { parallel: this.antigravity.workLimits(userId, 'american-extractor:extract').parallel, failFast: true, signal: hooks.signal },
+      (chunk, index) =>
+        extractSection(chunk, index).catch((err) => {
+          failure = failure ?? err;
+          stop.abort();
+          throw err;
+        }),
+    );
+    throwIfAborted(hooks.signal);
+    if (failure) throw failure;
+    const chunkResults = results.filter((r): r is NormalizedExtraction => Boolean(r));
 
     throwIfAborted(hooks.signal);
 

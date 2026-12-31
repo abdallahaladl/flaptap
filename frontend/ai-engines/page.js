@@ -12,6 +12,7 @@
   let root = null;
   let overview = null;
   let runs = null;
+  let catalog = null;
   let failure = '';
   let checking = false;
   let panel = null;
@@ -80,8 +81,9 @@
       .map((r) => {
         const count = (r.inputTokens || 0) + (r.outputTokens || 0);
         const spent = [`${(r.durationMs / 1000).toFixed(1)} s`, count ? `${count.toLocaleString('en-US')} tokens` : '', r.costUsd ? `$${r.costUsd.toFixed(4)}` : ''].filter(Boolean).join(' · ');
-        const model = [r.model, effortLabel(r.effort)].filter(Boolean).join(' · ');
-        return `<tr class="${r.status === 'error' ? 'is-bad' : ''}"><td title="${esc(r.feature)}">${esc(r.featureLabel)}</td><td>${esc(r.engineName)}<small>${esc(model)}</small></td>
+        const model = [r.model, r.requestedModel ? `asked for ${r.requestedModel}` : '', r.upstream ? `run by ${r.upstream}` : '', effortLabel(r.effort)].filter(Boolean).join(' · ');
+        const notes = [r.fallbackFrom ? `Backup for ${r.fallbackFrom}` : '', r.adjustments || ''].filter(Boolean).join(' · ');
+        return `<tr class="${r.status === 'error' ? 'is-bad' : ''}"><td title="${esc(r.feature)}">${esc(r.featureLabel)}</td><td>${esc(r.engineName)}<small>${esc(model)}</small>${notes ? `<small>${esc(notes)}</small>` : ''}</td>
           <td>${RESULTS[r.status] || esc(r.status)}<small ${r.errorMessage ? `class="ae-clamp" title="${esc(r.errorMessage)}"` : ''}>${esc(r.errorMessage || spent)}</small></td>
           <td class="is-num">${new Date(r.createdAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</td></tr>`;
       })
@@ -89,6 +91,18 @@
     return `<section class="ae-card"><h2>Recent requests</h2>
       ${runs.length ? `<div class="ae-table" tabindex="0" role="region" aria-label="Recent requests"><table><thead><tr><th>Feature</th><th>Engine</th><th>Result</th><th class="is-num">When</th></tr></thead><tbody>${body}</tbody></table></div>` : '<p class="ae-note">Requests appear here after an AI feature runs.</p>'}
     </section>`;
+  }
+
+  /** New providers appear here, and in "Add a link", without an update of Flaptap. */
+  function catalogHtml() {
+    if (!catalog?.providers) return '';
+    const checked = catalog.syncedAt ? new Date(catalog.syncedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+    const names = (kind) => catalog.changes.filter((c) => c.kind === kind).slice(0, 12).map((c) => c.name).join(', ');
+    const added = names('added');
+    const removed = names('removed');
+    return `<section class="ae-card"><h2>Known providers</h2>
+      <p class="ae-note">${catalog.providers} providers${checked ? `, checked ${esc(checked)}` : ''}. The list updates by itself.</p>
+      ${added ? `<p class="ae-note">New: ${esc(added)}</p>` : ''}${removed ? `<p class="ae-note">Gone: ${esc(removed)}</p>` : ''}</section>`;
   }
 
   function renderOverview() {
@@ -107,9 +121,9 @@
         <div class="ae-head-actions"><button type="button" class="ae-btn" data-act="recheck" ${checking ? 'disabled' : ''}>${checking ? '<span class="ae-spin"></span>' : icon('refresh', 14)}Check again</button>
         <button type="button" class="ae-btn is-primary" data-act="add">${icon('plus', 14)}Add a link</button></div></header>
       <section class="ae-card ae-speed-card"><div class="ae-setting-text"><h2>Speed</h2><small>${kit.SPEEDS.find((s) => s.id === speed).help}</small></div>${kit.speedHtml(speed)}</section>
-      ${listHtml('Agents', 'Programs on the computer that runs Flaptap. They use your own sign-in.', agents)}
+      ${agents.length ? listHtml('Agents', 'Programs on the computer that runs Flaptap. They use your own sign-in.', agents) : ''}
       ${listHtml('Links', 'Any AI provider, by its API address and key.', links, `<button type="button" class="ae-empty" data-act="add">${engineIcon('api', 20)}<span><strong>Add your first link</strong><small>Paste an address, a key or a code example from any provider.</small></span></button>`)}
-      ${backupsHtml()}${featuresHtml()}${runsHtml()}</div>`;
+      ${backupsHtml()}${featuresHtml()}${runsHtml()}${catalogHtml()}</div>`;
     if (focus) root.querySelector(`[data-use="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
   }
 
@@ -129,7 +143,9 @@
       runs = null;
       return;
     }
-    runs = (await api('/runs?limit=20').catch(() => ({ runs: null }))).runs;
+    const [log, sync] = await Promise.all([api('/runs?limit=20').catch(() => ({ runs: null })), api('/sync').catch(() => null)]);
+    runs = log.runs;
+    catalog = sync;
     if (shown === '') renderOverview();
   }
 

@@ -144,6 +144,8 @@ export interface AiCoachAnalysis {
   version: number;
   analyzedAt: string;
   aiModel: string;
+  /** The effort that was sent, in the provider's own words. */
+  aiEffort?: string;
   overview: {
     summary: string;
     speakerStyle: string;
@@ -190,6 +192,7 @@ export interface LessonTestPack {
   version: number;
   generatedAt: string;
   aiModel: string;
+  aiEffort?: string;
   reading: TestQuestionReading[];
   grammar: TestQuestionGrammar[];
   expressions: TestQuestionExpression[];
@@ -262,6 +265,8 @@ export interface HistoryItem {
   sentences?: SentenceItem[];
   pacingMode?: MediaHubPacingMode;
   translationsCache?: Record<string, Record<number, string>>;
+  /** The model that wrote the newest translations of each language. */
+  translationModels?: Record<string, string>;
   translationsByText?: Record<string, Record<string, string>>;
   translationEngineVersion?: number;
   timingVersion?: number;
@@ -322,6 +327,7 @@ export type HistorySummary = Omit<
   | 'sentences'
   | 'noteMarkdown'
   | 'translationsCache'
+  | 'translationModels'
   | 'translationsByText'
   | 'aiAnalysis'
   | 'completionProgress'
@@ -1058,6 +1064,7 @@ export class HistoryRepository {
         if (!item.translationsCache && existing.translationsCache) {
           item.translationsCache = existing.translationsCache;
         }
+        if (!item.translationModels && existing.translationModels) item.translationModels = existing.translationModels;
         if (!item.translationsByText && existing.translationsByText) {
           item.translationsByText = existing.translationsByText;
         }
@@ -1205,6 +1212,7 @@ export class HistoryRepository {
     if (cacheScope === 'translations' || cacheScope === 'all') {
       item.translationsCache = {};
       item.translationsByText = {};
+      item.translationModels = {};
       item.sentences = (item.sentences || []).map((s) => ({
         ...s,
         translations: {},

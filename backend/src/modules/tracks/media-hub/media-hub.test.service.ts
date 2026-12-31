@@ -137,7 +137,6 @@ export class MediaHubTestService {
       feature: 'media-hub:test',
     });
     const rawContent = response.content;
-    const modelUsed = response.effortUsed ? `${response.modelUsed}/${response.effortUsed}` : response.modelUsed;
 
     const parsed = parseModelJsonObject(
       rawContent,
@@ -209,7 +208,8 @@ export class MediaHubTestService {
     const testPack: LessonTestPack = {
       version: TEST_PACK_VERSION,
       generatedAt: new Date().toISOString(),
-      aiModel: modelUsed,
+      aiModel: response.modelUsed,
+      ...(response.effortUsed ? { aiEffort: response.effortUsed } : {}),
       reading,
       grammar,
       expressions,

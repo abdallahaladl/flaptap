@@ -67,6 +67,8 @@ function answerFor(body) {
 function createMockProvider() {
   const requests = [];
   const counts = {};
+  /** Set lists[mode] to change what a personality offers while it runs. */
+  const lists = {};
   const server = http.createServer((req, res) => {
     let raw = '';
     req.on('data', (c) => (raw += c));
@@ -100,6 +102,7 @@ function createMockProvider() {
 
       const gemini = path.match(/\/models\/([^/:]+):(\w+)$/);
       if (req.method === 'GET' && path.endsWith('/models')) {
+        if (lists[mode]) return json(res, 200, { data: lists[mode] });
         if (mode === 'nolist') return fail(res, 404, 'Not found');
         if (mode === 'gemini') {
           return json(res, 200, { models: [
@@ -204,7 +207,7 @@ function createMockProvider() {
       return res.end();
     });
   });
-  return { server, requests, key: KEY };
+  return { server, requests, lists, key: KEY };
 }
 
 module.exports = { createMockProvider, KEY };

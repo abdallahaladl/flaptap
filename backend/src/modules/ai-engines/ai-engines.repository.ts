@@ -1,9 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { SqliteService } from '../../core/database/sqlite.service';
-import { AiEngineProfile, AiEngineUserState, AiSpeed } from './ai-engines.types';
+import { AiEngineProfile, AiEngineUserState, AiLastAnswer, AiModelChange, AiModelInfo, AiSpeed } from './ai-engines.types';
 import { decryptSecret, encryptSecret, maskSecret } from './ai-engines.vault';
 
 export const DEFAULT_ENGINE_ID = 'antigravity';
+
+export interface ModelSnapshot {
+  /** The settings the list was read with. Another address or key means another list. */
+  stamp: string;
+  models: AiModelInfo[];
+  changes: AiModelChange[];
+  syncedAt: string;
+}
 
 function parse<T>(raw: unknown, fallback: T): T {
   try {
@@ -17,6 +25,11 @@ function parse<T>(raw: unknown, fallback: T): T {
 @Injectable()
 export class AiEnginesRepository {
   constructor(private readonly sqlite: SqliteService) {}
+
+  /** Whether this person ever picked an engine themselves. */
+  hasChosen(userId: string | null | undefined): boolean {
+    return Boolean(userId && this.sqlite.db.prepare('SELECT 1 FROM ai_engine_state WHERE user_id = ?').get(userId));
+  }
 
   getState(userId: string | null | undefined): AiEngineUserState {
     const row = userId
@@ -108,15 +121,58 @@ export class AiEnginesRepository {
     return recent && row.status === 'error' ? String(row.error_message || 'It did not answer.') : undefined;
   }
 
+  /** What the newest successful request of an engine reported about itself. */
+  lastAnswer(userId: string, engineId: string): AiLastAnswer | undefined {
+    const row = this.sqlite.db
+      .prepare(
+        `SELECT model, requested_model, upstream, effort, created_at FROM antigravity_run_logs
+         WHERE user_id = ? AND engine_id = ? AND status = 'success' ORDER BY created_at DESC LIMIT 1`,
+      )
+      .get(userId, engineId) as any;
+    return row
+      ? {
+          model: String(row.model), requested: String(row.requested_model || '') || undefined,
+          upstream: String(row.upstream || '') || undefined, effort: String(row.effort || ''), at: String(row.created_at),
+        }
+      : undefined;
+  }
+
+  /** Agents share one list, saved under an empty user. */
+  readSnapshot(userId: string, engineId: string): ModelSnapshot | null {
+    const row = this.sqlite.db
+      .prepare('SELECT * FROM ai_model_snapshots WHERE user_id = ? AND engine_id = ?')
+      .get(userId, engineId) as any;
+    return row
+      ? { stamp: String(row.stamp), models: parse(row.models_json, []), changes: parse(row.changes_json, []), syncedAt: String(row.synced_at) }
+      : null;
+  }
+
+  saveSnapshot(userId: string, engineId: string, snap: ModelSnapshot): void {
+    this.sqlite.db
+      .prepare(
+        `INSERT INTO ai_model_snapshots (user_id, engine_id, stamp, models_json, changes_json, synced_at) VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(user_id, engine_id) DO UPDATE SET stamp = excluded.stamp, models_json = excluded.models_json,
+           changes_json = excluded.changes_json, synced_at = excluded.synced_at`,
+      )
+      .run(userId, engineId, snap.stamp, JSON.stringify(snap.models), JSON.stringify(snap.changes), snap.syncedAt);
+  }
+
+  /** Every saved link of everyone, for the background refresh. */
+  listAllConnections(): AiEngineProfile[] {
+    return (this.sqlite.db.prepare("SELECT * FROM ai_engine_profiles WHERE kind = 'api' ORDER BY updated_at DESC").all() as any[]).map((r) => this.map(r));
+  }
+
   deleteProfile(userId: string, engineId: string): boolean {
     const res = this.sqlite.db
       .prepare('DELETE FROM ai_engine_profiles WHERE user_id = ? AND engine_id = ?')
       .run(userId, engineId);
+    this.sqlite.db.prepare('DELETE FROM ai_model_snapshots WHERE user_id = ? AND engine_id = ?').run(userId, engineId);
     return Number(res.changes) > 0;
   }
 
   deleteUserData(userId: string): number {
     const profiles = this.sqlite.db.prepare('DELETE FROM ai_engine_profiles WHERE user_id = ?').run(userId);
+    this.sqlite.db.prepare('DELETE FROM ai_model_snapshots WHERE user_id = ?').run(userId);
     const state = this.sqlite.db.prepare('DELETE FROM ai_engine_state WHERE user_id = ?').run(userId);
     return Number(profiles.changes) + Number(state.changes);
   }

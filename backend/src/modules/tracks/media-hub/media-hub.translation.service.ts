@@ -2,11 +2,12 @@ import { Injectable, Logger } from '@nestjs/common';
 import { DEFAULT_LANGUAGE, getLanguage, ResolvedLanguage } from '../../../core/ai/languages';
 import { buildSubtitleTranslationSystemPrompt } from '../../../core/ai/translation-rules.util';
 import { HistoryRepository, HistoryItem } from '../../../core/database/history.repository';
+import { isHopeless, itemsPerRequest, runBatches, splitEvery } from '../../../core/ai/request-planner';
 import { AntigravityService } from '../../antigravity/antigravity.service';
 import { normalizeTranslationKey } from './utils/pacing-regroup.util';
 
 const BATCH_SIZE = 35;
-const MAX_PARALLEL_BATCHES = 4;
+const OUTPUT_TOKENS_PER_SENTENCE = 165;
 
 export interface TranslationResponse {
   success: boolean;
@@ -112,7 +113,7 @@ export class MediaHubTranslationService {
         translatedCount: 0,
         totalSentences: 0,
         fromCache: true,
-        aiModel: this.ai.modelName,
+        aiModel: item.translationModels?.[languageCode] || '',
       };
     }
 
@@ -147,7 +148,7 @@ export class MediaHubTranslationService {
         translatedCount: Object.keys(cached).length,
         totalSentences: allSentences.length,
         fromCache: false,
-        aiModel: this.ai.modelName,
+        aiModel: item.translationModels?.[languageCode] || '',
       };
     }
 
@@ -170,7 +171,7 @@ export class MediaHubTranslationService {
         translatedCount: Object.keys(cached).length,
         totalSentences: allSentences.length,
         fromCache: true,
-        aiModel: this.ai.modelName,
+        aiModel: item.translationModels?.[languageCode] || '',
       };
     }
 
@@ -196,7 +197,7 @@ export class MediaHubTranslationService {
       translatedCount: Object.keys(cached).length,
       totalSentences: allSentences.length,
       fromCache: false,
-      aiModel: this.ai.modelName,
+      aiModel: item.translationModels?.[languageCode] || '',
     };
   }
 
@@ -208,46 +209,27 @@ export class MediaHubTranslationService {
     accumulatedCache: Record<number, string>,
   ): Promise<Record<number, string>> {
     const newlyTranslated: Record<number, string> = {};
-    const batches: Array<typeof sentences> = [];
+    const limits = this.ai.workLimits(undefined, 'media-hub:translate');
+    const perRequest = itemsPerRequest(BATCH_SIZE, OUTPUT_TOKENS_PER_SENTENCE, limits);
+    const translate = async (batch: typeof sentences) => {
+      const { translations, model } = await this.translateBatch(item, batch, language);
+      if (Object.keys(translations).length === 0) return;
+      Object.assign(newlyTranslated, translations);
+      Object.assign(accumulatedCache, translations);
+      item.translationModels = { ...item.translationModels, [languageCode]: model };
+      this.persistCache(item, languageCode, accumulatedCache);
+    };
 
-    for (let i = 0; i < sentences.length; i += BATCH_SIZE) {
-      batches.push(sentences.slice(i, i + BATCH_SIZE));
-    }
-
-    for (let i = 0; i < batches.length; i += MAX_PARALLEL_BATCHES) {
-      const group = batches.slice(i, i + MAX_PARALLEL_BATCHES);
-      const settled = await Promise.allSettled(
-        group.map((batch) => this.translateBatch(item, batch, language)),
-      );
-
-      let batchAdded = false;
-      for (const outcome of settled) {
-        if (outcome.status === 'fulfilled') {
-          Object.assign(newlyTranslated, outcome.value);
-          Object.assign(accumulatedCache, outcome.value);
-          if (Object.keys(outcome.value).length > 0) batchAdded = true;
-        } else {
-          this.logger.warn(`Translation batch failed: ${outcome.reason?.message || outcome.reason}`);
-        }
-      }
-
-      if (batchAdded) {
-        this.persistCache(item, languageCode, accumulatedCache);
-      }
-    }
+    const { firstError } = await runBatches(splitEvery(sentences, perRequest), { parallel: limits.parallel }, translate);
+    if (firstError) this.logger.warn(`Translation batch failed: ${firstError?.message || firstError}`);
 
     const missing = sentences.filter((sentence) => !newlyTranslated[sentence.index]);
-    if (missing.length > 0 && missing.length <= BATCH_SIZE) {
-      try {
-        const retried = await this.translateBatch(item, missing, language);
-        Object.assign(newlyTranslated, retried);
-        Object.assign(accumulatedCache, retried);
-      } catch (error: any) {
-        this.logger.warn(`Translation retry failed: ${error.message}`);
-      }
+    if (missing.length > 0 && missing.length <= perRequest && !isHopeless(firstError)) {
+      await translate(missing).catch((error: any) => this.logger.warn(`Translation retry failed: ${error.message}`));
     }
 
     if (Object.keys(newlyTranslated).length === 0 && Object.keys(accumulatedCache).length === 0) {
+      if (isHopeless(firstError)) throw firstError;
       throw new Error('Translation is temporarily unavailable. Please try again.');
     }
 
@@ -258,7 +240,7 @@ export class MediaHubTranslationService {
     item: HistoryItem,
     batch: Array<{ index: number; text: string }>,
     language: ResolvedLanguage,
-  ): Promise<Record<number, string>> {
+  ): Promise<{ translations: Record<number, string>; model: string }> {
     const source: Record<string, string> = {};
     for (const sentence of batch) {
       source[String(sentence.index)] = sentence.text;
@@ -291,9 +273,9 @@ export class MediaHubTranslationService {
 
     const context = contextLines.join('\n');
 
-    const data = await this.ai.chatJson<Record<string, any>>(systemPrompt, context, {
+    const { data, modelUsed } = await this.ai.chatJsonWithMeta<Record<string, any>>(systemPrompt, context, {
       temperature: 0.15,
-      maxTokens: Math.min(6400, 500 + batch.length * 165),
+      maxTokens: 500 + batch.length * OUTPUT_TOKENS_PER_SENTENCE,
       timeoutMs: 36000,
       json: true,
       feature: 'media-hub:translate',
@@ -305,7 +287,7 @@ export class MediaHubTranslationService {
         : data;
 
     const out: Record<number, string> = {};
-    if (!dictionary || typeof dictionary !== 'object') return out;
+    if (!dictionary || typeof dictionary !== 'object') return { translations: out, model: modelUsed };
 
     for (const sentence of batch) {
       const raw = (dictionary as any)[String(sentence.index)] ?? (dictionary as any)[sentence.index];
@@ -314,7 +296,7 @@ export class MediaHubTranslationService {
       if (cleaned) out[sentence.index] = cleaned;
     }
 
-    return out;
+    return { translations: out, model: modelUsed };
   }
 
   /**
@@ -485,6 +467,7 @@ export class MediaHubTranslationService {
     this.historyRepo.update(item.id, {
       translationsCache: item.translationsCache,
       translationsByText: item.translationsByText,
+      translationModels: item.translationModels,
       sentences: item.sentences,
       translationEngineVersion: 6,
     });

@@ -6,12 +6,12 @@
 (function (global) {
   'use strict';
 
-  const CACHE_KEY = 'flaptap_ai_engine_status_v1';
+  const CACHE_KEY = 'flaptap_ai_engine_status_v2';
   const SPEEDS = [
     { id: 'fast', label: 'Fast', help: 'Quick answers with little thinking.' },
     { id: 'balanced', label: 'Balanced', help: 'Some thinking, still quick.' },
     { id: 'deep', label: 'Deep', help: 'Thinks longer for better answers.' },
-    { id: 'custom', label: 'Custom', help: 'Uses the thinking level you set on each engine.' },
+    { id: 'custom', label: 'Custom', help: 'Uses the exact effort you set on each engine.' },
   ];
   const ICONS = {
     antigravity: 'engine-antigravity',
@@ -20,7 +20,6 @@
     opencode: 'engine-opencode',
     api: 'engine-link',
   };
-  const EFFORTS = { none: 'Off', minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max', ultra: 'Ultra' };
 
   let status = null;
   let overview = null;
@@ -33,7 +32,26 @@
   const esc = global.FlaptapUtils.escapeHtml;
   const icon = (name, size = 16, className = '') => global.FlaptapIcon?.(name, { size, className }) || '';
   const engineIcon = (kind, size) => icon(ICONS[kind] || ICONS.api, size);
-  const effortLabel = (effort) => EFFORTS[effort] || (effort ? effort.charAt(0).toUpperCase() + effort.slice(1) : '');
+
+  /* Names are shown exactly as the provider writes them, so they can be checked against its documentation. */
+
+  /** One effort value: the provider's own word, a number of thinking tokens, or plain on and off. */
+  function effortLabel(effort) {
+    if (!effort) return '';
+    if (/^\d+$/.test(effort)) return `${Number(effort).toLocaleString('en-US')} thinking tokens`;
+    return effort === 'on' || effort === 'off' ? `thinking ${effort}` : `effort ${effort}`;
+  }
+
+  /** The effort an engine sends, or who decides when it sends none. */
+  function effortText(s) {
+    if (s.effort) return effortLabel(s.effort);
+    if (s.effortSource === 'fixed') return 'no effort setting';
+    if (s.effortSource === 'default') return `effort: provider default${s.defaultEffort ? ` (${s.defaultEffort})` : ''}`;
+    return s.model || s.answersAs ? 'effort: provider default' : '';
+  }
+
+  /** The exact model. An alias or a program's own choice shows what really answered last. */
+  const modelText = (s) => s.answersAs || s.model || s.modelLabel || '';
 
   /* ---------- Requests ---------- */
 
@@ -105,7 +123,7 @@
   function announce() {
     const model = document.getElementById('sidebar-ai-engine-model');
     const dot = document.getElementById('sidebar-ai-engine-dot');
-    if (model && status) model.textContent = summary(status);
+    if (model && status) model.textContent = [modelText(status), underModel(status)].filter(Boolean).join('\n');
     if (dot && status) {
       dot.classList.toggle('is-online', Boolean(status.ready));
       dot.classList.toggle('is-offline', !status.ready);
@@ -114,7 +132,8 @@
     global.dispatchEvent(new CustomEvent('flaptap:ai-engine-changed', { detail: status }));
   }
 
-  const summary = (s) => [s.name, s.kind === 'api' && s.modelLabel === s.name ? '' : s.modelLabel].filter(Boolean).join(' · ');
+  const underModel = (s) => [s.provider || s.name, effortText(s)].filter(Boolean).join(' · ');
+  const summary = (s) => [s.provider || s.name, modelText(s), effortText(s), ...(s.config || [])].filter(Boolean).join(' · ');
 
   function fetchStatus() {
     statusRequest =
@@ -134,7 +153,9 @@
     if (active) {
       setStatus({
         engineId: active.id, kind: active.kind, name: active.name, speed: next.state.speed,
-        ready: active.state === 'ready' && !active.lastError, model: active.model, modelLabel: active.modelLabel, effort: active.effort,
+        ready: active.state === 'ready' && !active.lastError,
+        provider: active.provider, model: active.model, modelLabel: active.modelLabel, answersAs: active.answersAs,
+        effort: active.effort, effortSource: active.effortSource, defaultEffort: active.defaultEffort, config: active.config, issue: active.issue,
       });
     }
     return next;
@@ -180,10 +201,8 @@
 
   function engineLine(card) {
     if (card.state !== 'ready') return card.stateText;
-    const effort = effortLabel(card.effort);
-    // Some names already say how hard the model thinks, such as "Neon (High)".
-    const named = effort && card.modelLabel.toLowerCase().includes(effort.toLowerCase());
-    return [card.modelLabel, named ? '' : effort].filter(Boolean).join(' · ');
+    // The link's own name is already the title of the row; its provider is added when it says something else.
+    return [card.provider === card.name ? '' : card.provider, modelText(card), effortText(card)].filter(Boolean).join(' · ');
   }
 
   function switcherHtml() {
@@ -340,7 +359,7 @@
     document.addEventListener('pointerdown', onOutside, true);
     document.addEventListener('keydown', onKey, true);
     global.addEventListener('resize', place);
-    const focusCurrent = () => popover?.querySelector('[data-ae-pick][aria-checked="true"], [data-ae-pick]')?.focus({ preventScroll: true });
+    const focusCurrent = () => (popover?.querySelector('[data-ae-pick][aria-checked="true"]') || popover?.querySelector('[data-ae-pick]'))?.focus({ preventScroll: true });
     focusCurrent();
     loadOverview()
       .then(async () => {
@@ -367,7 +386,7 @@
     button.type = 'button';
     button.className = 'ae-badge';
     const sync = (s) => {
-      button.innerHTML = `${engineIcon(s?.kind || 'antigravity', 15)}<span class="ae-badge-text">${esc(s?.modelLabel || s?.name || 'AI engine')}</span>${icon('chevron-down', 12)}`;
+      button.innerHTML = `${engineIcon(s?.kind || 'antigravity', 15)}<span class="ae-badge-text"><bdi>${esc((s && modelText(s)) || 'AI engine')}</bdi>${s ? `<small>${esc(underModel(s))}</small>` : ''}</span>${icon('chevron-down', 12)}`;
       button.classList.toggle('is-icon-only', Boolean(options.iconOnly));
       const text = s ? `AI engine: ${summary(s)}. Change` : 'Choose an AI engine';
       button.title = text;
@@ -425,9 +444,12 @@
     openPage,
     getStatus: () => status,
     /** Short name for "what is answering", for labels inside features. */
-    label: () => status?.modelLabel || status?.name || 'AI engine',
+    label: () => (status && [modelText(status), effortLabel(status.effort)].filter(Boolean).join(' · ')) || status?.name || 'AI engine',
+    /** Provider, exact model, effort and other settings in one line. */
+    describe: () => (status ? summary(status) : ''),
+    effortLabel,
     fetchStatus,
     // Shared with the page modules.
-    kit: { api, esc, icon, engineIcon, effortLabel, engineLine, speedHtml, SPEEDS, toast, report, requireSignIn, loadOverview, setOverview, setSpeed, activate, getOverview: () => overview },
+    kit: { api, esc, icon, engineIcon, effortLabel, effortText, modelText, engineLine, speedHtml, SPEEDS, toast, report, requireSignIn, loadOverview, setOverview, setSpeed, activate, getOverview: () => overview },
   };
 })(window);

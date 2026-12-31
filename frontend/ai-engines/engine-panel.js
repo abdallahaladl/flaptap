@@ -7,7 +7,7 @@
   'use strict';
 
   const kit = global.FlaptapAiEngines.kit;
-  const { api, esc, icon, engineIcon, effortLabel, report, toast } = kit;
+  const { api, esc, icon, engineIcon, effortLabel, effortText, modelText, report, toast } = kit;
   const { FORMATS, AUTH, options } = global.FlaptapAiLinkSheet;
 
   const GROUPS = [
@@ -105,9 +105,12 @@
         }
         case 'effort': {
           const model = currentModel();
-          const levels = model ? model.efforts : ['low', 'medium', 'high', 'xhigh', 'max'];
-          const list = levels.length ? levels : ['none', 'low', 'medium', 'high'];
-          return `<select class="ae-input" ${attrs}><option value="">Automatic</option>${list.map((e) => `<option value="${e}" ${e === value ? 'selected' : ''}>${effortLabel(e)}</option>`).join('')}</select>`;
+          // Without published facts the common levels are offered and the provider has the last word.
+          const list = model && !model.undocumented ? model.choices || model.efforts : ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+          const option = (id, text) => `<option value="${esc(id)}" ${id === value ? 'selected' : ''}>${esc(text)}</option>`;
+          return `<select class="ae-input" ${attrs}>${option('', `Provider default${model?.defaultEffort ? ` (${model.defaultEffort})` : ''}`)}${list
+            .map((e) => option(e, /^\d+$/.test(e) ? effortLabel(e) : e))
+            .join('')}${value && !list.includes(value) ? option(value, `${value} (not offered by this model)`) : ''}</select>`;
         }
         default:
           return `<input class="ae-input" ${attrs} value="${esc(value)}" placeholder="${esc(field.placeholder || '')}">`;
@@ -117,14 +120,14 @@
     /** False when the chosen model answers without any adjustable thinking. */
     function canThink() {
       const model = currentModel();
-      return !model || model.efforts.length > 0 || model.reasoningToggle || model.reasoningBudget;
+      return !model || model.undocumented || (model.choices || model.efforts).length > 0 || Boolean(detail.settings.effort);
     }
 
     function row(field) {
       const wide = ['textarea', 'json'].includes(field.type);
       const linked = field.type === 'model' && detail.settings.connectionId;
       if (linked) return '';
-      if (field.type === 'effort' && !canThink()) return '<p class="ae-note">This model has no thinking levels.</p>';
+      if (field.type === 'effort' && !canThink()) return '<p class="ae-note">This model has no effort setting.</p>';
       return `<div class="ae-setting ${wide ? 'is-wide' : ''}">
         <div class="ae-setting-text"><label for="ae-f-${field.key}">${esc(field.label)}</label>
           ${field.help ? `<small id="ae-h-${field.key}">${esc(field.help)}</small>` : ''}${noticeHtml(field.key)}</div>
@@ -180,13 +183,43 @@
 
     function testHtml() {
       const spent = test?.ok
-        ? [test.modelUsed, `${(test.durationMs / 1000).toFixed(1)} s`, test.usage?.totalTokens ? `${test.usage.totalTokens.toLocaleString('en-US')} tokens` : '', test.costUsd ? `$${test.costUsd.toFixed(4)}` : ''].filter(Boolean).join(' · ')
+        ? [test.modelUsed, test.modelRequested ? `asked for ${test.modelRequested}` : '', test.upstream ? `run by ${test.upstream}` : '', effortLabel(test.effortUsed), `${(test.durationMs / 1000).toFixed(1)} s`, test.usage?.totalTokens ? `${test.usage.totalTokens.toLocaleString('en-US')} tokens` : '', test.costUsd ? `$${test.costUsd.toFixed(4)}` : ''].filter(Boolean).join(' · ')
         : '';
       return `<section class="ae-card"><h2>Try it</h2>
         <form class="ae-test" data-act="test-form"><input class="ae-input" name="prompt" dir="auto" maxlength="2000" placeholder="Ask anything, or leave empty for a quick check" aria-label="Test question" value="${esc(test?.prompt || '')}">
         <button class="ae-btn is-primary" ${testing ? 'disabled' : ''}>${testing ? '<span class="ae-spin"></span>Waiting' : 'Send'}</button></form>
-        ${test ? `<div class="ae-callout is-block ${test.ok ? 'is-ok' : 'is-error'}" role="status"><p dir="auto">${esc(test.ok ? test.response : test.error)}</p>${spent ? `<small>${esc(spent)}</small>` : ''}</div>` : ''}
+        ${test ? `<div class="ae-callout is-block ${test.ok ? 'is-ok' : 'is-error'}" role="status"><p dir="auto">${esc(test.ok ? test.response : test.error)}</p>${spent ? `<small>${esc(spent)}</small>` : ''}${test.adjustments?.length ? `<small>Changed by the provider: ${esc(test.adjustments.join('; '))}</small>` : ''}</div>` : ''}
       </section>`;
+    }
+
+    const when = (iso) => new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+    function factsHtml() {
+      const { card } = detail;
+      const last = card.lastAnswer;
+      const rows = [
+        ['Provider', card.provider],
+        ['Model', modelText(card), card.answersAs && card.model ? `requested as ${card.model}` : ''],
+        ['Effort', effortText(card)],
+        ['Other settings', (card.config || []).join(' · ') || 'none'],
+        ['Last answer', last ? [last.model, last.upstream && `run by ${last.upstream}`, effortLabel(last.effort), when(last.at)].filter(Boolean).join(' · ') : ''],
+        ['Model ends', card.expiresAt],
+        ['Model list', card.syncedAt ? `${detail.models.length} models · checked ${when(card.syncedAt)}` : '', card.syncError ? `The newest check failed: ${card.syncError}` : ''],
+      ].filter(([, value]) => value);
+      return `<section class="ae-card"><h2>What is sent</h2><dl class="ae-facts">${rows
+        .map(([name, value, note]) => `<div><dt>${name}</dt><dd><bdi>${esc(value)}</bdi>${note ? `<small>${esc(note)}</small>` : ''}</dd></div>`)
+        .join('')}</dl>
+        <button type="button" class="ae-btn" data-act="refresh">${icon('refresh', 14)}Check models now</button></section>`;
+    }
+
+    const CHANGES = { added: 'New', removed: 'Removed', renamed: 'Renamed', changed: 'Changed', expires: 'Ends' };
+
+    function changesHtml() {
+      if (!detail.changes?.length) return '';
+      return `<details class="ae-card ae-advanced"><summary><h2>Model changes</h2></summary><ul class="ae-changes">${detail.changes
+        .slice(0, 60)
+        .map((c) => `<li><em>${CHANGES[c.kind] || esc(c.kind)}</em><span><bdi>${esc(c.modelId)}</bdi><small>${esc(c.detail)}</small></span><time>${esc(when(c.at))}</time></li>`)
+        .join('')}</ul></details>`;
     }
 
     function headHtml() {
@@ -206,15 +239,16 @@
         return;
       }
       const focus = root.contains(document.activeElement) ? document.activeElement.id : '';
-      const advancedOpen = root.querySelector('.ae-advanced')?.open;
+      const advancedOpen = root.querySelector('.ae-advanced:not(:has(.ae-changes))')?.open;
       const advanced = detail.fields.filter((f) => f.group === 'advanced').map(row).join('');
       const speed = kit.getOverview()?.state.speed;
       root.innerHTML = `${headHtml()}${fixHtml()}
-        ${speed && speed !== 'custom' && canThink() ? `<p class="ae-note">Speed is set to ${kit.SPEEDS.find((s) => s.id === speed).label}, so Thinking is chosen for you.</p>` : ''}
+        ${speed && speed !== 'custom' && canThink() ? `<p class="ae-note">Speed is set to ${kit.SPEEDS.find((s) => s.id === speed).label}, so the effort is chosen for you: <strong>${esc(effortText(detail.card))}</strong>. Set Speed to Custom to use your own.</p>` : ''}
         ${GROUPS.slice(0, 1).map(([id, title]) => group(id, title)).join('')}
-        ${testHtml()}${usageHtml()}${connectionHtml()}
+        ${factsHtml()}${testHtml()}${usageHtml()}${connectionHtml()}
         ${GROUPS.slice(1).map(([id, title]) => group(id, title)).join('')}
         ${advanced ? `<details class="ae-card ae-advanced" ${advancedOpen ? 'open' : ''}><summary><h2>Advanced</h2></summary>${advanced}</details>` : ''}
+        ${changesHtml()}
         <div class="ae-foot"><button type="button" class="ae-btn is-quiet" data-act="reset">Reset settings</button>
           ${detail.connection ? '<button type="button" class="ae-btn is-danger" data-act="delete">Delete this link</button>' : ''}</div>`;
       root.querySelectorAll('[data-model-field]').forEach((host) => {

@@ -355,6 +355,16 @@ export class SqliteService implements OnModuleDestroy {
         updated_at TEXT NOT NULL
       );
 
+      CREATE TABLE IF NOT EXISTS ai_model_snapshots (
+        user_id TEXT NOT NULL,
+        engine_id TEXT NOT NULL,
+        stamp TEXT NOT NULL DEFAULT '',
+        models_json TEXT NOT NULL DEFAULT '[]',
+        changes_json TEXT NOT NULL DEFAULT '[]',
+        synced_at TEXT NOT NULL,
+        PRIMARY KEY (user_id, engine_id)
+      );
+
       CREATE TABLE IF NOT EXISTS ai_engine_profiles (
         user_id TEXT NOT NULL,
         engine_id TEXT NOT NULL,
@@ -645,6 +655,10 @@ export class SqliteService implements OnModuleDestroy {
     this.ensureColumn('antigravity_run_logs', 'engine_id', "TEXT NOT NULL DEFAULT 'antigravity'");
     this.ensureColumn('antigravity_run_logs', 'engine_name', "TEXT NOT NULL DEFAULT 'Antigravity'");
     this.ensureColumn('antigravity_run_logs', 'cost_usd', 'REAL');
+    this.ensureColumn('antigravity_run_logs', 'requested_model', "TEXT NOT NULL DEFAULT ''");
+    this.ensureColumn('antigravity_run_logs', 'upstream', "TEXT NOT NULL DEFAULT ''");
+    this.ensureColumn('antigravity_run_logs', 'adjustments', "TEXT NOT NULL DEFAULT ''");
+    this.ensureColumn('antigravity_run_logs', 'fallback_from', "TEXT NOT NULL DEFAULT ''");
 
     this.db.exec(`
       CREATE INDEX IF NOT EXISTS idx_aex_notes_user_hash

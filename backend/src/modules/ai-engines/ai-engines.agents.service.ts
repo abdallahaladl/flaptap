@@ -500,6 +500,7 @@ export class AiAgentsService {
       content: String(result.result || (result.structured_output ? JSON.stringify(result.structured_output) : '')),
       structuredOutput: result.structured_output ?? undefined,
       modelUsed: String(used || model || 'default').replace(/\[\w+\]$/, ''),
+      modelRequested: model && used && used.replace(/\[\w+\]$/, '') !== model ? model : undefined,
       effortUsed: opts.effort,
       durationMs: 0,
       usage,

@@ -146,6 +146,12 @@ export async function safeFetch(url: string, init: SafeFetchInit): Promise<Respo
   return res;
 }
 
+/** Some gateways put the wait inside the error instead of a header. */
+function retryAfterInBody(body: string): number {
+  const seconds = body.match(/"retry_after(?:_seconds)?"\s*:\s*"?(\d+(?:\.\d+)?)/i);
+  return seconds ? Number(seconds[1]) * 1000 : 0;
+}
+
 function readRetryAfter(headers: Headers): number {
   const ms = Number(headers.get('retry-after-ms'));
   if (ms > 0) return ms;
@@ -182,7 +188,7 @@ export function classifyFailure(status: number, text: string): AiErrorCode {
   if (/context.?length|context window|maximum context|too many tokens|prompt is too long|input is too long/.test(t)) {
     return 'context';
   }
-  if (/insufficient|quota|billing|credit|(usage|session|weekly|monthly|daily|spend(ing)?|budget|key) limit|limit reached|out of funds|payment required|balance|resets? in/.test(t)) {
+  if (/insufficient|quota|billing|credit|subscription.{0,20}(ended|expired|inactive|cancell?ed)|usage ?limit|(usage|session|weekly|monthly|daily|spend(ing)?|budget|key) limit|limit reached|out of funds|payment required|balance|resets? in/.test(t)) {
     if (status !== 401) return 'quota';
   }
   if (status === 402) return 'quota';
@@ -220,7 +226,7 @@ export async function failureFromResponse(name: string, res: Response): Promise<
     describeFailure(name, code, detail || `HTTP ${res.status}`),
     code,
     res.status,
-    readRetryAfter(res.headers),
+    readRetryAfter(res.headers) || retryAfterInBody(body),
   ) as AiEngineError & { raw: string };
   err.raw = body.slice(0, 4000);
   return err;

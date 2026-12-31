@@ -354,6 +354,7 @@ async function run() {
   let capturedPrompts = [];
   const stubAntigravity = {
     isConfigured: () => true,
+    workLimits: () => ({ parallel: 4, scarce: false }),
     activeEngine: () => ({ id: 'antigravity', name: 'Google Antigravity', model: 'gemini-4-neon-high', effort: 'high' }),
     executeChat: async (_userId, req) => {
       callNum++;
@@ -630,6 +631,7 @@ async function run() {
   const budgetPrompts = [];
   const flakyAntigravity = {
     isConfigured: () => true,
+    workLimits: () => ({ parallel: 4, scarce: false }),
     activeEngine: () => ({ id: 'antigravity', name: 'Google Antigravity', model: 'gemini-4-hydrogen-medium', effort: 'medium' }),
     executeChat: async (_userId, req) => {
       const askMatch = /Return exactly (\d+) complete objects/.exec(req.userPrompt || '');

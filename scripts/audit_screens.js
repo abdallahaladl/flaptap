@@ -19,6 +19,7 @@ const { DatabaseSync } = require('node:sqlite');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { createMockProvider, KEY } = require('./fixtures/mock_ai_provider');
 const { ROOT, registerAccount, startTestServer } = require('./lib/test_server');
 
 const OUT_DIR = path.join(ROOT, 'data', 'audit_screenshots');
@@ -111,6 +112,9 @@ function buildPages(ids) {
     { name: 'settings-data', path: '/settings/data' },
     { name: 'ai-engines', path: '/ai-engines' },
     { name: 'ai-engines-detail', path: '/ai-engines/antigravity' },
+    { name: 'ai-engines-link', path: `/ai-engines/${ids.link}` },
+    { name: 'ai-engines-link-models', path: `/ai-engines/${ids.link}`, toggles: true, act: click('.ae-model-button') },
+    { name: 'ai-engines-switcher', path: '/ai-engines', toggles: true, act: (page) => page.evaluate(() => (window.FlaptapAiEngines.openSwitcher(null), true)) },
     ...(ids.lesson
       ? [
           { name: 'studio', path: studio },
@@ -314,7 +318,28 @@ async function startAuditServer() {
     video: first('channel_videos'),
   };
   db.close();
-  return { base, stop, auth, ids };
+
+  // A link to a stand-in provider, with a model that is gone, so every part of an engine's page has content.
+  const mock = createMockProvider();
+  await new Promise((r) => mock.server.listen(0, '127.0.0.1', r));
+  const call = (method, route, body) =>
+    fetch(`${base}/api/ai-engines${route}`, { method, headers: auth.headers, body: body && JSON.stringify(body) }).then((r) => r.json());
+  const model = (id) => ({ id, name: `Name of ${id}`, context_length: 1048576, supported_parameters: ['reasoning'], reasoning: { mandatory: true, default_effort: 'high', supported_efforts: ['low', 'high', 'xhigh'] } });
+  mock.lists.any = [model('a-very-long-laboratory-name/a-model-name-that-keeps-going-3.5-preview:free'), model('lab/older')];
+  const link = await call('POST', '/connections', {
+    label: 'Stand-in provider', baseUrl: `http://127.0.0.1:${mock.server.address().port}/any/v1`, format: 'openai-chat', apiKey: KEY, model: mock.lists.any[0].id, activate: true,
+  });
+  ids.link = link.engineId;
+  await call('GET', `/${ids.link}`);
+  await call('POST', `/${ids.link}/test`, {});
+  mock.lists.any = [mock.lists.any[0], model('lab/newer')];
+  await call('GET', `/${ids.link}?refresh=1`);
+  const stopAll = () => {
+    mock.server.closeAllConnections();
+    mock.server.close();
+    stop();
+  };
+  return { base, stop: stopAll, auth, ids };
 }
 
 const viewport = (screen) => ({

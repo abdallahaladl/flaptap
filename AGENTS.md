@@ -11,8 +11,11 @@
 1. **One facade, many engines (`backend/src/modules/ai-engines/`)**
    - Every AI feature calls [`AntigravityService`](file:///Users/abdallah/workspace/flaptap/backend/src/modules/antigravity/antigravity.service.ts) (`executeChat`, `chatJson`). It picks the engine for that person and feature, tries their backups in order, and logs each attempt. Features never talk to a program or provider themselves and never name an engine in prompts or errors; use `activeEngine()` and `unavailableMessage()`.
    - **Agents** run as programs on the host with the user's own sign-in (`ai-engines.agents.service.ts`). **Links** are plain HTTPS in four wire formats: OpenAI Chat, OpenAI Responses, Anthropic Messages, Gemini (`ai-engines.http.service.ts`). An agent can also run on a link. Claude Code, Codex and OpenCode never load the user's personal rules, plugins or memory (`AGENTS.md`, `CLAUDE.md`), which would leak into answers.
-   - Antigravity is the default. Its models, quotas, MCP servers, plugins and schema settings sync live from `agy`; it runs inside `data/antigravity-runtime/`. A model it renames is replaced by a live one automatically.
-   - Models, thinking levels and defaults come from live lists and the public model catalog, never from hardcoded lists.
+   - Antigravity is the default where it is installed; otherwise the first ready link is. Its models, quotas, MCP servers, plugins and schema settings sync live from `agy`; it runs inside `data/antigravity-runtime/`. `FLAPTAP_AI_AGENTS=off` hides every agent, so Flaptap runs on links alone.
+   - Models, effort levels and defaults come from live lists and the public model catalog, never from hardcoded lists. Lists are checked every 6 hours, kept in `ai_model_snapshots`, and compared to report new, removed, renamed and changed models. A failed check keeps the last good list.
+   - A model or effort the person picked is never replaced. If it was withdrawn or is not offered, the request stops before it is sent and says why (`resolveEffort`, `assertOffered`). Only Antigravity's untouched built-in default may move to a live model.
+   - Screens show the provider, the exact model id and the effort in the provider's own words. Results are stored with the model that really answered (`modelUsed`), never the planned one.
+   - Large jobs go through `core/ai/request-planner.ts`: one request when it fits, otherwise parts side by side, sized by `workLimits()`. When an error means that no request can succeed (`isHopeless`), the rest is not sent.
 2. **Money, keys and safety**
    - Backups are empty until the user adds one. Never send a request to an engine the user did not choose.
    - A streamed answer that already started is never repeated on another engine.

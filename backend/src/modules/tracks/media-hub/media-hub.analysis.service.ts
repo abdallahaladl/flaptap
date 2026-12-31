@@ -6,6 +6,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { parseModelJsonObject } from '../../../core/ai/parse-json.util';
+import { isHopeless, runBatches } from '../../../core/ai/request-planner';
 import { WordDefinitionResponse, WordLookupService } from '../../../core/ai/word-lookup.service';
 import { DEFAULT_LANGUAGE } from '../../../core/ai/languages';
 import {
@@ -222,7 +223,7 @@ export class MediaHubAnalysisService {
     userPrompt: string,
     options: CoachAnalysisOptions,
     maxTokens: number,
-  ): Promise<{ content: string; modelUsed: string }> {
+  ): Promise<{ content: string; modelUsed: string; effortUsed: string }> {
     const response = await this.ai.executeChat(options.userId, {
       systemPrompt,
       userPrompt,
@@ -232,10 +233,7 @@ export class MediaHubAnalysisService {
       json: true,
       feature: 'media-hub:coach',
     });
-    return {
-      content: response.content,
-      modelUsed: response.effortUsed ? `${response.modelUsed}/${response.effortUsed}` : response.modelUsed,
-    };
+    return { content: response.content, modelUsed: response.modelUsed, effortUsed: response.effortUsed || '' };
   }
 
   private async generateAndPersistAnalysis(
@@ -257,70 +255,60 @@ export class MediaHubAnalysisService {
       grammarPatterns: [],
     };
     const covered: string[] = [];
-    let modelUsed = '';
-    let completedBatches = 0;
+    const models = new Set<string>();
+    const efforts = new Set<string>();
 
-    for (const batch of batches) {
-      const userPrompt = this.buildCoachUserPrompt(item, batch, covered);
-      try {
-        let response = await this.requestCoachRaw(systemPrompt, userPrompt, options, COACH_MAX_TOKENS);
-        let parsed: any;
+    // Parts run side by side. Each one is told what the finished ones covered, and grounding removes the rest.
+    const { results, firstError } = await runBatches(
+      batches,
+      { parallel: this.ai.workLimits(options.userId, 'media-hub:coach').parallel },
+      async (batch, index) => {
+        const userPrompt = this.buildCoachUserPrompt(item, batch, covered);
         try {
-          parsed = parseModelJsonObject(
-            response.content,
-            'The coach model returned incomplete JSON. Please retry.',
-          );
-        } catch (parseError) {
-          this.logger.warn(
-            `Coach JSON parse failed for "${item.title}" (batch ${completedBatches + 1}/${batches.length}); retrying with a larger budget.`,
-          );
-          response = await this.requestCoachRaw(
-            systemPrompt,
-            userPrompt,
-            options,
-            COACH_RETRY_MAX_TOKENS,
-          );
-          parsed = parseModelJsonObject(
-            response.content,
-            'The coach model returned incomplete JSON. Please retry.',
-          );
+          let response = await this.requestCoachRaw(systemPrompt, userPrompt, options, COACH_MAX_TOKENS);
+          const read = () => parseModelJsonObject(response.content, 'The coach model returned incomplete JSON. Please retry.') as any;
+          let parsed: any;
+          try {
+            parsed = read();
+          } catch {
+            this.logger.warn(`Coach JSON parse failed for "${item.title}" (part ${index + 1}/${batches.length}); retrying with a larger budget.`);
+            response = await this.requestCoachRaw(systemPrompt, userPrompt, options, COACH_RETRY_MAX_TOKENS);
+            parsed = read();
+          }
+          for (const [key, field] of [['connectedSpeech', 'exactPhrase'], ['expressions', 'phrase'], ['grammarPatterns', 'phrase'], ['vocabulary', 'term']]) {
+            for (const entry of Array.isArray(parsed?.[key]) ? parsed[key] : []) {
+              const text = String(entry?.[field] || entry?.term || '').trim();
+              if (text) covered.push(text);
+            }
+          }
+          models.add(response.modelUsed);
+          if (response.effortUsed) efforts.add(response.effortUsed);
+          return parsed;
+        } catch (error: any) {
+          this.logger.warn(`Coach part ${index + 1}/${batches.length} failed for "${item.title}": ${error?.message || 'unknown error'}`);
+          throw error;
         }
+      },
+    );
 
-        if (!combined.overview && parsed?.overview) combined.overview = parsed.overview;
-        for (const key of ['connectedSpeech', 'expressions', 'vocabulary', 'grammarPatterns'] as const) {
-          if (Array.isArray(parsed?.[key])) combined[key].push(...parsed[key]);
-        }
-        for (const entry of Array.isArray(parsed?.connectedSpeech) ? parsed.connectedSpeech : []) {
-          const text = String(entry?.exactPhrase || '').trim();
-          if (text) covered.push(text);
-        }
-        for (const entry of Array.isArray(parsed?.expressions) ? parsed.expressions : []) {
-          const text = String(entry?.phrase || entry?.term || '').trim();
-          if (text) covered.push(text);
-        }
-        for (const entry of Array.isArray(parsed?.grammarPatterns) ? parsed.grammarPatterns : []) {
-          const text = String(entry?.phrase || '').trim();
-          if (text) covered.push(text);
-        }
-        for (const entry of Array.isArray(parsed?.vocabulary) ? parsed.vocabulary : []) {
-          const text = String(entry?.term || '').trim();
-          if (text) covered.push(text);
-        }
-        modelUsed = response.modelUsed;
-        completedBatches++;
-      } catch (error: any) {
-        this.logger.warn(
-          `Coach batch ${completedBatches + 1}/${batches.length} failed for "${item.title}": ${error?.message || 'unknown error'}`,
-        );
+    // Joined in transcript order, whichever part finished first.
+    for (const parsed of results) {
+      if (!parsed) continue;
+      if (!combined.overview && parsed.overview) combined.overview = parsed.overview;
+      for (const key of ['connectedSpeech', 'expressions', 'vocabulary', 'grammarPatterns'] as const) {
+        if (Array.isArray(parsed[key])) combined[key].push(...parsed[key]);
       }
     }
 
-    if (completedBatches === 0) {
+    if (results.every((parsed) => !parsed)) {
+      // The engine's own reason, such as an empty balance, says what to do. A generic sentence does not.
+      if (isHopeless(firstError)) throw firstError;
       throw new ServiceUnavailableException('AI Coach analysis is temporarily unavailable.');
     }
 
     const analysis = this.groundAndValidateAnalysis(combined, allSentences, {
-      aiModel: modelUsed,
+      aiModel: [...models].join(', '),
+      aiEffort: [...efforts].join(', '),
     });
 
     if (
@@ -425,6 +413,7 @@ export class MediaHubAnalysisService {
       preserveUngrounded: true,
       analyzedAt: prev.analyzedAt,
       aiModel: prev.aiModel,
+      aiEffort: prev.aiEffort,
     });
 
     const annotations: HighlightAnnotation[] = [
@@ -501,6 +490,7 @@ export class MediaHubAnalysisService {
       preserveUngrounded?: boolean;
       analyzedAt?: string;
       aiModel?: string;
+      aiEffort?: string;
     } = {},
   ): AiCoachAnalysis {
     const rawCefr = String(raw?.overview?.cefrLevel || 'B2').toUpperCase();
@@ -836,6 +826,7 @@ export class MediaHubAnalysisService {
       version: ANALYSIS_VERSION,
       analyzedAt: options.analyzedAt || new Date().toISOString(),
       aiModel: options.aiModel || this.ai.modelName,
+      ...(options.aiEffort ? { aiEffort: options.aiEffort } : {}),
       overview: {
         summary:
           String(raw?.overview?.summary || '').trim() ||

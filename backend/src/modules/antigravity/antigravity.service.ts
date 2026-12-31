@@ -1,15 +1,16 @@
 import { HttpException, Injectable, Logger, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { aiRequestContext } from '../../core/ai/ai-request-context';
+import { AiWorkLimits, DEFAULT_LIMITS } from '../../core/ai/request-planner';
 import { parseModelJsonObject } from '../../core/ai/parse-json.util';
 import {
   AntigravityCliRunner,
   resolveEffectiveModelAndEffort,
 } from './antigravity-cli.runner';
-import { effortForSpeed } from '../ai-engines/ai-engines.http.service';
+import { effortForSpeed } from '../ai-engines/ai-engines.effort';
 import { classifyFailure } from '../ai-engines/ai-engines.net';
 import { AiEnginesService } from '../ai-engines/ai-engines.service';
 import { AiEngineError, AiPlannedEngine } from '../ai-engines/ai-engines.types';
-import { AntigravityRepository, GLOBAL_ANTIGRAVITY_USER_ID } from './antigravity.repository';
+import { AntigravityRepository, buildDefaultAntigravityConfig, GLOBAL_ANTIGRAVITY_USER_ID } from './antigravity.repository';
 import { AntigravitySyncService } from './antigravity-sync.service';
 import {
   AntigravityCatalogSnapshot,
@@ -42,7 +43,22 @@ export class AntigravityService {
     private readonly repo: AntigravityRepository,
     private readonly sync: AntigravitySyncService,
     @Optional() private readonly engines?: AiEnginesService,
-  ) {}
+  ) {
+    if (engines) engines.antigravityInstalled = () => this.isInstalled();
+  }
+
+  /** Engines that said they have nothing left, and until when. A backup goes first meanwhile. */
+  private readonly resting = new Map<string, number>();
+
+  private noteLimit(userId: string | null, engineId: string, err: any): void {
+    if (!(err instanceof AiEngineError) || !['rate_limit', 'quota'].includes(err.code)) return;
+    const pause = err.retryAfterMs || (err.code === 'quota' ? 5 * 60_000 : 30_000);
+    this.resting.set(`${userId}|${engineId}`, Date.now() + Math.min(pause, 10 * 60_000));
+  }
+
+  private isResting(userId: string | null, engine: AiPlannedEngine): boolean {
+    return (this.resting.get(`${userId}|${engine.id}`) || 0) > Date.now();
+  }
 
   /** The engines to try for a request, starting with the person's choice. */
   private plan(userId: string | null, feature: string, engineId?: string): AiPlannedEngine[] {
@@ -89,7 +105,13 @@ export class AntigravityService {
     };
   }
 
-  /** Google renames models between versions: old name to the one that answers in its place. */
+  /** What the engine that answers next can take, so a large job is split well for it. */
+  workLimits(userId?: string | null, feature = ''): AiWorkLimits {
+    const [engine] = this.plan(aiRequestContext.userId(userId), feature);
+    return this.engines ? this.engines.workLimits(engine) : DEFAULT_LIMITS;
+  }
+
+  /** The built-in default under the name Google gives it today. A model someone picked is never replaced. */
   private readonly renamedModels = new Map<string, string>();
 
   private currentConfig(userId?: string | null): AntigravityConfig {
@@ -116,6 +138,9 @@ export class AntigravityService {
       return await this.runner.executePrompt(config, req);
     } catch (err: any) {
       if (!/invalid model selection|not recognized as a known model/i.test(String(err?.message))) throw err;
+      if (config.model !== buildDefaultAntigravityConfig().model) {
+        throw new AiEngineError(`Antigravity no longer offers ${config.model}. Choose another model on the AI Engines page.`, 'model');
+      }
       const next = await this.replaceModel(config.model);
       if (!next) throw err;
       return this.runner.executePrompt({ ...config, model: next }, req);
@@ -256,7 +281,11 @@ export class AntigravityService {
   ): Promise<AntigravityChatResponse & { variantUsed: string; executionTimeMs: number }> {
     const who = aiRequestContext.userId(userId);
     const feature = String(req.feature || 'general').trim() || 'general';
-    const plan = this.plan(who, feature, req.engineId);
+    const all = this.plan(who, feature, req.engineId);
+    const awake = all.filter((engine) => !this.isResting(who, engine));
+    // An engine that just reported a limit is skipped only when a backup can take over.
+    const plan = awake.length ? awake : all;
+    let failed = plan[0] === all[0] ? '' : all[0].name;
 
     for (let i = 0; ; i += 1) {
       let answered = false;
@@ -269,24 +298,29 @@ export class AntigravityService {
                 req.onDelta?.(chunk);
               }
             : undefined,
-        });
+        }, failed);
+        this.resting.delete(`${who}|${plan[i].id}`);
         aiRequestContext.noteModel(response.modelUsed);
         return { ...response, variantUsed: response.effortUsed || '', executionTimeMs: response.durationMs };
       } catch (err: any) {
+        this.noteLimit(who, plan[i].id, err);
         // Text already on screen cannot be taken back, so a half-sent answer never restarts elsewhere.
         const canContinue = err?.name !== 'AbortError' && !req.signal?.aborted && !answered && i < plan.length - 1;
         if (!canContinue) throw this.publicError(err);
+        failed = failed || plan[i].name;
         this.logger.warn(`${plan[i].name} failed, trying ${plan[i + 1].name}: ${err?.message || err}`);
       }
     }
   }
 
+  /** `aiCode` tells callers that split work into several requests whether sending more makes sense. */
   private publicError(err: any): Error {
     if (err?.name === 'AbortError') return err;
-    if (err instanceof AiEngineError) return new ServiceUnavailableException(err.message);
+    if (err instanceof AiEngineError) return Object.assign(new ServiceUnavailableException(err.message), { aiCode: err.code });
     const message = String(err?.message || err);
-    if (/not found|authentication required|sign in/i.test(message) || ['auth', 'quota', 'rate_limit'].includes(classifyFailure(0, message))) {
-      return new ServiceUnavailableException(message);
+    const code = classifyFailure(0, message);
+    if (/not found|authentication required|sign in/i.test(message) || ['auth', 'quota', 'rate_limit'].includes(code)) {
+      return Object.assign(new ServiceUnavailableException(message), { aiCode: code });
     }
     return err;
   }
@@ -296,6 +330,7 @@ export class AntigravityService {
     userId: string | null,
     feature: string,
     req: AntigravityChatRequest,
+    fallbackFrom = '',
   ): Promise<AntigravityChatResponse> {
     const native = engine.kind === 'antigravity';
     const saved = this.currentConfig(userId);
@@ -310,12 +345,14 @@ export class AntigravityService {
       feature,
       engineId: engine.id,
       engineName: engine.name,
+      fallbackFrom,
     };
 
     try {
       const response: AntigravityChatResponse = native
         ? { ...(await this.runNative(config, req)), engineId: engine.id }
         : { ...(await this.engines!.run(engine, req)), providerName: engine.name, engineId: engine.id };
+      if (fallbackFrom) response.fallbackFrom = fallbackFrom;
       this.safeRecordRun({
         ...log,
         model: response.modelUsed || about.model || 'default',
@@ -327,6 +364,9 @@ export class AntigravityService {
         thinkingTokens: response.usage?.thinkingTokens || 0,
         cacheReadTokens: response.usage?.cacheReadTokens || 0,
         costUsd: response.costUsd,
+        requestedModel: response.modelRequested,
+        upstream: response.upstream,
+        adjustments: response.adjustments?.join('; '),
       });
       return response;
     } catch (err: any) {
@@ -423,6 +463,9 @@ export class AntigravityService {
     response: string;
     modelUsed: string;
     effortUsed: string;
+    modelRequested?: string;
+    upstream?: string;
+    adjustments?: string[];
     durationMs: number;
     usage?: AntigravityChatResponse['usage'];
     costUsd?: number;
@@ -448,6 +491,9 @@ export class AntigravityService {
       response: res.content,
       modelUsed: res.modelUsed,
       effortUsed: res.effortUsed,
+      modelRequested: res.modelRequested,
+      upstream: res.upstream,
+      adjustments: res.adjustments,
       durationMs: res.durationMs,
       usage: res.usage,
       costUsd: res.costUsd,

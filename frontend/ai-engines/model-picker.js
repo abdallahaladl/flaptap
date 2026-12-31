@@ -21,6 +21,8 @@
           : 'Free'
         : '',
       m.vision ? 'Reads images' : '',
+      m.choices?.length ? `Effort: ${m.choices.join(', ')}` : '',
+      m.expiresAt ? `Ends ${m.expiresAt}` : '',
     ].filter(Boolean).join(' · ');
   }
 
@@ -68,10 +70,10 @@
 
     function render() {
       const shown = current?.name || value || emptyLabel || 'Choose a model';
-      host.innerHTML = `<button type="button" class="ae-model-button" aria-haspopup="listbox" aria-expanded="${open}" aria-label="${esc(label)}: ${esc(shown)}">
-          <span>${esc(shown)}</span>${icon('chevron-down', 14)}
+      host.innerHTML = `<button type="button" class="ae-model-button" aria-haspopup="dialog" aria-expanded="${open}" aria-label="${esc(label)}: ${esc(shown)}">
+          <span>${esc(shown)}${current && current.name !== current.id ? `<code>${esc(current.id)}</code>` : ''}</span>${icon('chevron-down', 14)}
         </button>
-        ${open ? `<div class="ae-model-panel">
+        ${open ? `<div class="ae-model-panel" role="dialog" aria-label="${esc(label)}">
           <input type="search" class="ae-input" placeholder="Search or type a model name" aria-label="Search models" autocomplete="off" spellcheck="false" value="${esc(query)}">
           <div class="ae-model-list" role="listbox" aria-label="${esc(label)}"></div>
         </div>` : ''}`;

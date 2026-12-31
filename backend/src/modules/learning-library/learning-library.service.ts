@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { DEFAULT_LANGUAGE, getLanguage } from '../../core/ai/languages';
+import { isHopeless } from '../../core/ai/request-planner';
 import {
   SHARED_CEFR_LEVELS,
   SHARED_STUDY_GOALS,
@@ -40,6 +41,8 @@ const MIN_GENERATION_COUNT = 1;
 const MAX_GENERATION_COUNT = 25;
 const DEFAULT_GENERATION_COUNT = 8;
 const MAX_ITEMS_PER_CHUNK = 5;
+/** On models with a counted quota, larger requests save calls. */
+const MAX_ITEMS_PER_CHUNK_SCARCE = 10;
 const MAX_PARALLEL_WORKERS = 5;
 const MAX_EXCLUSION_PROMPT_ITEMS = 40;
 /** Hard stop for the whole generation so a slow upstream can never run for minutes. */
@@ -242,11 +245,12 @@ export class LearningLibraryService {
     requestedCount: number,
     domain: LearningDomainMetadata,
     categoryFilter: string,
+    maxPerChunk: number,
   ): ChunkWorkPlan[] {
     const chunkSizes: number[] = [];
     let left = requestedCount;
     while (left > 0) {
-      const size = Math.min(MAX_ITEMS_PER_CHUNK, left);
+      const size = Math.min(maxPerChunk, left);
       chunkSizes.push(size);
       left -= size;
     }
@@ -344,7 +348,8 @@ export class LearningLibraryService {
 
     this.repository.createBatchRecord(userId, batch);
 
-    const plans = this.buildChunkPlans(requestedCount, strategy.metadata, categoryFilter);
+    const maxPerChunk = this.antigravity.workLimits(userId, `learning-library:${domainId}`).scarce ? MAX_ITEMS_PER_CHUNK_SCARCE : MAX_ITEMS_PER_CHUNK;
+    const plans = this.buildChunkPlans(requestedCount, strategy.metadata, categoryFilter, maxPerChunk);
     callbacks?.onStarted?.({
       batchId,
       requestedCount,
@@ -368,8 +373,9 @@ export class LearningLibraryService {
       modelUsed: string,
       genCtx: { targetCategories?: string[]; categoryFilter?: string; targetLanguageCode?: string },
       markChunkCompleted: boolean,
+      unsigned: string[] = [],
     ) => {
-      modelsUsedSet.add(modelUsed || primaryModel);
+      if (modelUsed) modelsUsedSet.add(modelUsed);
       const freshCandidates: GeneratedLearningCandidate[] = [];
 
       for (const rawItem of rawItems) {
@@ -407,6 +413,8 @@ export class LearningLibraryService {
       if (newlySaved.length > 0) {
         persistedItems.push(...newlySaved);
       }
+      // Streamed items arrive before the provider has named the model that wrote them.
+      if (!modelUsed) unsigned.push(...newlySaved.map((it) => it.id));
       if (markChunkCompleted) {
         chunksCompleted++;
       }
@@ -494,6 +502,7 @@ export class LearningLibraryService {
       );
       const passPersistedStart = persistedItems.length;
 
+      const unsigned: string[] = [];
       let accumulatedStream = '';
       const res = await this.antigravity.executeChat(userId, {
         systemPrompt,
@@ -521,14 +530,18 @@ export class LearningLibraryService {
               plan.chunkIndex,
               totalChunksPlanned,
               completedNow,
-              activeModel,
+              '',
               genCtx,
               false,
+              unsigned,
             );
           }
         },
       });
 
+      if (res.modelUsed !== primaryModel) this.repository.setItemsModel(userId, unsigned, res.modelUsed);
+      modelsUsedSet.add(res.modelUsed);
+      fallbackFromNote = res.fallbackFrom || fallbackFromNote;
       if (callbacks?.signal?.aborted) return;
 
       let parsedItems: any[] = [];
@@ -579,7 +592,7 @@ export class LearningLibraryService {
     const workerCount = Math.min(maxWorkers, plans.length);
     await Promise.all(
       Array.from({ length: workerCount }, async () => {
-        while (cursor < plans.length && !callbacks?.signal?.aborted) {
+  while (cursor < plans.length && !callbacks?.signal?.aborted && !workerErrors.some(isHopeless)) {
           if (Date.now() > deadlineAt - 20000) break;
           const plan = plans[cursor++];
           try {
@@ -601,6 +614,7 @@ export class LearningLibraryService {
     while (
       persistedItems.length < requestedCount &&
       !callbacks?.signal?.aborted &&
+      !workerErrors.some(isHopeless) &&
       refillWave < MAX_REFILL_WAVES &&
       emptyWaves < 2
     ) {
@@ -614,15 +628,15 @@ export class LearningLibraryService {
       const headroom = dedupIndex.size >= 40 ? 2 : 1;
       const plansToRun = Math.min(
         MAX_REFILL_PLANS_PER_WAVE,
-        Math.ceil(remaining / MAX_ITEMS_PER_CHUNK),
+        Math.ceil(remaining / maxPerChunk),
       );
       const wavePlans: ChunkWorkPlan[] = Array.from({ length: plansToRun }, (_, i) => {
-        const slotRemaining = remaining - i * MAX_ITEMS_PER_CHUNK;
+        const slotRemaining = remaining - i * maxPerChunk;
         return {
           chunkIndex: plans.length + refillWave * MAX_REFILL_PLANS_PER_WAVE + i,
           askCount: Math.max(
             1,
-            Math.min(MAX_ITEMS_PER_CHUNK, slotRemaining + headroom),
+            Math.min(maxPerChunk, slotRemaining + headroom),
           ),
           angleHint:
             categoryFilter === 'all'
@@ -687,7 +701,8 @@ export class LearningLibraryService {
           cancelled: true,
         };
       }
-      const firstErr = workerErrors[0];
+      const firstErr = workerErrors.find(isHopeless) || workerErrors[0];
+      if (isHopeless(firstErr)) throw firstErr;
       throw new Error(
         firstErr?.message ||
           'No unique new expressions could be generated. Try broadening the category or topic focus.',
@@ -781,49 +796,11 @@ export class LearningLibraryService {
     const cleanContext = contextSentence || params.word;
     const lang = getLanguage(params.language || DEFAULT_LANGUAGE);
 
-    try {
-      return await this.wordLookup.defineWordInContext({
-        word: params.word,
-        contextSentence: cleanContext,
-        title,
-        targetLanguageCode: lang.tag,
-      });
-    } catch {
-      const lookupSys = [
-        'You are a concise, authoritative English lexicographer and American pronunciation coach.',
-        `Return ONLY a valid JSON object with fields: term, ipa, partOfSpeech, definition, generalTranslation (in ${lang.displayLabel}), translation (contextual ${lang.displayLabel} using ${lang.promptStyle}), spokenTip.`,
-      ].join('\n');
-      const lookupUsr = `Expression/Topic: "${title}"\nContext sentence: "${cleanContext}"\nWord: "${params.word}"\nTarget language & dialect: ${lang.displayLabel}`;
-
-      const execRes = await this.antigravity.executeChat(userId, {
-        systemPrompt: lookupSys,
-        userPrompt: lookupUsr,
-        temperature: 0.15,
-        maxTokens: 700,
-        timeoutMs: 18000,
-        json: true,
-        feature: 'learning-library:word-lookup',
-      });
-
-      const parsed = JSON.parse(extractJsonBlock(execRes.content));
-      return {
-        term: String(parsed?.term || params.word).trim(),
-        ipa: String(parsed?.ipa || '').trim(),
-        partOfSpeech: String(parsed?.partOfSpeech || '').trim(),
-        definition: String(parsed?.definition || '').trim(),
-        generalTranslation: String(parsed?.generalTranslation || '').trim(),
-        translation: String(parsed?.translation || '').trim(),
-        targetLanguage: lang.tag,
-        targetLanguageName: lang.displayLabel,
-        dialect: lang.dialect,
-        dialectName: lang.dialectName,
-        rtl: Boolean(lang.rtl),
-        spokenTip: String(parsed?.spokenTip || '').trim(),
-        contextSentence: cleanContext,
-        sentenceIndex: 1,
-        timestampSec: 0,
-        scope: 'word',
-      };
-    }
+    return this.wordLookup.defineWordInContext({
+      word: params.word,
+      contextSentence: cleanContext,
+      title,
+      targetLanguageCode: lang.tag,
+    });
   }
 }

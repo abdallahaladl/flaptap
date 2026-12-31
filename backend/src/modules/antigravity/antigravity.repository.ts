@@ -117,8 +117,9 @@ export class AntigravityRepository {
         `INSERT INTO antigravity_run_logs (
           id, user_id, feature, model, effort, status, duration_ms,
           input_tokens, output_tokens, thinking_tokens, cache_read_tokens,
-          error_message, created_at, engine_id, engine_name, cost_usd
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          error_message, created_at, engine_id, engine_name, cost_usd,
+          requested_model, upstream, adjustments, fallback_from
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         item.id,
@@ -137,6 +138,10 @@ export class AntigravityRepository {
         item.engineId || 'antigravity',
         item.engineName || 'Antigravity',
         item.costUsd ?? null,
+        item.requestedModel || '',
+        item.upstream || '',
+        String(item.adjustments || '').slice(0, 500),
+        item.fallbackFrom || '',
       );
     return item;
   }
@@ -162,6 +167,10 @@ export class AntigravityRepository {
       engineId: String(r.engine_id || 'antigravity'),
       engineName: String(r.engine_name || 'Antigravity'),
       costUsd: r.cost_usd === null || r.cost_usd === undefined ? undefined : Number(r.cost_usd),
+      requestedModel: String(r.requested_model || '') || undefined,
+      upstream: String(r.upstream || '') || undefined,
+      adjustments: String(r.adjustments || '') || undefined,
+      fallbackFrom: String(r.fallback_from || '') || undefined,
       model: String(r.model || ''),
       effort: String(r.effort || ''),
       status: (r.status as AntigravityRunLogItem['status']) || 'success',

@@ -223,67 +223,48 @@ export class StreetTalkService {
 
     if (aiAnalysis.connectedSpeech.length === 0 || aiAnalysis.vocabulary.length === 0) {
       const numberedLines = sentences.map((s) => `[${s.index}] ${s.text}`).join('\n');
-      const fallbackJobs: Array<Promise<void>> = [];
-
-      if (aiAnalysis.connectedSpeech.length === 0) {
-        fallbackJobs.push(
-          this.ai
-            .chatJson<{ connectedSpeech: any[] }>(
-              'You are an expert American English phonetician. Return ONLY compact JSON.',
-              `Extract 4-6 connected speech items from:\n${numberedLines}\nJSON: {"connectedSpeech":[{"exactPhrase":"verbatim substring","spokenIpa":"/IPA/","phenomenon":"Flap-T & Linking","mechanics":"<=12 words","sentenceIndex":1}]}`,
-              { temperature: 0.2, maxTokens: 1100, timeoutMs: 20000, json: true },
-            )
-            .then((secondary) => {
-              const secondaryConn = secondary?.connectedSpeech || (secondary as any)?.connected_speech || [];
-              if (Array.isArray(secondaryConn) && secondaryConn.length > 0) {
-                aiAnalysis.connectedSpeech = secondaryConn
-                  .filter((c) => Boolean(c?.exactPhrase || c?.phrase || c?.exact_phrase))
-                  .map((c) => {
-                    const phrase = String(c.exactPhrase || c.phrase || c.exact_phrase || '').trim();
-                    return {
-                      exactPhrase: phrase,
-                      spokenIpa: c.spokenIpa || c.spoken_ipa || c.ipa || '',
-                      phenomenon: c.phenomenon || 'Connected Speech',
-                      mechanics: c.mechanics || '',
-                      sentenceIndex: locateIndex(phrase, c.sentenceIndex || c.sentence_index),
-                    };
-                  });
-              }
-            })
-            .catch((err: any) => {
-              this.logger.warn(`Secondary connected speech fallback failed: ${err?.message}`);
-            }),
+      // Whatever is missing is asked for in one request.
+      const shapes = [
+        aiAnalysis.connectedSpeech.length === 0 &&
+          '"connectedSpeech":[{"exactPhrase":"verbatim substring","spokenIpa":"/IPA/","phenomenon":"Flap-T & Linking","mechanics":"<=12 words","sentenceIndex":1}]',
+        aiAnalysis.vocabulary.length === 0 &&
+          '"vocabulary":[{"term":"verbatim word","ipa":"/IPA/","partOfSpeech":"noun/verb/adj","definition":"<=10 words","sentenceIndex":1}]',
+      ].filter(Boolean);
+      try {
+        const repair = await this.ai.chatJson<{ connectedSpeech?: any[]; vocabulary?: any[] }>(
+          'You are an expert American English phonetician and vocabulary coach. Return ONLY compact JSON.',
+          `Extract 4-6 items for every list below from:\n${numberedLines}\nJSON: {${shapes.join(',')}}`,
+          { userId: scope?.userId, temperature: 0.2, maxTokens: 1100 * shapes.length, timeoutMs: 20000, json: true, feature: 'street-talk:repair' },
         );
+        const speech = repair?.connectedSpeech || (repair as any)?.connected_speech;
+        if (aiAnalysis.connectedSpeech.length === 0 && Array.isArray(speech)) {
+          aiAnalysis.connectedSpeech = speech
+            .filter((c) => Boolean(c?.exactPhrase || c?.phrase || c?.exact_phrase))
+            .map((c) => {
+              const phrase = String(c.exactPhrase || c.phrase || c.exact_phrase || '').trim();
+              return {
+                exactPhrase: phrase,
+                spokenIpa: c.spokenIpa || c.spoken_ipa || c.ipa || '',
+                phenomenon: c.phenomenon || 'Connected Speech',
+                mechanics: c.mechanics || '',
+                sentenceIndex: locateIndex(phrase, c.sentenceIndex || c.sentence_index),
+              };
+            });
+        }
+        if (aiAnalysis.vocabulary.length === 0 && Array.isArray(repair?.vocabulary)) {
+          aiAnalysis.vocabulary = repair.vocabulary
+            .filter((v) => Boolean(v?.term))
+            .map((v) => ({
+              term: String(v.term).trim(),
+              ipa: v.ipa || '',
+              partOfSpeech: v.partOfSpeech || 'word',
+              definition: v.definition || '',
+              sentenceIndex: locateIndex(v.term, v.sentenceIndex),
+            }));
+        }
+      } catch (err: any) {
+        this.logger.warn(`Dialogue repair failed: ${err?.message}`);
       }
-
-      if (aiAnalysis.vocabulary.length === 0) {
-        fallbackJobs.push(
-          this.ai
-            .chatJson<{ vocabulary: any[] }>(
-              'You are an expert English vocabulary coach. Return ONLY compact JSON.',
-              `Extract 4-6 key vocabulary words from:\n${numberedLines}\nJSON: {"vocabulary":[{"term":"verbatim word","ipa":"/IPA/","partOfSpeech":"noun/verb/adj","definition":"<=10 words","sentenceIndex":1}]}`,
-              { temperature: 0.2, maxTokens: 1100, timeoutMs: 20000, json: true },
-            )
-            .then((secondary) => {
-              if (Array.isArray(secondary?.vocabulary) && secondary.vocabulary.length > 0) {
-                aiAnalysis.vocabulary = secondary.vocabulary
-                  .filter((v) => Boolean(v?.term))
-                  .map((v) => ({
-                    term: String(v.term).trim(),
-                    ipa: v.ipa || '',
-                    partOfSpeech: v.partOfSpeech || 'word',
-                    definition: v.definition || '',
-                    sentenceIndex: locateIndex(v.term, v.sentenceIndex),
-                  }));
-              }
-            })
-            .catch((err: any) => {
-              this.logger.warn(`Secondary vocabulary fallback failed: ${err?.message}`);
-            }),
-        );
-      }
-
-      await Promise.all(fallbackJobs);
     }
 
     // Refresh annotations across sentences and paragraphs so highlights reflect finalized analysis

@@ -2,10 +2,13 @@ import { Injectable, Logger } from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
 import { SqliteService } from '../../core/database/sqlite.service';
+import { sortEfforts } from './ai-engines.effort';
 import { AiModelInfo, AiWireFormat } from './ai-engines.types';
 
+export { sortEfforts };
+
 const CATALOG_URL = 'https://models.dev/api.json';
-const REFRESH_MS = 24 * 60 * 60 * 1000;
+const REFRESH_MS = 6 * 60 * 60 * 1000;
 const RETRY_MS = 10 * 60 * 1000;
 
 /** Official links the public catalog leaves out because their own SDKs have them built in. */
@@ -37,7 +40,6 @@ const FIRST_PARTY = [
   'groq', 'openrouter',
 ];
 
-const EFFORT_ORDER = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 const NOT_CHAT =
   /(^|[/\-_.])(embed(ding)?s?|tts|whisper|dall-e|image|images|imagen|sora|veo|lyria|moderation|rerank(er)?|realtime|transcri(be|ption)|audio|guard|safeguard|ocr|video|speech|voice|clip|computer-use)([/\-_.:]|\d|$)/i;
 
@@ -55,13 +57,6 @@ export interface CatalogProvider {
   models: AiModelInfo[];
 }
 
-export function sortEfforts(values: unknown): string[] {
-  if (!Array.isArray(values)) return [];
-  const clean = [...new Set(values.map((v) => String(v ?? '').trim().toLowerCase()).filter(Boolean))];
-  const rank = (v: string) => (EFFORT_ORDER.includes(v) ? EFFORT_ORDER.indexOf(v) : EFFORT_ORDER.length);
-  return clean.sort((a, b) => rank(a) - rank(b));
-}
-
 export function isChatModelId(id: string): boolean {
   return Boolean(id) && !NOT_CHAT.test(id);
 }
@@ -73,6 +68,13 @@ function formatFromPackage(pkg: string, shape: string, fallback: AiWireFormat): 
   if (pkg === '@ai-sdk/openai') return 'openai-responses';
   if (/^@ai-sdk\/google$/.test(pkg)) return 'gemini';
   return pkg ? 'openai-chat' : fallback;
+}
+
+export interface ProviderChange {
+  id: string;
+  name: string;
+  kind: 'added' | 'removed';
+  at: string;
 }
 
 /** Shrinks the 7 MB public catalog to the few fields Flaptap uses. */
@@ -169,6 +171,7 @@ export class AiCatalogService {
   private loadedAt = 0;
   private lastAttempt = 0;
   private pending: Promise<void> | null = null;
+  private changes: ProviderChange[] = [];
 
   constructor(private readonly sqlite: SqliteService) {}
 
@@ -196,6 +199,7 @@ export class AiCatalogService {
       const saved = JSON.parse(fs.readFileSync(this.cacheFile, 'utf8'));
       if (Array.isArray(saved?.providers) && saved.providers.length > 0) {
         this.use(saved.providers, Number(saved.at) || 0);
+        this.changes = Array.isArray(saved.changes) ? saved.changes : [];
       }
     } catch {
       // First run
@@ -213,9 +217,10 @@ export class AiCatalogService {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const providers = compactCatalog((await res.json()) as Record<string, any>);
         if (providers.length === 0) throw new Error('empty catalog');
+        this.noteProviders(providers);
         this.use(providers);
         const tmp = `${this.cacheFile}.${process.pid}.tmp`;
-        fs.writeFileSync(tmp, JSON.stringify({ at: this.loadedAt, providers }));
+        fs.writeFileSync(tmp, JSON.stringify({ at: this.loadedAt, providers, changes: this.changes }));
         fs.renameSync(tmp, this.cacheFile);
       } catch (err: any) {
         this.logger.warn(`Model catalog refresh skipped: ${err?.message || err}`);
@@ -224,6 +229,20 @@ export class AiCatalogService {
       }
     })();
     return this.pending;
+  }
+
+  /** Remembers which providers appeared or left since the last download. */
+  private noteProviders(next: CatalogProvider[]): void {
+    if (this.providers.length === 0) return;
+    const at = new Date().toISOString();
+    const now = new Set(next.map((p) => p.id));
+    const added = next.filter((p) => !this.byId.has(p.id)).map((p) => ({ id: p.id, name: p.name, kind: 'added' as const, at }));
+    const removed = this.providers.filter((p) => !now.has(p.id)).map((p) => ({ id: p.id, name: p.name, kind: 'removed' as const, at }));
+    this.changes = [...added, ...removed, ...this.changes].slice(0, 100);
+  }
+
+  status(): { providers: number; syncedAt: string; changes: ProviderChange[] } {
+    return { providers: this.providers.length, syncedAt: this.loadedAt ? new Date(this.loadedAt).toISOString() : '', changes: this.changes };
   }
 
   list(): CatalogProvider[] {

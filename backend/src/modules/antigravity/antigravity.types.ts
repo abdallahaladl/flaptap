@@ -139,6 +139,14 @@ export interface AntigravityChatResponse {
   content: string;
   structuredOutput?: unknown;
   modelUsed: string;
+  /** Set when the provider named another model than the one that was asked for. */
+  modelRequested?: string;
+  /** The company that ran the model, when a router says so. */
+  upstream?: string;
+  /** Settings the provider refused, in words. */
+  adjustments?: string[];
+  /** The engine that failed before this backup answered. */
+  fallbackFrom?: string;
   providerName: string;
   engineId?: string;
   effortUsed: string;
@@ -163,6 +171,10 @@ export interface AntigravityRunLogItem {
   thinkingTokens: number;
   cacheReadTokens: number;
   costUsd?: number;
+  requestedModel?: string;
+  upstream?: string;
+  adjustments?: string;
+  fallbackFrom?: string;
   errorMessage?: string;
   createdAt: string;
 }
