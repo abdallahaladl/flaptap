@@ -32,9 +32,10 @@
     el.innerHTML = all ? global.FlaptapStudyDock.renderProgressDeckHtml({ singular: 'item', plural: 'items', ...labels, total: all, done }) : '';
   }
 
-  /** Minutes below an hour, hours and minutes above it. */
+  /** Full minutes below an hour, hours and minutes above it. Never rounded up: a streak day needs a full minute. */
   function duration(seconds) {
-    const minutes = Math.round((Number(seconds) || 0) / 60);
+    const minutes = Math.floor((Number(seconds) || 0) / 60);
+    if (seconds > 0 && !minutes) return `< ${t('minUnit', { n: 1 })}`;
     return minutes < 60 ? t('minUnit', { n: minutes }) : t('hourUnit', { h: Math.floor(minutes / 60), m: minutes % 60 });
   }
 

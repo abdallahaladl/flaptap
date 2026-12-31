@@ -63,7 +63,10 @@
    - `SqliteService` manages `data/flaptap.sqlite` using Node's native `DatabaseSync` (`node:sqlite`).
    - **Zero Benefit Before Sign-In:** Visitors can browse all UI surfaces, but every value-producing action opens the auth gate before execution (saving and auto-resuming the pending action), and every protected route enforces `requireAuthenticatedUser` (`401 auth_required`) with `WHERE user_id = ?`.
    - `AuthService` handles `scrypt` accounts, `HttpOnly` cookies + Bearer tokens, session revocation, and full account deletion.
-   - `HistoryRepository` & `VocabularyService` power the **Activity & Cache** control center (per-item & global cache clearing, `force` re-extraction, progress reset, bulk operations, JSON backup export) and SRS flashcards (`mastery_level` 0–4).
+   - Browser sessions live only in the `HttpOnly` cookie; page scripts never see or store a token. The API still accepts a Bearer token. Sign-in attempts are limited, changes from another origin are refused, and pages carry a content security policy ([`security.ts`](file:///Users/abdallah/workspace/flaptap/backend/src/core/http/security.ts)).
+   - `HistoryRepository` powers **Progress** and the storage tools in **Settings** (per-item and global cache clearing, progress reset, JSON export). `VocabularyService` runs the review (`mastery_level` 0–4, every answer kept in `review_events`).
+   - A new table that holds personal data is added to the export and to every deletion in `data-lifecycle.service.ts` in the same change.
+   - **Measured Practice Law:** [`practice-ledger.ts`](file:///Users/abdallah/workspace/flaptap/backend/src/core/database/practice-ledger.ts) (`practice_days`) is the only place practice is written, through `addPractice()`. Minutes are measured while something really plays, records or is reviewed (`FlaptapPracticeClock`, `watch-tracker.js`), capped by the server's clock, and never estimated. Days follow the learner's time zone. A day counts towards the streak from one finished item or one full minute; streaks are calculated on read.
 2. **Blink-of-an-Eye Instant Open Path (Minimal Necessary Work Only)**
    - Pasting or opening a media link MUST execute **only** the strictly necessary minimum: auth check, fetch/load the raw transcript, deterministic sentence segmentation, and mount the player + transcript immediately.
    - Never block initial lesson open on AI analysis, AI review, deep lexical extraction, translation, config polling (`fetchShadowingConfig`), chat thread hydration, or vocabulary pre-fetching. Every optional/AI/API-heavy capability MUST run strictly on-demand after the lesson is visible.
@@ -86,34 +89,40 @@
 
 Every AI agent modifying, renaming, or adding any workspace feature MUST follow this taxonomy and naming system so the sidebar stays cohesive, memorable, and scalable as Flaptap grows:
 
-1. **Three-Pillar Scalable Category Architecture**
-   - **Studio** *(Active Speaking & Drill Studios — sessions that open in `/studio`)*:
-     - `Media Hub` (`/`, `media-hub` — unified universal media ingest, upload, millisecond word playback, Deep Lexical Extract workbench, AI Verbatim Review, multi-speaker/ideas/raw views, Coach, translations & 7-format export) · `Dialogues` (`/dialogue`, `dialogue`) · `Phonetics` (`/pronunciation`, `pronunciation`) · `Content Plus` (`/plus`, `content-plus` — turns channels, playlists, courses, Shorts and imported private lists such as Watch Later into tracked courses; every video opens in the studio, one progress record per video is shared by all lists, and saved words go to `Vocabulary`)
-   - **Lab** *(Phrase Extraction & Phrase Authoring Tools)*:
-     - `Phrase Miner` (`/extractor`, `american-extractor`) · `Phrase Builder` (`/library`, `learning-library`)
-   - **Workspace** *(Personal Memory, Progress, Cache & System Control)*:
-     - `Vocabulary` (`/vocabulary`, `vocabulary`) · `Activity` (`/history`, `history`)
-   - **Footer Control Dock:** `AI Engines` (`/ai-engines`; a click opens the switcher, Cmd-click opens the page) and the rail shortcut hint.
-   - **Scaling Rule:** Place any new feature into the pillar matching its **primary user job** (`Studio` = live speaking practice, `Lab` = media/text processing & generation, `Workspace` = personal data, recall & settings). Only create a new category if a pillar grows beyond 4–5 items OR a feature introduces a fundamentally distinct domain (e.g., `Community` or `Curriculum`) with at least 2 sibling items — **never create a 1-item orphan group**.
+1. **Home, three groups and the footer**
+   - **Home** (`/`, `home`): today against the goal, the streak, one next step with its reason, what to continue, new videos, and English today. Database only, no AI call; the outside feeds load afterwards and may be switched off.
+   - **Learn** *(real English to work through)*:
+     - `Media Hub` (`/media`, `media-hub`: any link or file, word-level playback, lenses, coach, translations, export) · `Content Plus` (`/plus`, `content-plus`: channels, playlists, courses, Shorts and imported private lists such as Watch Later as tracked courses; every video opens in the studio, one progress record per video is shared by all lists, and saved words go to `Vocabulary`)
+   - **Practice** *(speaking, phrases and recall)*:
+     - `Speaking` (`/speaking`), a hub with the tabs `Dialogues` (`/dialogue`), `Phonetics` (`/pronunciation`) and `Think Aloud` (`/think`)
+     - `Phrases` (`/phrases`), a hub with the tabs `Phrase Miner` (`/extractor`), `Phrase Builder` (`/library`) and `Phrase Library` (`/phrases/library`, both stores together)
+     - `Vocabulary` (`/vocabulary`): one review queue for words and phrases
+   - **You**: `Progress` (`/progress`, section `history`) · `AI Chat` (`/chat`)
+   - **Footer:** `AI Engines` (`/ai-engines`; a click opens the switcher, Cmd-click opens the page) · `Settings` (`/settings`: preferences, storage, your data).
+   - **Scaling Rule:** Put a new feature into the group of its **primary user job**. A sibling of an existing tool becomes a tab of its hub, not a sidebar item. A new group needs at least two items of a really different kind.
+   - **Settings hold settings, Progress holds history.** Cache, export and deletion controls never go into a learning page.
 
 2. **Brand Naming Contract (Short, Expressive, Parallel)**
    - **1–2 Words, ≤ 15 Characters:** Fits cleanly at `248px` desktop and `212px` tablet width without wrapping or truncation.
-   - **Noun-First Functional Clarity:** Use concrete, memorable studio/tool nouns (`Media Hub`, `Dialogues`, `Phonetics`, `Phrase Miner`, `Phrase Builder`, `Vocabulary`, `Activity`).
+   - **Noun-First Functional Clarity:** Use concrete, memorable studio/tool nouns (`Media Hub`, `Speaking`, `Phrases`, `Phrase Miner`, `Vocabulary`, `Progress`).
    - **Forbidden Patterns:** Never use imperative CTA verbs (`Generate...`, `Create...`), marketing taglines (`Anything to...`), or ampersands (`X & Y`) in sidebar labels.
    - **Cross-Surface Parity:** The sidebar label, topbar breadcrumb, `<title>`, section `<h1>`, `I18N` translations, and collapsed `data-tooltip` MUST all use the same canonical name.
 
 3. **Zero-FOUC Refresh & Sidebar State Integrity**
-   - **Pre-Paint Hydration:** Static HTML in [`index.html`](file:///Users/abdallah/workspace/flaptap/frontend/index.html) MUST NOT hardcode `.active` on the first nav link or leave `#section-lessons` unhidden. Synchronous `<head>` + inline shell scripts resolve `data-sidebar="collapsed"`, active `.sidebar-nav-link`, and visible `<section>` before first paint so hard refreshes (`Cmd+R` / `F5`) never flash or jump focus to item #1.
+   - **Pre-Paint Hydration:** Static HTML in [`index.html`](file:///Users/abdallah/workspace/flaptap/frontend/index.html) MUST NOT hardcode `.active` on a nav link or leave a page's `<section>` unhidden. Synchronous scripts resolve `data-sidebar="collapsed"`, the active `.sidebar-nav-link` and the visible `<section>` before first paint, so a hard refresh never flashes or jumps to item #1.
    - **Focus & Scroll Preservation:** Route sync (`FlaptapRouter.updateDocumentAndChrome`) updates `.active` and `aria-current="page"` and calls `scrollIntoView({ block: 'nearest' })` on initial/popstate load without stealing `document.activeElement`. Keyboard navigation supports `ArrowUp`/`ArrowDown`/`Home`/`End` across links and `Cmd+B` rail toggle.
-   - **Clean URL & Sub-Route Preservation:** All routes and sub-routes (`/feature`, `/feature/subview`, `/feature/:id`) MUST be registered in both [`frontend-routes.ts`](file:///Users/abdallah/workspace/flaptap/backend/src/core/config/frontend-routes.ts) and [`router.js`](file:///Users/abdallah/workspace/flaptap/frontend/router.js), preserving `docId`, `noteId`, and query params across refreshes and canonicalization. Always use root-relative asset paths (`/styles.css`, `/feature.js`).
+   - **One Route List:** Pages, addresses, sub-addresses, old addresses, titles and hubs are registered only in [`routes.js`](file:///Users/abdallah/workspace/flaptap/frontend/shell/routes.js); the server and the browser both read it. Existing addresses keep working: a renamed page keeps its old name in `names` or `MOVED`. Query parameters and ids survive refreshes. Always use root-relative asset paths (`/styles.css`, `/home/home.js`).
 
 4. **Modular Feature Encapsulation & Minimal Topbar**
-   - Every feature lives in an isolated backend module (`backend/src/modules/<feature>/`) and isolated frontend module (`frontend/<feature>/`) talking to the shell solely via `FlaptapWorkspace`, `FlaptapRouter`, `FlaptapAiEngines`, and `FlaptapWordLookup` — never dump large feature code into `frontend/app.js`.
+   - Every feature lives in an isolated backend module (`backend/src/modules/<feature>/`) and an isolated frontend folder (`frontend/<feature>/`) talking to the shell solely via `FlaptapShell` (own pages) or `FlaptapWorkspace` (independent features), `FlaptapRouter`, `FlaptapAiEngines` and `FlaptapWordLookup`. The shell itself lives in `frontend/shell/`; feature code never goes there.
+   - A page's markup is `frontend/<feature>/page.html`, put into `index.html` with `<!-- include … -->`. Its styles and scripts are listed once, in the `<template data-feature="…">` of `index.html`, and load when the page is first opened. Never add a feature's file to the page head.
+   - A page registers with `Shell.feature(section, { open, close })` and loads its data in `open()`. Listeners that reload it check `Shell.isOpen(section)`, so nothing is requested twice at start.
+   - Shared parts first: `.page-head`, `.panel`, `.empty-state`, `.hub-tabs`, `.lesson-card` (`frontend/shell/pages.css`, `widgets.js`). Tools open with a compact header, never a marketing headline.
    - Primary navigation lives exclusively in `.app-sidebar`. Never add horizontal nav tabs into `.workspace-topbar` (reserved for mobile drawer trigger, contextual breadcrumb, and global utilities: streak, UI language, theme, install, account).
 
 ### Real Derived Completion Law
 
-- **Zero Manual Completion Overrides:** Never add container-level "Mark Complete" buttons or toggles on multi-item learning entities (`Phrase Miner` guides, `Phrase Builder` items, `Media Hub`/`Dialogues`/`Phonetics` lessons, or `Activity` rows).
+- **Zero Manual Completion Overrides:** Never add container-level "Mark Complete" buttons or toggles on multi-item learning entities (`Phrase Miner` guides, `Phrase Builder` items, `Media Hub`/`Dialogues`/`Phonetics` lessons, or `Progress` rows).
 - **Strict Child Derivation:** A container is `Completed` (`done`) **if and only if** `totalItems > 0 && completedItems === totalItems` (`progress` when `completedItems > 0`, `new` when `0`). Backend repositories and frontend views must compute completion strictly from checked child items.
 
 ### Studio Layout Invariants
@@ -138,7 +147,7 @@ Flaptap is used on external monitors, MacBooks, laptops, iPads, Android tablets,
    - Check both directions (English and Arabic) and both themes on small and large screens.
 3. **Test it before saying it is done**
    - While working: `npm run audit:screens -- --quick --page=<page>` (nine screens).
-   - Before finishing: `npm run audit:screens -- --page=<page>` on all 27 screens, then again with `--lang=ar --theme=dark`. For a change to shared styles, the shell or the player, leave out `--page`. Split long runs with `--shard=1/3`. It must report `0 problems`.
+   - Before finishing: `npm run audit:screens -- --page=<page>` on all 27 screens, then again with `--lang=ar --theme=dark`. For a change to shared styles, the shell or the player, leave out `--page`. One run opens up to 6 tabs; set `--jobs=N` when several run at once, and split long runs with `--shard=1/3`. It must report `0 problems`.
    - The audit cannot judge beauty: also open the page in a browser at a phone, a tablet, a laptop and a monitor size, use it, and look at it.
    - A new page, dialog, drawer or state is added to the page list in [`scripts/audit_screens.js`](file:///Users/abdallah/workspace/flaptap/scripts/audit_screens.js) in the same change.
    - The final report names the sizes that were checked and anything that was not.
@@ -148,8 +157,8 @@ Flaptap is used on external monitors, MacBooks, laptops, iPads, Android tablets,
 ## 6. Verification & Hygiene
 
 - Typecheck & build: `npm run build` (`cd backend && npm run build`)
-- Offline timing unit suite: `npm run test:timing`
-- Feature unit suites: `npm run test:extractor:unit` · `npm run test:content-plus:unit` · `npm run test:media-hub:unit` · `npm run test:lenses:unit` · `npm run test:ai-engines:unit`
+- All unit suites, offline: `npm test` (one suite: `npm test -- <name>`)
+- Browser journeys: `npm run test:e2e`. They run on an isolated server with a temporary database (`scripts/lib/test_server.js`), stored transcripts and `scripts/fixtures/mock_ai_provider.js`. A test never talks to port 3333, a real account, or YouTube.
 - Every page on every screen: `npm run audit:screens` (section 5)
-- Full production E2E suite: `npm run test:e2e`
+- A new route, table, page or user journey comes with its check in the same change.
 - Never commit `.env`, API keys, `data/*.sqlite*`, or temporary artifacts.

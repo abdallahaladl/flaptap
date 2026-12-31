@@ -14,18 +14,20 @@ Learn real spoken American English from videos, playlists, generated dialogues a
 
 ## What it does
 
-**Studio**
-- **Media Hub** (`/`): open a video or upload, and practice it sentence by sentence with exact word timing. Translations, coaching and lenses run only when you ask for them.
-- **Dialogues** (`/dialogue`) and **Phonetics** (`/pronunciation`): generate realistic conversations and pronunciation workouts.
-- **Think Aloud** (`/think`): timed speaking practice.
+**Home** (`/`) shows today's measured minutes against your goal, your streak, one next step, what to continue, and new videos from the channels you follow.
+
+**Learn**
+- **Media Hub** (`/media`): open a video or upload, and practice it sentence by sentence with exact word timing. Translations, coaching and lenses run only when you ask for them.
 - **Content Plus** (`/plus`): turn channels, playlists, courses, Shorts and saved lists such as Watch Later into courses, with progress for every video.
 
-**Lab**
-- **Phrase Miner** (`/extractor`): pull idioms, phrasal verbs and connected speech out of a video, article, file or screenshot.
-- **Phrase Builder** (`/library`): build phrase sets around a topic.
+**Practice**
+- **Speaking** (`/speaking`): Dialogues, Phonetics and Think Aloud.
+- **Phrases** (`/phrases`): Phrase Miner pulls idioms, phrasal verbs and connected speech out of a video, article, file or screenshot. Phrase Builder builds sets around a topic. Phrase Library holds both.
+- **Vocabulary** (`/vocabulary`): saved words and phrases in one spaced review.
 
-**Workspace**
-- **AI Chat**, **Vocabulary** with spaced repetition, and **Activity** with progress, cache control and export.
+**You**
+- **Progress** (`/progress`): minutes of listening, speaking and recall, measured while you practice and never estimated.
+- **AI Chat** (`/chat`) and **Settings** (`/settings`) for goal, languages, storage, export and deletion.
 
 **Player**: Theater, Mirror, Focus, Minimal and Cinema layouts share one player that never reloads. The interface is available in English, Arabic (RTL), Spanish, French, German and Turkish.
 
@@ -64,6 +66,7 @@ On macOS, `npm run prod:start`, `prod:restart` and `prod:status` run Flaptap as 
 backend/src/core/       database, configuration, captions, sentence segmentation
 backend/src/modules/    one folder per feature; ai-engines and antigravity run all AI requests
 frontend/               plain HTML, CSS and JavaScript, one folder per feature
+frontend/shell/         navigation, addresses, sign-in and the parts every page shares
 skills/                 Python helpers for captions and audio
 scripts/                tests and maintenance scripts
 data/                   local database and caches (never committed)
@@ -74,11 +77,9 @@ data/                   local database and caches (never committed)
 ## Tests
 
 ```bash
-npm run test:ai-engines:unit
-npm run test:media-hub:unit
-npm run test:lenses:unit
-npm run test:content-plus:unit
-npm run test:timing
+npm test                # all unit suites, offline
+npm run test:e2e        # real journeys in a headless browser
+npm run audit:screens   # every page on 27 screens
 ```
 
-The unit suites run offline. `npm run test:e2e` needs a running server and a working AI engine.
+All of them start their own server with a temporary database and a stand-in AI provider. No account, API key or running Flaptap is needed.
