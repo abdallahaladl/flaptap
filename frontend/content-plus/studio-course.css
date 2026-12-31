@@ -15,7 +15,7 @@
 [dir="rtl"] .course-place::after { background: linear-gradient(to left, var(--ap-blue) calc(var(--done, 0) * 100%), var(--ap-fill-hover) 0); }
 
 /* The place in the course matters more here than words per minute. */
-.st-lead:has(.course-bar:not([hidden])) .studio-meta-creator ~ * { display: none; }
+.st-lead:has(.course-bar:not([hidden])) .studio-meta-creator ~ :where(.studio-meta-sep, .studio-meta-stat, .cefr-pill, .studio-review-pill) { display: none; }
 
 /* ---- The list ---- */
 
@@ -47,7 +47,7 @@
 
 /* ---- A video without a transcript yet ---- */
 
-.studio-body .studio-canvas:has(.course-empty, .studio-pending-transcript-card) .canvas-header-dock { display: none; }
+.studio-body .studio-canvas[data-no-transcript] .canvas-header-dock { display: none; }
 .course-empty { display: grid; justify-items: center; gap: 10px; max-width: 380px; margin: 12vh auto 0; padding: 24px; text-align: center; }
 .course-empty h2 { margin: 0; font: 600 20px/1.25 var(--ap-font-display); letter-spacing: -0.015em; text-wrap: balance; }
 .course-empty p { margin: 0 0 6px; color: var(--ap-text-secondary); font: 400 14px/1.5 var(--ap-font-text); text-wrap: pretty; }

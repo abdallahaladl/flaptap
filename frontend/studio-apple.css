@@ -28,7 +28,7 @@
 }
 
 /* Base Canvas & Zero Paper Grain */
-html:has(.studio-body),
+html:root,
 .studio-body {
   background: var(--ap-canvas);
   color: var(--ap-text-primary);

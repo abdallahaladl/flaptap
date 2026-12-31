@@ -2933,6 +2933,7 @@
     const speakers = TT ? TT.getSpeakersList(item) : [];
     const showSpkChipOnLines = speakers.length > 1;
     const activeIdx = studioState.activeSentence?.index || null;
+    sentContainer.closest('.studio-canvas').toggleAttribute('data-no-transcript', sentences.length === 0);
 
     if (sentences.length === 0 && !item.id && window.FlaptapStudioCourse?.isOpen()) {
       sentContainer.innerHTML = window.FlaptapStudioCourse.emptyTranscriptHtml();

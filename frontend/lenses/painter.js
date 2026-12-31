@@ -32,6 +32,9 @@
       document.querySelectorAll('.has-lens-marks').forEach((line) => line.classList.remove('has-lens-marks'));
       painted.forEach((word) => unpaint(word));
       painted = new Set();
+    } else {
+      // The captions replace their words with every line.
+      painted.forEach((word) => word.isConnected || painted.delete(word));
     }
     if (!findings.length) return;
 
@@ -59,20 +62,21 @@
     words.forEach((word, i) => {
       const own = phrase(word);
       if (!own) return;
-      word.classList.toggle('is-lens-start', phrase(words[i - 1]) !== own);
+      const isStart = phrase(words[i - 1]) !== own;
+      word.classList.toggle('is-lens-start', isStart);
       word.classList.toggle('is-lens-end', phrase(words[i + 1]) !== own);
-      if (phrase(words[i - 1]) !== own) addTab(word);
+      if (!isStart) return;
+      addTab(word);
       // Lines with boxes stand further apart, so a tab never touches the line above.
-      if (phrase(words[i - 1]) !== own) block(word).classList.add('has-lens-marks');
+      block(word).classList.add('has-lens-marks');
     });
   }
 
-  /** The paragraph around a word, so all of its lines keep the same distance. */
-  function block(word) {
-    let el = word.parentElement;
-    while (getComputedStyle(el).display === 'inline') el = el.parentElement;
-    return el;
-  }
+  /**
+   * The paragraph around a word, so all of its lines keep the same distance. Found by its tag:
+   * asking for a computed style between two changes restyles the page once per phrase.
+   */
+  const block = (word) => word.closest('p, div, li') || word.parentElement;
 
   /** The handle that opens the whole phrase. The words under it keep their own click. */
   function addTab(word) {

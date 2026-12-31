@@ -581,6 +581,35 @@ async function run() {
     await page.click('#studio-search-clear');
     ok('Live in-transcript search highlights match and updates counter');
 
+    // The studio must stay fast however long the lesson is, so this counts work and not time.
+    const restyles = async () => (await page.metrics()).RecalcStyleCount;
+    const phraseCount = await page.evaluate(() => {
+      const { state, updateView } = window.FlaptapLensStore;
+      const words = [...document.querySelectorAll('.sentence-driller-card .studio-word[data-start-ms]')];
+      state.findings = words.map((word, i) => ({
+        id: `speed${i}`, lensId: state.lenses[0].id, termKey: `speed${i}`, quote: word.textContent,
+        startMs: Number(word.dataset.startMs), endMs: Number(word.dataset.endMs),
+      }));
+      updateView(() => {});
+      return words.length;
+    });
+    await page.waitForFunction((n) => document.querySelectorAll('.sentence-driller-card .lens-tab').length === n, { timeout: 5000 }, phraseCount);
+    const beforePaint = await restyles();
+    await page.evaluate(() => window.FlaptapLensPainter.paint());
+    const paintRestyles = (await restyles()) - beforePaint;
+    assert.ok(phraseCount >= 8 && paintRestyles < phraseCount / 2, `Painting ${phraseCount} phrases restyled the page ${paintRestyles} times`);
+
+    await page.tracing.start({ categories: ['devtools.timeline'] });
+    await page.evaluate(() => {
+      document.getElementById('live-lines').append(document.createElement('span'));
+      return getComputedStyle(document.body).color;
+    });
+    const trace = JSON.parse(Buffer.from(await page.tracing.stop()).toString()).traceEvents;
+    const styleRuns = trace.filter((e) => e.name === 'UpdateLayoutTree' && e.args.elementCount !== undefined);
+    const largestRestyle = Math.max(0, ...styleRuns.map((e) => e.args.elementCount));
+    assert.ok(styleRuns.length > 0 && largestRestyle < 100, `Adding one element restyled ${largestRestyle} others: look for :has() on html, body or a large container`);
+    ok(`Painting ${phraseCount} phrases forces ${paintRestyles} restyles, and one new element restyles ${largestRestyle} elements`);
+
     // Verify lazy rendering (Read paragraphs not rendered while in Shadow mode) & zero duplicate toolbar
     const initialLazyAudit = await page.evaluate(() => ({
       noReaderToolbar: !document.getElementById('studio-reader-toolbar'),

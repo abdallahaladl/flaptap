@@ -1175,7 +1175,7 @@ body.is-studio-resizing .video-zoom-surface {
     box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.14), var(--ap-specular);
   }
 
-  .studio-body:has(.studio-workspace[data-mobile-layout="scroll-dock"]) .floating-jump-pill {
+  .studio-body .studio-workspace[data-mobile-layout="scroll-dock"] ~ .floating-jump-pill {
     bottom: calc(var(--studio-bottom-dock-h, 132px) + 14px + env(safe-area-inset-bottom));
   }
 
@@ -1214,7 +1214,7 @@ body.is-studio-resizing .video-zoom-surface {
     box-shadow: 0 0 0 2px var(--ap-blue-ring), var(--ap-shadow-card);
   }
 
-  .studio-body:has(.studio-workspace[data-mobile-layout="zen"]) .floating-jump-pill {
+  .studio-body .studio-workspace[data-mobile-layout="zen"] ~ .floating-jump-pill {
     bottom: calc(var(--studio-bottom-dock-h, 124px) + 14px);
   }
 }
@@ -1652,7 +1652,7 @@ body.is-studio-resizing .video-zoom-surface {
     min-height: 0 !important;
   }
 
-.studio-body:has(.studio-workspace[data-video-hidden="1"]:not([data-video-float="1"]):not([data-has-video="1"])) .floating-jump-pill {
+.studio-body .studio-workspace[data-video-hidden="1"]:not([data-video-float="1"]):not([data-has-video="1"]) ~ .floating-jump-pill {
     bottom: 124px;
   }
 }
@@ -1718,7 +1718,7 @@ body.is-studio-resizing .video-zoom-surface {
     min-height: 0;
   }
 
-.studio-body:has(.studio-workspace[data-layout="reader-only"][data-has-video="0"]:not([data-video-float="1"])) .floating-jump-pill {
+.studio-body .studio-workspace[data-layout="reader-only"][data-has-video="0"]:not([data-video-float="1"]) ~ .floating-jump-pill {
     bottom: 124px;
   }
 
@@ -1765,19 +1765,19 @@ body.is-studio-resizing .video-zoom-surface {
 }
 
 @media (min-width: 1200px) and (max-width: 1620px) and (min-height: 551px) {
-  html:not([data-ai-chat-mode="split"]) .studio-body:has(.studio-workspace[data-layout="reader-only"]) .studio-meta-creator,
-  html:not([data-ai-chat-mode="split"]) .studio-body:has(.studio-workspace[data-video-hidden="1"]) .studio-meta-creator {
+  html:not([data-ai-chat-mode="split"]) .studio-topbar:has(~ .studio-workspace[data-layout="reader-only"]) .studio-meta-creator,
+  html:not([data-ai-chat-mode="split"]) .studio-topbar:has(~ .studio-workspace[data-video-hidden="1"]) .studio-meta-creator {
     max-width: 110px;
   }
 
-  html:not([data-ai-chat-mode="split"]) .studio-body:has(.studio-workspace[data-layout="reader-only"]) .studio-meta-line #studio-platform-badge,
-  html:not([data-ai-chat-mode="split"]) .studio-body:has(.studio-workspace[data-layout="reader-only"]) .studio-meta-line #studio-review-status-pill,
-  html:not([data-ai-chat-mode="split"]) .studio-body:has(.studio-workspace[data-layout="reader-only"]) .studio-meta-line .studio-meta-sep,
-  html:not([data-ai-chat-mode="split"]) .studio-body:has(.studio-workspace[data-layout="reader-only"]) .studio-progress-fraction,
-  html:not([data-ai-chat-mode="split"]) .studio-body:has(.studio-workspace[data-video-hidden="1"]) .studio-meta-line #studio-platform-badge,
-  html:not([data-ai-chat-mode="split"]) .studio-body:has(.studio-workspace[data-video-hidden="1"]) .studio-meta-line #studio-review-status-pill,
-  html:not([data-ai-chat-mode="split"]) .studio-body:has(.studio-workspace[data-video-hidden="1"]) .studio-meta-line .studio-meta-sep,
-  html:not([data-ai-chat-mode="split"]) .studio-body:has(.studio-workspace[data-video-hidden="1"]) .studio-progress-fraction {
+  html:not([data-ai-chat-mode="split"]) .studio-topbar:has(~ .studio-workspace[data-layout="reader-only"]) .studio-meta-line #studio-platform-badge,
+  html:not([data-ai-chat-mode="split"]) .studio-topbar:has(~ .studio-workspace[data-layout="reader-only"]) .studio-meta-line #studio-review-status-pill,
+  html:not([data-ai-chat-mode="split"]) .studio-topbar:has(~ .studio-workspace[data-layout="reader-only"]) .studio-meta-line .studio-meta-sep,
+  html:not([data-ai-chat-mode="split"]) .studio-topbar:has(~ .studio-workspace[data-layout="reader-only"]) .studio-progress-fraction,
+  html:not([data-ai-chat-mode="split"]) .studio-topbar:has(~ .studio-workspace[data-video-hidden="1"]) .studio-meta-line #studio-platform-badge,
+  html:not([data-ai-chat-mode="split"]) .studio-topbar:has(~ .studio-workspace[data-video-hidden="1"]) .studio-meta-line #studio-review-status-pill,
+  html:not([data-ai-chat-mode="split"]) .studio-topbar:has(~ .studio-workspace[data-video-hidden="1"]) .studio-meta-line .studio-meta-sep,
+  html:not([data-ai-chat-mode="split"]) .studio-topbar:has(~ .studio-workspace[data-video-hidden="1"]) .studio-progress-fraction {
     display: none;
   }
 }
