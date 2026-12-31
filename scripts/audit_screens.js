@@ -16,13 +16,11 @@
  */
 const puppeteer = require('puppeteer');
 const { DatabaseSync } = require('node:sqlite');
-const { spawn } = require('child_process');
 const fs = require('fs');
-const net = require('net');
 const os = require('os');
 const path = require('path');
+const { ROOT, registerAccount, startTestServer } = require('./lib/test_server');
 
-const ROOT = path.join(__dirname, '..');
 const OUT_DIR = path.join(ROOT, 'data', 'audit_screenshots');
 
 /** Sizes are what the page really gets, in CSS pixels, with the browser's own bars showing. */
@@ -272,62 +270,9 @@ const args = Object.fromEntries(
 const listArg = (value) => (typeof value === 'string' ? value.split(',').filter(Boolean) : null);
 const matches = (name, wanted) => !wanted || wanted.some((w) => name.includes(w));
 
-function freePort() {
-  return new Promise((resolve) => {
-    const s = net.createServer();
-    s.listen(0, '127.0.0.1', () => {
-      const { port } = s.address();
-      s.close(() => resolve(port));
-    });
-  });
-}
-
-async function startIsolatedServer() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaptap-screens-'));
-  const dbPath = path.join(dir, 'audit.sqlite');
-  const source = path.join(ROOT, 'data', 'flaptap.sqlite');
-  if (fs.existsSync(source)) {
-    const src = new DatabaseSync(source, { readOnly: true });
-    src.exec(`VACUUM INTO '${dbPath.replace(/'/g, "''")}'`);
-    src.close();
-  }
-  const port = await freePort();
-  const server = spawn(process.execPath, [path.join(ROOT, 'backend', 'dist', 'main.js')], {
-    cwd: path.join(ROOT, 'backend'),
-    env: {
-      ...process.env,
-      PORT: String(port),
-      HOST: '127.0.0.1',
-      NODE_ENV: 'development',
-      FLAPTAP_SQLITE_PATH: dbPath,
-      FLAPTAP_LIVE_TRANSCRIPTS: 'off',
-      FLAPTAP_GUARD_STATE_PATH: path.join(dir, 'guard.json'),
-    },
-    stdio: 'ignore',
-  });
-  const base = `http://127.0.0.1:${port}`;
-  const stop = () => {
-    server.kill('SIGTERM');
-    fs.rmSync(dir, { recursive: true, force: true });
-  };
-  for (let i = 0; ; i++) {
-    try {
-      if ((await fetch(`${base}/api/auth/me`)).ok) break;
-    } catch {}
-    if (i > 100) {
-      stop();
-      throw new Error('The audit server did not start. Run `npm run build` first.');
-    }
-    await new Promise((r) => setTimeout(r, 150));
-  }
-  const account = { email: `screens.${Date.now()}@flaptap.test`, password: `Audit-${Date.now()}-x`, name: 'Screen Audit' };
-  const auth = await (
-    await fetch(`${base}/api/auth/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(account),
-    })
-  ).json();
+async function startAuditServer() {
+  const { base, dbPath, stop } = await startTestServer({ copyData: true });
+  const auth = await registerAccount(base, 'Screen Audit');
 
   // Give the test account the busiest account's content, inside the temporary copy only.
   const db = new DatabaseSync(dbPath);
@@ -408,7 +353,7 @@ async function run() {
   const screens = SCREENS.filter((s) => matches(s.name, listArg(args.screen)) && (!args.quick || s.quick));
   const langs = listArg(args.lang) || ['en'];
   const themes = listArg(args.theme) || ['light'];
-  const env = await startIsolatedServer();
+  const env = await startAuditServer();
   const pages = buildPages(env.ids).filter((p) => matches(p.name, listArg(args.page)));
   fs.mkdirSync(OUT_DIR, { recursive: true });
   const browser = await puppeteer.launch({ headless: true });

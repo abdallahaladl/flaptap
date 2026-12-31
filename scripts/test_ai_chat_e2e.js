@@ -2,7 +2,9 @@
 
 const assert = require('assert');
 
-const BASE_URL = process.env.FLAPTAP_BASE_URL || 'http://localhost:3333';
+const { withTestServer } = require('./lib/test_server');
+
+let BASE_URL = '';
 
 async function registerUser(email, name, password = 'Password123!') {
   const res = await fetch(`${BASE_URL}/api/auth/register`, {
@@ -165,7 +167,10 @@ async function run() {
   console.log('\n🎉 AI Chat End-to-End Verification PASSED!\n');
 }
 
-run().catch((err) => {
+withTestServer((base) => {
+  BASE_URL = base;
+  return run();
+}).catch((err) => {
   console.error('❌ AI Chat E2E Failed:', err);
   process.exit(1);
 });

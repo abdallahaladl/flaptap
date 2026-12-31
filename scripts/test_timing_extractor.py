@@ -193,8 +193,11 @@ def test_fetch_youtube_transcript_mocked():
 
     orig_oembed = extractor._fetch_oembed
     orig_api = sys.modules.get("youtube_transcript_api")
+    orig_flag = os.environ.get("FLAPTAP_LIVE_TRANSCRIPTS")
 
     try:
+        # Both network calls are replaced below, so nothing leaves this computer.
+        os.environ["FLAPTAP_LIVE_TRANSCRIPTS"] = "on"
         extractor._fetch_oembed = lambda vid: {"title": "Test Title", "creator": "Test Creator"}
         sys.modules["youtube_transcript_api"] = types.SimpleNamespace(
             YouTubeTranscriptApi=lambda: FakeApi()
@@ -214,6 +217,10 @@ def test_fetch_youtube_transcript_mocked():
             sys.modules["youtube_transcript_api"] = orig_api
         else:
             sys.modules.pop("youtube_transcript_api", None)
+        if orig_flag is None:
+            os.environ.pop("FLAPTAP_LIVE_TRANSCRIPTS", None)
+        else:
+            os.environ["FLAPTAP_LIVE_TRANSCRIPTS"] = orig_flag
     print("✅ Verbatim transcript extraction pipeline — cues, sentences, and words assembled")
 
 

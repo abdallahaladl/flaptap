@@ -21,7 +21,9 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const BASE_URL = process.env.FLAPTAP_URL || 'http://127.0.0.1:3333';
+const { withTestServer } = require('./lib/test_server');
+
+let BASE_URL = '';
 const SCREENSHOT_DIR = path.join(os.tmpdir(), 'flaptap-ll-e2e');
 
 let failures = 0;
@@ -729,15 +731,18 @@ async function runE2E() {
   if (failures === 0) {
     console.log('🎉 ALL LEARNING LIBRARY E2E TESTS PASSED (100% GREEN)');
     console.log('==================================================\n');
-    process.exit(0);
+    return;
   } else {
     console.error(`💥 ${failures} LEARNING LIBRARY E2E TEST(S) FAILED`);
     console.log('==================================================\n');
-    process.exit(1);
+    process.exitCode = 1;
   }
 }
 
-runE2E().catch((err) => {
+withTestServer((base) => {
+  BASE_URL = base;
+  return runE2E();
+}).catch((err) => {
   console.error('Fatal E2E error:', err);
   process.exit(1);
 });

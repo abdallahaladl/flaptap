@@ -6,7 +6,9 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 
-const BASE_URL = process.env.FLAPTAP_URL || 'http://localhost:3333';
+const { withTestServer } = require('./lib/test_server');
+
+let BASE_URL = '';
 const SCREENSHOT_DIR =
   process.env.FLAPTAP_E2E_SCREENSHOT_DIR ||
   path.join(os.tmpdir(), 'flaptap-e2e-screenshots');
@@ -1709,7 +1711,10 @@ async function runProductionE2ETest() {
   }
 }
 
-runProductionE2ETest().catch((error) => {
+withTestServer((base) => {
+  BASE_URL = base;
+  return runProductionE2ETest();
+}).catch((error) => {
   console.error('E2E Verification Failed:', error.message);
   process.exit(1);
 });

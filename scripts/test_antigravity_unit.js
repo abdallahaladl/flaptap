@@ -143,8 +143,15 @@ Claude and GPT models  Five Hour Limit Remaining  disabled
   check(resultEvt?.type === 'result' && resultEvt.result.usage.total_tokens === 42, 'Parsed stream-json result');
 
   // 6. Binary resolution check (never picks ~/.gemini/antigravity/bin/agy wrapper)
+  // A stand-in program, so the result never depends on what this computer has installed or how busy it is.
+  const binDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaptap-agy-'));
+  const wrapperDir = path.join(binDir, '.gemini', 'antigravity', 'bin');
+  fs.mkdirSync(wrapperDir, { recursive: true });
+  for (const dir of [binDir, wrapperDir]) fs.writeFileSync(path.join(dir, 'agy'), '#!/bin/sh\necho 1.5.24\n', { mode: 0o755 });
+  process.env.ANTIGRAVITY_CLI_PATH = path.join(binDir, 'agy');
   const runner = new AntigravityCliRunner();
   const resolvedPath = runner.resolveBinaryPath(true);
+  check(resolvedPath === path.join(binDir, 'agy'), 'The configured program is used first');
   check(
     resolvedPath && !resolvedPath.includes(`${path.sep}.gemini${path.sep}antigravity${path.sep}bin`),
     `Resolved real Antigravity CLI binary (${resolvedPath})`,
@@ -210,6 +217,7 @@ Claude and GPT models  Five Hour Limit Remaining  disabled
 
   sqlite.onModuleDestroy();
   fs.rmSync(tmpDir, { recursive: true, force: true });
+  fs.rmSync(binDir, { recursive: true, force: true });
 
   console.log(`\n✅ All ${passed} Antigravity unit assertions passed!\n`);
 }
