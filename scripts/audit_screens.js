@@ -243,10 +243,20 @@ function inspectPage(touch) {
       const t = topAt(x, y);
       return Boolean(t) && (el === t || el.contains(t) || Boolean(wrap && wrap.contains(t)));
     };
-    /** The same, but an open window over the edge of a control does not make the control small. */
+    /** A control scrolled partly under a sticky bar comes free by scrolling back, if there is room to. */
+    const underBar = (t) => {
+      let bar = t;
+      while (bar && css(bar).position !== 'sticky') bar = bar.parentElement;
+      if (!bar || bar.contains(el)) return false;
+      for (let p = el.parentElement; p; p = p.parentElement) if (p.scrollTop >= 20) return true;
+      return false;
+    };
+    /** The same, but an open window or a sticky bar over the edge of a control does not make the control small. */
     const reaches = (x, y) => {
-      const open = topAt(x, y)?.closest('dialog, [role=dialog], [role=menu], [popover]');
-      return hits(x, y) || Boolean(open && !open.contains(el));
+      if (hits(x, y)) return true;
+      const t = topAt(x, y);
+      const open = t?.closest('dialog, [role=dialog], [role=menu], [popover]');
+      return Boolean(open && !open.contains(el)) || (y < cy && underBar(t));
     };
     const top = topAt(cx, cy);
     if (top && !hits(cx, cy) && !top.contains(el)) {
