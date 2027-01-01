@@ -39,7 +39,7 @@
       .map((l) => {
         const { done, total } = store.progress(l.id);
         const on = !view.hiddenLenses.has(l.id);
-        return `<button type="button" class="lens-chip" data-rail-lens="${escapeHtml(l.id)}" aria-pressed="${on}" style="--lens:${l.color};--part:${part(done, total)}" title="${on ? 'Hide' : 'Show'} ${escapeHtml(l.name)} · ${done} of ${total} studied"><i class="lens-ring${done === total ? ' is-full' : ''}"></i>${escapeHtml(l.name)}<span class="ltr-num">${done}/${total}</span></button>`;
+        return `<button type="button" class="lens-chip" data-rail-lens="${escapeHtml(l.id)}" aria-pressed="${on}" style="--lens:${l.color};--part:${part(done, total)}" title="${on ? 'Hide' : 'Show'} ${escapeHtml(l.name)} · ${done} of ${total} learned"><i class="lens-ring${done === total ? ' is-full' : ''}"></i>${escapeHtml(l.name)}<span class="ltr-num">${done}/${total}</span></button>`;
       })
       .join('');
     const scrollLeft = rail.querySelector('.lens-chips')?.scrollLeft || 0;
@@ -58,11 +58,11 @@
 
   const part = (done, total) => `${total ? Math.round((done / total) * 100) : 0}%`;
 
-  /** How much of everything found in this video has been studied. */
+  /** How much of everything found in this video has been learned. */
   function renderStudied() {
     const { done, total } = store.progress();
     return `
-      <div class="lens-studied" role="progressbar" aria-label="Studied items" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}" title="${done} of ${total} items studied in this video" style="--part:${part(done, total)}">
+      <div class="lens-studied" role="progressbar" aria-label="Learned items" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}" title="${done} of ${total} items learned in this video" style="--part:${part(done, total)}">
         ${icon(done === total ? 'trophy' : 'circle-check')}<b class="ltr-num">${done}/${total}</b><i></i>
       </div>`;
   }
@@ -94,7 +94,7 @@
       <div class="lf-group"><h4>Level</h4><div class="lf-pills">${pills('levels', 'cefr', store.LEVELS)}</div></div>
       <div class="lf-group"><h4>Style</h4><div class="lf-pills">${pills('registers', 'register', store.REGISTERS)}</div></div>
       <div class="lf-foot">
-        <label class="lc-switch"><input type="checkbox" data-filter-known ${view.hideKnown ? 'checked' : ''} /><span>Hide studied</span></label>
+        <label class="lc-switch"><input type="checkbox" data-filter-known ${view.hideKnown ? 'checked' : ''} /><span>Hide learned</span></label>
         <button type="button" class="lc-link" data-filter-reset>Show all</button>
       </div>`;
   }
@@ -142,7 +142,7 @@
     const known = store.state.known.has(first.termKey);
     return `
       <li class="${known ? 'is-studied' : ''}" style="${store.lensStyle(first.lensId)}">
-        <button type="button" class="ll-check" role="checkbox" aria-checked="${known}" data-list-check="${escapeHtml(first.termKey)}" aria-label="Studied: ${escapeHtml(first.quote)}" title="${known ? 'Studied' : 'Mark as studied'}"><i>${icon('check')}</i></button>
+        <button type="button" class="ll-check" role="checkbox" aria-checked="${known}" data-list-check="${escapeHtml(first.termKey)}" aria-label="Learned: ${escapeHtml(first.quote)}" title="${known ? 'Learned' : 'Mark as learned'}"><i class="lens-tick">${window.FlaptapCheck.ICON_SVG}</i></button>
         <button type="button" class="ll-open" data-list-item="${first.id}">
         <span class="ll-main"><strong dir="ltr">${escapeHtml(first.quote)}</strong>${card ? `<span dir="auto">${escapeHtml(card.gloss || card.meaning)}</span>` : ''}</span>
         <span class="ll-side ltr-num">${group.length > 1 ? `<b>×${group.length}</b>` : ''}${first.cefr ? `<em>${first.cefr}</em>` : ''}${composer.formatClock(first.startMs)}</span>
@@ -211,7 +211,9 @@
     if (check) {
       const key = check.dataset.listCheck;
       store.setKnown(key, !store.state.known.has(key)).catch((err) => bridge().showToast(err?.message || 'That did not work. Try again.'));
-      document.querySelector(`[data-list-check="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
+      const redrawn = document.querySelector(`[data-list-check="${CSS.escape(key)}"]`);
+      redrawn?.focus({ preventScroll: true });
+      window.FlaptapCheck.animate(redrawn, store.state.known.has(key));
       return undefined;
     }
     const row = e.target.closest('[data-list-item]');

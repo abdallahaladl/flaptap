@@ -87,7 +87,7 @@
     tab.type = 'button';
     tab.className = 'lens-tab';
     tab.title = `Open “${finding.quote}”`;
-    tab.setAttribute('aria-label', `${store.getLens(finding.lensId).name}: ${finding.quote}${known ? ', studied' : ''}`);
+    tab.setAttribute('aria-label', `${store.getLens(finding.lensId).name}: ${finding.quote}${known ? ', learned' : ''}`);
     tab.innerHTML = window.FlaptapIcon(known ? 'check' : 'plus');
     word.append(tab);
   }

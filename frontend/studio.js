@@ -1038,7 +1038,7 @@
 
     // 7. What happens after each sentence
     syncFlowButtonDom();
-    document.dispatchEvent(new CustomEvent('flaptap:playback-state', { detail: { isPlaying } }));
+    document.dispatchEvent(new CustomEvent('flaptap:playback-state', { detail: { isPlaying, rangeKey: studioState.activeRange?.rangeKey || '' } }));
   }
 
   /** What can happen when a sentence ends. The popup shows them in this order. */

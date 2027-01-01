@@ -55,7 +55,7 @@
     try {
       saved = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') || {};
     } catch {}
-    return { loop: saved.loop === true, view: String(saved.view || 'meaning'), sort: String(saved.sort || 'time') };
+    return { loop: saved.loop === true, sort: String(saved.sort || 'time') };
   }
 
   function setPref(name, value) {
@@ -315,7 +315,7 @@
     return `--lens:${color};--lens-ink:${inkOn(color)}`;
   };
 
-  /** Studied and total items, for one lens or for all of them. */
+  /** Learned and total items, for one lens or for all of them. */
   function progress(lensId) {
     const items = groupItems(state.findings.filter((f) => (lensId ? f.lensId === lensId : getLens(f.lensId))));
     return { done: items.filter(([f]) => state.known.has(f.termKey)).length, total: items.length };

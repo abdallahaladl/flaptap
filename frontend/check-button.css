@@ -8,10 +8,10 @@
   --ft-chk-size: 28px;
   --ft-chk-icon-size: 15px;
 
-  --ft-chk-border: rgba(0, 0, 0, 0.17);
-  --ft-chk-bg: rgba(0, 0, 0, 0.02);
-  --ft-chk-ink: rgba(29, 29, 31, 0.44);
-  --ft-chk-idle-opacity: 0.48;
+  --ft-chk-border: rgba(22, 163, 106, 0.5);
+  --ft-chk-bg: rgba(22, 163, 106, 0.07);
+  --ft-chk-ink: #16A36A;
+  --ft-chk-idle-opacity: 0.34;
 
   --ft-chk-hover-border: #16A36A;
   --ft-chk-hover-bg: rgba(22, 163, 106, 0.11);
@@ -21,16 +21,14 @@
   --ft-chk-checked-bg-hover: #116D45;
   --ft-chk-checked-border: #158052;
   --ft-chk-checked-ink: #FFFFFF;
-  --ft-chk-halo: rgba(22, 163, 106, 0.17);
-  --ft-chk-ripple: rgba(22, 163, 106, 0.44);
   --ft-chk-focus: rgba(0, 113, 227, 0.35);
 }
 
 [data-theme="dark"] {
-  --ft-chk-border: rgba(255, 255, 255, 0.25);
-  --ft-chk-bg: rgba(255, 255, 255, 0.045);
-  --ft-chk-ink: rgba(235, 235, 245, 0.56);
-  --ft-chk-idle-opacity: 0.58;
+  --ft-chk-border: rgba(52, 211, 153, 0.5);
+  --ft-chk-bg: rgba(52, 211, 153, 0.1);
+  --ft-chk-ink: #34D399;
+  --ft-chk-idle-opacity: 0.4;
 
   --ft-chk-hover-border: #28C87A;
   --ft-chk-hover-bg: rgba(40, 200, 122, 0.16);
@@ -40,8 +38,6 @@
   --ft-chk-checked-bg-hover: #1C9460;
   --ft-chk-checked-border: rgba(52, 211, 153, 0.44);
   --ft-chk-checked-ink: #FFFFFF;
-  --ft-chk-halo: rgba(48, 209, 88, 0.22);
-  --ft-chk-ripple: rgba(52, 211, 153, 0.52);
   --ft-chk-focus: rgba(10, 132, 255, 0.46);
 }
 
@@ -62,15 +58,10 @@
   }
 }
 
-@keyframes ftCheckRipple {
-  0% {
-    opacity: 0.65;
-    transform: scale(0.9);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.62);
-  }
+@keyframes ftCheckSparks {
+  0% { opacity: 0; transform: scale(0.45); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.12) rotate(14deg); }
 }
 
 @keyframes ftCheckDraw {
@@ -105,7 +96,8 @@
   min-width: var(--ft-chk-size);
   padding: 0;
   border-radius: 50%;
-  border: 1.75px solid var(--ft-chk-border);
+  border: 2px solid var(--ft-chk-border);
+  --spark: var(--ft-chk-checked-bg);
   background: var(--ft-chk-bg);
   color: var(--ft-chk-ink);
   cursor: pointer;
@@ -120,15 +112,19 @@
     transform 150ms var(--ap-bounce, cubic-bezier(0.34, 1.56, 0.64, 1));
 }
 
-/* Subtle expanding emerald completion halo (fires only on user check) */
-.item-check-btn::before {
+/* Eight sparks that fly once, only when the user ticks. Shared with the lens tick (lenses.css). */
+.item-check-btn::before,
+.lens-tick::after {
   content: "";
   position: absolute;
-  inset: -1px;
-  border-radius: inherit;
-  border: 2px solid var(--ft-chk-ripple);
+  inset: -16px;
+  border-radius: 50%;
   opacity: 0;
-  transform: scale(0.9);
+  background:
+    radial-gradient(circle 2.5px at 50% 6%, var(--spark) 96%, #0000), radial-gradient(circle 2px at 81% 19%, #FFB300 96%, #0000),
+    radial-gradient(circle 2.5px at 94% 50%, var(--spark) 96%, #0000), radial-gradient(circle 2px at 81% 81%, #34C759 96%, #0000),
+    radial-gradient(circle 2.5px at 50% 94%, var(--spark) 96%, #0000), radial-gradient(circle 2px at 19% 81%, #FFB300 96%, #0000),
+    radial-gradient(circle 2.5px at 6% 50%, var(--spark) 96%, #0000), radial-gradient(circle 2px at 19% 19%, #34C759 96%, #0000);
   pointer-events: none;
 }
 
@@ -181,15 +177,11 @@
   transform: scale(0.88);
 }
 
-/* Checked State: Pure crisp #FFFFFF bold checkmark on Apple Botanical Emerald */
+/* Checked: a white tick on solid green */
 .item-check-btn.is-checked {
   background: var(--ft-chk-checked-bg);
   border-color: var(--ft-chk-checked-border);
   color: var(--ft-chk-checked-ink);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    0 1px 2px rgba(0, 0, 0, 0.16),
-    0 0 0 3px var(--ft-chk-halo);
 }
 
 .item-check-btn.is-checked .ft-check-svg,
@@ -202,17 +194,12 @@
   opacity: 1;
   stroke: #FFFFFF;
   stroke-width: 3.25;
-  filter: drop-shadow(0 0.75px 1px rgba(0, 0, 0, 0.22));
 }
 
 .item-check-btn.is-checked:hover {
   background: var(--ft-chk-checked-bg-hover);
   border-color: var(--ft-chk-checked-border);
   color: #FFFFFF;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 2px 6px rgba(0, 0, 0, 0.22),
-    0 0 0 4px var(--ft-chk-halo);
 }
 
 .item-check-btn.is-checked:hover .ft-check-tick,
@@ -229,7 +216,7 @@
 }
 
 .item-check-btn.is-just-checked::before {
-  animation: ftCheckRipple 520ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: ftCheckSparks 600ms cubic-bezier(0.25, 1, 0.5, 1) both;
 }
 
 .item-check-btn.is-just-checked .ft-check-tick,
