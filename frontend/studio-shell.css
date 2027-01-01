@@ -428,9 +428,19 @@ html .studio-body .minimal-sent-span.is-active-line { background: var(--ap-blue-
 @container transcript-bar (max-width: 375px) { .studio-body .ct-bar .canvas-jump-btn { display: none; } }
 @container transcript-bar (max-width: 345px) { .studio-body .ct-bar .shadow-lang-tag { display: none; } }
 @container transcript-bar (max-width: 310px) { .studio-body .ct-bar :is(.shadow-format-btn, .shadow-translate-btn, .studio-icon-btn) { padding: 0 4px; } .studio-body .ct-bar { gap: 0; } }
+/* Read is in the layout menu too. */
+@container transcript-bar (max-width: 400px) { .studio-canvas[data-shadow-surface="flow"] .ct-bar :is([data-shadow-format="minimal"], .shadow-lang-tag, .canvas-jump-btn) { display: none; } }
+/* A field needs 16px text on a phone, which is too wide for this row. So the choice is written small, and the field lies over it unseen. */
+@container transcript-bar (max-width: 400px) {
+  .studio-body .ct-bar .shadow-outline-wrap { flex: none; width: auto; min-width: 0; min-height: 0; padding-inline: 9px 20px; }
+  .studio-body .ct-bar .shadow-outline-wrap::before { content: attr(data-label); color: var(--ap-text-primary); font: 560 12.5px/1 var(--ap-font-text); }
+  .studio-body .ct-bar .shadow-outline-select { position: absolute; inset: -5px 0; width: 100%; opacity: 0; }
+}
+@container transcript-bar (max-width: 345px) { .studio-body .studio-canvas[data-shadow-surface="flow"] .ct-bar { column-gap: 0; } .studio-body .studio-canvas[data-shadow-surface="flow"] .ct-bar .shadow-format-btn { padding: 0 2px; } .studio-body .ct-bar .shadow-outline-wrap { padding-inline: 7px 17px; } .studio-body .ct-bar .shadow-outline-chevron { inset-inline-end: 5px; } }
+@container transcript-bar (max-width: 262px) { .studio-body .ct-bar [data-shadow-format="minimal"]:not(.active) { display: none; } }
 
 /* Echo on a phone: the line being said, large, and nothing else. */
-@media (max-width: 768px) and (min-height: 551px) {
+@media (max-width: 768px) and (min-height: 551px), (max-width: 559px) {
   .studio-body [data-mobile-layout="echo"] .studio-canvas[data-active-mode="shadow"][data-shadow-surface="drill"] { border: 0; background: none; box-shadow: none; }
   .studio-body [data-mobile-layout="echo"] .studio-canvas[data-active-mode="shadow"][data-shadow-surface="drill"] :is(.canvas-header-dock, .lens-list, .sentence-driller-card:not(.active-drilling)) { display: none !important; }
   .studio-body [data-mobile-layout="echo"] [data-shadow-surface="drill"] .sentences-list { display: grid; align-content: safe center; min-height: 100%; padding: 4px 0; }
@@ -491,7 +501,7 @@ html .studio-body .minimal-sent-span.is-active-line { background: var(--ap-blue-
   /* Reading only: the text, then the player at the foot. */
   html[data-studio-minimal="1"] .studio-body .studio-workspace .studio-canvas { grid-row: 1; min-height: 0; }
   html[data-studio-minimal="1"] .studio-body .studio-workspace .studio-media-console { grid-row: 2; }
-  .minimal-reading-shell { padding: 8px 14px 20vh; }
+  .minimal-reading-shell { padding: 22px 14px 20vh; }
   .minimal-paragraphs-root { font-size: 18px; line-height: 1.75; }
 }
 

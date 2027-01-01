@@ -105,6 +105,8 @@
   min-width: 0;
 }
 
+.studio-body .reader-clean-callout > button { flex: none; white-space: nowrap; }
+
 .studio-body .reader-clean-dot {
   width: 7px;
   height: 7px;
@@ -188,62 +190,42 @@
   40% { box-shadow: 0 0 0 4px var(--ap-blue-ring), inset 0 -2px 0 var(--ap-blue); }
 }
 
-.studio-body .reader-bm-btn {
+/* A button at the end of a sentence (bookmark, options). It lies over the end of its line and takes no
+   room, so the text reads like a page and never moves under the pointer. */
+.studio-body .sent-end-btn {
+  position: absolute;
+  z-index: 3;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 0;
+  min-width: 26px;
   height: 18px;
-  padding: 0;
-  margin-inline: 0;
-  overflow: hidden;
-  vertical-align: middle;
-  border: none;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--ap-text-tertiary);
+  padding: 0 6px;
+  border: 1px solid var(--ap-blue-ring);
+  border-radius: 999px;
+  background: var(--ap-surface-elevated);
+  color: var(--ap-blue);
+  font: 700 11px/1 var(--ap-font-text);
   opacity: 0;
   pointer-events: none;
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
-  transition:
-    width 0.14s var(--ap-ease),
-    margin 0.14s var(--ap-ease),
-    opacity 0.14s var(--ap-ease),
-    color 0.14s var(--ap-ease),
-    background-color 0.14s var(--ap-ease),
-    transform 0.12s var(--ap-spring);
+  transform: translate(-100%, -55%);
+  transition: opacity 0.14s var(--ap-ease);
 }
 
-.studio-body .reader-bm-btn svg {
-  width: 12px;
-  height: 12px;
-  flex-shrink: 0;
-}
+.studio-body .sent-end-btn::after { content: ""; position: absolute; inset: -5px 0 -8px; }
+.studio-body .sent-end-btn svg { width: 12px; height: 12px; flex-shrink: 0; }
+.studio-body :is(.reader-flow-sent, .minimal-sent-span):is(:hover, .active-reading) .sent-end-btn,
+.studio-body .sent-end-btn:is(.active, :focus-visible) { opacity: 1; pointer-events: auto; }
+.studio-body .sent-end-btn.active { background: var(--ap-blue); color: #fff; }
 
-.studio-body .reader-flow-sent:hover .reader-bm-btn,
-.studio-body .reader-flow-sent.active-reading .reader-bm-btn,
-.studio-body .reader-bm-btn:focus-visible {
-  width: 18px;
-  margin-inline: 3px 2px;
-  opacity: 0.88;
-  pointer-events: auto;
-}
-
-.studio-body .reader-bm-btn.active {
-  width: 18px;
-  margin-inline: 3px 2px;
-  opacity: 1;
-  pointer-events: auto;
-  color: var(--ap-blue);
-  background: var(--ap-blue-wash);
-}
-
-.studio-body .reader-bm-btn:hover {
-  opacity: 1;
-  color: var(--ap-blue);
-  transform: scale(1.1);
+/* No hover on touch: the line being read shows its button, the rest stay clean. */
+@media (hover: none) {
+  .studio-body .sent-end-btn { min-width: 40px; height: 26px; }
+  .studio-body .sent-end-btn::after { inset: -8px 0; }
+  .studio-body :is(.reader-flow-sent, .minimal-sent-span):not(.active-reading) .sent-end-btn:not(.active) { display: none; }
 }
 
 .studio-body .reader-flow-flag {

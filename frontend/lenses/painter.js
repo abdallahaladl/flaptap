@@ -23,6 +23,7 @@
     word.style.removeProperty('--lens-ink');
     word.querySelector('.lens-tab')?.remove();
     word.removeAttribute('data-lens-ids');
+    word.removeAttribute('data-gap');
   }
 
   function paint(root = document) {
@@ -64,7 +65,12 @@
       if (!own) return;
       const isStart = phrase(words[i - 1]) !== own;
       word.classList.toggle('is-lens-start', isStart);
-      word.classList.toggle('is-lens-end', phrase(words[i + 1]) !== own);
+      const isEnd = phrase(words[i + 1]) !== own;
+      word.classList.toggle('is-lens-end', isEnd);
+      // Inside a phrase the box reaches over the space after the word, so it has to show what stands there.
+      const gap = isEnd ? '' : word.nextSibling?.nodeType === Node.TEXT_NODE && word.nextSibling.data.trim();
+      if (gap) word.dataset.gap = gap;
+      else word.removeAttribute('data-gap');
       if (!isStart) return;
       addTab(word);
       // Lines with boxes stand further apart, so a tab never touches the line above.

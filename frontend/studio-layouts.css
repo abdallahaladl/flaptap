@@ -531,7 +531,7 @@ body.is-studio-resizing .video-zoom-surface {
    8. MOBILE & TABLET PORTRAIT LAYOUT MODES (<= 768px & min-height: 551px)
    ========================================================================== */
 
-@media (max-width: 768px) and (min-height: 551px) {
+@media (max-width: 768px) and (min-height: 551px), (max-width: 559px) {
   /* Locked 100dvh App Shell for 'docked', 'mini', and 'zen' (ZERO outer scroll, ZERO 1px seam bleed!) */
   html[data-studio-mobile-layout="watch"],
   html[data-studio-mobile-layout="read"],

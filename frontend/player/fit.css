@@ -79,20 +79,21 @@ html[data-immerse] [data-video-shape="tall"][data-cine-place="over"]:not([data-c
 
 /* ---- Phones ---- */
 
-@media (max-width: 768px) and (min-height: 551px) {
+@media (max-width: 768px) and (min-height: 551px), (max-width: 559px) {
   .studio-body .studio-workspace { --player-radius: 18px; --pic-w: calc(28dvh * var(--ratio)); }
   .studio-body .studio-workspace[data-video-shape="tall"] { --pic-w: calc(36dvh * var(--ratio)); }
   /* Study scrolls, so a tall picture may take more of the screen. */
   .studio-body .studio-workspace[data-mobile-layout="study"][data-video-shape="tall"] { --pic-w: calc(44dvh * var(--ratio)); }
 
   /* Beside a tall picture there is room for the controls. */
-  .studio-body .studio-workspace:is([data-mobile-layout="watch"], [data-mobile-layout="echo"])[data-video-shape="tall"]:not([data-video-hidden="1"], [data-video-float="1"]) .studio-deck {
+  html:not([data-studio-minimal="1"]) .studio-body .studio-workspace:is([data-mobile-layout="watch"], [data-mobile-layout="echo"])[data-video-shape="tall"]:not([data-video-hidden="1"], [data-video-float="1"]) .studio-deck {
     display: grid !important;
-    grid-template-columns: var(--pic-w) minmax(0, 1fr);
+    /* The controls keep the width of their three main buttons. */
+    grid-template-columns: min(var(--pic-w), 100% - 180px) minmax(0, 1fr);
     gap: 10px !important;
   }
-  .studio-body .studio-workspace:is([data-mobile-layout="watch"], [data-mobile-layout="echo"])[data-video-shape="tall"]:not([data-video-hidden="1"], [data-video-float="1"]) :is(.player-frame-card, .studio-media-console) { grid-area: auto; }
-  .studio-body .studio-workspace:is([data-mobile-layout="watch"], [data-mobile-layout="echo"])[data-video-shape="tall"]:not([data-video-hidden="1"], [data-video-float="1"]) .studio-media-console { justify-content: center; padding-inline: 10px; }
+  html:not([data-studio-minimal="1"]) .studio-body .studio-workspace:is([data-mobile-layout="watch"], [data-mobile-layout="echo"])[data-video-shape="tall"]:not([data-video-hidden="1"], [data-video-float="1"]) :is(.player-frame-card, .studio-media-console) { grid-area: auto; }
+  html:not([data-studio-minimal="1"]) .studio-body .studio-workspace:is([data-mobile-layout="watch"], [data-mobile-layout="echo"])[data-video-shape="tall"]:not([data-video-hidden="1"], [data-video-float="1"]) .studio-media-console { justify-content: center; padding-inline: 10px; }
 }
 
 /* A phone on its side, or any very short window: the height decides. */
@@ -101,7 +102,7 @@ html[data-immerse] [data-video-shape="tall"][data-cine-place="over"]:not([data-c
   .studio-body .studio-workspace:not([data-layout="immerse"]) .player-frame-card { flex: 1 1 0; min-height: 0; display: grid; place-items: center; container-type: size; }
   .studio-body .studio-workspace:not([data-layout="immerse"]) .video-aspect-box { width: min(100cqw, 100cqh * var(--ratio)); }
 
-  .studio-body .studio-workspace[data-video-shape="tall"]:is([data-layout="watch"], [data-layout="study"], [data-layout="echo"]):not([data-video-hidden="1"]) { --side: calc(var(--pic-w) + clamp(172px, 24vw, 206px)); grid-template-columns: var(--side) minmax(0, 1fr); }
+  .studio-body .studio-workspace[data-video-shape="tall"]:is([data-layout="watch"], [data-layout="study"], [data-layout="echo"]):not([data-video-hidden="1"]) { --side: calc(var(--pic-w) + 8px + clamp(172px, 24vw, 206px)); grid-template-columns: var(--side) minmax(0, 1fr); }
   .studio-body .studio-workspace[data-video-shape="tall"][data-layout="study"]:not([data-video-hidden="1"]) { grid-template-columns: minmax(0, 1fr) var(--side); }
   .studio-body .studio-workspace[data-video-shape="tall"]:is([data-layout="watch"], [data-layout="study"], [data-layout="echo"]):not([data-video-hidden="1"]) .studio-deck { display: grid; grid-template-columns: var(--pic-w) minmax(0, 1fr); gap: 8px; }
   .studio-body .studio-workspace[data-video-shape="tall"]:is([data-layout="watch"], [data-layout="study"], [data-layout="echo"]):not([data-video-hidden="1"]) .studio-media-console { align-self: center; padding-inline: 10px; }

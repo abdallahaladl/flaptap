@@ -900,6 +900,8 @@ html[data-studio-minimal="1"] .studio-body .studio-workspace:not([data-video-flo
 .minimal-reading-shell {
   max-width: 780px;
   margin: 0 auto;
+  /* Room for what stands above the first line: its phrase tabs and its button. */
+  padding-top: 22px;
 }
 
 .minimal-paragraphs-root {
@@ -936,37 +938,6 @@ html[data-studio-minimal="1"] .studio-body .studio-workspace:not([data-video-flo
   text-decoration: underline;
   text-decoration-color: rgba(52, 199, 89, 0.35);
   text-underline-offset: 4px;
-}
-
-.minimal-sent-cog {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  height: 16px;
-  padding: 0 4px;
-  margin: 0 3px 0 1px;
-  border-radius: 999px;
-  border: 1px solid var(--ap-border);
-  background: var(--ap-fill-subtle);
-  color: var(--ap-text-tertiary);
-  font-size: 11px;
-  font-weight: 700;
-  vertical-align: middle;
-  opacity: 0.45;
-  cursor: pointer;
-}
-
-.minimal-sent-span:hover .minimal-sent-cog,
-.minimal-sent-span.is-active-line .minimal-sent-cog {
-  opacity: 1;
-  color: var(--ap-blue);
-  border-color: var(--ap-blue-ring);
-}
-
-/* No hover on touch: the line being read shows its options, the rest stay clean. */
-@media (hover: none) {
-  .minimal-sent-span:not(.is-active-line) .minimal-sent-cog { display: none; }
 }
 
 .minimal-sent-trans {

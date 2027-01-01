@@ -53,6 +53,8 @@
       actTestNew: 'Try it',
       actItems: '{done}/{total} items',
       actExtractNew: 'Find phrases',
+      needTranscript: 'Get the transcript first',
+      actNoLines: 'No lines',
       actReading: 'Reading {percent}%',
       zoomTitle: 'Zoom',
       zoomMouth: 'Mouth',
@@ -217,6 +219,8 @@
       actTestNew: 'جرّب الآن',
       actItems: '{done}/{total} عنصر',
       actExtractNew: 'اجمع العبارات',
+      needTranscript: 'احصل على النص أولاً',
+      actNoLines: 'لا يوجد نص',
       actReading: 'يقرأ {percent}%',
       zoomTitle: 'التكبير',
       zoomMouth: 'الفم',
@@ -372,6 +376,8 @@
       actTestNew: 'Pruébalo',
       actItems: '{done}/{total} ítems',
       actExtractNew: 'Halla frases',
+      needTranscript: 'Primero obtén la transcripción',
+      actNoLines: 'Sin líneas',
       actReading: 'Leyendo {percent}%',
       zoomTitle: 'Zoom',
       zoomMouth: 'Boca',
@@ -426,6 +432,8 @@
       actTestNew: 'Essayer',
       actItems: '{done}/{total} mots',
       actExtractNew: 'Expressions',
+      needTranscript: 'Récupérez d’abord la transcription',
+      actNoLines: 'Aucune ligne',
       actReading: 'Lecture {percent}%',
       zoomTitle: 'Zoom',
       zoomMouth: 'Bouche',
@@ -480,6 +488,8 @@
       actTestNew: 'Loslegen',
       actItems: '{done}/{total} Funde',
       actExtractNew: 'Ausdrücke',
+      needTranscript: 'Hol zuerst das Transkript',
+      actNoLines: 'Keine Zeilen',
       actReading: 'Liest {percent}%',
       zoomTitle: 'Zoom',
       zoomMouth: 'Mund',
@@ -534,6 +544,8 @@
       actTestNew: 'Dene',
       actItems: '{done}/{total} öğe',
       actExtractNew: 'İfadeleri bul',
+      needTranscript: 'Önce metni al',
+      actNoLines: 'Satır yok',
       actReading: 'Okuyor %{percent}',
       zoomTitle: 'Yakınlaştırma',
       zoomMouth: 'Ağız',
@@ -752,7 +764,7 @@
   function applyStudioModeChrome() {
     const item = studioState.item;
     const mode = studioState.mode || 'shadow';
-    const surface = normalizeShadowSurface(studioState.shadowSurface);
+    const surface = shownSurface();
     const outline = normalizeShadowOutline(studioState.readView);
     const canvas = document.querySelector('.studio-canvas');
     if (canvas) {
@@ -1292,7 +1304,8 @@
     }
 
     popoverEl.style.left = `${Math.round(left)}px`;
-    popoverEl.style.top = `${Math.round(Math.max(8, top))}px`;
+    // The button can be scrolled away, so the window is always brought back onto the screen.
+    popoverEl.style.top = `${Math.round(Math.max(8, Math.min(top, vh - height - 8)))}px`;
   }
 
   function toggleControlPopover(triggerId, popoverId) {
@@ -1441,10 +1454,7 @@
     if (!deck) return;
     const ws = document.getElementById('studio-main-content');
     const mobileLayout = ws?.getAttribute('data-mobile-layout') || 'watch';
-    const isScrollDock =
-      window.innerWidth <= 768 &&
-      window.innerHeight >= 551 &&
-      mobileLayout === 'study';
+    const isScrollDock = window.FlaptapStudioLayouts.isMobileViewport() && mobileLayout === 'study';
     if (!isScrollDock) {
       document.documentElement.style.removeProperty('--studio-deck-sticky-h');
       return;
@@ -1664,6 +1674,12 @@
       if (el && el.textContent !== text) el.textContent = text;
     };
     const fill = (key, values) => t(key).replace(/\{(\w+)\}/g, (_, name) => values[name]);
+    const waits = Boolean(studioState.item) && !hasLines();
+    document.querySelectorAll('.st-act.is-test, .st-act.is-extract').forEach((card) => card.setAttribute('aria-disabled', String(waits)));
+    if (waits) {
+      ['act-shadow-note', 'act-test-note', 'act-extract-note'].forEach((id) => note(id, t('actNoLines')));
+      return;
+    }
     if (stats) {
       note('act-shadow-note', fill('actLines', { done: stats.doneItems, total: stats.totalItems }));
       note('act-test-note', stats.test?.total ? fill('actScore', { percent: stats.test.percent }) : t('actTestNew'));
@@ -1936,7 +1952,7 @@
   }
 
   function syncShadowSurfaceChrome() {
-    const surface = normalizeShadowSurface(studioState.shadowSurface);
+    const surface = shownSurface();
     const isMinimal = studioState.mode === 'shadow' && surface === 'minimal';
     document.querySelectorAll('[data-shadow-format]').forEach((btn) => {
       const active = btn.getAttribute('data-shadow-format') === surface;
@@ -1960,6 +1976,7 @@
     if (select && select.value !== studioState.readView) {
       select.value = studioState.readView;
     }
+    if (select) outlineWrap.dataset.label = select.selectedOptions[0]?.textContent || '';
 
     document.querySelectorAll('[data-read-panel]').forEach((panel) => {
       panel.hidden = panel.getAttribute('data-read-panel') !== studioState.readView;
@@ -2067,16 +2084,18 @@
     if (!opts.skipUrlSync) syncWorkspaceUrl();
   }
 
+  /** Lines and Flow are read beside the picture, so choosing one of them in Read brings the picture back. */
+  function leaveReadLayout() {
+    if (studioState.layout === 'read') setStudioLayout(window.FlaptapStudioLayouts.dockedLayout());
+  }
+
   function switchShadowOutline(viewName, opts = {}) {
     const target = normalizeShadowOutline(viewName);
     studioState.readView = target;
     studioState.shadowSurface = 'flow';
     persistWorkspacePref('flaptap_shadow_outline', target);
     persistWorkspacePref('flaptap_shadow_surface', 'flow');
-    const curLayout = window.FlaptapStudioLayouts?.getState?.()?.layout;
-    if (curLayout === 'read') {
-      window.FlaptapStudioLayouts?.setLayout?.('watch', { silent: true });
-    }
+    leaveReadLayout();
 
     syncShadowSurfaceChrome();
     ensureActiveViewRendered();
@@ -2103,14 +2122,9 @@
     persistWorkspacePref('flaptap_shadow_surface', target);
 
     if (target === 'minimal' && !opts.skipLayoutSync) {
-      if (window.innerWidth > 768) {
-        window.FlaptapStudioLayouts?.setLayout?.('read', { silent: true });
-      }
+      window.FlaptapStudioLayouts?.setLayout?.('read', { silent: true });
     } else if (prevSurface === 'minimal' && target !== 'minimal' && !opts.skipLayoutSync) {
-      const curLayout = window.FlaptapStudioLayouts?.getState?.()?.layout;
-      if (curLayout === 'read' && window.innerWidth > 768) {
-        window.FlaptapStudioLayouts?.setLayout?.('watch', { silent: true });
-      }
+      leaveReadLayout();
     }
 
     if (studioState.mode !== 'shadow') {
@@ -2597,19 +2611,19 @@
       studioState.readView = targetOutline;
       persistWorkspacePref('flaptap_shadow_surface', studioState.shadowSurface);
       persistWorkspacePref('flaptap_shadow_outline', studioState.readView);
-      if (!opts.skipLayoutSync && window.innerWidth > 768) {
+      if (!opts.skipLayoutSync) {
         if (targetSurface === 'minimal') {
           window.FlaptapStudioLayouts?.setLayout?.('read', { silent: true });
-        } else if (window.FlaptapStudioLayouts?.getState?.()?.layout === 'read') {
-          window.FlaptapStudioLayouts?.setLayout?.('watch', { silent: true });
+        } else {
+          leaveReadLayout();
         }
       }
     } else {
       closeMinimalSentencePopover();
+      // Read has no picture and no room for anything but text; the surface changes first, or the layout would ask for Shadow again.
+      if (studioState.shadowSurface === 'minimal') studioState.shadowSurface = 'drill';
+      leaveReadLayout();
       document.documentElement.setAttribute('data-studio-minimal', '0');
-      if (!opts.skipLayoutSync && window.innerWidth > 768 && window.FlaptapStudioLayouts?.getState?.()?.layout === 'read') {
-        window.FlaptapStudioLayouts?.setLayout?.('watch', { silent: true });
-      }
     }
     closeWordLookupPopover();
     closeAllControlPopovers();
@@ -2984,7 +2998,6 @@
     const speakers = TT ? TT.getSpeakersList(item) : [];
     const showSpkChipOnLines = speakers.length > 1;
     const activeIdx = studioState.activeSentence?.index || null;
-    sentContainer.closest('.studio-canvas').toggleAttribute('data-no-transcript', sentences.length === 0);
 
     if (sentences.length === 0 && !item.id && window.FlaptapStudioCourse?.isOpen()) {
       sentContainer.innerHTML = window.FlaptapStudioCourse.emptyTranscriptHtml();
@@ -3270,7 +3283,7 @@
       const transText = langMap[idx];
       const hasTrans = Boolean(showTrans && transText && String(transText).trim());
 
-      return `<span class="minimal-sent-span read-sentence${isActive ? ' is-active-line active-reading' : ''}${isDone ? ' is-item-completed' : ''}" data-read-sent="${idx}" data-sentence-index="${idx}">${interactiveHtml}<button type="button" class="minimal-sent-cog" data-min-sent-menu="${idx}" title="Line #${idx} actions${guideCount ? ` · ${guideCount} study items` : ''}" aria-label="Line ${idx} options">${guideCount > 0 ? `<span class="ltr-num">${guideCount}</span>` : '···'}</button></span>${hasTrans ? `<span class="minimal-sent-trans" data-trans-box="${idx}" dir="${studioState.translationRtl ? 'rtl' : 'ltr'}">${transText}</span> ` : ' '}`;
+      return `<span class="minimal-sent-span read-sentence${isActive ? ' is-active-line active-reading' : ''}${isDone ? ' is-item-completed' : ''}" data-read-sent="${idx}" data-sentence-index="${idx}">${interactiveHtml}<button type="button" class="minimal-sent-cog sent-end-btn is-inline-control" data-min-sent-menu="${idx}" title="Line #${idx} actions${guideCount ? ` · ${guideCount} study items` : ''}" aria-label="Line ${idx} options">${guideCount > 0 ? `<span class="ltr-num">${guideCount}</span>` : '···'}</button></span>${hasTrans ? `<span class="minimal-sent-trans" data-trans-box="${idx}" dir="${studioState.translationRtl ? 'rtl' : 'ltr'}">${transText}</span> ` : ' '}`;
     };
 
     if (paragraphs.length > 0) {
@@ -3429,10 +3442,15 @@
     syncReviewStatusChrome();
   }
 
+  const hasLines = (item = studioState.item) => Boolean(item?.sentences?.length);
+
+  /** Without a transcript there is one thing to show, whatever surface was used last: how to get it. */
+  const shownSurface = () => (studioState.item && !hasLines() ? 'drill' : normalizeShadowSurface(studioState.shadowSurface));
+
   function getActiveShadowViewKey() {
     const mode = studioState.mode || 'shadow';
     if (mode !== 'shadow') return mode;
-    const surface = normalizeShadowSurface(studioState.shadowSurface);
+    const surface = shownSurface();
     if (surface === 'drill') return 'shadow:drill';
     if (surface === 'minimal') return 'shadow:minimal';
     return `shadow:flow:${normalizeShadowOutline(studioState.readView)}`;
@@ -3469,6 +3487,9 @@
 
   function renderSentencesAndParagraphs() {
     if (!studioState.item) return;
+    document.querySelector('.studio-canvas').toggleAttribute('data-no-transcript', !hasLines());
+    if (!hasLines() && studioState.mode === 'test') return switchStudioMode('shadow');
+    syncShadowSurfaceChrome();
     invalidateTranscriptViews();
     ensureActiveViewRendered();
   }
@@ -8363,7 +8384,8 @@
       overlay.hidden = true;
     }
 
-    if (initialTarget && (targetSentence || studioState.autoFollow)) {
+    // The first line is where the page opens anyway; going to it would only hide what stands above it.
+    if (initialTarget && initialTarget !== item.sentences[0] && (targetSentence || studioState.autoFollow)) {
       // Lines that were never on screen only have an estimated height, so the first jump lands near
       // the line; the next ones measure the lines around it.
       for (let pass = 0; pass < 3; pass++) {
@@ -8563,6 +8585,16 @@
      ======================================================================== */
 
   function bindEvents() {
+    // A test and an extraction need lines; without them both lead to the one place where the transcript is asked for.
+    document.querySelectorAll('.st-act.is-test, .st-act.is-extract').forEach((card) => {
+      card.addEventListener('click', (e) => {
+        if (card.getAttribute('aria-disabled') !== 'true') return;
+        e.stopImmediatePropagation();
+        if (studioState.mode !== 'shadow') switchStudioMode('shadow');
+        showToast(t('needTranscript'));
+      }, true);
+    });
+
     initVideoZoomHandlers();
 
     document.getElementById('studio-theme-toggle')?.addEventListener('click', () => {
@@ -10780,7 +10812,7 @@
       // The two are saved separately, so an old pair can disagree. A linked reading view wins, then the layout.
       if (studioState.layout === 'echo') {
         studioState.shadowSurface = 'drill';
-      } else if (window.innerWidth > 768) {
+      } else {
         const linked = new URLSearchParams(window.location.search).get('surface');
         if (studioState.layout === 'read' && linked && linked !== 'minimal') setStudioLayout('watch', { animate: false });
         else if (studioState.layout === 'read') studioState.shadowSurface = 'minimal';

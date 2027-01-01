@@ -14,6 +14,8 @@
   border: 0;
   box-shadow: none;
   backdrop-filter: none;
+  /* The chat can stand beside the lesson, so the bar goes by its own width, not the window's. */
+  container: topbar / inline-size;
 }
 
 .st-bar {
@@ -132,6 +134,7 @@
 [data-theme="dark"] .st-act.is-extract { --tone: #FF8138; }
 .st-act:hover:not(.active) { background: color-mix(in srgb, var(--tone) 20%, var(--ap-surface)); }
 .st-act:active { scale: 0.97; }
+.st-act[aria-disabled="true"] { opacity: 0.55; }
 
 .st-tile { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 14px; background: var(--tone); color: #fff; transition: background 0.2s; }
 .studio-body .st-tile svg { display: block; width: 23px; height: 23px; color: inherit; transition: transform 0.45s var(--ap-spring); }
@@ -202,15 +205,16 @@
 
 /* ---- Smaller screens ---- */
 
-@media (max-width: 1280px) {
+@container topbar (max-width: 1280px) {
   .st-bar { gap: 16px; }
   .studio-body .st-right .studio-layout-trigger { padding: 0; }
   .studio-body .st-right :is(.studio-layout-trigger-label, .studio-layout-trigger-chev) { display: none !important; }
   .st-lead .studio-meta-line > :is(.studio-meta-stat, .studio-meta-sep, .cefr-pill) { display: none !important; }
 }
 
-@media (max-width: 1024px) {
-  .studio-body { --st-h: 72px; }
+@media (max-width: 1024px) { .studio-body { --st-h: 72px; } }
+
+@container topbar (max-width: 1024px) {
   .st-dock { --gap: 6px; }
   .st-act { gap: 9px; width: 136px; height: 54px; padding: 0 10px 0 7px; border-radius: 18px; }
   .st-tile { width: 38px; height: 38px; border-radius: 12px; }
@@ -222,6 +226,9 @@
   .studio-body .st-right .studio-progress-label { display: none; }
   .studio-body .st-right .studio-progress-pill { padding: 0; }
 }
+
+/* Shadow's own note says how far you are. */
+@container topbar (max-width: 880px) and (min-width: 769px) { .studio-body .st-right .studio-progress-pill { display: none !important; } }
 
 @media (hover: none) {
   .st-lead .studio-rename-btn { opacity: 1; }
@@ -253,6 +260,7 @@
   .st-words small { font-size: 11px; }
 }
 
+@media (max-width: 380px) { .st-act { gap: 6px; padding-inline: 5px 4px; } .st-tile { width: 28px; height: 28px; border-radius: 10px; } .studio-body .st-tile svg { width: 16px; height: 16px; } .st-words b { font-size: 14px; } }
 @media (max-width: 350px) { .st-tile { display: none; } .st-act { padding-inline: 10px; } }
 
 /* A phone on its side has width, not height: one short row. */

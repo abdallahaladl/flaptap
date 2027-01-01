@@ -34,12 +34,16 @@
   const prefs = loadPrefs();
   let workspace = null;
   let idleTimer = null;
-  let entered = false;
+  /** Unknown until the first look: the page can already be dark from the early script in studio.html. */
+  let entered = null;
   let layoutBefore = 'watch';
   let lastOpenPanel = prefs.panel === 'icon' ? 'window' : prefs.panel;
 
   const el = (id) => document.getElementById(id);
   const isActive = () => document.documentElement.hasAttribute('data-immerse');
+  /** The caption would give the answers away, and the questions need the whole window. */
+  const inTest = () => document.querySelector('.studio-canvas').dataset.activeMode === 'test';
+  const captions = () => (inTest() ? 'off' : prefs.captions);
 
   function loadPrefs() {
     let saved = {};
@@ -131,9 +135,9 @@
     const kind = prefs.panel;
     const action = (panel, icon, label) =>
       `<button type="button" class="cf-btn" data-cine-key="panel" data-cine-value="${panel}" title="${label}" aria-label="${label}">${window.FlaptapIcon(icon)}</button>`;
-    el('cf-title').textContent = PANEL_TITLES[kind];
+    el('cf-title').textContent = inTest() && kind !== 'icon' ? 'Test' : PANEL_TITLES[kind];
     el('cf-actions').innerHTML = [
-      kind === 'line' ? action('window', 'window-grow', 'Show all lines') : action('line', 'window-shrink', 'Show only the current line'),
+      inTest() ? '' : kind === 'line' ? action('window', 'window-grow', 'Show all lines') : action('line', 'window-shrink', 'Show only the current line'),
       kind === 'beside' ? action('window', 'window', 'Float on the video') : action('beside', 'dock', 'Dock beside the video'),
       action('icon', 'minus', 'Shrink to an icon'),
     ].join('');
@@ -150,8 +154,9 @@
     ['captions', 'place', 'size', 'panel', 'side', 'picture'].forEach(
       (key) => (workspace.dataset[`cine${key[0].toUpperCase()}${key.slice(1)}`] = prefs[key]),
     );
+    workspace.dataset.cineCaptions = captions();
     placeLiveLines();
-    const mode = prefs.panel === 'line' ? 'line' : prefs.captions;
+    const mode = prefs.panel === 'line' ? 'line' : captions();
     window.FlaptapLiveLines.configure(active ? { mode, translation: prefs.translation } : { mode: 'line', translation: false });
     el('cine-panel-btn').setAttribute('aria-pressed', String(prefs.panel !== 'icon'));
     renderDisplay();
@@ -162,8 +167,7 @@
   /* ---- Entering and leaving ---- */
 
   function sync() {
-    const isUprightPhone = window.innerWidth <= 768 && window.innerHeight >= 551;
-    const active = workspace.dataset.layout === 'immerse' && !isUprightPhone;
+    const active = workspace.dataset.layout === 'immerse' && !window.FlaptapStudioLayouts.isMobileViewport();
     if (active === entered) {
       if (active) writeRect(readRect());
       return;
@@ -271,6 +275,11 @@
       if (change.oldValue && change.oldValue !== 'immerse') layoutBefore = change.oldValue;
       sync();
     }).observe(workspace, { attributes: true, attributeOldValue: true, attributeFilter: ['data-layout'] });
+    new MutationObserver(() => {
+      if (!isActive()) return;
+      if (inTest() && !['window', 'beside'].includes(prefs.panel)) setPref('panel', 'window');
+      else apply();
+    }).observe(document.querySelector('.studio-canvas'), { attributes: true, attributeFilter: ['data-active-mode'] });
     window.addEventListener('resize', sync);
     ['pointermove', 'pointerdown', 'wheel'].forEach((type) => document.addEventListener(type, wake, { passive: true }));
     document.addEventListener('keydown', onKeydown, true);
@@ -286,7 +295,7 @@
     window.FlaptapFloatingWindow.attach(frame, { read: readRect, write: writeRect, commit: commitRect, bounds, min: () => MIN[prefs.panel] });
     frame.addEventListener('click', onChoice);
     frame.querySelector('.cf-bar').addEventListener('dblclick', (e) => {
-      if (!e.target.closest('.cf-btn')) setPref('panel', prefs.panel === 'line' ? 'window' : 'line');
+      if (!e.target.closest('.cf-btn') && !inTest()) setPref('panel', prefs.panel === 'line' ? 'window' : 'line');
     });
     el('cf-bubble').addEventListener('click', togglePanel);
     el('cine-panel-btn').addEventListener('click', togglePanel);

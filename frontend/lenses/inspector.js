@@ -288,7 +288,7 @@
           <button type="button" role="radio" data-lens-act="phrase">Phrase</button>
           <button type="button" role="radio" data-lens-act="sentence">Sentence</button>
         </div>
-        <button type="button" class="li-loop" data-lens-act="loop" title="Repeat what you play. Stays on for every item.">${icon('repeat')}<span>Loop</span></button>
+        <button type="button" class="li-loop" data-lens-act="loop" aria-label="Loop" title="Repeat what you play. Stays on for every item.">${icon('repeat')}<span>Loop</span></button>
       </div>
       ${card ? renderCard(card) : failure ? renderFailure() : renderSkeleton()}
       <footer class="li-foot">
@@ -298,7 +298,7 @@
         </button>
         <button type="button" class="li-side" data-lens-act="save"></button>
         <button type="button" class="li-side" data-lens-act="ask" title="Ask AI about it" aria-label="Ask AI about it">${icon('message-square')}</button>
-        <button type="button" class="li-next" data-lens-act="forward" title="Next item you have not learned">Next${icon('arrow-right')}</button>
+        <button type="button" class="li-next" data-lens-act="forward" title="Next item you have not learned" aria-label="Next"><span>Next</span>${icon('arrow-right')}</button>
       </footer>`;
     syncActions();
     if (card) showView(view);

@@ -676,8 +676,18 @@ async function run() {
     }));
     assert.strictEqual(minimalCheck.attr, '1', 'Read did not set data-studio-minimal="1"');
     assert.ok(minimalCheck.paraCount >= 1 && minimalCheck.playerBar, 'Read failed to render paragraphs & the player bar');
+    // A test needs the picture and the questions, so it leaves Read by itself.
+    await page.click('.st-act[data-mode="test"]');
+    await page.waitForSelector('#mode-panel-test .test-skill-pill', { visible: true, timeout: 5000 });
+    const testFromRead = await page.evaluate(() => ({
+      minimal: document.documentElement.getAttribute('data-studio-minimal'),
+      layout: document.getElementById('studio-main-content').getAttribute('data-layout'),
+    }));
+    assert.strictEqual(testFromRead.minimal, '0', 'A test started from Read must leave the reading page');
+    assert.notStrictEqual(testFromRead.layout, 'read', 'A test started from Read must bring the picture back');
+    await page.click('.st-act[data-mode="shadow"]');
     await page.click('[data-shadow-format="drill"]');
-    ok('Old Read links and the Read layout verified');
+    ok('Old Read links, the Read layout and a test started from it verified');
 
     // Test per-surface completion filter isolation (Drill completed must not bleed into Flow)
     await page.click('.sentence-driller-card[data-sentence-index="1"] [data-studio-check-subject="sentences"]');
@@ -740,13 +750,18 @@ async function run() {
     // Test Reading Bookmark SQLite Persistence, Zero Inline Gap, Multi-Action Selection Menu & Ask AI Drawer
     await page.select('#shadow-outline-select', 'paragraphs');
     await page.waitForSelector('#subview-chunks-list .reader-flow-sent', { timeout: 5000 });
+    // Without its buttons the text must stand exactly where it stood with them.
     const bmBtnGapCheck = await page.evaluate(() => {
       const sents = Array.from(document.querySelectorAll('#subview-chunks-list .reader-flow-sent'));
-      const nonActive = sents.find((s) => !s.classList.contains('active-reading')) || sents[1];
-      const btn = nonActive?.querySelector('.reader-bm-btn');
-      return btn ? Math.round(btn.getBoundingClientRect().width) : -1;
+      const places = () => JSON.stringify(sents.map((s) => { const r = s.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); }));
+      const buttons = document.querySelectorAll('#subview-chunks-list .reader-bm-btn');
+      const before = places();
+      buttons.forEach((b) => { b.style.display = 'none'; });
+      const after = places();
+      buttons.forEach((b) => { b.style.display = ''; });
+      return buttons.length > 0 && before === after;
     });
-    assert.strictEqual(bmBtnGapCheck, 0, `Idle .reader-bm-btn should collapse to 0px width (got ${bmBtnGapCheck}px)`);
+    assert.ok(bmBtnGapCheck, 'The bookmark buttons must take no room in the text');
 
     await page.click('#subview-chunks-list .reader-bm-btn');
     await page.waitForFunction(() => {
@@ -1030,6 +1045,14 @@ async function run() {
         fillsScreen: document.querySelector('.player-frame-card').offsetHeight === window.innerHeight,
       }));
       assert.deepStrictEqual(immersed, { isDark: true, fillsScreen: true }, 'Immerse must be dark and fill the screen');
+      // The caption would show the answers, so it rests during a test and comes back after it.
+      const captions = () => page.$eval('#studio-main-content', (el) => el.dataset.cineCaptions);
+      const chosen = await captions();
+      assert.notStrictEqual(chosen, 'off');
+      await page.evaluate(() => document.querySelector('.st-act[data-mode="test"]').click());
+      await page.waitForFunction(() => document.getElementById('studio-main-content').dataset.cineCaptions === 'off', { timeout: 5000 });
+      await page.evaluate(() => document.querySelector('.st-act[data-mode="shadow"]').click());
+      await page.waitForFunction((c) => document.getElementById('studio-main-content').dataset.cineCaptions === c, { timeout: 5000 }, chosen);
     }
 
     // A name that an earlier version stored still opens the same layout.

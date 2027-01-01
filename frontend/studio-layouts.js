@@ -91,6 +91,7 @@
   const state = {
     desktopLayout: 'watch',
     lastDockedDesktopLayout: 'watch',
+    lastDockedMobileLayout: 'watch',
     mobileLayout: 'watch',
     floatingVideo: false,
     floatRect: loadSavedFloatRect(),
@@ -119,10 +120,11 @@
     return MOBILE_IDS.has(mapped) ? mapped : 'watch';
   }
 
+  /** An upright phone. Under 560px no phone is on its side; a low window there means the keyboard is open. */
   function isMobileViewport() {
     const w = window.innerWidth || document.documentElement.clientWidth || 1024;
     const h = window.innerHeight || document.documentElement.clientHeight || 768;
-    return w <= 768 && h >= 551;
+    return w <= 559 || (w <= 768 && h >= 551);
   }
 
   function loadSavedSplits() {
@@ -865,6 +867,7 @@
         ws.setAttribute('data-mobile-layout', nextMobile);
         document.documentElement.setAttribute('data-studio-mobile-layout', nextMobile);
         if (nextMobile !== 'read') {
+          state.lastDockedMobileLayout = nextMobile;
           restoreVideoPaneForLayout(ws);
         }
         if (persist) {
@@ -955,6 +958,8 @@
     state.uiLang = lang === 'ar' ? 'ar' : 'en';
     syncTriggerPill({ popAnimation: false });
     renderLayoutPopover();
+    // The panes swap sides with the writing direction.
+    requestAnimationFrame(updateSplitResizerGeometry);
   }
 
   function initFloatingVideoInteractions() {
@@ -1348,6 +1353,7 @@
           ? 'watch'
           : state.desktopLayout;
       state.mobileLayout = normalizeMobileLayout(localStorage.getItem(STORAGE_MOBILE_KEY) || 'watch');
+      if (state.mobileLayout !== 'read') state.lastDockedMobileLayout = state.mobileLayout;
     } catch {}
 
     const ws = getWorkspace();
@@ -1413,6 +1419,8 @@
     syncFloatingVideoUi,
     isFloatingVideoActive,
     getActiveMeta,
+    /** The last layout that shows the picture, for leaving Read. */
+    dockedLayout: () => (isMobileViewport() ? state.lastDockedMobileLayout : state.lastDockedDesktopLayout),
     isMobileViewport,
     onPopoverStateChange,
     onUiLanguageChange,

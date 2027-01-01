@@ -213,7 +213,8 @@ function inspectPage(touch) {
     const ownText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
     if (ownText || el.matches('input, textarea, select')) {
       const size = parseFloat(st.fontSize);
-      if (size < 10.9) add('text-too-small', el, `${size}px`);
+      // Size 0 is a label for screen readers under a drawn icon.
+      if (size > 0 && size < 10.9) add('text-too-small', el, `${size}px`);
       if (touch && el.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), textarea, select') && size < 16)
         add('field-zooms-on-iphone', el, `${size}px`);
     }
@@ -280,6 +281,9 @@ function inspectPage(touch) {
       return Boolean(open && !open.contains(el)) || (y < cy && underBar(t));
     };
     const top = topAt(cx, cy);
+    // The picture is one large play button: a caption across its middle leaves plenty of it to press.
+    const stillLarge = r.width > 160 && r.height > 160 && (hits(cx, r.top + r.height / 4) || hits(cx, r.bottom - r.height / 4));
+    if (stillLarge) continue;
     if (top && !hits(cx, cy) && !top.contains(el)) {
       // An open window or menu covers the page behind it until it is closed.
       const open = top.closest('dialog, [role=dialog], [role=menu], [popover]');
@@ -390,7 +394,7 @@ async function openTab(browser, env, screen, lang, theme, guest) {
 
 /** Placeholders always fit, so a page that still shows them has not been checked. */
 const isLoaded = () =>
-  !(location.pathname === '/studio' && !document.querySelector('.sentence-driller-card, .course-empty, .studio-pending-transcript-card')) &&
+  !(location.pathname === '/studio' && !document.querySelector('.sentence-driller-card, .read-sentence, .course-empty, .studio-pending-transcript-card')) &&
   ![...document.querySelectorAll('[class*="skel"], [aria-busy="true"]')].some((el) => el.checkVisibility());
 
 async function settle(page) {

@@ -156,6 +156,24 @@ runSuite('Journeys', (ok) => {
       await page.waitForSelector('.aex-clip-btn', { visible: true });
       ok('a clip of a stored file opens in Playroom at its line, silent, and the way back leads to the guide');
 
+      /* A course video plays at once; what needs its text says so instead of offering an empty test. */
+      const now = new Date().toISOString();
+      db.prepare("INSERT INTO channel_feeds (id, user_id, title, created_at, updated_at) VALUES ('chf_journey', ?, 'A course', ?, ?)").run(user.id, now, now);
+      db.prepare(
+        `INSERT INTO channel_videos (id, channel_id, user_id, video_key, video_id, source_url, title, created_at, updated_at)
+         VALUES ('chv_journey', 'chf_journey', ?, 'yt:aaaaaaaaaaa', 'aaaaaaaaaaa', 'https://www.youtube.com/watch?v=aaaaaaaaaaa', 'The first lesson', ?, ?)`,
+      ).run(user.id, now, now);
+      await go('/studio?video=chv_journey&from=content-max&surface=flow');
+      await page.waitForSelector('.studio-canvas[data-no-transcript]');
+      const blocked = () => page.$$eval('.st-act', (cards) => cards.filter((c) => c.getAttribute('aria-disabled') === 'true').map((c) => (c.matches('.is-test') ? 'test' : 'extract')));
+      assert.deepStrictEqual(await blocked(), ['test', 'extract']);
+      await press('.st-act.is-test');
+      await until(() => document.body.innerText.includes('Get the transcript first'));
+      assert.strictEqual(await page.$eval('#mode-panel-test', (el) => el.offsetHeight), 0, 'no test without lines');
+      // The studio remembers the chosen view; the journeys below start from Lines.
+      await page.evaluate(() => localStorage.removeItem('flaptap_shadow_surface'));
+      ok('a course video without a transcript asks for it and offers no empty test');
+
       await go('/phrases');
       await press('.hub-tabs[data-hub="phrases"] a[href="/phrases/library"]');
       await shows('#phrase-library-root .word-card', 'circle back');

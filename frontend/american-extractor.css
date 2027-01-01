@@ -4096,8 +4096,7 @@ body:has(#section-american-extractor:not([hidden])) .workspace-main {
 }
 
 @media (max-width: 640px) {
-  #section-american-extractor .aex-cat-chip,
-  #section-american-extractor .aex-clip-btn {
+  #section-american-extractor .aex-cat-chip {
     min-height: 38px;
   }
 }

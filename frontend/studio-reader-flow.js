@@ -284,7 +284,7 @@
     if (isPassed) cls.push('is-read-passed');
 
     const bmLabel = isBookmarked ? 'Reading bookmark set here (click to clear)' : 'Bookmark reading position here';
-    const bmBtn = `<button type="button" class="reader-bm-btn${isBookmarked ? ' active' : ''}" data-bookmark-sent="${sentIndex}" data-bookmark-ms="${startMs}" data-bookmark-view="${viewKind}" aria-pressed="${isBookmarked ? 'true' : 'false'}" aria-label="${bmLabel}" title="${bmLabel}">${isBookmarked ? BOOKMARK_FILLED_SVG : BOOKMARK_ICON_SVG}</button>`;
+    const bmBtn = `<button type="button" class="reader-bm-btn sent-end-btn is-inline-control${isBookmarked ? ' active' : ''}" data-bookmark-sent="${sentIndex}" data-bookmark-ms="${startMs}" data-bookmark-view="${viewKind}" aria-pressed="${isBookmarked ? 'true' : 'false'}" aria-label="${bmLabel}" title="${bmLabel}">${isBookmarked ? BOOKMARK_FILLED_SVG : BOOKMARK_ICON_SVG}</button>`;
 
     return `<span class="${cls.join(' ')}" data-read-sent="${mappedSentIdx}" data-canon-index="${sentIndex}" data-start-ms="${startMs}" data-end-ms="${endMs}" data-speaker="${escapeHtml(s.speaker || '')}">${wordsHtml}${flags.join('')}${bmBtn}</span>`;
   }

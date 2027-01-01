@@ -74,7 +74,11 @@
 .has-lens-marks { line-height: 2.05 !important; }
 
 /* Carries the colour across the space; the next word is opaque and paints over the overlap. */
-.studio-body .lens-mark { padding-inline-end: 0.45em; margin-inline-end: calc(var(--word-pad, 0px) - 0.45em); }
+.studio-body .lens-mark { --gap: 0.45em; padding-inline-end: var(--gap); margin-inline-end: calc(var(--word-pad, 0px) - var(--gap)); }
+/* A comma in that space would be covered, so the box shows it itself. Copying and screen readers still meet the real one only. */
+.studio-body .lens-mark[data-gap] { --gap: 0.65em; }
+.studio-body .lens-mark[data-gap]::after { content: attr(data-gap) / ""; position: absolute; inset-inline-end: 0; bottom: 0.14em; width: var(--gap); padding-inline-start: var(--word-pad, 0px); line-height: normal; text-align: start; pointer-events: none; }
+.studio-body .lens-mark[data-gap]:is(.is-lens-known, .is-speaking)::after { content: none; }
 /* The round ends reach a little into the spaces, so the text does not move and two boxes never touch. */
 .studio-body .lens-mark:where(.is-lens-start) { padding-inline-start: 0.08em; margin-inline-start: calc(var(--word-pad, 0px) - 0.08em); border-start-start-radius: 0.2em; border-end-start-radius: 0.2em; }
 .studio-body .lens-mark:where(.is-lens-end) { padding-inline-end: 0.08em; margin-inline-end: calc(var(--word-pad, 0px) - 0.08em); border-start-end-radius: 0.2em; border-end-end-radius: 0.2em; }
@@ -82,7 +86,7 @@
 /* Captions only: the transcript already marks the word being said. */
 .studio-body .cine-word.is-lens-live { --mark: 45%; }
 /* The phrase keeps its colour behind the word being said. */
-.studio-body .lens-mark.is-speaking:not(.is-lens-end) { box-shadow: 0.45em 0 0 var(--fill); }
+.studio-body .lens-mark.is-speaking:not(.is-lens-end) { box-shadow: var(--gap) 0 0 var(--fill); }
 /* Learned: the box is gone, a quiet line and a tick stay. */
 .studio-body .lens-mark.is-lens-known { background: transparent; box-shadow: inset 0 -1.5px 0 color-mix(in srgb, var(--lens) 45%, var(--mark-base, var(--ap-surface))); }
 .studio-body .lens-mark.is-speaking.is-lens-known { background: var(--ap-solid); }
@@ -125,7 +129,9 @@
 .lens-rail { display: flex; align-items: center; gap: 6px; min-height: 32px; margin-top: 8px; }
 .lens-rail[hidden], .lens-rail:not(:has(:is(button, .lens-chip))),
 .studio-canvas:not([data-active-mode="shadow"]) :is(.lens-rail, .lens-filter, .ct-bar) { display: none; }
-.lens-chips { flex: 1; display: flex; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+/* The row fades out where it goes on; the end padding keeps the last chip clear of the fade. */
+.lens-chips { --fade: to right; flex: 1; display: flex; gap: 4px; min-width: 0; padding-inline-end: 24px; overflow-x: auto; scrollbar-width: none; -webkit-mask-image: linear-gradient(var(--fade), #000 calc(100% - 24px), transparent); mask-image: linear-gradient(var(--fade), #000 calc(100% - 24px), transparent); }
+[dir="rtl"] .lens-chips { --fade: to left; }
 .lens-chips::-webkit-scrollbar { display: none; }
 
 .lens-chip,
@@ -524,7 +530,46 @@ button:active > .lens-tick::before { transform: scale(0.86); }
   .li-nav::before { inset-block-start: 0; inset-inline: 12px auto; width: calc((100% - 24px - 2px * (var(--of) - 1)) / var(--of)); height: 48px; transform: translateX(calc(var(--at, 0) * (100% + 2px))); }
   [dir="rtl"] .li-nav::before { transform: translateX(calc(var(--at, 0) * (-100% - 2px))); }
   .li-nav button { height: 48px; }
-  .li-body { min-height: 132px; }
+  .li-body { flex: 1 1 132px; min-height: 0; }
+}
+
+/* The smallest phones: the icons of Loop and Next say enough, the words need the room. */
+@media (max-width: 380px) {
+  .li-play { padding: 0 14px 0 12px; }
+  .li-scope button { padding: 0 6px; }
+  .li-loop { justify-content: center; width: 46px; padding: 0; }
+  :is(.li-loop, .li-next) span { display: none; }
+  .li-next { justify-content: center; width: 44px; padding: 0; }
+}
+
+/* An upright phone with little height: the card takes nearly all of it and the text scrolls. */
+@media (max-width: 559px) and (max-height: 620px) {
+  .lens-inspector { max-height: 94dvh; }
+  .li-term { padding-top: 2px; }
+  .li-term strong { font-size: 23px; }
+  .li-player { margin-top: 10px; }
+  .li-main { margin-top: 10px; }
+  .li-foot { padding: 8px 12px; }
+}
+
+/* A phone on its side: the phrase on one half, what it means on the other. */
+@media (max-height: 550px) and (min-width: 560px) {
+  .lens-inspector { display: grid; grid-template: auto auto 1fr auto / minmax(0, 1fr) minmax(0, 1fr); width: min(760px, calc(100vw - 24px)); max-height: calc(100dvh - 16px); }
+  .li-main { grid-area: 1 / 2 / 4 / 3; flex-direction: row; min-height: 0; margin: 0; border-top: 0; border-inline-start: 1px solid var(--ap-border); }
+  .li-main:not(:has(.li-nav)) { padding-block: 8px; }
+  .li-nav { grid-auto-flow: row; grid-auto-columns: auto; width: 84px; padding: 10px 8px; border-inline-end: 1px solid var(--ap-border); }
+  .li-nav::before, [dir="rtl"] .li-nav::before { inset-block-start: 10px; inset-inline: 8px; width: auto; height: 52px; transform: translateY(calc(var(--at, 0) * 54px)); }
+  .li-nav button { height: 52px; }
+  .li-body { flex: 1; min-height: 0; }
+  .li-player { align-self: end; margin-bottom: 14px; }
+  .li-foot { grid-area: 4 / 1 / 5 / 3; padding: 8px 12px; }
+}
+@media (max-height: 550px) and (min-width: 560px) and (max-width: 768px) {
+  .lens-inspector { width: 100%; max-height: 94dvh; }
+  .li-play { padding: 0 14px 0 12px; }
+  .li-scope button { padding: 0 8px; }
+  .li-loop { justify-content: center; width: 46px; padding: 0; }
+  .li-loop span { display: none; }
 }
 
 @keyframes lens-sheet { from { transform: translateY(100%); } }

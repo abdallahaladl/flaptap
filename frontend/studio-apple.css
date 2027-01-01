@@ -1431,7 +1431,7 @@ html[lang="ar"] .studio-body .trans-switch-input:checked + .trans-switch-track .
 }
 
 /* Mobile Responsive Refinements */
-@media (max-width: 768px) and (min-height: 551px) {
+@media (max-width: 768px) and (min-height: 551px), (max-width: 559px) {
   .studio-body .studio-deck,
   .studio-body .studio-workspace .studio-deck,
   .studio-body .studio-workspace[data-layout="watch"] .studio-deck {

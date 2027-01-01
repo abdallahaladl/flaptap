@@ -112,7 +112,8 @@
   color: var(--ap-text-primary);
   font-size: 0.73rem;
   font-weight: 560;
-  padding: 0 18px 0 0;
+  padding: 0;
+  padding-inline-end: 18px;
   cursor: pointer;
   outline: none;
 }

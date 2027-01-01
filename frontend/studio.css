@@ -1677,7 +1677,7 @@ body.studio-body:focus {
   }
 }
 
-@media (max-width: 768px) and (min-height: 551px) {
+@media (max-width: 768px) and (min-height: 551px), (max-width: 559px) {
   .studio-topbar {
     position: static !important;
   }
