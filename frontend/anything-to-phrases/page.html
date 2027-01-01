@@ -487,10 +487,10 @@
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
                   <span>Source</span>
                 </button>
-                <button type="button" class="btn-secondary btn-sm" id="aex-studio-btn" hidden title="Open in Flaptap Studio">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
-                  <span id="aex-studio-btn-label">Studio</span>
-                </button>
+                <a class="btn-secondary btn-sm" id="aex-playroom-link" hidden>
+                  <svg width="13" height="13" aria-hidden="true"><use href="/icons.svg#play"></use></svg>
+                  <span>Open in Playroom</span>
+                </a>
                 <button type="button" class="btn-secondary btn-sm" id="aex-reextract-btn" hidden title="Re-extract fresh with AI">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
                   <span>Re-extract</span>
@@ -531,9 +531,6 @@
               </div>
             </div>
           </div>
-
-          <!-- Synced Original Audio / Video Playback Dock (shown only when original media is available) -->
-          <div id="aex-media-dock" class="aex-media-dock" hidden></div>
 
           <div class="aex-summary-banner" id="aex-note-summary-wrap" hidden>
             <div class="aex-summary-head">

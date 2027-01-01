@@ -3,7 +3,7 @@
  *
  *   npm test                 all unit suites
  *   npm run test:e2e         all browser suites, on isolated servers
- *   npm test -- home,plus    only suites whose name contains one of these
+ *   npm test -- home,max    only suites whose name contains one of these
  *   --workers=2              how many suites run at once
  */
 const { execFile } = require('child_process');
@@ -13,7 +13,7 @@ const path = require('path');
 const args = process.argv.slice(2);
 const inBrowser = args.includes('--e2e');
 const wanted = (args.find((arg) => !arg.startsWith('--')) || '').split(',').filter(Boolean);
-const BROWSER_SUITES = ['test_media_hub_e2e.js', 'test_journeys_e2e.js', 'test_phrases_e2e.js', 'test_ai_chat_e2e.js'];
+const BROWSER_SUITES = ['test_playroom_e2e.js', 'test_journeys_e2e.js', 'test_phrases_e2e.js', 'test_ai_chat_e2e.js'];
 const suites = (inBrowser ? BROWSER_SUITES : fs.readdirSync(__dirname).filter((f) => /^test_.*_unit\.js$/.test(f) || f === 'test_timing_extractor.py'))
   .filter((f) => !wanted.length || wanted.some((w) => f.includes(w)));
 

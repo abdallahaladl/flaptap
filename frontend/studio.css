@@ -1555,9 +1555,6 @@ body.studio-body:focus {
    ========================================================================== */
 
 @media (max-width: 1240px) {
-  .back-library-link span[data-i18n="libraryBack"] {
-    display: none;
-  }
 }
 
 @media (max-width: 960px) {

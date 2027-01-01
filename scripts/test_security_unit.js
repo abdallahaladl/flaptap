@@ -56,8 +56,8 @@ const { registerAccount, startTestServer } = require('./lib/test_server');
     assert(!again.includes(nonce));
 
     // Old addresses forward, and the public health answer says nothing about the computer.
-    const old = await fetch(`${base}/history?track=media_hub`, { redirect: 'manual' });
-    assert.deepStrictEqual([old.status, old.headers.get('location')], [302, '/progress?track=media_hub']);
+    const old = await fetch(`${base}/history?track=playroom`, { redirect: 'manual' });
+    assert.deepStrictEqual([old.status, old.headers.get('location')], [302, '/progress?track=playroom']);
     const health = await (await fetch(`${base}/api/health`)).json();
     assert.deepStrictEqual(Object.keys(health).sort(), ['status', 'timestamp', 'uptime_seconds']);
     const full = await (await fetch(`${base}/api/health`, { headers: { cookie } })).json();

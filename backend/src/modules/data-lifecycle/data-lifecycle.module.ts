@@ -3,7 +3,7 @@ import { HistoryRepository } from '../../core/database/history.repository';
 import { SqliteService } from '../../core/database/sqlite.service';
 import { AuthService } from '../auth/auth.service';
 import { SharedSourcesModule } from '../shared-sources/shared-sources.module';
-import { LensRepository } from '../tracks/media-hub/lenses/lens.repository';
+import { LensRepository } from '../playroom/lenses/lens.repository';
 import { AuditLogRepository } from './audit-log.repository';
 import { DataLifecycleController } from './data-lifecycle.controller';
 import { DataLifecycleService } from './data-lifecycle.service';

@@ -685,13 +685,22 @@ export class SqliteService implements OnModuleDestroy {
       SET session_id = SUBSTR(token_hash, 1, 16)
       WHERE session_id = '' OR session_id IS NULL;
 
+      -- Names of earlier versions: Media Hub and Shadowing are Playroom, Content Plus is Content Max.
       UPDATE lessons
-      SET track = 'media_hub'
-      WHERE track = 'shadowing';
+      SET track = 'playroom'
+      WHERE track IN ('media_hub', 'shadowing');
 
       UPDATE ai_chat_threads
-      SET context_type = 'media_hub'
-      WHERE context_type = 'shadowing';
+      SET context_type = 'playroom'
+      WHERE context_type IN ('media_hub', 'shadowing');
+
+      UPDATE audit_events
+      SET feature = CASE feature WHEN 'content_plus' THEN 'content_max' ELSE 'playroom' END
+      WHERE feature IN ('media_hub', 'shadowing', 'content_plus');
+
+      UPDATE antigravity_run_logs
+      SET feature = REPLACE(feature, 'media-hub', 'playroom')
+      WHERE feature LIKE 'media-hub%';
     `);
   }
 

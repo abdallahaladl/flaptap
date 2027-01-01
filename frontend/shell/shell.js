@@ -76,7 +76,7 @@
     pronunciation: 'pronunciation',
     flashcards: 'vocabulary',
     export_backup: 'settings',
-    upload_lesson: 'media-hub',
+    upload_lesson: 'playroom',
     learning_library_generate: 'learning-library',
     aex_extract: 'american-extractor',
     think_aloud_prompt: 'think-aloud',
@@ -154,8 +154,7 @@
   /* ---------- What this browser remembers --------------------------------- */
 
   const PREFERENCE_KEYS = [
-    'flaptap_media_hub_pacing',
-    'flaptap_shadowing_pacing',
+    'flaptap_playroom_pacing',
     'flaptap_seek_step',
     'flaptap_word_click_mode',
     'flaptap_word_cushion',
@@ -167,7 +166,7 @@
     'flaptap_think_aloud_prefs_v1',
     'flaptap_trans_lang',
   ];
-  const LESSON_FEATURES = ['lessons', 'media_hub', 'media-hub', 'shadowing', 'street_talk', 'phonetics'];
+  const LESSON_FEATURES = ['lessons', 'playroom', 'street_talk', 'phonetics'];
 
   function forget(storage, matches) {
     try {

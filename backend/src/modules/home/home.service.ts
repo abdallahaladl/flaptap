@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PracticeDay, practiceDays, practiceSummary } from '../../core/database/practice-ledger';
 import { SqliteService } from '../../core/database/sqlite.service';
-import { ContentPlusRepository } from '../content-plus/content-plus.repository';
-import { VideoCard } from '../content-plus/content-plus.types';
+import { ContentMaxRepository } from '../content-max/content-max.repository';
+import { VideoCard } from '../content-max/content-max.types';
 import { ContinueCard, HomeOverview, NewVideo, NextStep } from './home.types';
 
 const CONTINUE_CARDS = 6;
@@ -32,7 +32,7 @@ export function chooseNextStep(facts: {
 export class HomeService {
   constructor(
     private readonly sqlite: SqliteService,
-    private readonly videos: ContentPlusRepository,
+    private readonly videos: ContentMaxRepository,
   ) {}
 
   overview(userId: string, now: Date = new Date()): HomeOverview {

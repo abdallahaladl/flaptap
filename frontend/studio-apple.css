@@ -630,9 +630,6 @@ html:root,
 }
 
 @media (max-width: 900px) {
-  .studio-body .back-library-link span[data-i18n="libraryBack"] {
-    display: none;
-  }
 
   .studio-body .back-library-link {
     width: 32px;

@@ -1,5 +1,5 @@
 export type AuditFeature =
-  | 'media_hub'
+  | 'playroom'
   | 'street_talk'
   | 'phonetics'
   | 'think_aloud'
@@ -7,7 +7,7 @@ export type AuditFeature =
   | 'learning_library'
   | 'vocabulary'
   | 'shared_sources'
-  | 'content_plus'
+  | 'content_max'
   | 'activity'
   | 'workspace';
 
@@ -54,7 +54,7 @@ export interface AuditEventRecord {
 
 export interface LifecycleSummary {
   counts: {
-    mediaHub: number;
+    playroom: number;
     street_talk: number;
     phonetics: number;
     lessonsTotal: number;
@@ -87,7 +87,7 @@ export interface WorkspaceResetOptions {
   includePhraseBuilder?: boolean;
   includeVocabulary?: boolean;
   includeSharedSources?: boolean;
-  includeContentPlus?: boolean;
+  includeContentMax?: boolean;
   includePracticeAndStreak?: boolean;
   includeAuditLog?: boolean;
   includeAiKeys?: boolean;

@@ -39,10 +39,10 @@ const { SharedSourcesService } = require(
   path.join(distRoot, 'modules/shared-sources/shared-sources.service.js'),
 );
 const { TranscriptService } = require(
-  path.join(distRoot, 'modules/tracks/media-hub/transcript.service.js'),
+  path.join(distRoot, 'modules/playroom/transcript.service.js'),
 );
-const { MediaHubService } = require(
-  path.join(distRoot, 'modules/tracks/media-hub/media-hub.service.js'),
+const { PlayroomService } = require(
+  path.join(distRoot, 'modules/playroom/playroom.service.js'),
 );
 const { MediaTranscriptionService } = require(
   path.join(distRoot, 'modules/american-extractor/sources/media-transcription.service.js'),
@@ -57,7 +57,7 @@ const { ThinkAloudRepository } = require(
   path.join(distRoot, 'modules/think-aloud/think-aloud.repository.js'),
 );
 const { LensRepository } = require(
-  path.join(distRoot, 'modules/tracks/media-hub/lenses/lens.repository.js'),
+  path.join(distRoot, 'modules/playroom/lenses/lens.repository.js'),
 );
 const { VocabularyService } = require(
   path.join(distRoot, 'modules/vocabulary/vocabulary.service.js'),
@@ -137,7 +137,7 @@ function buildHarness() {
     auditLog,
     lenses,
   );
-  const shadowingService = new MediaHubService(
+  const shadowingService = new PlayroomService(
     historyRepo,
     transcriptService,
     null,
@@ -210,8 +210,8 @@ function makeLessonInput(overrides = {}) {
     sourceUrl,
     sourceKey: overrides.sourceKey || `youtube:${ytId}`,
     sourceId: overrides.sourceId || '',
-    track: overrides.track || 'media_hub',
-    trackTitle: overrides.trackTitle || 'Media Hub',
+    track: overrides.track || 'playroom',
+    trackTitle: overrides.trackTitle || 'Playroom',
     duration: '00:05',
     sentencesCount: 2,
     completedCount: overrides.completedCount ?? 0,
@@ -847,7 +847,7 @@ test('5. Vocabulary reset/bulk/clear and feature-scoped purge isolate tracks and
     assert.strictEqual(vBulk.affectedCount, 1);
     assert.strictEqual(h.vocabService.list({ userId: 'user_a' }).length, 1);
 
-    h.historyRepo.create(makeLessonInput({ id: 'l_shadow_a', track: 'media_hub' }), { userId: 'user_a' });
+    h.historyRepo.create(makeLessonInput({ id: 'l_shadow_a', track: 'playroom' }), { userId: 'user_a' });
     h.historyRepo.create(
       makeLessonInput({
         id: 'l_dialogue_a',
@@ -860,11 +860,11 @@ test('5. Vocabulary reset/bulk/clear and feature-scoped purge isolate tracks and
       { userId: 'user_a' },
     );
     h.historyRepo.create(
-      makeLessonInput({ id: 'l_shadow_b', track: 'media_hub' }),
+      makeLessonInput({ id: 'l_shadow_b', track: 'playroom' }),
       { userId: 'user_b' },
     );
 
-    const featPurge = h.lifecycle.purgeFeature('user_a', 'media_hub');
+    const featPurge = h.lifecycle.purgeFeature('user_a', 'playroom');
     assert.strictEqual(featPurge.removedCount, 1);
     assert.strictEqual(h.historyRepo.findById('l_shadow_a', { userId: 'user_a' }), undefined);
     assert.ok(h.historyRepo.findById('l_dialogue_a', { userId: 'user_a' }), 'street_talk must remain untouched');
@@ -889,8 +889,8 @@ test('6. Workspace Factory Reset & Account deletion external artifact cleanup ke
       .prepare(`INSERT INTO antigravity_config (user_id, model, effort, updated_at) VALUES ('user_a', 'gemini-4-neon-high', 'high', ?)`)
       .run(now);
 
-    h.historyRepo.create(makeLessonInput({ id: 'ws_l1', track: 'media_hub' }), { userId: 'user_a' });
-    h.historyRepo.create(makeLessonInput({ id: 'ws_b1', track: 'media_hub' }), { userId: 'user_b' });
+    h.historyRepo.create(makeLessonInput({ id: 'ws_l1', track: 'playroom' }), { userId: 'user_a' });
+    h.historyRepo.create(makeLessonInput({ id: 'ws_b1', track: 'playroom' }), { userId: 'user_b' });
     h.vocabService.save({ term: 'resilient', definition: 'bouncing back' }, { userId: 'user_a' });
 
     const lensRows = (table, userId) =>

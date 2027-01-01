@@ -78,9 +78,9 @@
     close: () => global.FlaptapThinkAloud.onDeactivate?.(),
     resume: (action) => global.FlaptapThinkAloud.resumePending(action),
   });
-  register('content-plus', {
-    open: (route) => global.FlaptapContentPlus.init(route),
-    close: () => global.FlaptapContentPlus.onDeactivate?.(),
+  register('content-max', {
+    open: (route) => global.FlaptapContentMax.init(route),
+    close: () => global.FlaptapContentMax.onDeactivate?.(),
   });
   register('ai-chat', {
     open: (route) => global.FlaptapAiChat.mountFullPage({ threadId: route.noteId }),

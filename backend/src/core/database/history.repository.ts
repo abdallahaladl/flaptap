@@ -9,15 +9,15 @@ import {
   formatTimestampMs,
   segmentParagraphs,
   segmentSentences,
-  MediaHubPacingMode,
+  PlayroomPacingMode,
 } from '../linguistics/segmentation';
 import type {
-  MediaHubMediaPlayback,
-  MediaHubTranscriptData,
+  PlayroomMediaPlayback,
+  PlayroomTranscriptData,
   TimedWordMs,
   TranscriptAvailabilityStatus,
   TranscriptReviewStatus,
-} from '../../modules/tracks/media-hub/media-hub.types';
+} from '../../modules/playroom/playroom.types';
 
 export interface RequestIdentityScope {
   userId?: string | null;
@@ -223,7 +223,7 @@ export interface HistoryItem {
   id: string;
   userId?: string | null;
   guestToken?: string | null;
-  track: 'media_hub' | 'street_talk' | 'phonetics' | 'creator_script';
+  track: 'playroom' | 'street_talk' | 'phonetics' | 'creator_script';
   trackTitle: string;
   title: string;
   creator: string;
@@ -232,8 +232,8 @@ export interface HistoryItem {
   sourceKey?: string;
   sourceUrl: string;
   platform?: string;
-  media?: MediaHubMediaPlayback;
-  transcriptData?: MediaHubTranscriptData;
+  media?: PlayroomMediaPlayback;
+  transcriptData?: PlayroomTranscriptData;
   transcriptStatus?: TranscriptAvailabilityStatus;
   transcriptError?: string;
   reviewStatus?: TranscriptReviewStatus;
@@ -263,7 +263,7 @@ export interface HistoryItem {
   };
   chunks?: ChunkItem[];
   sentences?: SentenceItem[];
-  pacingMode?: MediaHubPacingMode;
+  pacingMode?: PlayroomPacingMode;
   translationsCache?: Record<string, Record<number, string>>;
   /** The model that wrote the newest translations of each language. */
   translationModels?: Record<string, string>;
@@ -646,6 +646,8 @@ export class HistoryRepository {
       payload.id = String(row.id);
       payload.userId = row.user_id ? String(row.user_id) : null;
       payload.guestToken = row.guest_token ? String(row.guest_token) : null;
+      // The column is what a migration renames; the payload may still hold an earlier name.
+      payload.track = (row.track as HistoryItem['track']) || payload.track;
       payload.completedDrills = Number(row.completed_drills ?? payload.completedDrills ?? 0);
       payload.isCompleted = Boolean(row.is_completed ?? payload.isCompleted);
       payload.completionProgress =
@@ -715,9 +717,9 @@ export class HistoryRepository {
     const platform =
       item.platform ||
       item.transcriptData?.platform ||
-      (item.track === 'media_hub' && item.videoId ? 'YouTube' : '');
+      (item.track === 'playroom' && item.videoId ? 'YouTube' : '');
     const mediaKind =
-      item.media?.mediaKind || (item.track === 'media_hub' && item.videoId ? 'youtube' : 'none');
+      item.media?.mediaKind || (item.track === 'playroom' && item.videoId ? 'youtube' : 'none');
     const reviewStatus: TranscriptReviewStatus =
       item.transcriptData?.reviewStatus || (item.transcriptData?.reviewed ? 'ready' : 'pending');
     const speakerCount = Math.max(
@@ -860,10 +862,9 @@ export class HistoryRepository {
       WHERE ${where.sql}
     `;
 
-    const normalizedTrack = track === 'shadowing' ? 'media_hub' : track;
-    if (normalizedTrack && normalizedTrack !== 'all') {
+    if (track && track !== 'all') {
       sql += ' AND track = ?';
-      params.push(normalizedTrack);
+      params.push(track);
     }
 
     sql += ' ORDER BY updated_at DESC, created_at DESC';
@@ -889,7 +890,7 @@ export class HistoryRepository {
           : Math.round(((Number(row.duration_seconds) || 60) / 60) * (Number(row.pacing_wpm) || 140));
       const platform =
         String(row.platform || '') ||
-        (String(row.track) === 'media_hub' && videoId ? 'YouTube' : '');
+        (String(row.track) === 'playroom' && videoId ? 'YouTube' : '');
 
       return {
         id: String(row.id),
@@ -983,7 +984,7 @@ export class HistoryRepository {
     const where = this.scopeWhereClause(scope);
     const row = this.sqlite.db
       .prepare(
-        `SELECT * FROM lessons WHERE ${where.sql} AND track = 'media_hub' AND source_key = ? ORDER BY updated_at DESC LIMIT 1`,
+        `SELECT * FROM lessons WHERE ${where.sql} AND track = 'playroom' AND source_key = ? ORDER BY updated_at DESC LIMIT 1`,
       )
       .get(...where.params, cleanKey);
     return row ? this.rowToItem(row) : undefined;
@@ -1018,7 +1019,7 @@ export class HistoryRepository {
     if (cleanVid) {
       const row = this.sqlite.db
         .prepare(
-          `SELECT * FROM lessons WHERE ${where.sql} AND track = 'media_hub' AND LOWER(video_id) = ? ORDER BY updated_at DESC LIMIT 1`,
+          `SELECT * FROM lessons WHERE ${where.sql} AND track = 'playroom' AND LOWER(video_id) = ? ORDER BY updated_at DESC LIMIT 1`,
         )
         .get(...where.params, cleanVid);
       if (row) return this.rowToItem(row);
@@ -1140,8 +1141,7 @@ export class HistoryRepository {
 
   clearAll(scope?: RequestIdentityScope, track?: string): number {
     const where = this.scopeWhereClause(scope);
-    const rawTrack = String(track || '').trim();
-    const cleanTrack = rawTrack === 'shadowing' ? 'media_hub' : rawTrack;
+    const cleanTrack = String(track || '').trim();
     const hasTrack = cleanTrack && cleanTrack !== 'all';
 
     const lessonRows = hasTrack
@@ -1571,7 +1571,7 @@ export class HistoryRepository {
     const summaries = this.findSummaries(undefined, scope);
 
     const byTrack = {
-      media_hub: 0,
+      playroom: 0,
       street_talk: 0,
       phonetics: 0,
     };
@@ -1588,7 +1588,7 @@ export class HistoryRepository {
     for (const s of summaries) {
       if (s.track === 'street_talk') byTrack.street_talk++;
       else if (s.track === 'phonetics') byTrack.phonetics++;
-      else byTrack.media_hub++;
+      else byTrack.playroom++;
 
       totalLessonsBytes += Number(s.payloadBytes) || 0;
       if (s.cacheInfo?.aiCoachCached) aiCoachCachedCount++;
@@ -1613,7 +1613,7 @@ export class HistoryRepository {
               p.lesson_id AS lessonId,
               COALESCE(l.title, NULLIF(t.prompt_title, ''),
                 (SELECT title FROM channel_videos WHERE user_id = p.user_id AND video_key = p.lesson_id LIMIT 1), '') AS lessonTitle,
-              COALESCE(l.track, CASE p.mode WHEN 'think_aloud' THEN 'think_aloud' WHEN 'channels' THEN 'content_plus' ELSE 'media_hub' END) AS track,
+              COALESCE(l.track, CASE p.mode WHEN 'think_aloud' THEN 'think_aloud' WHEN 'channels' THEN 'content_max' ELSE 'playroom' END) AS track,
               p.mode,
               p.drills_count AS drillsCount,
               CASE WHEN p.mode = 'think_aloud' THEN p.duration_sec ELSE 0 END AS durationSec,

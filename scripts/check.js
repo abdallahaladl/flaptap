@@ -16,13 +16,13 @@ const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8'
 /** Phone, tablet and laptop: most layout defects show on one of them. The full matrix belongs to a release. */
 const SMOKE_SCREENS = 'iphone-393,ipad-820,laptop-1280';
 /** Every layout. The studio's menus and dialogs are opened by the release run. */
-const STUDIO = 'studio-theater,studio-mirror,studio-focus,studio-minimal,studio-cinema,studio-phrase,studio-course';
+const STUDIO = 'studio-immerse,studio-watch,studio-echo,studio-study,studio-read,studio-test,studio-phrase,studio-course';
 
 /** The first rule that matches a file decides. Names are filters of run_tests.js and audit_screens.js. */
 const AREAS = [
-  { files: /^frontend\/(studio|lenses|player|cinema)/, journeys: 'media_hub', screens: STUDIO },
-  { files: /^frontend\/media-hub/, journeys: 'media_hub', screens: 'media-hub' },
-  { files: /^frontend\/content-plus/, journeys: 'journeys', screens: 'plus,studio-course' },
+  { files: /^frontend\/(studio|lenses|player|immerse)/, journeys: 'playroom', screens: STUDIO },
+  { files: /^frontend\/playroom/, journeys: 'playroom', screens: 'playroom' },
+  { files: /^frontend\/content-max/, journeys: 'journeys', screens: 'max,studio-course' },
   { files: /^frontend\/ai-chat/, journeys: 'ai_chat', screens: 'ai-chat' },
   { files: /^frontend\/(ai-engines|antigravity)/, journeys: 'journeys', screens: 'ai-engines' },
   { files: /^frontend\/(generate-phrases|learning-library)/, journeys: 'phrases', screens: 'phrase-builder' },
@@ -30,14 +30,14 @@ const AREAS = [
   { files: /^frontend\/phrase-library/, journeys: 'phrases', screens: 'phrase-library' },
   { files: /^frontend\/speaking/, journeys: 'journeys', screens: 'dialogues,phonetics' },
   { files: /^frontend\/(home|vocabulary|progress|settings|think-aloud|install)/, journeys: 'journeys', screens: ([, name]) => name },
-  { files: /^frontend\/.*\.(js|css|html|svg)$/, journeys: 'journeys', screens: 'home,media-hub,studio-theater,vocabulary,settings' },
-  { files: /^backend\/src\/modules\/tracks/, journeys: 'media_hub' },
+  { files: /^frontend\/.*\.(js|css|html|svg)$/, journeys: 'journeys', screens: 'home,playroom,studio-watch,vocabulary,settings' },
+  { files: /^backend\/src\/modules\/(playroom|tracks)/, journeys: 'playroom' },
   { files: /^backend\/src\/modules\/(phrases|american-extractor|learning-library)/, journeys: 'phrases' },
   { files: /^backend\/src\/modules\/ai-chat/, journeys: 'ai_chat' },
   { files: /^backend\/src\/modules/, journeys: 'journeys' },
-  { files: /^(backend\/|scripts\/(lib|fixtures|run_tests)|skills\/|package\.json)/, journeys: 'media_hub,journeys,phrases,ai_chat' },
+  { files: /^(backend\/|scripts\/(lib|fixtures|run_tests)|skills\/|package\.json)/, journeys: 'playroom,journeys,phrases,ai_chat' },
   { files: /^scripts\/test_(\w+)_e2e\.js$/, journeys: ([, name]) => name },
-  { files: /^scripts\/audit_screens\.js$/, screens: 'home,media-hub,studio-theater,vocabulary,settings' },
+  { files: /^scripts\/audit_screens\.js$/, screens: 'home,playroom,studio-watch,vocabulary,settings' },
 ];
 
 function planFor(files) {

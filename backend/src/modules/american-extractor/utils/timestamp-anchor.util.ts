@@ -238,7 +238,7 @@ function normalizeWordTokens(raw: string): string[] {
 }
 
 /**
- * Anchors extracted items to exact Media Hub Studio timed sentences AND exact
+ * Anchors extracted items to exact Playroom Studio timed sentences AND exact
  * word-level millisecond phrase spans (`phraseStartSec`, `phraseEndSec`, `sentenceIndex`).
  */
 export function anchorItemsToTimedSentences(

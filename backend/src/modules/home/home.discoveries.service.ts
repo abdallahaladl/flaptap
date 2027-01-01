@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { decodeXml } from '../content-plus/content-plus.feeds.service';
-import { ContentPlusFetchService } from '../content-plus/content-plus.fetch.service';
+import { decodeXml } from '../content-max/content-max.feeds.service';
+import { ContentMaxFetchService } from '../content-max/content-max.fetch.service';
 import { Discovery, DiscoveryKind } from './home.types';
 
 const FEEDS: Array<{ kind: DiscoveryKind; source: string; feed: string }> = [
@@ -37,7 +37,7 @@ export class HomeDiscoveriesService {
   private readonly checkAfter = new Map<string, number>();
   private refreshing: Promise<unknown> | null = null;
 
-  constructor(private readonly fetcher: ContentPlusFetchService) {}
+  constructor(private readonly fetcher: ContentMaxFetchService) {}
 
   /** Answers from memory at once and refreshes behind it; only the very first call waits. */
   async list(now = Date.now()): Promise<Discovery[]> {

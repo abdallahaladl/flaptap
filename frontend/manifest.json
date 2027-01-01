@@ -70,8 +70,8 @@
   ],
   "shortcuts": [
     {
-      "name": "Media Hub",
-      "short_name": "Media Hub",
+      "name": "Playroom",
+      "short_name": "Playroom",
       "description": "Open your lessons or start one from a link",
       "url": "/",
       "icons": [
@@ -83,10 +83,10 @@
       ]
     },
     {
-      "name": "Content Plus",
-      "short_name": "Content Plus",
+      "name": "Content Max",
+      "short_name": "Content Max",
       "description": "Continue your tracked courses",
-      "url": "/plus",
+      "url": "/max",
       "icons": [
         {
           "src": "/icon-192.png",

@@ -9,6 +9,7 @@
 
   const Shell = global.FlaptapShell;
   const Chart = global.FlaptapPracticeChart;
+  const Playroom = global.FlaptapPlayroom;
   const { t, icon, apiFetch, showToast } = Shell;
   const { escapeHtml, formatDuration } = global.FlaptapUtils;
   const { formatDay } = global.FlaptapWidgets;
@@ -23,17 +24,16 @@
   const picture = (item) => global.FlaptapLessons.pictureOf(item);
 
   function videoUrl(video) {
-    const source = video.lessonId ? `id=${encodeURIComponent(video.lessonId)}` : `url=${encodeURIComponent(video.url)}`;
-    return `/studio?${source}&plus=${encodeURIComponent(video.id)}`;
+    return Playroom.url({ from: 'home', lessonId: video.lessonId, url: video.url, video: video.id });
   }
 
-  /** Where a card leads: the studio by address, or a page of the workspace. */
+  /** Where a card leads: Playroom, or a page of the workspace. */
   function linkTo(card) {
     if (card.kind === 'guide') {
       const href = global.FlaptapRouter.buildUrl('american-extractor', { subview: 'detail', noteId: card.id });
       return `href="${escapeHtml(href)}" data-route-section="american-extractor" data-route-subview="detail" data-route-id="${escapeHtml(card.id)}"`;
     }
-    return `href="${escapeHtml(card.kind === 'lesson' ? `/studio?id=${encodeURIComponent(card.id)}` : videoUrl(card))}"`;
+    return `href="${escapeHtml(card.kind === 'lesson' ? Playroom.url({ from: 'home', lessonId: card.id }) : videoUrl(card))}"`;
   }
 
   const whatIsLeft = (card) =>
@@ -75,7 +75,7 @@
         why: t('nextWatchWhy', { name: next.video.creator }),
         link: `href="${escapeHtml(videoUrl(next.video))}"`,
       };
-    return { title: t('nextStart'), why: t('nextStartWhy'), link: go('media-hub') };
+    return { title: t('nextStart'), why: t('nextStartWhy'), link: go('playroom') };
   }
 
   function todayHtml() {
@@ -129,7 +129,7 @@
 
   const continueHtml = () =>
     data.continue.length
-      ? `<section>${headHtml('continueHeading', data.continue[0].kind === 'video' ? 'content-plus' : 'media-hub')}
+      ? `<section>${headHtml('continueHeading', data.continue[0].kind === 'video' ? 'content-max' : 'playroom')}
           <div class="card-grid home-cards">${data.continue
             .map((card) =>
               cardHtml(
@@ -149,7 +149,7 @@
     </section>`;
 
   const newHtml = () => `
-    <section>${headHtml('freshHeading', 'content-plus')}
+    <section>${headHtml('freshHeading', 'content-max')}
       ${
         data.newVideos.length
           ? `<div class="card-grid home-cards">${data.newVideos
@@ -249,8 +249,7 @@
     const input = event.target.querySelector('input');
     const url = input.value.trim();
     if (!url) return input.focus();
-    const href = `/studio?${new URLSearchParams({ url, pacing: 'short' })}`;
-    if (Shell.requireAuth({ type: 'navigate', href })) global.location.assign(href);
+    Playroom.open({ from: 'home', url, pacing: 'short' });
   });
   ['flaptap:auth-changed', 'flaptap:data-purged'].forEach((name) => global.addEventListener(name, () => isOpen() && void load()));
   global.addEventListener('flaptap:ui-lang-changed', render);

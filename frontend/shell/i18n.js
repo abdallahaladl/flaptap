@@ -18,8 +18,8 @@
     navGroupLearn: ['Learn', 'تعلّم', 'Aprender', 'Apprendre', 'Lernen', 'Öğren'],
     navGroupPractice: ['Practice', 'تدرّب', 'Practicar', 'Pratiquer', 'Üben', 'Pratik'],
     navGroupYou: ['You', 'أنت', 'Tú', 'Vous', 'Du', 'Sen'],
-    navMediaHub: ['Media Hub', 'مركز الوسائط', 'Media Hub', 'Media Hub', 'Media Hub', 'Medya Merkezi'],
-    navContentPlus: ['Content Plus', 'Content Plus', 'Content Plus', 'Content Plus', 'Content Plus', 'Content Plus'],
+    navPlayroom: ['Playroom', 'Playroom', 'Playroom', 'Playroom', 'Playroom', 'Playroom'],
+    navContentMax: ['Content Max', 'Content Max', 'Content Max', 'Content Max', 'Content Max', 'Content Max'],
     navSpeaking: ['Speaking', 'التحدّث', 'Hablar', 'Parler', 'Sprechen', 'Konuşma'],
     navDialogue: ['Dialogues', 'الحوارات', 'Diálogos', 'Dialogues', 'Dialoge', 'Diyaloglar'],
     navPronunciation: ['Phonetics', 'الصوتيات', 'Fonética', 'Phonétique', 'Phonetik', 'Fonetik'],
@@ -90,7 +90,7 @@
     generating: ['Creating...', 'جارٍ الإنشاء...', 'Creando...', 'Création...', 'Wird erstellt...', 'Oluşturuluyor...'],
     trackVideo: ['Media', 'وسائط', 'Medios', 'Médias', 'Medien', 'Medya'],
 
-    /* Media Hub */
+    /* Playroom */
     mediaSub: [
       'Turn a video, podcast or recording into a lesson you can repeat line by line.',
       'حوّل أي فيديو أو بودكاست أو تسجيل إلى درس تكرّره جملة بجملة.',
@@ -183,7 +183,7 @@
     doneOfTotal: ['{done} of {total}', '{done} من {total}', '{done} de {total}', '{done} sur {total}', '{done} von {total}', '{done} / {total}'],
     weekHeading: ['This week', 'هذا الأسبوع', 'Esta semana', 'Cette semaine', 'Diese Woche', 'Bu hafta'],
     freshHeading: ['New for you', 'جديد لك', 'Nuevo para ti', 'Nouveau pour vous', 'Neu für dich', 'Senin için yeni'],
-    freshEmpty: ['Follow a channel in Content Plus and its new videos appear here.', 'تابع قناة في Content Plus لتظهر فيديوهاتها الجديدة هنا.', 'Sigue un canal en Content Plus y sus vídeos nuevos saldrán aquí.', 'Suivez une chaîne dans Content Plus : ses nouveautés s’affichent ici.', 'Folge in Content Plus einem Kanal; neue Videos erscheinen hier.', 'Content Plus’ta bir kanalı takip et; yeni videoları burada çıkar.'],
+    freshEmpty: ['Follow a channel in Content Max and its new videos appear here.', 'تابع قناة في Content Max لتظهر فيديوهاتها الجديدة هنا.', 'Sigue un canal en Content Max y sus vídeos nuevos saldrán aquí.', 'Suivez une chaîne dans Content Max : ses nouveautés s’affichent ici.', 'Folge in Content Max einem Kanal; neue Videos erscheinen hier.', 'Content Max’ta bir kanalı takip et; yeni videoları burada çıkar.'],
     englishHeading: ['English today', 'الإنجليزية اليوم', 'Inglés hoy', 'L’anglais aujourd’hui', 'Englisch heute', 'Bugünün İngilizcesi'],
     englishWord: ['Word of the day', 'كلمة اليوم', 'Palabra del día', 'Mot du jour', 'Wort des Tages', 'Günün kelimesi'],
     englishListen: ['Something to hear', 'شيء تسمعه', 'Algo para escuchar', 'À écouter', 'Zum Hören', 'Dinlemelik'],

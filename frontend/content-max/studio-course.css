@@ -1,0 +1,82 @@
+/* ==========================================================================
+   CONTENT MAX — COURSE CONTROLS IN THE STUDIO
+   One small group beside the title. The list opens in the shared popup.
+   ========================================================================== */
+
+.course-bar { flex: none; display: flex; align-items: center; margin-inline-start: auto; padding: 3px; border-radius: 999px; background: var(--ap-fill-subtle); }
+.course-bar .st-icon { --st-hit: 36px; }
+.course-bar .st-icon svg { width: 18px; height: 18px; }
+.course-bar .st-icon:disabled { opacity: 0.3; pointer-events: none; }
+[dir="rtl"] .course-bar :is(#course-previous, #course-next) svg { transform: scaleX(-1); }
+.course-bar .item-check-btn { margin-inline: 4px; }
+
+.studio-body .course-place { position: relative; gap: 6px; padding: 0 10px; color: var(--ap-text-primary); font: 600 13px/1 var(--ap-font-text); font-variant-numeric: tabular-nums; }
+.course-place::after { content: ""; position: absolute; inset: auto 10px 2px; height: 3px; border-radius: 3px; background: linear-gradient(to right, var(--ap-blue) calc(var(--done, 0) * 100%), var(--ap-fill-hover) 0); }
+[dir="rtl"] .course-place::after { background: linear-gradient(to left, var(--ap-blue) calc(var(--done, 0) * 100%), var(--ap-fill-hover) 0); }
+
+/* The place in the course matters more here than words per minute. */
+.st-lead:has(.course-bar:not([hidden])) .studio-meta-creator ~ :where(.studio-meta-sep, .studio-meta-stat, .cefr-pill, .studio-review-pill) { display: none; }
+
+/* ---- The list ---- */
+
+.fp.fp-course { width: min(420px, calc(100vw - 16px)); padding: 0; overflow: hidden; }
+.course-list { display: flex; flex-direction: column; max-height: min(640px, calc(100dvh - 96px)); }
+.course-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 10px 10px 18px; border-bottom: 1px solid var(--ap-border); }
+[dir="rtl"] .course-head { padding: 14px 18px 10px 10px; }
+.course-head div { min-width: 0; }
+.course-head strong { display: block; overflow: hidden; font: 600 15px/1.3 var(--ap-font-display); text-overflow: ellipsis; white-space: nowrap; }
+.course-head small { color: var(--ap-text-secondary); font-size: 12.5px; }
+.course-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 6px; }
+.course-rows { margin: 0; padding: 0; list-style: none; }
+
+.course-row { display: flex; align-items: center; gap: 8px; padding-inline-end: 10px; border-radius: var(--ap-radius-md); }
+.course-row:hover { background: var(--ap-fill-subtle); }
+.course-row.is-current { background: var(--ap-fill); }
+.course-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 8px; border: 0; border-radius: inherit; background: none; color: inherit; text-align: start; cursor: pointer; }
+.course-open:focus-visible { outline: 2px solid var(--ap-blue); outline-offset: -2px; }
+.course-thumb { position: relative; flex: none; width: 84px; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--ap-radius-xs); background: var(--ap-fill); }
+.course-thumb.is-tall { width: 36px; aspect-ratio: 9 / 16; }
+.course-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.course-thumb i { position: absolute; inset: auto auto 0 0; width: var(--w); height: 4px; background: var(--ap-blue); }
+[dir="rtl"] .course-thumb i { inset: auto 0 0 auto; }
+.course-text { min-width: 0; }
+.course-text strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font: 500 13.5px/1.35 var(--ap-font-text); }
+.course-text small { display: block; margin-top: 3px; color: var(--ap-text-secondary); font-size: 12px; }
+.course-text b { color: var(--ap-blue); font-weight: 600; }
+.course-more { display: block; width: 100%; padding: 12px; border: 0; background: none; color: var(--ap-blue); font: 500 13px/1 var(--ap-font-text); cursor: pointer; }
+
+/* ---- A video without a transcript yet ---- */
+
+.studio-body .studio-canvas[data-no-transcript] .canvas-header-dock { display: none; }
+.course-empty { display: grid; justify-items: center; gap: 10px; max-width: 380px; margin: 12vh auto 0; padding: 24px; text-align: center; }
+.course-empty h2 { margin: 0; font: 600 20px/1.25 var(--ap-font-display); letter-spacing: -0.015em; text-wrap: balance; }
+.course-empty p { margin: 0 0 6px; color: var(--ap-text-secondary); font: 400 14px/1.5 var(--ap-font-text); text-wrap: pretty; }
+
+/* Tablets, and phones on their side: one row has no room for the title. The list has the way back. */
+@media (max-width: 1180px) {
+  .st-lead:has(.course-bar:not([hidden])) .studio-title-block,
+  .st-lead:has(.course-bar:not([hidden])) #course-previous { display: none; }
+  .st-lead .course-bar { margin-inline-start: 0; }
+}
+
+/* The narrowest single rows keep the names of the modes and drop their pictures. */
+@media (max-width: 900px) and (min-width: 769px), (max-width: 900px) and (max-height: 500px) {
+  .st-bar:has(.course-bar:not([hidden])) .st-tile { display: none; }
+  .st-bar:has(.course-bar:not([hidden])) .st-act { width: auto; padding-inline: 12px; }
+}
+@media (max-width: 700px) and (max-height: 500px) {
+  .st-lead:has(.course-bar:not([hidden])) #course-next { display: none; }
+}
+
+/* Phones: the title keeps its row and the course gets one of its own. */
+@media (max-width: 768px) and (min-height: 501px) {
+  .st-bar:has(.course-bar:not([hidden])) { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .st-bar:has(.course-bar:not([hidden])) > .st-lead { display: contents; }
+  .st-bar:has(.course-bar:not([hidden])) > .st-center { grid-row: 3; }
+  .st-lead:has(.course-bar:not([hidden])) .studio-title-block { display: grid; }
+  .st-lead:has(.course-bar:not([hidden])) #course-previous { display: inline-flex; }
+  .st-lead .course-bar { grid-column: 1 / -1; grid-row: 2; justify-content: space-between; }
+  .course-bar .st-icon { --st-hit: 40px; }
+}
+
+@media (max-width: 640px) { .fp.fp-course { width: auto; } }

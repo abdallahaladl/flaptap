@@ -21,9 +21,9 @@
    - A streamed answer that already started is never repeated on another engine.
    - Keys are encrypted at rest (`ai-engines.vault.ts`), never returned to the browser or written to logs, and never follow a link to another host. Private and loopback addresses work only from the computer that runs Flaptap.
    - Requests carrying transcripts or other outside text run with `textOnly` (no tools).
-3. **Control Center (`/ai-engines`, `/ai-engines/:id`) and the switcher**
+3. **Control Center (`/ai-engines`, `/ai-engines/:id`) and the indicator**
    - All engine settings live on this page ([`frontend/ai-engines/`](file:///Users/abdallah/workspace/flaptap/frontend/ai-engines/)). `/ai-engines/antigravity` hosts Antigravity's own panel; the old `/antigravity` address redirects there.
-   - Features mount only the shared badge, `FlaptapAiEngines.mount(slot)`, which opens the one-click switcher. Never add a model or provider selector inside a feature.
+   - Every view with an AI action names the AI that will answer, right beside the action, with `<ai-used for="<group>">` ([`indicator.js`](file:///Users/abdallah/workspace/flaptap/frontend/ai-engines/indicator.js)). The value is a feature group of `ai-engines.settings.ts`, because a group can have an engine of its own. It is a link to `/ai-engines` and never a control: no feature has a model or provider selector.
    - Switching applies from the next request, with no reload. Status and page data must never wait for a program to start.
    - Tests use `scripts/fixtures/mock_ai_provider.js`, never a real account.
 4. Connected speech, idioms, contextual vocabulary, prosody coaching, translations, dialogues, and phonetics workouts must remain 100% model-authored via engineered prompts.
@@ -34,9 +34,9 @@
 
 | Feature | Owner | Contract |
 | :--- | :--- | :--- |
-| **Dynamic AI Coach & Word Lookup** | `MediaHubAnalysisService` | Verbatim-grounded Connected Speech (IPA + mouth mechanics), Expressions/Idioms, Key Vocabulary, Prosody Brief, and Contextual Word Definitions. |
-| **Lenses (Extraction)** | `LensService` (`media-hub/lenses/`) | User-editable extraction templates (tech terms, fillers, idioms, any custom idea) over a chosen part of a video. Every finding must match the transcript verbatim and carries its millisecond range. Finished ranges are stored per lens and never requested again. Levels and registers are display filters, never new AI calls. All lens requests run with `textOnly` (no tools). |
-| **World-Language Translation** | `MediaHubTranslationService` | Translate spoken English into 170+ languages (`ar` default). Standard register; preserve names and technical terms in Latin script (`<bdi class="tech-loanword" dir="ltr">` for RTL). |
+| **Dynamic AI Coach & Word Lookup** | `PlayroomAnalysisService` | Verbatim-grounded Connected Speech (IPA + mouth mechanics), Expressions/Idioms, Key Vocabulary, Prosody Brief, and Contextual Word Definitions. |
+| **Lenses (Extraction)** | `LensService` (`playroom/lenses/`) | User-editable extraction templates (tech terms, fillers, idioms, any custom idea) over a chosen part of a video. Every finding must match the transcript verbatim and carries its millisecond range. **One stage:** a single streamed request finds the items for all chosen lenses, files each under one lens and explains it (`lens.prompt.ts`); a long transcript is cut into parts that run side by side, and items appear while the answer is still written. Never split this into more requests. An expression belongs to one lens per video (`lens-claims.ts`), so nobody studies it twice. Finished ranges are stored per lens and never requested again. Levels and registers are display filters, never new AI calls. All lens requests run with `textOnly` (no tools). |
+| **World-Language Translation** | `PlayroomTranslationService` | Translate spoken English into 170+ languages (`ar` default). Standard register; preserve names and technical terms in Latin script (`<bdi class="tech-loanword" dir="ltr">` for RTL). |
 | **Dialogue Generation** | `StreetTalkService` | Author realistic spoken American dialogues with connected speech, expressions, and vocabulary. |
 | **Phonetics Workouts** | `PhoneticsService` | Author articulatory workouts with IPA, tongue/jaw mechanics, and spoken drill lines. |
 | **Caption Extraction & Timing** | `TranscriptService` + Python helper | JSON3 word-offset ingestion, rolling-cue deduplication, and explicit failure taxonomy. |
@@ -86,7 +86,7 @@
 - **Apple Liquid Glass & Tactile Design Tokens:** All styles consume [`design-tokens.css`](file:///Users/abdallah/workspace/flaptap/frontend/design-tokens.css) and [`apple-components.css`](file:///Users/abdallah/workspace/flaptap/frontend/apple-components.css) (`#F5F5F7` / `#FFFFFF` Light Mode, `#000000` / `#1C1C1E` OLED Dark Mode, `#0071E3` / `#0A84FF` accent).
 - **Editorial Polish:** One outline icon set for the whole site, [`icons.svg`](file:///Users/abdallah/workspace/flaptap/frontend/icons.svg): 24px grid, 1.75px line, round ends. The only solid glyphs are the main play and pause button (`play-solid`, `pause-solid`). A chosen state is shown by the control's background, never by swapping to a filled icon. Always go through `FlaptapIcon()` or a sprite `<use>` — zero emojis, zero demo chips under inputs, zero purple AI gradients.
 - **Localization & Bidi:** English (`en`, LTR) default UI with full `ar` (RTL), `es`, `fr`, `de`, `tr` support. Timestamp and IPA spans enforce `direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums`.
-- **Studio Docking & Modes:** **Theater** (`62%` video / `38%` canvas), **Mirror** (`40%` canvas / `60%` video), **Focus** (one large sentence under the picture), **Minimal** (text only) and **Cinema** (`frontend/cinema/`: the picture fills the screen, always dark, never remounts the player; the transcript is a window that moves, resizes, docks beside the video, or shrinks to one line or an icon) are the selectable desktop layouts; `reader-only` is reserved for the internal floating-video canvas. The 3 client-side modes (`Shadow` | `Listen` | `Notes`) switch in `0ms` without remounting the player. **Shadow is one unified transcript workspace**: `Drill` (sentence cards) and `Flow` (paragraphs / ideas / speakers / verbatim) are presentation surfaces, while `Translations`, `Coach` (prosody, connected speech, expressions) and `Lexicon` (A1–C2 words, idioms, structures, mounted in a drawer) are opt-in study layers. AI layers run strictly on explicit user action and hydrate from SQLite caches; no AI call fires on lesson open, surface switch, layer inspection, or drawer open.
+- **Layouts & Modes:** the layouts are, in this order, **Immerse** (`frontend/immerse/`: the picture fills the screen, always dark, never remounts the player; the transcript is a window that moves, resizes, docks beside the video, or shrinks to one line or an icon), **Watch** (a large picture with the lines beside it, the default), **Echo** (one large line under the picture, for speaking along), **Study** (a wide page of lines beside a smaller picture) and **Read** (text only). Phones have Watch, Echo, Study and Read, and Immerse when held sideways. Earlier names are still understood in stored settings (`LEGACY_DESKTOP`, `LEGACY_MOBILE`). These are the only layouts; `reader-only` is reserved for the internal floating-video canvas. The modes `Shadow` and `Test` and the `Extract` action are the three large cards of the top bar (`.st-act`); modes switch in `0ms` without remounting the player. **Shadow is one unified transcript workspace**: `Drill` (sentence cards) and `Flow` (paragraphs / ideas / speakers / verbatim) are presentation surfaces, while `Translations`, `Coach` (prosody, connected speech, expressions) and `Lexicon` (A1–C2 words, idioms, structures, mounted in a drawer) are opt-in study layers. AI layers run strictly on explicit user action and hydrate from SQLite caches; no AI call fires on lesson open, surface switch, layer inspection, or drawer open.
 
 ### Sidebar Taxonomy, Naming & Brand Governance Law (Mandatory & Scalable)
 
@@ -95,19 +95,19 @@ Every AI agent modifying, renaming, or adding any workspace feature MUST follow 
 1. **Home, three groups and the footer**
    - **Home** (`/`, `home`): today against the goal, the streak, one next step with its reason, what to continue, new videos, and English today. Database only, no AI call; the outside feeds load afterwards and may be switched off.
    - **Learn** *(real English to work through)*:
-     - `Media Hub` (`/media`, `media-hub`: any link or file, word-level playback, lenses, coach, translations, export) · `Content Plus` (`/plus`, `content-plus`: channels, playlists, courses, Shorts and imported private lists such as Watch Later as tracked courses; every video opens in the studio, one progress record per video is shared by all lists, and saved words go to `Vocabulary`)
+     - `Playroom` (`/playroom`, `playroom`: any link or file, word-level playback, lenses, coach, translations, export) · `Content Max` (`/max`, `content-max`: channels, playlists, courses, Shorts and imported private lists such as Watch Later as tracked courses; every video opens in Playroom, one progress record per video is shared by all lists, and saved words go to `Vocabulary`)
    - **Practice** *(speaking, phrases and recall)*:
      - `Speaking` (`/speaking`), a hub with the tabs `Dialogues` (`/dialogue`), `Phonetics` (`/pronunciation`) and `Think Aloud` (`/think`)
      - `Phrases` (`/phrases`), a hub with the tabs `Phrase Miner` (`/extractor`), `Phrase Builder` (`/library`) and `Phrase Library` (`/phrases/library`, both stores together)
      - `Vocabulary` (`/vocabulary`): one review queue for words and phrases
    - **You**: `Progress` (`/progress`, section `history`) · `AI Chat` (`/chat`)
-   - **Footer:** `AI Engines` (`/ai-engines`; a click opens the switcher, Cmd-click opens the page) · `Settings` (`/settings`: preferences, storage, your data).
+   - **Footer:** `AI Engines` (`/ai-engines`, with the model in use under the name) · `Settings` (`/settings`: preferences, storage, your data).
    - **Scaling Rule:** Put a new feature into the group of its **primary user job**. A sibling of an existing tool becomes a tab of its hub, not a sidebar item. A new group needs at least two items of a really different kind.
    - **Settings hold settings, Progress holds history.** Cache, export and deletion controls never go into a learning page.
 
 2. **Brand Naming Contract (Short, Expressive, Parallel)**
    - **1–2 Words, ≤ 15 Characters:** Fits cleanly at `248px` desktop and `212px` tablet width without wrapping or truncation.
-   - **Noun-First Functional Clarity:** Use concrete, memorable studio/tool nouns (`Media Hub`, `Speaking`, `Phrases`, `Phrase Miner`, `Vocabulary`, `Progress`).
+   - **Noun-First Functional Clarity:** Use concrete, memorable studio/tool nouns (`Playroom`, `Speaking`, `Phrases`, `Phrase Miner`, `Vocabulary`, `Progress`).
    - **Forbidden Patterns:** Never use imperative CTA verbs (`Generate...`, `Create...`), marketing taglines (`Anything to...`), or ampersands (`X & Y`) in sidebar labels.
    - **Cross-Surface Parity:** The sidebar label, topbar breadcrumb, `<title>`, section `<h1>`, `I18N` translations, and collapsed `data-tooltip` MUST all use the same canonical name.
 
@@ -125,12 +125,14 @@ Every AI agent modifying, renaming, or adding any workspace feature MUST follow 
 
 ### Real Derived Completion Law
 
-- **Zero Manual Completion Overrides:** Never add container-level "Mark Complete" buttons or toggles on multi-item learning entities (`Phrase Miner` guides, `Phrase Builder` items, `Media Hub`/`Dialogues`/`Phonetics` lessons, or `Progress` rows).
+- **Zero Manual Completion Overrides:** Never add container-level "Mark Complete" buttons or toggles on multi-item learning entities (`Phrase Miner` guides, `Phrase Builder` items, `Playroom`/`Dialogues`/`Phonetics` lessons, or `Progress` rows).
 - **Strict Child Derivation:** A container is `Completed` (`done`) **if and only if** `totalItems > 0 && completedItems === totalItems` (`progress` when `completedItems > 0`, `new` when `0`). Backend repositories and frontend views must compute completion strictly from checked child items.
 
 ### Studio Layout Invariants
 
 - **Independent Dual-Pane Desktop Scrolling (`> 768px`):** `.studio-body` locks to `100dvh` (`overflow: hidden`); `.studio-deck` and `.studio-canvas` scroll independently (`overflow-y: auto; overscroll-behavior: contain`) with `window.scrollY === 0`. Mobile (`<= 768px`) reverts to single-column document flow.
+- **One Place That Plays:** Playroom is the only player of the site. A feature that has audio or video links to it with `FlaptapPlayroom.url({ from, lessonId | url | sourceId, at, back })` ([`frontend/playroom/open.js`](file:///Users/abdallah/workspace/flaptap/frontend/playroom/open.js)) and never mounts a player or builds the address itself (`test_handoff_unit.js` checks both). What one feature wants different goes into `FEATURES` of that file, never into a copy. Nothing plays before Play is pressed, and the back button leads to the page that handed over. Spoken examples of a word or phrase (browser speech) are not media and stay where they are.
+- **Exact Picture:** the player takes the video's real proportions everywhere, without bars: `player.js` reports the ratio as `--ratio` and `data-video-shape`, and [`frontend/player/fit.css`](file:///Users/abdallah/workspace/flaptap/frontend/player/fit.css) is the only file that sizes the picture, one rule per layout. The bar below it has one row, or two under a tall picture (`.pb-one-row`, `.pb-two-rows`).
 - **One Player Bar:** `frontend/player/` owns the only playback bar. Every layout shows the same bar (`#studio-control-bar`: transport left, tools right) and hides what does not fit with container queries — never add a per-layout copy. It also covers the provider's own title and controls, so the top bar must keep the source name and link.
 
 ---

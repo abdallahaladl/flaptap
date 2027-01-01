@@ -3241,14 +3241,6 @@ body:has(#section-american-extractor:not([hidden])) .workspace-main {
     width: 100%;
     min-width: 0;
   }
-
-  #section-american-extractor .aex-media-time {
-    flex: 0 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -4038,230 +4030,9 @@ body:has(#section-american-extractor:not([hidden])) .workspace-main {
 }
 
 /* ==========================================================================
-   ORIGINAL SOURCE AUDIO / VIDEO DOCK & PER-ITEM CLIP PLAYBACK
+   HEAR IT IN PLAYROOM
    ========================================================================== */
 
-#section-american-extractor .aex-media-dock {
-  width: 100%;
-}
-
-#section-american-extractor .aex-media-stage {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px 14px;
-  border-radius: 18px;
-  background: var(--aex-surface-inset);
-  border: 1px solid var(--aex-border);
-  transition: border-color 0.2s ease;
-}
-
-#section-american-extractor .aex-media-stage.is-playing {
-  border-color: rgba(255, 59, 48, 0.40);
-}
-
-[data-theme="dark"] #section-american-extractor .aex-media-stage.is-playing {
-  border-color: rgba(255, 69, 58, 0.45);
-}
-
-#section-american-extractor .aex-media-video-wrap {
-  position: relative;
-  width: 100%;
-  max-width: 640px;
-  margin-inline: auto;
-  border-radius: 14px;
-  overflow: hidden;
-  background: #000000;
-  aspect-ratio: 16 / 9;
-}
-
-#section-american-extractor .aex-media-video-wrap.is-audio-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-  pointer-events: none;
-  overflow: hidden;
-}
-
-#section-american-extractor .aex-media-player-slot,
-#section-american-extractor .aex-media-player-slot iframe,
-#section-american-extractor .aex-html5-video {
-  width: 100%;
-  height: 100%;
-  border: none;
-  display: block;
-}
-
-#section-american-extractor .aex-media-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-#section-american-extractor .aex-media-bar-left {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: 1 1 260px;
-  min-width: 0;
-}
-
-#section-american-extractor .aex-media-play-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  border: none;
-  background: var(--aex-blue);
-  color: #FFFFFF;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: transform 0.14s var(--aex-bounce), background-color 0.16s ease;
-}
-
-#section-american-extractor .aex-media-play-btn:hover {
-  background: var(--aex-blue-hover);
-}
-
-#section-american-extractor .aex-media-play-btn.is-playing {
-  background: var(--aex-play-active);
-  box-shadow: 0 0 0 3px var(--aex-play-active-wash);
-}
-
-#section-american-extractor .aex-media-play-btn.is-playing:hover {
-  background: var(--aex-play-active-hover);
-}
-
-#section-american-extractor .aex-media-play-btn .aex-media-ico-pause,
-#section-american-extractor .aex-media-play-btn.is-playing .aex-media-ico-play {
-  display: none;
-}
-
-#section-american-extractor .aex-media-play-btn.is-playing .aex-media-ico-pause {
-  display: block;
-}
-
-#section-american-extractor .aex-media-play-btn:active {
-  transform: scale(0.93);
-}
-
-#section-american-extractor .aex-media-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-#section-american-extractor .aex-media-label-row > * {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-#section-american-extractor .aex-media-label-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-#section-american-extractor .aex-media-title {
-  font-size: 0.84rem;
-  font-weight: 600;
-  color: var(--aex-text-primary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-#section-american-extractor .aex-media-time {
-  font-family: var(--aex-font-mono);
-  font-size: 0.74rem;
-  color: var(--aex-text-secondary);
-}
-
-#section-american-extractor .aex-media-progress-track {
-  width: 100%;
-  height: 4px;
-  border-radius: 980px;
-  background: var(--aex-fill);
-  overflow: hidden;
-}
-
-#section-american-extractor .aex-media-progress-fill {
-  height: 100%;
-  border-radius: 980px;
-  background: var(--aex-blue);
-  transition: width 0.08s linear, background-color 0.2s ease;
-}
-
-#section-american-extractor .aex-media-stage.is-playing .aex-media-progress-fill {
-  background: var(--aex-play-active);
-}
-
-#section-american-extractor .aex-media-bar-right {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-#section-american-extractor .aex-media-mode-switch {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px;
-  border-radius: 980px;
-  background: var(--aex-fill);
-  gap: 2px;
-}
-
-#section-american-extractor .aex-media-chip,
-#section-american-extractor .aex-media-mode-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 26px;
-  padding: 0 10px;
-  border: none;
-  border-radius: 980px;
-  background: transparent;
-  color: var(--aex-text-secondary);
-  font-family: var(--aex-font-text);
-  font-size: 0.75rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.16s ease, color 0.16s ease;
-}
-
-#section-american-extractor .aex-media-chip { background: var(--aex-fill); font-variant-numeric: tabular-nums; }
-
-#section-american-extractor .aex-media-mode-btn.is-active {
-  background: var(--aex-surface);
-  color: var(--aex-text-primary);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
-}
-
-[data-theme="dark"] #section-american-extractor .aex-media-mode-btn.is-active {
-  background: #3A3A3C;
-  color: #FFFFFF;
-}
-
-#section-american-extractor .aex-media-error {
-  font-size: 0.78rem;
-  color: var(--aex-orange);
-  padding: 6px 10px;
-  border-radius: 10px;
-  background: var(--aex-orange-wash);
-}
-
-/* Per-Item Original Source Clip Play Button (distinct from TTS volume button) */
 #section-american-extractor .aex-clip-btn {
   display: inline-flex;
   align-items: center;
@@ -4275,8 +4046,8 @@ body:has(#section-american-extractor:not([hidden])) .workspace-main {
   font-family: var(--aex-font-mono);
   font-size: 0.74rem;
   font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, transform 0.14s var(--aex-bounce);
+  text-decoration: none;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.14s var(--aex-bounce);
 }
 
 [data-theme="dark"] #section-american-extractor .aex-clip-btn {
@@ -4285,27 +4056,10 @@ body:has(#section-american-extractor:not([hidden])) .workspace-main {
   color: #7AC2FF;
 }
 
-#section-american-extractor .aex-clip-btn .aex-clip-ico-pause,
-#section-american-extractor .aex-clip-btn.is-playing .aex-clip-ico-play {
-  display: none;
-}
-
-#section-american-extractor .aex-clip-btn.is-playing .aex-clip-ico-pause {
-  display: block;
-}
-
 #section-american-extractor .aex-clip-btn:hover {
   background: var(--aex-blue);
   border-color: var(--aex-blue);
   color: #FFFFFF;
-}
-
-#section-american-extractor .aex-clip-btn.is-playing,
-#section-american-extractor .aex-clip-btn.is-playing:hover {
-  background: var(--aex-play-active);
-  border-color: var(--aex-play-active);
-  color: #FFFFFF;
-  box-shadow: 0 0 0 3px var(--aex-play-active-wash);
 }
 
 #section-american-extractor .aex-clip-btn:active {
@@ -4343,9 +4097,7 @@ body:has(#section-american-extractor:not([hidden])) .workspace-main {
 
 @media (max-width: 640px) {
   #section-american-extractor .aex-cat-chip,
-  #section-american-extractor .aex-clip-btn,
-  #section-american-extractor .aex-media-mode-btn,
-  #section-american-extractor .aex-media-chip {
+  #section-american-extractor .aex-clip-btn {
     min-height: 38px;
   }
 }

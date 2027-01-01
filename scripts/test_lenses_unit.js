@@ -22,7 +22,7 @@ const dist = path.resolve(__dirname, '../backend/dist');
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaptap-lenses-'));
 process.env.FLAPTAP_SQLITE_PATH = path.join(tempDir, 'test.sqlite');
 
-const lensDir = path.join(dist, 'modules/tracks/media-hub/lenses');
+const lensDir = path.join(dist, 'modules/playroom/lenses');
 const timing = require(path.join(lensDir, 'lens-timing.util.js'));
 const { LensTaskPool, LensTaskPriority } = require(path.join(lensDir, 'lens-task-pool.js'));
 const { LensClaims, onePerExpression } = require(path.join(lensDir, 'lens-claims.js'));

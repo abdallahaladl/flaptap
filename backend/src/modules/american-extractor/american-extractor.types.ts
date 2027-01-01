@@ -114,7 +114,7 @@ export interface ExtractorItem {
   exampleTranslation?: string;
   techNote?: string;
   tags?: string[];
-  /** 1-based Media Hub Studio sentence index when grounded in a lesson transcript. */
+  /** 1-based Playroom Studio sentence index when grounded in a lesson transcript. */
   sentenceIndex?: number;
   /** Exact millisecond-accurate playback boundaries in source audio/video when available. */
   startSec?: number;

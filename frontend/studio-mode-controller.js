@@ -156,7 +156,7 @@
     const surface = normalizeSurface(ctx.surface);
     const outline = normalizeOutline(ctx.outline || ctx.readView);
     const item = ctx.item || null;
-    const isShadowingTrack = Boolean(item && (item.track === 'media_hub' || item.track === 'shadowing'));
+    const isShadowingTrack = Boolean(item && item.track === 'playroom');
     const hasTranscriptData = Boolean(isShadowingTrack && item.transcriptData);
     const hasCoachContent = Boolean(item && item.aiAnalysis);
     const isShadow = mode === 'shadow';

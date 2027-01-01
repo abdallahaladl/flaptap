@@ -20,16 +20,16 @@
   function resolveTrackContextType(track) {
     if (track === 'street_talk') return 'dialogue';
     if (track === 'phonetics') return 'phonetics';
-    return 'media_hub';
+    return 'playroom';
   }
 
   function buildStudioContext() {
     const item = global.studioState?.item;
     if (!item) {
       return {
-        type: 'media_hub',
+        type: 'playroom',
         id: '',
-        label: 'Media Hub Studio',
+        label: 'Playroom',
         subtitle: 'Active lesson studio',
       };
     }
@@ -46,7 +46,7 @@
     return {
       type: resolveTrackContextType(item.track),
       id: item.id,
-      label: item.title || 'Studio Lesson',
+      label: item.title || 'Lesson',
       subtitle: `${surfaceLabel} · ${readView === 'raw' ? 'Raw' : 'Reviewed'} transcript`,
       view: readView === 'raw' ? 'raw' : 'reviewed',
       payload: {

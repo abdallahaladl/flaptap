@@ -1,6 +1,6 @@
 /* ==========================================================================
    LESSONS
-   The learner's lessons, kept once for every page that shows them: Media Hub,
+   The learner's lessons, kept once for every page that shows them: Playroom,
    Speaking, Home and Settings. Also draws the lesson card and deletes lessons.
    ========================================================================== */
 (function (global) {
@@ -32,12 +32,12 @@
   let loading = null;
   let isLoaded = false;
 
-  const isMedia = (item) => item.track === 'media_hub' || item.track === 'shadowing';
+  const isMedia = (item) => item.track === 'playroom';
   const trackName = (track) =>
     t(track === 'street_talk' ? 'navDialogue' : track === 'phonetics' ? 'navPronunciation' : 'trackVideo');
   const platformOf = (item) => String(item.platform || (item.videoId ? 'youtube' : '')).toLowerCase();
   const sourceName = (item) => (isMedia(item) && PLATFORMS[platformOf(item)]) || trackName(item.track);
-  const studioUrl = (item) => `/studio?id=${encodeURIComponent(item.id)}`;
+  const studioUrl = (item) => global.FlaptapPlayroom.url({ from: global.FlaptapRouter.getCurrentRoute().section, lessonId: item.id });
   const doneOf = (item) => ({
     done: Number(item.itemProgress?.doneItems) || 0,
     total: Number(item.itemProgress?.totalItems) || 0,
@@ -123,7 +123,7 @@
             cascadeLinkedNotes: Boolean(options.cascadeLinkedNotes),
           }),
         });
-        shell().purgeClientData({ feature: lesson.track || 'media_hub', ids: [id] });
+        shell().purgeClientData({ feature: lesson.track || 'playroom', ids: [id] });
         if (options.removeLinkedVocab) shell().emit('flaptap:vocabulary-changed');
         void shell().refreshStats();
         shell().showToast('Lesson deleted');
@@ -144,7 +144,7 @@
     announce();
   });
   global.addEventListener('flaptap:data-purged', ({ detail }) => {
-    const about = ['all', 'lessons', 'media_hub', 'shadowing', 'street_talk', 'phonetics'];
+    const about = ['all', 'lessons', 'playroom', 'street_talk', 'phonetics'];
     if (shell().state.user && (detail.resetAll || about.includes(detail.feature))) void load({ refresh: true }).catch(() => {});
   });
 

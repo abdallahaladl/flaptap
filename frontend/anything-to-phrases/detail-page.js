@@ -39,7 +39,6 @@
       pageSize: DEFAULT_PAGE_SIZE,
       pageTimer: null,
       pageSeq: 0,
-      mediaPlayer: null,
       linksReqSeq: 0,
       stickyObserver: null,
       stickyResizeObserver: null,
@@ -482,27 +481,7 @@
         openSourceBtn.hidden = !/^https?:\/\//i.test(note.sourceUrl || '');
       }
 
-      const studioBtn = el('aex-studio-btn');
-      const studioLabel = el('aex-studio-btn-label');
-      if (studioBtn) {
-        const lessonId = String(note.sourceMeta?.lessonId || '').trim();
-        const isYouTube = /youtube\.com|youtu\.be/i.test(note.sourceUrl || '');
-        studioBtn.hidden = !(lessonId || isYouTube);
-        studioBtn.dataset.aexStudio = lessonId
-          ? `/studio?id=${encodeURIComponent(lessonId)}&mode=extract`
-          : `/studio?url=${encodeURIComponent(note.sourceUrl)}&mode=extract`;
-        if (studioLabel) studioLabel.textContent = lessonId ? 'Open Lesson' : 'Open in Studio';
-      }
-
-      if (global.FlaptapA2PMediaPlayer) {
-        if (!local.mediaPlayer) {
-          local.mediaPlayer = global.FlaptapA2PMediaPlayer.create({
-            onStateChange: syncClipButtonsState,
-          });
-        }
-        local.mediaPlayer.mount(el('aex-media-dock'), note.media || null);
-      }
-
+      showPlayroomLink(note);
       populateLanguageSelect();
       renderLevelFilter(note);
       renderCategoryFilters(note);
@@ -538,30 +517,35 @@
         });
         if (seq !== local.linksReqSeq || local.currentNote?.id !== note.id) return;
 
-        const studioBtn = el('aex-studio-btn');
-        const studioLabel = el('aex-studio-btn-label');
-        if (studioBtn && res?.lesson?.id) {
-          studioBtn.hidden = false;
-          studioBtn.dataset.aexStudio = `/studio?id=${encodeURIComponent(res.lesson.id)}&mode=extract`;
-          studioBtn.title = `Open synced Studio lesson (${res.lesson.sentencesCount} sentences · zero re-fetch)`;
-          if (studioLabel) studioLabel.textContent = 'Open Lesson';
+        if (res?.lesson?.id && !playroomUrl(note)) {
+          note.sourceMeta = { ...note.sourceMeta, lessonId: res.lesson.id };
+          showPlayroomLink(note);
         }
       } catch {
         // Non-blocking sync enhancement
       }
     }
 
-    function syncClipButtonsState() {
-      document.querySelectorAll('#aex-items-list [data-aex-play-clip]').forEach((btn) => {
-        const idx = Number(btn.dataset.aexPlayClip);
-        const playing = Boolean(local.mediaPlayer?.isPlayingItem?.(idx));
-        btn.classList.toggle('is-playing', playing);
-        btn.setAttribute('aria-pressed', playing ? 'true' : 'false');
-        const playSvg = btn.querySelector('.aex-clip-ico-play');
-        const pauseSvg = btn.querySelector('.aex-clip-ico-pause');
-        if (playSvg) playSvg.toggleAttribute('hidden', playing);
-        if (pauseSvg) pauseSvg.toggleAttribute('hidden', !playing);
-      });
+    /** Playroom plays the source of a guide: its link, the lesson it was made from, or the stored file. */
+    function playroomUrl(note, at) {
+      const meta = note.sourceMeta || {};
+      const source = /youtube\.com|youtu\.be/i.test(note.sourceUrl || '')
+        ? { url: note.sourceUrl }
+        : meta.lessonId
+          ? { lessonId: meta.lessonId }
+          : note.media?.streamUrl && (note.sourceId || meta.sourceId)
+            ? { sourceId: note.sourceId || meta.sourceId }
+            : null;
+      if (!source) return '';
+      const back = global.FlaptapRoutes.buildPath('american-extractor', 'detail', note.id);
+      return global.FlaptapPlayroom.url({ ...source, from: 'american-extractor', back, at });
+    }
+
+    function showPlayroomLink(note) {
+      const href = playroomUrl(note);
+      const link = el('aex-playroom-link');
+      link.hidden = !href;
+      if (href) link.href = href;
     }
 
     const CEFR_RANK_MAP = { A1: 1, A2: 2, B1: 3, B2: 4, C1: 5, C2: 6 };
@@ -821,26 +805,13 @@
           })
         : '';
 
-      const canPlayClip =
-        Boolean(note.media?.hasAudio) &&
-        Boolean(local.mediaPlayer?.hasPlayableMedia?.()) &&
-        typeof item.startSec === 'number' &&
-        typeof item.endSec === 'number' &&
-        item.endSec > item.startSec;
-      const clipTimeLabel = canPlayClip
-        ? global.FlaptapA2PMediaPlayer?.formatTs?.(item.startSec) || '0:00'
-        : '';
-      const clipPlaying = canPlayClip && Boolean(local.mediaPlayer?.isPlayingItem?.(idx));
-      const clipPlayBtn = canPlayClip
-        ? `<button type="button" class="aex-clip-btn${clipPlaying ? ' is-playing' : ''}" data-aex-play-clip="${escapeHtml(
-            idx,
-          )}" aria-pressed="${clipPlaying ? 'true' : 'false'}" aria-label="Play original clip (${clipTimeLabel})" title="Play original audio segment (${clipTimeLabel}–${
-            global.FlaptapA2PMediaPlayer?.formatTs?.(item.endSec) || clipTimeLabel
-          })">
-            <svg class="aex-clip-ico-play" width="13" height="13" aria-hidden="true"${clipPlaying ? ' hidden' : ''}><use href="/icons.svg#play"></use></svg>
-            <svg class="aex-clip-ico-pause" width="13" height="13" aria-hidden="true"${clipPlaying ? '' : ' hidden'}><use href="/icons.svg#pause"></use></svg>
-            <span class="ltr-num">${escapeHtml(clipTimeLabel)}</span>
-          </button>`
+      const clipUrl = item.endSec > item.startSec ? playroomUrl(note, item.startSec) : '';
+      const clipTime = clipUrl && U.formatDuration(item.startSec);
+      const clipPlayBtn = clipUrl
+        ? `<a class="aex-clip-btn" href="${escapeHtml(clipUrl)}" title="Hear it in Playroom" aria-label="Hear it in Playroom at ${clipTime}">
+            <svg width="13" height="13" aria-hidden="true"><use href="/icons.svg#play"></use></svg>
+            <span class="ltr-num">${clipTime}</span>
+          </a>`
         : '';
 
       const checkButton = global.FlaptapCheck
@@ -1657,11 +1628,6 @@
         }
       });
 
-      el('aex-studio-btn')?.addEventListener('click', (e) => {
-        const target = e.currentTarget?.dataset?.aexStudio;
-        if (target) global.location.href = target;
-      });
-
       if (!global.FlaptapTranslationPrefs) {
         el('aex-note-lang-select')?.addEventListener('change', (e) => {
           store.setPreferredLanguage(e.target.value);
@@ -1947,22 +1913,6 @@
           return;
         }
 
-        const clipBtn = e.target.closest('[data-aex-play-clip]');
-        if (clipBtn && local.currentNote && local.mediaPlayer) {
-          e.preventDefault();
-          const idx = Number(clipBtn.dataset.aexPlayClip);
-          const item = (local.currentNote.items || []).find((it) => Number(it.index) === idx);
-          if (item && typeof item.startSec === 'number' && typeof item.endSec === 'number') {
-            local.mediaPlayer.playClip({
-              index: idx,
-              term: item.term,
-              startSec: item.startSec,
-              endSec: item.endSec,
-            });
-          }
-          return;
-        }
-
         const askAiBtn = e.target.closest('[data-aex-ask-ai]');
         if (askAiBtn && local.currentNote) {
           e.preventDefault();
@@ -1999,7 +1949,6 @@
         const speakBtn = e.target.closest('[data-aex-speak]');
         if (speakBtn) {
           e.preventDefault();
-          local.mediaPlayer?.pause?.();
           global.FlaptapWordLookup?.speakText?.(speakBtn.dataset.aexSpeak);
         }
       });
@@ -2038,7 +1987,6 @@
 
     function onDeactivate() {
       setSourceInfoOpen(false);
-      local.mediaPlayer?.pause?.();
       disconnectStickyDock();
     }
 
@@ -2047,7 +1995,6 @@
       local.currentNote = null;
       disconnectStickyDock();
       pager.hide();
-      local.mediaPlayer?.destroy?.();
       teardownBindings();
     }
 

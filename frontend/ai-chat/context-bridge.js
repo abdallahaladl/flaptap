@@ -27,9 +27,9 @@
     const path = String(global.location?.pathname || '/').toLowerCase();
     if (path.startsWith('/studio')) {
       return {
-        type: 'media_hub',
+        type: 'playroom',
         id: '',
-        label: 'Media Hub Studio',
+        label: 'Playroom',
         subtitle: 'Active transcript, deep extract & audio playback',
       };
     }
@@ -40,8 +40,8 @@
 
     const map = {
       home: { type: 'general', label: 'Home', subtitle: 'Your practice today' },
-      'media-hub': { type: 'media_hub', label: 'Media Hub', subtitle: 'Video, podcast and audio lessons' },
-      'content-plus': { type: 'general', label: 'Content Plus', subtitle: 'Channels, playlists and courses' },
+      'playroom': { type: 'playroom', label: 'Playroom', subtitle: 'Video, podcast and audio lessons' },
+      'content-max': { type: 'general', label: 'Content Max', subtitle: 'Channels, playlists and courses' },
       dialogue: { type: 'dialogue', label: 'Dialogues', subtitle: 'American conversations' },
       pronunciation: { type: 'phonetics', label: 'Phonetics', subtitle: 'Sounds, mouth positions and rhythm' },
       'think-aloud': { type: 'think_aloud', label: 'Think Aloud', subtitle: 'Thinking and speaking in English' },
@@ -53,7 +53,7 @@
       'ai-chat': { type: 'general', label: 'Flaptap AI', subtitle: 'Your English mentor' },
     };
 
-    return map[sec] || { type: 'general', label: 'Flaptap AI', subtitle: 'Spoken English Studio' };
+    return map[sec] || { type: 'general', label: 'Flaptap AI', subtitle: 'Spoken American English' };
   }
 
   function getActiveContext() {
@@ -97,7 +97,7 @@
     }
 
     const t = ctx?.type || 'general';
-    if (t === 'media_hub' || t === 'shadowing' || t === 'dialogue' || t === 'phonetics') {
+    if (t === 'playroom' || t === 'dialogue' || t === 'phonetics') {
       if (ctx?.id) {
         return [
           {
@@ -266,23 +266,14 @@
 
     if (isAr) {
       const arMap = {
-        media_hub: hasId
+        playroom: hasId
           ? {
               title: 'اسأل عن هذا الدرس',
               subtitle: 'أقرأ النص الكامل والتوقيت الحالي — اسأل عن النطق أو المعنى أو التعبيرات الطبيعية.',
             }
           : {
-              title: 'مركز الوسائط والتعلّم التفاعلي',
+              title: 'Playroom',
               subtitle: 'تدرّب على الإيقاع الأمريكي والربط الصوتي واستخراج التعبيرات والمفردات خطوة بخطوة.',
-            },
-        shadowing: hasId
-          ? {
-              title: 'اسأل عن هذا الدرس',
-              subtitle: 'أقرأ النص الكامل والتوقيت الحالي — اسأل عن النطق أو المعنى أو التعبيرات الطبيعية.',
-            }
-          : {
-              title: 'مدرب الترديد والتحدث',
-              subtitle: 'تدرّب على الإيقاع الأمريكي والربط الصوتي وتفكيك الجمل الطبيعية خطوة بخطوة.',
             },
         dialogue: {
           title: 'اسأل عن هذا الحوار',
@@ -322,23 +313,14 @@
     }
 
     const enMap = {
-      media_hub: hasId
+      playroom: hasId
         ? {
             title: 'Ask about this media session',
             subtitle: 'I have the full transcript and timing in view — ask about nuance, linking, or phrasing.',
           }
         : {
-            title: 'Your Media Hub & Spoken Studio',
+            title: 'Your Playroom',
             subtitle: 'Ask about American rhythm, connected speech, extracted phrases, or start a live speaking drill.',
-          },
-      shadowing: hasId
-        ? {
-            title: 'Ask about this lesson',
-            subtitle: 'I have the full transcript and timing in view — ask about nuance, linking, or phrasing.',
-          }
-        : {
-            title: 'Your Shadowing & Speaking Coach',
-            subtitle: 'Ask about American rhythm, connected speech, phrasing, or start a live speaking drill.',
           },
       dialogue: {
         title: 'Break down this dialogue',

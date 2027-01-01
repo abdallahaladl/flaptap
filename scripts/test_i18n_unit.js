@@ -17,7 +17,7 @@ for (const [key, row] of Object.entries(TEXT)) {
 }
 
 // The pages built on this table. The older features and the studio keep their own texts.
-const OWN = ['home', 'media-hub', 'speaking', 'vocabulary', 'progress', 'settings', 'phrase-library', 'shell'];
+const OWN = ['home', 'playroom', 'speaking', 'vocabulary', 'progress', 'settings', 'phrase-library', 'shell'];
 const files = ['index.html', ...OWN.flatMap((dir) => fs.readdirSync(path.join(FRONTEND, dir)).map((file) => `${dir}/${file}`))].filter(
   (file) => /\.(js|html)$/.test(file) && file !== 'shell/i18n.js',
 );

@@ -49,7 +49,7 @@
     </div>`;
 
   const MODES = {
-    channels: 'navContentPlus',
+    channels: 'navContentMax',
     think_aloud: 'navThinkAloud',
     street_talk: 'navDialogue',
     phonetics: 'navPronunciation',

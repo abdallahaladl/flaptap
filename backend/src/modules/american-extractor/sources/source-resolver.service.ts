@@ -11,7 +11,7 @@ import {
   SharedSourcesService,
 } from '../../shared-sources/shared-sources.service';
 import { SharedMediaKind, SourceSegment } from '../../shared-sources/shared-sources.types';
-import { TranscriptService } from '../../tracks/media-hub/transcript.service';
+import { TranscriptService } from '../../playroom/transcript.service';
 import { ResolvedSource, TimedSentenceAnchor, UploadedFileInput } from '../american-extractor.types';
 import { isGenericOrFilenameTitle } from '../utils/extraction-normalize.util';
 import { cleanSourceText, countWords, truncateSource } from '../utils/source-text.util';
@@ -241,7 +241,7 @@ export class SourceResolverService {
       title: lesson.title || 'Saved Lesson Transcript',
       creator: lesson.creator || 'Saved lesson',
       sourceUrl: lesson.sourceUrl || '',
-      sourceLabel: `${lesson.platform || lesson.trackTitle || 'Media Hub'} · transcript`,
+      sourceLabel: `${lesson.platform || lesson.trackTitle || 'Playroom'} · transcript`,
       hasAudio,
       hasVideo,
       mediaKind,
@@ -267,7 +267,7 @@ export class SourceResolverService {
       creator: lesson.creator || 'Saved lesson',
       sourceType: resolvedSourceType,
       sourceUrl: lesson.sourceUrl || '',
-      sourceLabel: `${lesson.platform || lesson.trackTitle || 'Media Hub'} · transcript`,
+      sourceLabel: `${lesson.platform || lesson.trackTitle || 'Playroom'} · transcript`,
       text,
       hasAudio,
       hasVideo,

@@ -1,7 +1,7 @@
 /** Watch tracker: only video that really played counts. Run: npm run test:watch-tracker:unit */
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { createRanges } = require('../frontend/content-plus/watch-tracker.js');
+const { createRanges } = require('../frontend/content-max/watch-tracker.js');
 
 const play = (ranges, ...times) => times.forEach((t) => ranges.sample(t));
 const total = (taken) => taken.reduce((sum, [a, b]) => sum + b - a, 0);

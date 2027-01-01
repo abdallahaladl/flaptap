@@ -124,13 +124,13 @@
         </div>
         <div class="sidebar-group">
           <div class="sidebar-group-label" data-i18n="navGroupLearn">Learn</div>
-        <a href="/media" class="sidebar-nav-link" data-route-section="media-hub" data-tooltip="Media Hub" data-i18n-label="navMediaHub" aria-label="Media Hub">
+        <a href="/playroom" class="sidebar-nav-link" data-route-section="playroom" data-tooltip="Playroom" data-i18n-label="navPlayroom" aria-label="Playroom">
           <span class="sidebar-nav-icon"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#play"></use></svg></span>
-          <span class="sidebar-link-text" data-i18n="navMediaHub">Media Hub</span>
+          <span class="sidebar-link-text" data-i18n="navPlayroom">Playroom</span>
         </a>
-        <a href="/plus" class="sidebar-nav-link" data-route-section="content-plus" data-tooltip="Content Plus" data-i18n-label="navContentPlus" aria-label="Content Plus">
+        <a href="/max" class="sidebar-nav-link" data-route-section="content-max" data-tooltip="Content Max" data-i18n-label="navContentMax" aria-label="Content Max">
           <span class="sidebar-nav-icon"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#list-video"></use></svg></span>
-          <span class="sidebar-link-text" data-i18n="navContentPlus">Content Plus</span>
+          <span class="sidebar-link-text" data-i18n="navContentMax">Content Max</span>
         </a>
         </div>
         <div class="sidebar-group">
@@ -225,9 +225,9 @@
       </nav>
 
 <!-- include home/page.html -->
-<!-- include media-hub/page.html -->
-<section id="section-content-plus" hidden>
-  <div id="cp-root" class="cp-root"></div>
+<!-- include playroom/page.html -->
+<section id="section-content-max" hidden>
+  <div id="cm-root" class="cm-root"></div>
 </section>
 <!-- include speaking/page.html -->
 <!-- include think-aloud/page.html -->
@@ -282,6 +282,7 @@
   <script defer src="/install/install.js"></script>
   <script defer src="/shell/router.js"></script>
   <script defer src="/shell/features.js"></script>
+  <script defer src="/playroom/open.js"></script>
   <script defer src="/shell/widgets.js"></script>
   <script defer src="/shell/lessons.js"></script>
   <script defer src="/shell/words.js"></script>
@@ -296,20 +297,20 @@
     <script defer src="/shell/practice-chart.js"></script>
     <script defer src="/home/home.js"></script>
   </template>
-  <template data-feature="media-hub">
-    <script defer src="/media-hub/media-hub.js"></script>
+  <template data-feature="playroom">
+    <script defer src="/playroom/playroom.js"></script>
   </template>
-  <template data-feature="content-plus">
-    <link rel="stylesheet" href="/content-plus/content-plus.css" />
+  <template data-feature="content-max">
+    <link rel="stylesheet" href="/content-max/content-max.css" />
     <script defer src="/source-providers.js"></script>
-    <script defer src="/content-plus/api.js"></script>
-    <script defer src="/content-plus/live.js"></script>
-    <script defer src="/content-plus/parts.js"></script>
-    <script defer src="/content-plus/list-import.js"></script>
-    <script defer src="/content-plus/add.js"></script>
-    <script defer src="/content-plus/source.js"></script>
-    <script defer src="/content-plus/home.js"></script>
-    <script defer src="/content-plus/index.js"></script>
+    <script defer src="/content-max/api.js"></script>
+    <script defer src="/content-max/live.js"></script>
+    <script defer src="/content-max/parts.js"></script>
+    <script defer src="/content-max/list-import.js"></script>
+    <script defer src="/content-max/add.js"></script>
+    <script defer src="/content-max/source.js"></script>
+    <script defer src="/content-max/home.js"></script>
+    <script defer src="/content-max/index.js"></script>
   </template>
   <template data-feature="dialogue pronunciation">
     <script defer src="/speaking/generators.js"></script>
@@ -328,10 +329,8 @@
   <template data-feature="american-extractor">
     <link rel="stylesheet" href="/learning-library.css" />
     <link rel="stylesheet" href="/american-extractor.css" />
-    <script defer src="/popup/speed.js"></script>
     <script defer src="/anything-to-phrases/api.js"></script>
     <script defer src="/anything-to-phrases/store.js"></script>
-    <script defer src="/anything-to-phrases/media-player.js"></script>
     <script defer src="/anything-to-phrases/extract-page.js"></script>
     <script defer src="/anything-to-phrases/library-page.js"></script>
     <script defer src="/anything-to-phrases/detail-page.js"></script>
@@ -340,7 +339,6 @@
   <template data-feature="learning-library">
     <link rel="stylesheet" href="/learning-library.css" />
     <link rel="stylesheet" href="/american-extractor.css" />
-    <script defer src="/popup/speed.js"></script>
     <script defer src="/generate-phrases/api.js"></script>
     <script defer src="/generate-phrases/store.js"></script>
     <script defer src="/generate-phrases/card-renderer.js"></script>

@@ -833,7 +833,7 @@
     state.generatingAi = true;
     render();
     try {
-      const res = await b.apiFetch(`/api/tracks/media-hub/${encodeURIComponent(item.id)}/test/generate`, {
+      const res = await b.apiFetch(`/api/playroom/${encodeURIComponent(item.id)}/test/generate`, {
         method: 'POST',
         body: JSON.stringify({ force: Boolean(item.testPack) }),
       });
@@ -1072,7 +1072,7 @@
         state.evaluatingWriting = true;
         render();
         try {
-          const res = await b.apiFetch(`/api/tracks/media-hub/${encodeURIComponent(item.id)}/test/evaluate-writing`, {
+          const res = await b.apiFetch(`/api/playroom/${encodeURIComponent(item.id)}/test/evaluate-writing`, {
             method: 'POST',
             body: JSON.stringify({
               targetPhrase: q.targetPhrase || q.contextSentence || 'sentence',

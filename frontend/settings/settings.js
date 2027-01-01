@@ -194,7 +194,7 @@
       done: 'Copies cleared',
       run: async () => {
         await post('/api/history/cache/clear', { scope });
-        Shell.purgeClientData({ feature: 'media_hub', scope: 'cache' });
+        Shell.purgeClientData({ feature: 'playroom', scope: 'cache' });
       },
     });
 
@@ -226,8 +226,8 @@
   function storedThings() {
     const { counts, storage } = summary;
     return [
-      ['media_hub', t('navMediaHub'), counts.mediaHub],
-      ['content_plus', t('navContentPlus'), counts.contentSources],
+      ['playroom', t('navPlayroom'), counts.playroom],
+      ['content_max', t('navContentMax'), counts.contentSources],
       ['street_talk', t('navDialogue'), counts.street_talk],
       ['phonetics', t('navPronunciation'), counts.phonetics],
       ['think_aloud', t('navThinkAloud'), counts.thinkAloudSessions + counts.thinkAloudCustomSpines],
@@ -272,7 +272,7 @@
     ask({
       title: `${t('delete')}: ${name}`,
       message: 'Deletes everything saved here. This cannot be undone.',
-      requirePhrase: feature === 'content_plus' || feature === 'practice_logs' ? 'DELETE' : undefined,
+      requirePhrase: feature === 'content_max' || feature === 'practice_logs' ? 'DELETE' : undefined,
       done: `${name}: deleted`,
       run: async () => {
         await post('/api/lifecycle/purge/feature', { feature });

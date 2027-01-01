@@ -21,8 +21,8 @@ const load = (file) => require(path.join(dist, file));
 const { SqliteService } = load('core/database/sqlite.service.js');
 const planner = load('core/ai/request-planner.js');
 const { WordLookupService } = load('core/ai/word-lookup.service.js');
-const { MediaHubAnalysisService } = load('modules/tracks/media-hub/media-hub.analysis.service.js');
-const { MediaHubTranslationService } = load('modules/tracks/media-hub/media-hub.translation.service.js');
+const { PlayroomAnalysisService } = load('modules/playroom/playroom.analysis.service.js');
+const { PlayroomTranslationService } = load('modules/playroom/playroom.translation.service.js');
 const { effortChoices, resolveEffort, sortEfforts } = load('modules/ai-engines/ai-engines.effort.js');
 const { compareModels } = load('modules/ai-engines/ai-engines.changes.js');
 const { AiCatalogService, compactCatalog } = load('modules/ai-engines/ai-engines.catalog.service.js');
@@ -256,19 +256,20 @@ async function main() {
   await test('a long translation runs side by side, is complete and names the model that wrote it', async () => {
     const { item, repo, seen, engine } = longLesson(100);
     const all = Object.fromEntries(item.sentences.map((x) => [x.index, 'ترجمة']));
-    const res = await new MediaHubTranslationService(engine(() => ({ translations: all, ...all })), repo).translate(item.id, 'ar');
+    const res = await new PlayroomTranslationService(engine(() => ({ translations: all, ...all })), repo).translate(item.id, 'ar');
     assert.deepStrictEqual([seen.sent, seen.most, Object.keys(res.translations).length, res.aiModel], [3, 3, 100, 'real/model']);
   });
   await test('a translation without quota stops early and says the real reason', async () => {
     const { item, repo, seen, engine } = longLesson(400);
-    await fails(new MediaHubTranslationService(engine(quota), repo).translate(item.id, 'ar'), /balance is empty/);
+    await fails(new PlayroomTranslationService(engine(quota), repo).translate(item.id, 'ar'), /balance is empty/);
     assert.ok(seen.sent <= 3, `${seen.sent} requests`);
   });
   await test('a long coach analysis keeps transcript order and stores model and effort apart', async () => {
     const { item, repo, seen, engine } = longLesson(250);
-    const service = new MediaHubAnalysisService(engine((prompt) => {
+    const service = new PlayroomAnalysisService(engine((prompt) => {
       const n = Number(prompt.match(/topic(\d+)/)[1]);
-      return { overview: { summary: `part from ${n}`, cefrLevel: 'B2' }, vocabulary: [{ term: `topic${n}`, definition: 'd', sentenceIndex: n }] };
+      const overview = prompt.includes('leave out "overview"') ? {} : { overview: { summary: `part from ${n}`, cefrLevel: 'B2' } };
+      return { ...overview, items: [{ i: n, q: `topic${n}`, k: 'word', c: 'B2', m: 'd' }] };
     }), repo, {});
     const res = await service.analyze(item.id, true);
     const found = res.analysis || res.aiAnalysis || res;
@@ -280,7 +281,7 @@ async function main() {
   });
   await test('a coach analysis without quota says the real reason', async () => {
     const { item, repo, engine } = longLesson(250);
-    await fails(new MediaHubAnalysisService(engine(quota), repo, {}).analyze(item.id, true), /balance is empty/);
+    await fails(new PlayroomAnalysisService(engine(quota), repo, {}).analyze(item.id, true), /balance is empty/);
   });
 
   server.closeAllConnections();

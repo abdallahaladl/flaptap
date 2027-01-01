@@ -19,12 +19,12 @@
   const PAGES = {
     home: { path: '/', names: ['home', 'index.html'], title: 'Home', label: 'navHome' },
 
-    'media-hub': { path: '/media', names: ['media-hub', 'lessons', 'shadowing'], title: 'Media Hub', label: 'navMediaHub' },
-    'content-plus': {
-      path: '/plus',
-      names: ['content-plus', 'radar', 'study-radar', 'channels', 'feeds', 'channel-feeds', 'shorts-feed', 'creator-feeds', 'creator-radar'],
-      title: 'Content Plus',
-      label: 'navContentPlus',
+    playroom: { path: '/playroom', names: ['media', 'media-hub', 'lessons', 'shadowing'], title: 'Playroom', label: 'navPlayroom' },
+    'content-max': {
+      path: '/max',
+      names: ['content-max', 'plus', 'content-plus', 'radar', 'study-radar', 'channels', 'feeds', 'channel-feeds', 'shorts-feed', 'creator-feeds', 'creator-radar'],
+      title: 'Content Max',
+      label: 'navContentMax',
       views: { ':id': 'detail' },
       viewTitles: { detail: 'Course' },
     },

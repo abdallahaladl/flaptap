@@ -30,11 +30,12 @@ for (const [section, page] of Object.entries(PAGES)) {
 // Old addresses forward to the new ones and keep their query.
 const moved = {
   '/history': '/progress',
-  '/history?track=media_hub&cache=coach': '/progress?track=media_hub&cache=coach',
+  '/history?track=playroom&cache=coach': '/progress?track=playroom&cache=coach',
   '/activity': '/progress',
-  '/lessons': '/media',
-  '/media-hub?url=x': '/media?url=x',
-  '/shadowing': '/media',
+  '/lessons': '/playroom',
+  '/media?url=x': '/playroom?url=x',
+  '/media-hub': '/playroom',
+  '/shadowing': '/playroom',
   '/dialogues': '/dialogue',
   '/phonetics': '/pronunciation',
   '/spontaneous': '/think',
@@ -44,8 +45,12 @@ const moved = {
   '/extractor/note/n1': '/extractor/library/n1',
   '/phrases/library/n1': '/extractor/library/n1',
   '/builder/browse?domain=business': '/library/browse?domain=business',
-  '/radar': '/plus',
-  '/radar/ch_1': '/plus/ch_1',
+  '/radar': '/max',
+  '/radar/ch_1': '/max/ch_1',
+  '/plus': '/max',
+  '/plus/ch_1': '/max/ch_1',
+  '/content-plus': '/max',
+  '/plus/review': '/vocabulary/review',
   '/channels/bank': '/vocabulary',
   '/antigravity': '/ai-engines/antigravity',
   '/ai/cht_1': '/chat/cht_1',
@@ -59,7 +64,7 @@ for (const [from, to] of Object.entries(moved)) {
 }
 
 // Files and unknown addresses are never answered with a page.
-for (const address of ['/content-plus/content-plus.css', '/ai-chat/index.js', '/icons.svg', '/nowhere', '/plus/a/b', '/vocabulary/x']) {
+for (const address of ['/content-max/content-max.css', '/ai-chat/index.js', '/icons.svg', '/nowhere', '/max/a/b', '/vocabulary/x']) {
   assert.strictEqual(resolveFrontendEntryFile(address), null, address);
 }
 assert.strictEqual(resolveFrontendEntryFile('/studio'), 'studio.html');

@@ -73,11 +73,10 @@
       playMyTake: 'Play my take',
       compareTake: 'Compare',
       recordFirstHint: 'Record yourself first to hear and compare your take.',
-      preparingLesson: 'Preparing Studio',
+      preparingLesson: 'Opening Playroom',
       extractingTimings: 'Extracting verbatim speech and exact word timings.',
-      backToLibrary: 'Back to Media Hub',
       tryAgain: 'Try Again',
-      libraryBack: 'Media Hub',
+      backToPage: 'Back to {page}',
       keyLayout: 'Layout',
       signIn: 'Sign in',
       ttsHint: 'Powered by browser speech synthesis synced to your speed setting.',
@@ -238,11 +237,10 @@
       playMyTake: 'شغّل تسجيلي',
       compareTake: 'قارن',
       recordFirstHint: 'سجّل صوتك أولاً لتسمعه وتقارنه.',
-      preparingLesson: 'تجهيز الاستوديو',
+      preparingLesson: 'جارٍ فتح Playroom',
       extractingTimings: 'استخراج النص الحرفي والتوقيت الدقيق لكل كلمة.',
-      backToLibrary: 'العودة إلى Media Hub',
       tryAgain: 'إعادة المحاولة',
-      libraryBack: 'Media Hub',
+      backToPage: 'العودة إلى {page}',
       keyLayout: 'تخطيط العرض',
       signIn: 'تسجيل الدخول',
       ttsHint: 'يعمل عبر النطق الصوتي للمتصفح متزامناً مع السرعة المحددة.',
@@ -394,7 +392,7 @@
       playMyTake: 'Mi grabación',
       compareTake: 'Comparar',
       recordFirstHint: 'Grábate primero para escucharte y comparar.',
-      libraryBack: 'Media Hub',
+      backToPage: 'Volver a {page}',
       modeShadow: 'Sombra',
       modeNotes: 'Notas',
       translationLangLabel: 'Idioma',
@@ -448,7 +446,7 @@
       playMyTake: 'Ma prise',
       compareTake: 'Comparer',
       recordFirstHint: 'Enregistrez-vous d’abord pour vous écouter et comparer.',
-      libraryBack: 'Media Hub',
+      backToPage: 'Retour à {page}',
       modeShadow: 'Shadowing',
       modeNotes: 'Notes',
       translationLangLabel: 'Langue',
@@ -502,7 +500,7 @@
       playMyTake: 'Meine Aufnahme',
       compareTake: 'Vergleichen',
       recordFirstHint: 'Nimm dich zuerst auf, um dich zu hören und zu vergleichen.',
-      libraryBack: 'Media Hub',
+      backToPage: 'Zurück zu {page}',
       modeShadow: 'Shadowing',
       modeNotes: 'Notizen',
       translationLangLabel: 'Sprache',
@@ -556,7 +554,7 @@
       playMyTake: 'Kaydımı çal',
       compareTake: 'Karşılaştır',
       recordFirstHint: 'Dinlemek ve karşılaştırmak için önce sesini kaydet.',
-      libraryBack: 'Media Hub',
+      backToPage: '{page} sayfasına dön',
       modeShadow: 'Gölgeleme',
       modeNotes: 'Notlar',
       translationLangLabel: 'Dil',
@@ -585,7 +583,7 @@
   };
 
   const VALID_PACING_MODES = ['short', 'normal'];
-  const PACING_STORAGE_KEY = 'flaptap_media_hub_pacing';
+  const PACING_STORAGE_KEY = 'flaptap_playroom_pacing';
   const LEGACY_PACING_STORAGE_KEY = 'flaptap_shadowing_pacing';
 
   function normalizePacingMode(raw) {
@@ -633,7 +631,8 @@
     layout: 'watch',
     ytPlayer: null,
     ytReady: false,
-    startAtSec: 0, // Where a video opened from Content Plus continues
+    startAtSec: 0, // Where a video opened from Content Max continues
+    back: { path: '/playroom', title: 'Playroom' }, // The page that handed this over
     pendingPlaySentenceIndex: null,
     activeSentence: null,
     isPlaying: false,
@@ -883,6 +882,7 @@
     document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
       el.setAttribute('placeholder', t(el.getAttribute('data-i18n-placeholder')));
     });
+    setBack();
 
     if (studioState.item) {
       const sentTotalEl = document.getElementById('studio-sentence-total');
@@ -2776,7 +2776,7 @@
 
   async function fetchShadowingConfig() {
     try {
-      const cfg = await apiFetch('/api/tracks/media-hub/config', { method: 'GET' });
+      const cfg = await apiFetch('/api/playroom/config', { method: 'GET' });
       if (cfg && typeof cfg === 'object') {
         studioState.shadowingConfig = {
           aiConfigured: cfg.aiConfigured !== false,
@@ -6620,7 +6620,7 @@
     syncTranslationUiState();
 
     try {
-      const res = await apiFetch('/api/tracks/media-hub/translate-sentences', {
+      const res = await apiFetch('/api/playroom/translate-sentences', {
         method: 'POST',
         body: JSON.stringify({
           historyId: studioState.item.id,
@@ -6659,7 +6659,7 @@
     syncTranslationUiState();
 
     try {
-      const res = await apiFetch('/api/tracks/media-hub/translate-sentences', {
+      const res = await apiFetch('/api/playroom/translate-sentences', {
         method: 'POST',
         body: JSON.stringify({
           historyId: studioState.item.id,
@@ -6786,7 +6786,7 @@
     window.FlaptapStudioExtract?.setProsodyState?.({ loading: true, error: '' });
 
     try {
-      const res = await apiFetch('/api/tracks/media-hub/analyze', {
+      const res = await apiFetch('/api/playroom/analyze', {
         method: 'POST',
         body: JSON.stringify({
           historyId: studioState.item.id,
@@ -7014,7 +7014,7 @@
     studioState.coachGlossInFlightLang = language.tag;
     syncTranslationUiState();
 
-    const promise = apiFetch('/api/tracks/media-hub/coach-glosses', {
+    const promise = apiFetch('/api/playroom/coach-glosses', {
       method: 'POST',
       body: JSON.stringify({
         historyId: studioState.item.id,
@@ -7134,7 +7134,7 @@
       sourceEl: sourceSpan,
       contextSentence: contextSentence?.text || '',
       sentenceIndex: contextSentence?.index || resolvedSentenceIndex,
-      endpoint: '/api/tracks/media-hub/define-word',
+      endpoint: '/api/playroom/define-word',
       payload: {
         historyId: studioState.item.id,
         word: term,
@@ -7609,7 +7609,7 @@
     studioState.translatingAllByLang = {};
     studioState.translatingSentencesByLang = {};
 
-    document.title = `${nextItem.title || 'Lesson'} — Flaptap Studio`;
+    document.title = `${nextItem.title || 'Lesson'} — Playroom`;
     setStudioTitleText(nextItem.title);
     const creatorEl = document.getElementById('studio-creator');
     if (creatorEl) creatorEl.textContent = nextItem.creator || 'Speaker';
@@ -7642,7 +7642,7 @@
     if (!item?.id || studioState.transcriptActionInFlight) return null;
     studioState.transcriptActionInFlight = true;
     try {
-      const updated = await apiFetch(`/api/tracks/media-hub/${encodeURIComponent(item.id)}/captions/retry`, {
+      const updated = await apiFetch(`/api/playroom/${encodeURIComponent(item.id)}/captions/retry`, {
         method: 'POST',
       });
       if (updated) {
@@ -7669,7 +7669,7 @@
     }
     studioState.transcriptActionInFlight = true;
     try {
-      const updated = await apiFetch(`/api/tracks/media-hub/${encodeURIComponent(item.id)}/transcript/import`, {
+      const updated = await apiFetch(`/api/playroom/${encodeURIComponent(item.id)}/transcript/import`, {
         method: 'POST',
         body: JSON.stringify({ rawText: clean }),
       });
@@ -7740,9 +7740,9 @@
   function syncStudioPacingUi(item, modeOverride = null) {
     const group = document.getElementById('studio-pacing-group');
     if (!group) return;
-    const isMediaHub = Boolean(item && (item.track === 'media_hub' || item.track === 'shadowing'));
-    group.hidden = !isMediaHub;
-    if (!isMediaHub) return;
+    const isPlayroom = Boolean(item && item.track === 'playroom');
+    group.hidden = !isPlayroom;
+    if (!isPlayroom) return;
     const activeMode = normalizePacingMode(modeOverride || item.pacingMode || 'short');
     group.querySelectorAll('[data-pacing]').forEach((btn) => {
       const act = btn.dataset.pacing === activeMode;
@@ -7764,7 +7764,7 @@
   async function switchStudioPacing(nextMode) {
     const targetMode = normalizePacingMode(nextMode);
     const item = studioState.item;
-    if (!item?.id || (item.track !== 'media_hub' && item.track !== 'shadowing') || studioState.isSwitchingPacing) return;
+    if (!item?.id || item.track !== 'playroom' || studioState.isSwitchingPacing) return;
 
     const prevMode = normalizePacingMode(item.pacingMode || 'short');
     if (prevMode === targetMode) return;
@@ -7796,7 +7796,7 @@
     syncStudioPacingUi(item, targetMode);
 
     try {
-      const data = await apiFetch(`/api/tracks/media-hub/${encodeURIComponent(item.id)}/pacing`, {
+      const data = await apiFetch(`/api/playroom/${encodeURIComponent(item.id)}/pacing`, {
         method: 'PATCH',
         body: JSON.stringify({ pacingMode: targetMode }),
       });
@@ -8149,14 +8149,14 @@
       return;
     }
     try {
-      const res = await apiFetch(`/api/tracks/media-hub/${encodeURIComponent(item.id)}/title`, {
+      const res = await apiFetch(`/api/playroom/${encodeURIComponent(item.id)}/title`, {
         method: 'PATCH',
         body: JSON.stringify({ title: nextTitle }),
       });
       const updatedTitle = res?.data?.title || nextTitle;
       item.title = updatedTitle;
       setStudioTitleText(updatedTitle);
-      document.title = `${updatedTitle} — Flaptap Studio`;
+      document.title = `${updatedTitle} — Playroom`;
       closeInlineTitleEditor();
       showToast('Lesson title updated');
     } catch (err) {
@@ -8175,7 +8175,7 @@
     });
     if (!Object.keys(map).length) return;
     try {
-      const res = await apiFetch(`/api/tracks/media-hub/${encodeURIComponent(item.id)}/speakers`, {
+      const res = await apiFetch(`/api/playroom/${encodeURIComponent(item.id)}/speakers`, {
         method: 'PATCH',
         body: JSON.stringify({ speakers: map }),
       });
@@ -8206,7 +8206,7 @@
     const view = resolveExportViewKey();
     const ts = document.getElementById('studio-export-ts')?.checked ? '1' : '0';
     const spk = document.getElementById('studio-export-spk')?.checked ? '1' : '0';
-    const url = `/api/tracks/media-hub/${encodeURIComponent(item.id)}/export?view=${encodeURIComponent(view)}&format=${encodeURIComponent(format)}&timestamps=${ts}&speakers=${spk}`;
+    const url = `/api/playroom/${encodeURIComponent(item.id)}/export?view=${encodeURIComponent(view)}&format=${encodeURIComponent(format)}&timestamps=${ts}&speakers=${spk}`;
     try {
       const res = await fetch(url, {
         method: 'GET',
@@ -8220,7 +8220,7 @@
       const text = await res.text();
       const disp = res.headers.get('Content-Disposition') || '';
       const fnMatch = disp.match(/filename="([^"]+)"/i);
-      const filename = fnMatch ? fnMatch[1] : `media-hub-${view}.${format}`;
+      const filename = fnMatch ? fnMatch[1] : `playroom-${view}.${format}`;
       const mime = res.headers.get('Content-Type') || 'text/plain;charset=utf-8';
       U.downloadBlob(text, filename, mime);
       closeAllControlPopovers();
@@ -8288,7 +8288,7 @@
     studioState.translatingAllByLang = {};
     studioState.translatingSentencesByLang = {};
 
-    document.title = `${item.title || 'Lesson'} — Flaptap Studio`;
+    document.title = `${item.title || 'Lesson'} — Playroom`;
     setStudioTitleText(item.title);
     document.getElementById('studio-creator').textContent = item.creator || 'Speaker';
     document.getElementById('studio-wpm').textContent = `${Number(item.pacingWpm || 145)} WPM`;
@@ -8311,14 +8311,14 @@
     syncNotesIndicatorDot();
 
     const params = new URLSearchParams(window.location.search);
-    const jumpTime = Number(studioState.startAtSec || params.get('t'));
+    const jumpTime = studioState.startAtSec || Number(params.get('t') ?? NaN);
     const sentences = Array.isArray(item.sentences) ? item.sentences : [];
     const sentDoneSet = getStudioCompletedSet('sentences');
     const firstUncompletedSentence =
       sentences.find((s) => !sentDoneSet.has(Number(s.index))) || sentences[0] || null;
 
     let targetSentence = null;
-    if (Number.isFinite(jumpTime) && jumpTime > 0 && sentences.length > 0) {
+    if (Number.isFinite(jumpTime) && sentences.length > 0) {
       targetSentence =
         sentences.find((s) => Math.abs(s.startSec - jumpTime) < 0.5) ||
         sentences.findLast((s) => s.startSec <= jumpTime) ||
@@ -8364,7 +8364,15 @@
     }
 
     if (initialTarget && (targetSentence || studioState.autoFollow)) {
-      jumpToActiveItem({ index: initialTarget.index });
+      // Lines that were never on screen only have an estimated height, so the first jump lands near
+      // the line; the next ones measure the lines around it.
+      for (let pass = 0; pass < 3; pass++) {
+        setTimeout(() => {
+          if (studioState.activeSentence === initialTarget && !studioState.userScrolledAway) {
+            jumpToActiveItem({ index: initialTarget.index, behavior: 'instant' });
+          }
+        }, pass * 80);
+      }
     }
   }
 
@@ -8413,11 +8421,11 @@
    * preserves completion coverage and translations through the regroup.
    */
   async function healLegacyLessonPacing(item) {
-    if (!item || (item.track !== 'media_hub' && item.track !== 'shadowing') || !item.id) return item;
+    if (!item || item.track !== 'playroom' || !item.id) return item;
     const stored = String(item.pacingMode || '').trim().toLowerCase();
     if (stored !== 'balanced' && stored !== 'full') return item;
     try {
-      const res = await apiFetch(`/api/tracks/media-hub/${encodeURIComponent(item.id)}/pacing`, {
+      const res = await apiFetch(`/api/playroom/${encodeURIComponent(item.id)}/pacing`, {
         method: 'PATCH',
         body: JSON.stringify({ pacingMode: 'normal' }),
       });
@@ -8431,16 +8439,34 @@
     return item;
   }
 
+  /** The page that handed this over, for the button in the corner and for the error screen. */
+  function setBack({ path, title } = studioState.back) {
+    studioState.back = { path, title };
+    const label = t('backToPage').replace('{page}', title);
+    const link = document.getElementById('back-to-library-link');
+    link.href = path;
+    link.title = label;
+    link.querySelector('.visually-hidden').textContent = label;
+    const inLoader = document.getElementById('loader-back-link');
+    inLoader.href = path;
+    inLoader.textContent = label;
+  }
+
   async function loadStudioSession() {
     const params = new URLSearchParams(window.location.search);
     const id = params.get('id');
     const rawUrl = params.get('url');
+    const sourceId = params.get('source');
     const forceExtract = params.get('force') === '1';
     const wantsAutoReview = params.get('autoreview') === '1';
-    const initialMode = params.get('mode') || 'shadow';
-    const initialSurface = params.get('surface');
-    const initialOutline = params.get('outline') || params.get('view');
-    const initialPanel = params.get('panel');
+    const arrival = window.FlaptapPlayroom.arrival();
+    const opening = (name) => params.get(name) || arrival.open[name] || null;
+    const initialMode = opening('mode') || 'shadow';
+    const initialSurface = opening('surface');
+    const initialOutline = opening('outline') || params.get('view');
+    const initialPanel = opening('panel');
+    document.documentElement.dataset.from = arrival.from;
+    setBack(arrival.back);
 
     switchStudioMode(initialMode, {
       surface: initialSurface,
@@ -8458,7 +8484,7 @@
       openNotesDrawer({ focus: false });
     }
 
-    const courseVideoId = params.get('plus');
+    const courseVideoId = params.get('video') || params.get('plus');
     if (courseVideoId) {
       try {
         return await openCourseVideo(courseVideoId);
@@ -8480,8 +8506,8 @@
       }
     };
 
-    if (!id && !rawUrl) {
-      window.location.href = '/media';
+    if (!id && !rawUrl && !sourceId) {
+      window.location.href = '/playroom';
       return;
     }
 
@@ -8491,7 +8517,9 @@
         apiFetch('/api/auth/me', { method: 'GET' }),
         id
           ? apiFetch(`/api/history/${encodeURIComponent(id)}`, { method: 'GET' }).then(healLegacyLessonPacing)
-          : apiFetch('/api/tracks/media-hub/process', {
+          : sourceId && !rawUrl
+          ? apiFetch(`/api/playroom/sources/${encodeURIComponent(sourceId)}/open`, { method: 'POST' })
+          : apiFetch('/api/playroom/process', {
               method: 'POST',
               body: JSON.stringify({
                 url: rawUrl,
@@ -8520,7 +8548,7 @@
   /** The address of a lesson opened from a link becomes the lesson's own, so a reload does not read the source again. */
   function showLessonAddress(lessonId) {
     const address = new URL(window.location.href);
-    ['url', 'force', 'autoreview', 'pacing'].forEach((name) => address.searchParams.delete(name));
+    ['url', 'source', 'force', 'autoreview', 'pacing'].forEach((name) => address.searchParams.delete(name));
     address.searchParams.set('id', lessonId);
     address.searchParams.set('mode', studioState.mode);
     if (studioState.mode === 'shadow') {
@@ -10020,7 +10048,7 @@
             localStorage.removeItem(`notes_${lessonId}`);
           } catch {}
           window.FlaptapWordLookup?.clearCache?.();
-          window.location.href = '/media';
+          window.location.href = '/playroom';
         },
         onError: (err) => {
           showToast(err?.message || 'Could not delete lesson.');
@@ -10514,6 +10542,7 @@
       getItem: () => studioState.item || null,
       showItem,
       showTranscript,
+      setBack,
       canSwitchTo,
       replayVideo: replayWholeVideo,
       getPacingMode: getSavedPacingMode,
@@ -10647,7 +10676,7 @@
 
         missing.forEach((idx) => inFlight.add(idx));
         try {
-          const res = await apiFetch('/api/tracks/media-hub/translate-sentences', {
+          const res = await apiFetch('/api/playroom/translate-sentences', {
             method: 'POST',
             body: JSON.stringify({
               historyId: studioState.item.id,

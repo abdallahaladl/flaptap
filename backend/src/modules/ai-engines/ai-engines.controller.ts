@@ -57,7 +57,7 @@ export class AiEnginesController {
     return { state, engines, agentsAllowed: agentsAllowed(), features: FEATURE_GROUPS.map(({ id, label, help }) => ({ id, label, help })) };
   }
 
-  /** Everything the switcher needs. Signed-out visitors see the built-in engines only. */
+  /** Everything the AI Engines page needs. Signed-out visitors see the built-in engines only. */
   @Get()
   async list(@Req() req: Request, @Query('wait') wait?: string) {
     return this.overview(resolveRequestIdentity(req, this.auth).userId, wait === '1');

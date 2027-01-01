@@ -809,7 +809,7 @@ export class AmericanExtractorService {
 
   /**
    * Resolves the latest Phrase Miner / Deep Lexical Extraction guide linked to a
-   * Media Hub lesson, dynamically upgrading word-level `[phraseStartSec, phraseEndSec]`
+   * Playroom lesson, dynamically upgrading word-level `[phraseStartSec, phraseEndSec]`
    * and `sentenceIndex` anchors when the lesson has timed word arrays.
    */
   getLatestForLesson(userId: string, lessonId: string) {

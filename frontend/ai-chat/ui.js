@@ -92,7 +92,7 @@
     const isAr = (document.documentElement.getAttribute('lang') || 'en') === 'ar';
     const map = isAr
       ? {
-          shadowing: 'الترديد',
+          playroom: 'Playroom',
           dialogue: 'الحوارات',
           phonetics: 'الصوتيات',
           think_aloud: 'فكّر بصوت عالٍ',
@@ -103,7 +103,7 @@
           general: 'مساعد AI',
         }
       : {
-          shadowing: 'Shadowing',
+          playroom: 'Playroom',
           dialogue: 'Dialogues',
           phonetics: 'Phonetics',
           think_aloud: 'Think Aloud',

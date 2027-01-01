@@ -17,8 +17,8 @@ Learn real spoken American English from videos, playlists, generated dialogues a
 **Home** (`/`) shows today's measured minutes against your goal, your streak, one next step, what to continue, and new videos from the channels you follow.
 
 **Learn**
-- **Media Hub** (`/media`): open a video or upload, and practice it sentence by sentence with exact word timing. Translations, coaching and lenses run only when you ask for them.
-- **Content Plus** (`/plus`): turn channels, playlists, courses, Shorts and saved lists such as Watch Later into courses, with progress for every video.
+- **Playroom** (`/playroom`): open a video or upload, and practice it sentence by sentence with exact word timing. Everything on the site that plays audio or video opens here. Translations, coaching and lenses run only when you ask for them.
+- **Content Max** (`/max`): turn channels, playlists, courses, Shorts and saved lists such as Watch Later into courses, with progress for every video.
 
 **Practice**
 - **Speaking** (`/speaking`): Dialogues, Phonetics and Think Aloud.
@@ -29,11 +29,11 @@ Learn real spoken American English from videos, playlists, generated dialogues a
 - **Progress** (`/progress`): minutes of listening, speaking and recall, measured while you practice and never estimated.
 - **AI Chat** (`/chat`) and **Settings** (`/settings`) for goal, languages, storage, export and deletion.
 
-**Player**: Theater, Mirror, Focus, Minimal and Cinema layouts share one player that never reloads. The interface is available in English, Arabic (RTL), Spanish, French, German and Turkish.
+**Player**: the layouts Immerse, Watch, Echo, Study and Read share one player that never reloads and always has the exact shape of the video. The interface is available in English, Arabic (RTL), Spanish, French, German and Turkish.
 
 ## AI engines
 
-Every AI feature uses the engine picked on the **AI Engines** page (`/ai-engines`). Switching takes one click and applies from the next request.
+Every AI feature uses the engine picked on the **AI Engines** page (`/ai-engines`). Every AI action shows which AI will answer; a click on it opens this page. A change applies from the next request.
 
 | Kind | Options |
 | --- | --- |

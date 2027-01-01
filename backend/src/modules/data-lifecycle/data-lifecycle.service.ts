@@ -11,9 +11,9 @@ import {
   extractYouTubeVideoId,
   SharedSourcesService,
 } from '../shared-sources/shared-sources.service';
-import { markMediaHubTargetDeleted } from '../tracks/media-hub/media-hub.service';
-import { TranscriptService } from '../tracks/media-hub/transcript.service';
-import { LensRepository } from '../tracks/media-hub/lenses/lens.repository';
+import { markPlayroomTargetDeleted } from '../playroom/playroom.service';
+import { TranscriptService } from '../playroom/transcript.service';
+import { LensRepository } from '../playroom/lenses/lens.repository';
 import { AuditLogRepository } from './audit-log.repository';
 import {
   AuditEventRecord,
@@ -36,7 +36,7 @@ function mergeCounts(target: PurgeCounts, delta: PurgeCounts): PurgeCounts {
 function trackToFeature(track: string): AuditFeature {
   if (track === 'street_talk') return 'street_talk';
   if (track === 'phonetics') return 'phonetics';
-  return 'media_hub';
+  return 'playroom';
 }
 
 function extractFileDigestFromSourceKey(sourceKey?: string): string {
@@ -67,8 +67,8 @@ export class DataLifecycleService {
       return Number(row?.cnt) || 0;
     };
 
-    const mediaHub = countQuery(
-      `SELECT COUNT(*) AS cnt FROM lessons WHERE user_id = ? AND track IN ('media_hub', 'shadowing')`,
+    const playroom = countQuery(
+      `SELECT COUNT(*) AS cnt FROM lessons WHERE user_id = ? AND track = 'playroom'`,
       userId,
     );
     const street_talk = countQuery(
@@ -124,10 +124,10 @@ export class DataLifecycleService {
 
     return {
       counts: {
-        mediaHub,
+        playroom,
         street_talk,
         phonetics,
-        lessonsTotal: mediaHub + street_talk + phonetics,
+        lessonsTotal: playroom + street_talk + phonetics,
         contentSources,
         thinkAloudSessions,
         thinkAloudCustomSpines,
@@ -188,7 +188,7 @@ export class DataLifecycleService {
       return { deleted: false, purged: {} };
     }
 
-    const track = String(row.track || 'media_hub');
+    const track = String(row.track || 'playroom');
     const title = String(row.title || 'Lesson');
     const videoId = String(row.video_id || '').trim();
     const sourceUrl = String(row.source_url || '').trim();
@@ -205,7 +205,7 @@ export class DataLifecycleService {
       // Ignore malformed payload_json
     }
 
-    markMediaHubTargetDeleted(userId, [lessonId, sourceKey, videoId, ytId, mediaId]);
+    markPlayroomTargetDeleted(userId, [lessonId, sourceKey, videoId, ytId, mediaId]);
 
     const purged: PurgeCounts = {};
 
@@ -327,7 +327,7 @@ export class DataLifecycleService {
     }
 
     const feature: AuditFeature =
-      tracks.size === 1 ? trackToFeature(Array.from(tracks)[0]) : 'media_hub';
+      tracks.size === 1 ? trackToFeature(Array.from(tracks)[0]) : 'playroom';
     const auditEvent =
       affected > 0
         ? this.auditLog.record(userId, {
@@ -345,11 +345,10 @@ export class DataLifecycleService {
 
   purgeLessonsByTrack(
     userId: string,
-    track: 'media_hub' | 'shadowing' | 'street_talk' | 'phonetics' | 'all' = 'all',
+    track: 'playroom' | 'street_talk' | 'phonetics' | 'all' = 'all',
     opts: { removeLinkedVocab?: boolean; cascadeLinkedNotes?: boolean; skipAudit?: boolean } = {},
   ): { removedCount: number; purged: PurgeCounts; auditEvent?: AuditEventRecord } {
-    const rawTrack = String(track || 'all').trim();
-    const cleanTrack = rawTrack === 'shadowing' ? 'media_hub' : rawTrack;
+    const cleanTrack = String(track || 'all').trim();
     const rows =
       cleanTrack !== 'all'
         ? (this.sqlite.db
@@ -375,7 +374,7 @@ export class DataLifecycleService {
     }
 
     const feature: AuditFeature =
-      cleanTrack === 'street_talk' || cleanTrack === 'phonetics' ? cleanTrack : 'media_hub';
+      cleanTrack === 'street_talk' || cleanTrack === 'phonetics' ? cleanTrack : 'playroom';
     let auditEvent: AuditEventRecord | undefined;
     if (!opts.skipAudit && removedCount > 0) {
       auditEvent = this.auditLog.record(userId, {
@@ -462,7 +461,7 @@ export class DataLifecycleService {
       clearedLessonsCount > 0
         ? this.auditLog.record(userId, {
             action: 'clear_lesson_caches',
-            feature: 'media_hub',
+            feature: 'playroom',
             scope: 'cache',
             targetLabel: `${clearedLessonsCount} lesson(s) · ${mappedScope}`,
             summary: `Cleared ${mappedScope} cache across ${clearedLessonsCount} lesson${clearedLessonsCount === 1 ? '' : 's'}`,
@@ -1238,7 +1237,7 @@ export class DataLifecycleService {
   }
 
   /** Removes every followed source and everything watched from them. */
-  purgeContentPlus(
+  purgeContentMax(
     userId: string,
     opts: { skipAudit?: boolean } = {},
   ): { removedCount: number; purged: PurgeCounts; auditEvent?: AuditEventRecord } {
@@ -1250,10 +1249,10 @@ export class DataLifecycleService {
     const auditEvent =
       !opts.skipAudit && removedCount > 0
         ? this.auditLog.record(userId, {
-            action: 'clear_content_plus',
-            feature: 'content_plus',
+            action: 'clear_content_max',
+            feature: 'content_max',
             scope: 'feature',
-            targetLabel: 'Content Plus',
+            targetLabel: 'Content Max',
             summary: `Removed ${removedCount} followed source${removedCount === 1 ? '' : 's'} and their watch progress`,
             purged,
           })
@@ -1268,17 +1267,12 @@ export class DataLifecycleService {
   ): { removedCount: number; purged: PurgeCounts; auditEvent?: AuditEventRecord } {
     const clean = String(feature || '').trim().toLowerCase();
     switch (clean) {
-      case 'media_hub':
-      case 'shadowing':
+      case 'playroom':
       case 'street_talk':
       case 'phonetics':
       case 'lessons': {
         const track =
-          clean === 'lessons'
-            ? 'all'
-            : clean === 'shadowing'
-              ? 'media_hub'
-              : (clean as 'media_hub' | 'street_talk' | 'phonetics');
+          clean === 'lessons' ? 'all' : (clean as 'playroom' | 'street_talk' | 'phonetics');
         return this.purgeLessonsByTrack(userId, track, {
           removeLinkedVocab: opts.removeLinkedVocab,
           cascadeLinkedNotes: opts.cascadeLinked,
@@ -1314,8 +1308,8 @@ export class DataLifecycleService {
         return this.purgeAllVocabulary(userId);
       case 'shared_sources':
         return this.purgeAllSharedSources(userId, { cascadeLinked: opts.cascadeLinked });
-      case 'content_plus':
-        return this.purgeContentPlus(userId);
+      case 'content_max':
+        return this.purgeContentMax(userId);
       case 'practice_logs': {
         const removedCount = this.historyRepo.clearActivityLogs({ userId });
         const purged: PurgeCounts = { practiceLogs: removedCount };
@@ -1356,7 +1350,7 @@ export class DataLifecycleService {
     const includePhraseBuilder = options.includePhraseBuilder !== false;
     const includeVocabulary = options.includeVocabulary !== false;
     const includeSharedSources = options.includeSharedSources !== false;
-    const includeContentPlus = options.includeContentPlus !== false;
+    const includeContentMax = options.includeContentMax !== false;
     const includePracticeAndStreak = options.includePracticeAndStreak !== false;
     const includeAuditLog = Boolean(options.includeAuditLog);
     const includeAiKeys = Boolean(options.includeAiKeys);
@@ -1387,8 +1381,8 @@ export class DataLifecycleService {
     if (includeSharedSources) {
       mergeCounts(purged, this.purgeAllSharedSources(userId, { skipAudit: true }).purged);
     }
-    if (includeContentPlus) {
-      mergeCounts(purged, this.purgeContentPlus(userId, { skipAudit: true }).purged);
+    if (includeContentMax) {
+      mergeCounts(purged, this.purgeContentMax(userId, { skipAudit: true }).purged);
     }
     if (includePracticeAndStreak) {
       const logsCleared = this.historyRepo.clearActivityLogs({ userId });
@@ -1479,7 +1473,7 @@ export class DataLifecycleService {
       const vid = String(r.video_id || '').trim();
       const url = String(r.source_url || '').trim();
       const sk = String(r.source_key || '').trim();
-      markMediaHubTargetDeleted(userId, [String(r.id), vid, sk]);
+      markPlayroomTargetDeleted(userId, [String(r.id), vid, sk]);
       if (vid) {
         mediaCandidates.push(vid);
         if (/^[a-zA-Z0-9_-]{11}$/.test(vid)) ytCandidates.add(vid);

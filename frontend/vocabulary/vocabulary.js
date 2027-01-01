@@ -39,7 +39,7 @@
     return !query || `${word.term} ${word.definition} ${word.translation} ${word.generalTranslation} ${word.contextSentence}`.toLowerCase().includes(query);
   }
 
-  const contextUrl = (word) => word.lessonId && `/studio?id=${encodeURIComponent(word.lessonId)}&t=${encodeURIComponent(word.timestampSec || 0)}`;
+  const contextUrl = (word) => word.lessonId && global.FlaptapPlayroom.url({ from: 'vocabulary', lessonId: word.lessonId, at: word.timestampSec || undefined });
 
   function wordHtml(word) {
     const dots = [0, 1, 2, 3].map((i) => `<span class="mastery-dot${i < word.masteryLevel ? ' filled' : ''}"></span>`).join('');

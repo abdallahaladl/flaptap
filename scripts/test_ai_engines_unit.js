@@ -419,7 +419,7 @@ async function main() {
     assert.throws(() => cleanSettings('claude-code', { model: '--dangerously-skip-permissions' }), /not a valid model/);
   });
   await test('requests are matched to the most specific feature', () => {
-    const expected = { 'ai-chat:send': 'chat', 'media-hub:coach': 'lesson', 'media-hub:translate': 'translate', 'learning-library:translate': 'translate', 'learning-library:slang': 'phrases', 'learning-library:word-lookup': 'words', 'american-extractor:vision-ocr': 'images', 'american-extractor:extract': 'phrases', 'lenses:detect': 'lenses', 'channels:review:extract': 'radar', phonetics: 'generate', general: '' };
+    const expected = { 'ai-chat:send': 'chat', 'playroom:coach': 'lesson', 'playroom:translate': 'translate', 'learning-library:translate': 'translate', 'learning-library:slang': 'phrases', 'learning-library:word-lookup': 'words', 'american-extractor:vision-ocr': 'images', 'american-extractor:extract': 'phrases', 'lenses:detect': 'lenses', 'channels:review:extract': 'radar', phonetics: 'generate', general: '' };
     for (const [feature, group] of Object.entries(expected)) assert.strictEqual(featureGroupFor(feature), group, feature);
   });
 

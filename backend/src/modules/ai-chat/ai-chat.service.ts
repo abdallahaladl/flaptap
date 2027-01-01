@@ -283,8 +283,7 @@ export class AiChatService {
     context?: AiChatContextInput,
     quote?: AiChatQuoteAttachment,
   ): { contextType: AiChatContextType; contextLabel: string; sections: string[] } {
-    const rawType = (context?.type || 'general') as string;
-    const type: AiChatContextType = (rawType === 'shadowing' ? 'media_hub' : rawType) as AiChatContextType;
+    const type: AiChatContextType = context?.type || 'general';
     let label = String(context?.label || '').trim();
     const sections: string[] = [];
 
@@ -292,7 +291,7 @@ export class AiChatService {
       sections.push(`Subtitle / Scope: ${String(context.subtitle).trim()}`);
     }
 
-    if ((type === 'media_hub' || type === 'dialogue' || type === 'phonetics') && context?.id) {
+    if ((type === 'playroom' || type === 'dialogue' || type === 'phonetics') && context?.id) {
       const lesson = this.historyRepo.findById(context.id, { userId });
       if (lesson) {
         label = label || lesson.title || 'Studio Lesson';
@@ -596,14 +595,14 @@ export class AiChatService {
     return out;
   }
 
-  private syncLegacyMediaHubAsk(
+  private syncLegacyPlayroomAsk(
     userId: string,
     contextType: AiChatContextType,
     contextId: string,
     userMsg: AiChatMessage,
     asstMsg: AiChatMessage,
   ): void {
-    if (contextType !== 'media_hub' || !contextId) return;
+    if (contextType !== 'playroom' || !contextId) return;
     try {
       const lesson = this.historyRepo.findById(contextId, { userId });
       if (!lesson || !lesson.transcriptData) return;
@@ -773,7 +772,7 @@ export class AiChatService {
     });
 
     const refreshedThread = this.repo.findThreadById(userId, thread.id)?.thread || thread;
-    this.syncLegacyMediaHubAsk(
+    this.syncLegacyPlayroomAsk(
       userId,
       hydrated.contextType,
       effectiveContext.id || '',

@@ -6,14 +6,14 @@ export const SPEEDS: AiSpeed[] = ['fast', 'balanced', 'deep', 'custom'];
 /** Places in the app that can be pointed at their own engine. Matched by the start of a request's feature name. */
 export const FEATURE_GROUPS: Array<{ id: string; label: string; help: string; match: string[] }> = [
   { id: 'chat', label: 'AI Chat', help: 'Conversations in AI Chat.', match: ['ai-chat'] },
-  { id: 'lesson', label: 'Lesson coach', help: 'Coach notes, reviews, questions and tests on a lesson.', match: ['media-hub'] },
-  { id: 'translate', label: 'Translations', help: 'Sentence and phrase translations.', match: ['media-hub:translate', 'learning-library:translate'] },
+  { id: 'lesson', label: 'Lesson coach', help: 'Coach notes, reviews, questions and tests on a lesson.', match: ['playroom'] },
+  { id: 'translate', label: 'Translations', help: 'Sentence and phrase translations.', match: ['playroom:translate', 'learning-library:translate'] },
   { id: 'words', label: 'Word lookup', help: 'Definitions when you tap a word.', match: ['word-lookup', 'learning-library:word-lookup'] },
   { id: 'lenses', label: 'Lenses', help: 'Finding terms and idioms across a transcript.', match: ['lenses'] },
   { id: 'generate', label: 'Dialogues and Phonetics', help: 'New practice lessons.', match: ['street-talk', 'phonetics'] },
   { id: 'phrases', label: 'Phrase Miner and Builder', help: 'Phrase guides and phrase batches.', match: ['american-extractor', 'learning-library'] },
   { id: 'images', label: 'Reading images', help: 'Text inside photos and screenshots. Needs a model that can see images.', match: ['american-extractor:vision-ocr'] },
-  { id: 'radar', label: 'Content Plus', help: 'Past requests of the earlier Study Radar. Content Plus itself uses no AI.', match: ['channels'] },
+  { id: 'radar', label: 'Content Max', help: 'Past requests of the earlier Study Radar. Content Max itself uses no AI.', match: ['channels'] },
   { id: 'speaking', label: 'Think Aloud', help: 'Speaking prompts and feedback.', match: ['think-aloud'] },
 ];
 

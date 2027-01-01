@@ -7,15 +7,15 @@ import { AuthController } from './modules/auth/auth.controller';
 import { AuthService } from './modules/auth/auth.service';
 import { VocabularyController, VocabularyService } from './modules/vocabulary/vocabulary.service';
 
-import { MediaHubController } from './modules/tracks/media-hub/media-hub.controller';
-import { MediaHubService } from './modules/tracks/media-hub/media-hub.service';
-import { MediaHubTranslationService } from './modules/tracks/media-hub/media-hub.translation.service';
-import { MediaHubAnalysisService } from './modules/tracks/media-hub/media-hub.analysis.service';
-import { MediaHubCoachGlossService } from './modules/tracks/media-hub/media-hub.coach-gloss.service';
-import { MediaHubReviewService } from './modules/tracks/media-hub/media-hub.review.service';
-import { MediaHubAskService } from './modules/tracks/media-hub/media-hub.ask.service';
-import { MediaHubTestService } from './modules/tracks/media-hub/media-hub.test.service';
-import { LensModule } from './modules/tracks/media-hub/lenses/lens.module';
+import { PlayroomController } from './modules/playroom/playroom.controller';
+import { PlayroomService } from './modules/playroom/playroom.service';
+import { PlayroomTranslationService } from './modules/playroom/playroom.translation.service';
+import { PlayroomAnalysisService } from './modules/playroom/playroom.analysis.service';
+import { PlayroomCoachGlossService } from './modules/playroom/playroom.coach-gloss.service';
+import { PlayroomReviewService } from './modules/playroom/playroom.review.service';
+import { PlayroomAskService } from './modules/playroom/playroom.ask.service';
+import { PlayroomTestService } from './modules/playroom/playroom.test.service';
+import { LensModule } from './modules/playroom/lenses/lens.module';
 import { StreetTalkController, StreetTalkService } from './modules/tracks/street-talk/street-talk.service';
 import { PhoneticsController, PhoneticsService } from './modules/tracks/phonetics/phonetics.service';
 import { HistoryController } from './modules/history/history.controller';
@@ -32,7 +32,7 @@ import { AiChatModule } from './modules/ai-chat/ai-chat.module';
 import { HomeModule } from './modules/home/home.module';
 import { PhrasesModule } from './modules/phrases/phrases.module';
 import { PracticeModule } from './modules/practice/practice.module';
-import { ContentPlusModule } from './modules/content-plus/content-plus.module';
+import { ContentMaxModule } from './modules/content-max/content-max.module';
 
 @Module({
   imports: [
@@ -44,7 +44,7 @@ import { ContentPlusModule } from './modules/content-plus/content-plus.module';
     LearningLibraryModule,
     AmericanExtractorModule,
     ThinkAloudModule,
-    ContentPlusModule,
+    ContentMaxModule,
     LensModule,
     PracticeModule,
     HomeModule,
@@ -54,7 +54,7 @@ import { ContentPlusModule } from './modules/content-plus/content-plus.module';
     HealthController,
     AuthController,
     VocabularyController,
-    MediaHubController,
+    PlayroomController,
     StreetTalkController,
     PhoneticsController,
     HistoryController,
@@ -66,13 +66,13 @@ import { ContentPlusModule } from './modules/content-plus/content-plus.module';
     WordLookupService,
     AuthService,
     VocabularyService,
-    MediaHubTranslationService,
-    MediaHubAnalysisService,
-    MediaHubCoachGlossService,
-    MediaHubReviewService,
-    MediaHubAskService,
-    MediaHubTestService,
-    MediaHubService,
+    PlayroomTranslationService,
+    PlayroomAnalysisService,
+    PlayroomCoachGlossService,
+    PlayroomReviewService,
+    PlayroomAskService,
+    PlayroomTestService,
+    PlayroomService,
     StreetTalkService,
     PhoneticsService,
   ],

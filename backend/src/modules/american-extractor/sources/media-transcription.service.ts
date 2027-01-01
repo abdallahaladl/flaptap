@@ -11,7 +11,7 @@ import {
   TranscriptProviderGuard,
   TranscriptProviderKey,
 } from '../../../core/media/transcript-provider-guard.service';
-import { TimedWord, TranscriptCue } from '../../tracks/media-hub/transcript.service';
+import { TimedWord, TranscriptCue } from '../../playroom/transcript.service';
 import { assertPublicHttpUrl } from '../utils/url-guard.util';
 
 const execFileAsync = promisify(execFile);

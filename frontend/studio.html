@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Flaptap Studio — Spoken English Lesson</title>
+  <title>Playroom — Flaptap</title>
   <meta name="description" content="Interactive spoken English shadowing studio with millisecond-precision sentence loops, AI prosody coaching, and contextual vocabulary." />
   <meta name="theme-color" content="#141413" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -76,7 +76,7 @@
   <link rel="stylesheet" href="/player/fit.css" />
   <link rel="stylesheet" href="/lenses/lenses.css" />
   <link rel="stylesheet" href="/immerse/immerse.css" />
-  <link rel="stylesheet" href="/content-plus/studio-course.css" />
+  <link rel="stylesheet" href="/content-max/studio-course.css" />
   <link rel="stylesheet" href="/adaptive.css" />
 </head>
 <body class="studio-body">
@@ -90,11 +90,11 @@
           <svg width="24" height="24" aria-hidden="true" focusable="false"><use href="/icons.svg#alert"></use></svg>
         </div>
 
-        <h2 id="loader-headline" class="loader-headline" data-i18n="preparingLesson">Preparing Studio</h2>
+        <h2 id="loader-headline" class="loader-headline" data-i18n="preparingLesson">Opening Playroom</h2>
         <p id="loader-subheadline" class="loader-subheadline" data-i18n="extractingTimings" hidden>Extracting verbatim speech and exact word timings.</p>
 
         <div id="loader-error-actions" class="loader-error-actions" style="display: none;">
-          <a href="/media" class="btn-secondary" data-i18n="backToLibrary">Back to Media Hub</a>
+          <a href="/playroom" class="btn-secondary" id="loader-back-link">Back to Playroom</a>
           <button type="button" id="loader-retry-btn" class="btn-vox" style="height: 36px; padding: 0 14px;" data-i18n="tryAgain">Try Again</button>
         </div>
       </div>
@@ -105,10 +105,10 @@
   <header class="studio-topbar">
     <div class="st-bar">
       <div class="st-lead">
-        <button type="button" class="st-icon cine-only cine-exit" id="cine-exit-btn" title="Back to the studio" aria-label="Back to the studio"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#arrow-left"></use></svg></button>
-        <a href="/media" class="back-library-link" id="back-to-library-link" title="Back to Media Hub">
+        <button type="button" class="st-icon cine-only cine-exit" id="cine-exit-btn" title="Leave Immerse" aria-label="Leave Immerse"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#arrow-left"></use></svg></button>
+        <a href="/playroom" class="back-library-link" id="back-to-library-link" title="Back to Playroom">
           <svg aria-hidden="true" focusable="false"><use href="/icons.svg#arrow-left"></use></svg>
-          <span class="visually-hidden" data-i18n="libraryBack">Media Hub</span>
+          <span class="visually-hidden">Back to Playroom</span>
         </a>
 
         <div class="studio-title-block">
@@ -196,7 +196,7 @@
           aria-expanded="false"
           aria-controls="studio-layout-popover"
           title="Layout (Y · Shift+Y for the next one)"
-          aria-label="Studio layout"
+          aria-label="Layouts"
         >
           <span class="studio-layout-trigger-icon" id="studio-layout-trigger-icon" aria-hidden="true">
             <svg aria-hidden="true" focusable="false"><use href="/icons.svg#layout-watch"></use></svg>
@@ -847,7 +847,7 @@
   </div>
 
   <!-- Studio menu: everything that is not needed on every visit -->
-  <div id="studio-menu-popover" class="scb-popover deck-panel st-menu" role="dialog" aria-label="Studio options" hidden>
+  <div id="studio-menu-popover" class="scb-popover deck-panel st-menu" role="dialog" aria-label="Playroom options" hidden>
     <div class="st-menu-group" role="group" aria-label="Study">
       <button type="button" class="st-menu-item" id="studio-notes-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="studio-notes-drawer"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#note"></use></svg><span>Notes</span><span class="studio-review-dot studio-notes-dot" id="studio-notes-dot" hidden></span><kbd>N</kbd></button>
       <button type="button" class="st-menu-item" id="studio-guide-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="studio-guide-drawer"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#book-open"></use></svg><span>Study guide</span><span class="shadow-layer-count ltr-num" id="badge-guide-count" hidden>0</span><span class="shadow-guide-prog-mini ltr-num" id="studio-guide-progress-mini" hidden>0/0</span></button>
@@ -891,7 +891,7 @@
   </div>
 
   <!-- Floating Popover 6: Unified Studio Enhancements Checklist -->
-  <div id="studio-review-popover" class="scb-popover deck-panel studio-review-popover studio-enhance-popover" role="dialog" aria-label="Studio Enhancements" hidden>
+  <div id="studio-review-popover" class="scb-popover deck-panel studio-review-popover studio-enhance-popover" role="dialog" aria-label="Transcript review" hidden>
     <div class="deck-panel-head">
       <span class="deck-panel-label">Studio Enhancements</span>
       <span class="studio-review-popover-badge" id="studio-enhance-source-badge">Ready</span>
@@ -1015,7 +1015,7 @@
 
   <!-- Layout Picker Backdrop (Mobile Sheet) & Animated Gallery Popover -->
   <div id="studio-layout-backdrop" class="studio-layout-backdrop" hidden></div>
-  <div id="studio-layout-popover" class="scb-popover deck-panel studio-layout-popover" role="dialog" aria-label="Studio Layout" hidden></div>
+  <div id="studio-layout-popover" class="scb-popover deck-panel studio-layout-popover" role="dialog" aria-label="Layouts" hidden></div>
 
   <!-- Floating Repair / Overlap Rich Diff Popover -->
   <div id="studio-info-popover" class="studio-info-popover" role="tooltip" hidden></div>
@@ -1100,6 +1100,8 @@
   </button>
 
   <script defer src="/shared-utils.js"></script>
+  <script defer src="/shell/routes.js"></script>
+  <script defer src="/playroom/open.js"></script>
   <script defer src="/translation-prefs.js"></script>
   <script defer src="/icon.js"></script>
   <script defer src="/popup/popup.js"></script>
@@ -1135,9 +1137,9 @@
   <script defer src="/lenses/index.js"></script>
   <script defer src="/shell/practice-clock.js"></script>
   <script defer src="/player/media-clock.js"></script>
-  <script defer src="/content-plus/api.js"></script>
-  <script defer src="/content-plus/watch-tracker.js"></script>
-  <script defer src="/content-plus/studio-course.js"></script>
+  <script defer src="/content-max/api.js"></script>
+  <script defer src="/content-max/watch-tracker.js"></script>
+  <script defer src="/content-max/studio-course.js"></script>
   <script defer src="/studio.js"></script>
   <script defer src="/player/player.js"></script>
   <script defer src="/immerse/live-lines.js"></script>

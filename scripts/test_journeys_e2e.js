@@ -42,7 +42,7 @@ function seedLesson(dbPath, userId) {
   new HistoryRepository(new SqliteService()).create(
     {
       id: 'lesson_journey',
-      track: 'media_hub',
+      track: 'playroom',
       title: 'A talk about planning',
       creator: 'Test Speaker',
       sourceUrl: 'https://media.flaptap.test/talk.wav',
@@ -74,7 +74,7 @@ runSuite('Journeys', (ok) => {
       await page.waitForSelector('.home-intro h1');
       assert(!(await page.$('.home-goal')), 'a visitor sees no numbers');
       assert.deepStrictEqual(await page.$$eval('#app-sidebar .sidebar-nav-link', (links) => links.map((a) => a.innerText.trim().split('\n')[0])), [
-        'Home', 'Media Hub', 'Content Plus', 'Speaking', 'Phrases', 'Vocabulary', 'Progress', 'AI Chat', 'AI Engines', 'Settings',
+        'Home', 'Playroom', 'Content Max', 'Speaking', 'Phrases', 'Vocabulary', 'Progress', 'AI Chat', 'AI Engines', 'Settings',
       ]);
       ok('a visitor sees what Flaptap is, the ten places of the sidebar and no invented numbers');
 
@@ -95,7 +95,7 @@ runSuite('Journeys', (ok) => {
 
       /* ---------- Practice in the studio is measured ---------- */
       seedLesson(dbPath, user.id);
-      await go('/media');
+      await go('/playroom');
       await shows('.lesson-card-title', 'A talk about planning');
       await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle2' }), press('.lesson-card-title a')]);
       await page.waitForSelector('.sentence-driller-card');
@@ -127,6 +127,35 @@ runSuite('Journeys', (ok) => {
           { id: 'i1', term: 'circle back', ipa: '/ˈsɝkəl bæk/', meaning: 'talk about it again later', localizedMeaning: 'نرجع للموضوع', contextSentence: 'We should circle back tomorrow.' },
           { id: 'i2', term: 'ballpark figure', ipa: '/ˈbɑlpɑrk/', meaning: 'a rough number', contextSentence: 'Give me a ballpark figure.' },
         ]), new Date().toISOString());
+      /* A file that only Phrase Miner knows: its phrases play in Playroom, at their own second. */
+      db.prepare(
+        `INSERT INTO shared_sources (id, user_id, source_key, source_type, title, mime_type, has_audio, media_kind, media_id, duration_seconds, transcript_text, segments_json, created_at, updated_at)
+         VALUES ('src_file', ?, 'file:journey', 'audio', 'A voice note', 'audio/wav', 1, 'audio', 'journey.wav', 60, ?, ?, ?, ?)`,
+      ).run(
+        user.id, 'Morning, everyone. Let us wrap up the budget. Talk to you soon.',
+        JSON.stringify([{ startSec: 0, endSec: 3, text: 'Morning, everyone.' }, { startSec: 12, endSec: 16, text: 'Let us wrap up the budget.' }, { startSec: 20, endSec: 23, text: 'Talk to you soon.' }]),
+        new Date().toISOString(), new Date().toISOString(),
+      );
+      db.prepare('INSERT INTO american_extractor_notes (id, user_id, source_id, title, source_meta_json, items_json, item_count, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?)').run(
+        'aex_file', user.id, 'src_file', 'Voice note phrases', JSON.stringify({ sourceId: 'src_file', hasAudio: true, mediaKind: 'audio', mediaId: 'journey.wav' }),
+        JSON.stringify([{ id: 'i1', index: 1, term: 'wrap up', meaning: 'finish', contextSentence: 'Let us wrap up the budget.', startSec: 12, endSec: 16 }]), '2026-01-01T00:00:00.000Z');
+      await go('/extractor/library/aex_file');
+      await page.waitForSelector('.aex-clip-btn', { visible: true });
+      assert.strictEqual(await page.$('#section-american-extractor :is(audio, video, iframe)'), null, 'Phrase Miner has no player of its own');
+      await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle2' }), press('.aex-clip-btn')]);
+      await page.waitForSelector('.sentence-driller-card.active-drilling');
+      const arrived = await page.evaluate(() => ({
+        line: document.querySelector('.active-drilling').innerText.includes('wrap up the budget'),
+        silent: document.getElementById('studio-html5-player').paused,
+        back: document.getElementById('back-to-library-link').getAttribute('href'),
+      }));
+      assert.deepStrictEqual(arrived, { line: true, silent: true, back: '/extractor/library/aex_file' });
+      await page.reload({ waitUntil: 'networkidle2' });
+      await page.waitForSelector('.sentence-driller-card.active-drilling');
+      await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle2' }), press('#back-to-library-link')]);
+      await page.waitForSelector('.aex-clip-btn', { visible: true });
+      ok('a clip of a stored file opens in Playroom at its line, silent, and the way back leads to the guide');
+
       await go('/phrases');
       await press('.hub-tabs[data-hub="phrases"] a[href="/phrases/library"]');
       await shows('#phrase-library-root .word-card', 'circle back');
@@ -194,7 +223,7 @@ runSuite('Journeys', (ok) => {
       await press('[data-settings-tab="storage"]');
       await press('[data-delete-lesson="lesson_journey"]');
       await press('#ft-confirm-accept-btn');
-      await until(() => !document.querySelector('[data-lesson="lesson_journey"]') && document.querySelectorAll('.storage-list li').length === 2);
+      await until(() => !document.querySelector('[data-lesson="lesson_journey"]') && document.querySelectorAll('.storage-list li').length === 3);
       await page.goBack();
       await until(() => location.pathname === '/settings' && document.querySelector('[data-choice="goal"]'));
       ok('a lesson can be deleted after a question, and Back works between the views');

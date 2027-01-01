@@ -3,7 +3,7 @@ import { PracticeDay, PracticeSummary } from '../../core/database/practice-ledge
 /** Something the learner started and can go on with. */
 export interface ContinueCard {
   kind: 'video' | 'lesson' | 'guide';
-  /** The Content Plus row, the lesson or the study guide. */
+  /** The Content Max row, the lesson or the study guide. */
   id: string;
   title: string;
   creator: string;

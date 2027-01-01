@@ -59,13 +59,11 @@ export class HistoryController {
 
   @Post('clear')
   clearHistory(
-    @Body() body: { track?: 'media_hub' | 'shadowing' | 'street_talk' | 'phonetics' | 'all' } | undefined,
+    @Body() body: { track?: 'playroom' | 'street_talk' | 'phonetics' | 'all' } | undefined,
     @Req() req: Request,
   ) {
     const identity = requireAuthenticatedUser(req, this.authService);
-    const rawTrack = body?.track || 'all';
-    const track = rawTrack === 'shadowing' ? 'media_hub' : rawTrack;
-    const res = this.dataLifecycle.purgeLessonsByTrack(identity.userId, track);
+    const res = this.dataLifecycle.purgeLessonsByTrack(identity.userId, body?.track || 'all');
     return {
       success: true,
       removedCount: res.removedCount,
@@ -133,7 +131,7 @@ export class HistoryController {
     if (result.affectedCount > 0) {
       this.auditLog.record(identity.userId, {
         action: 'bulk_reset_lesson_progress',
-        feature: 'media_hub',
+        feature: 'playroom',
         scope: 'bulk',
         targetLabel: `${result.affectedCount} lesson(s)`,
         summary: `Reset study progress for ${result.affectedCount} lesson(s)`,
@@ -308,7 +306,7 @@ export class HistoryController {
     if (!summary) throw new NotFoundException(`Lesson "${id}" not found`);
     this.auditLog.record(identity.userId, {
       action: 'reset_lesson_progress',
-      feature: summary.track === 'street_talk' ? 'street_talk' : summary.track === 'phonetics' ? 'phonetics' : 'media_hub',
+      feature: summary.track === 'street_talk' ? 'street_talk' : summary.track === 'phonetics' ? 'phonetics' : 'playroom',
       scope: 'progress',
       targetId: id,
       targetLabel: summary.title,

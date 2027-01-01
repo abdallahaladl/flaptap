@@ -1,6 +1,6 @@
 /** Home says only what is true: real records, plain rules, and headlines straight from their publishers. */
 const assert = require('assert');
-const { createRunner, load, startContentPlus, vid } = require('./fixtures/content_plus.js');
+const { createRunner, load, startContentMax, vid } = require('./fixtures/content_max.js');
 
 const Ledger = load('core/database/practice-ledger.js');
 const { HomeService, chooseNextStep } = load('modules/home/home.service.js');
@@ -13,7 +13,7 @@ const item = (title, date, link = 'https://example.test/a') =>
   `<item><title><![CDATA[${title}]]></title><link>${link}</link><pubDate>${date}</pubDate></item>`;
 
 async function main() {
-  const plus = await startContentPlus();
+  const plus = await startContentMax();
   const { sqlite, repo, service } = plus;
   const { db } = sqlite;
   ['new', 'busy', 'other'].forEach(plus.addUser);
