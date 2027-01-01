@@ -414,8 +414,8 @@ html[data-ai-chat-mode="split"] .studio-body .floating-jump-pill {
     padding-inline: 12px;
   }
 
-  html[data-ai-chat-mode="split"] .studio-body .studio-workspace[data-layout="theater"],
-  html[data-ai-chat-mode="split"] .studio-body .studio-workspace[data-layout="focus"] {
+  html[data-ai-chat-mode="split"] .studio-body .studio-workspace[data-layout="watch"],
+  html[data-ai-chat-mode="split"] .studio-body .studio-workspace[data-layout="echo"] {
     grid-template-columns: minmax(0, 58%) minmax(260px, 42%);
     gap: 12px;
     padding-inline: 12px;

@@ -48,6 +48,12 @@
   const I18N = {
     en: {
       extractLabel: 'Extract',
+      actLines: '{done}/{total} lines',
+      actScore: '{percent}% right',
+      actTestNew: 'Try it',
+      actItems: '{done}/{total} items',
+      actExtractNew: 'Find phrases',
+      actReading: 'Reading {percent}%',
       zoomTitle: 'Zoom',
       zoomMouth: 'Mouth',
       zoomFace: 'Face',
@@ -129,7 +135,7 @@
       modeNotes: 'Notes',
       surfaceDrill: 'Lines',
       surfaceFlow: 'Flow',
-      surfaceMinimal: 'Minimal',
+      surfaceMinimal: 'Read',
       translateBtn: 'Translate',
       translationLangLabel: 'Language',
       transLangNone: 'None (Off)',
@@ -207,6 +213,12 @@
     ar: {
       modeTest: 'اختبار',
       extractLabel: 'استخراج',
+      actLines: '{done}/{total} جملة',
+      actScore: '{percent}% صحيح',
+      actTestNew: 'جرّب الآن',
+      actItems: '{done}/{total} عنصر',
+      actExtractNew: 'اجمع العبارات',
+      actReading: 'يقرأ {percent}%',
       zoomTitle: 'التكبير',
       zoomMouth: 'الفم',
       zoomFace: 'الوجه',
@@ -357,6 +369,12 @@
     es: {
       modeTest: 'Test',
       extractLabel: 'Extraer',
+      actLines: '{done}/{total} frases',
+      actScore: '{percent}% correcto',
+      actTestNew: 'Pruébalo',
+      actItems: '{done}/{total} ítems',
+      actExtractNew: 'Halla frases',
+      actReading: 'Leyendo {percent}%',
       zoomTitle: 'Zoom',
       zoomMouth: 'Boca',
       zoomFace: 'Cara',
@@ -405,6 +423,12 @@
     fr: {
       modeTest: 'Test',
       extractLabel: 'Extraire',
+      actLines: '{done}/{total} lignes',
+      actScore: '{percent}% juste',
+      actTestNew: 'Essayer',
+      actItems: '{done}/{total} mots',
+      actExtractNew: 'Expressions',
+      actReading: 'Lecture {percent}%',
       zoomTitle: 'Zoom',
       zoomMouth: 'Bouche',
       zoomFace: 'Visage',
@@ -453,6 +477,12 @@
     de: {
       modeTest: 'Test',
       extractLabel: 'Extrahieren',
+      actLines: '{done}/{total} Sätze',
+      actScore: '{percent}% richtig',
+      actTestNew: 'Loslegen',
+      actItems: '{done}/{total} Funde',
+      actExtractNew: 'Ausdrücke',
+      actReading: 'Liest {percent}%',
       zoomTitle: 'Zoom',
       zoomMouth: 'Mund',
       zoomFace: 'Gesicht',
@@ -501,6 +531,12 @@
     tr: {
       modeTest: 'Test',
       extractLabel: 'Çıkar',
+      actLines: '{done}/{total} cümle',
+      actScore: '%{percent} doğru',
+      actTestNew: 'Dene',
+      actItems: '{done}/{total} öğe',
+      actExtractNew: 'İfadeleri bul',
+      actReading: 'Okuyor %{percent}',
       zoomTitle: 'Yakınlaştırma',
       zoomMouth: 'Ağız',
       zoomFace: 'Yüz',
@@ -594,7 +630,7 @@
     guideFilters: { kind: 'all', cefr: 'all', status: 'all', query: '' },
     coachGenerating: false,
     minimalActiveSentence: null,
-    layout: 'theater',
+    layout: 'watch',
     ytPlayer: null,
     ytReady: false,
     startAtSec: 0, // Where a video opened from Content Plus continues
@@ -820,7 +856,7 @@
   function applyTheme(theme) {
     studioState.theme = theme === 'dark' ? 'dark' : 'light';
     localStorage.setItem('flaptap_theme', studioState.theme);
-    if (!document.documentElement.hasAttribute('data-cinema')) {
+    if (!document.documentElement.hasAttribute('data-immerse')) {
       document.documentElement.setAttribute('data-theme', studioState.theme);
     }
     const sun = document.getElementById('studio-icon-sun');
@@ -1151,7 +1187,7 @@
      MULTI-LAYOUT ENGINE DELEGATION (Zero-Remount CSS Grid Orchestration)
      ======================================================================== */
 
-  function setStudioLayout(nextLayout = 'theater', options = {}) {
+  function setStudioLayout(nextLayout = 'watch', options = {}) {
     if (window.FlaptapStudioLayouts) {
       const meta = window.FlaptapStudioLayouts.setLayout(nextLayout, options);
       studioState.layout = meta?.id || nextLayout;
@@ -1159,7 +1195,7 @@
     }
     const workspace = document.getElementById('studio-main-content');
     if (!workspace) return null;
-    studioState.layout = nextLayout || 'theater';
+    studioState.layout = nextLayout || 'watch';
     workspace.setAttribute('data-layout', studioState.layout);
     return null;
   }
@@ -1404,11 +1440,11 @@
     }
     if (!deck) return;
     const ws = document.getElementById('studio-main-content');
-    const mobileLayout = ws?.getAttribute('data-mobile-layout') || 'docked';
+    const mobileLayout = ws?.getAttribute('data-mobile-layout') || 'watch';
     const isScrollDock =
       window.innerWidth <= 768 &&
       window.innerHeight >= 551 &&
-      mobileLayout === 'scroll-dock';
+      mobileLayout === 'study';
     if (!isScrollDock) {
       document.documentElement.style.removeProperty('--studio-deck-sticky-h');
       return;
@@ -1621,6 +1657,27 @@
 
   let resetConfirmArmTimer = null;
 
+  /** Under Shadow, Test and Extract: where the learner stands, or what the action is for. */
+  function syncActionNotes(stats) {
+    const note = (id, text) => {
+      const el = document.getElementById(id);
+      if (el && el.textContent !== text) el.textContent = text;
+    };
+    const fill = (key, values) => t(key).replace(/\{(\w+)\}/g, (_, name) => values[name]);
+    if (stats) {
+      note('act-shadow-note', fill('actLines', { done: stats.doneItems, total: stats.totalItems }));
+      note('act-test-note', stats.test?.total ? fill('actScore', { percent: stats.test.percent }) : t('actTestNew'));
+    }
+    const store = window.FlaptapLensStore;
+    if (!store?.state.ready) return;
+    const run = store.state.activeRun;
+    const { done, total } = store.progress();
+    note(
+      'act-extract-note',
+      run ? fill('actReading', { percent: Math.round((run.progress || 0) * 100) }) : total ? fill('actItems', { done, total }) : t('actExtractNew'),
+    );
+  }
+
   function syncStudioTopProgressDom(stats = null) {
     const item = studioState.item;
     if (!item) return;
@@ -1666,12 +1723,7 @@
     if (miniPct) miniPct.textContent = `${computed.percent}%`;
 
     // Mode & Study Guide badges (4 independent metrics)
-    const testBadge = document.getElementById('badge-test-count');
-    if (testBadge) {
-      const tStats = computed.test || { total: 0, percent: 0 };
-      testBadge.textContent = `${tStats.percent}%`;
-      testBadge.hidden = tStats.total <= 0;
-    }
+    syncActionNotes(computed);
 
     const guideStats = computed.studyGuide || { done: 0, total: 0, percent: 0 };
     const guideBadge = document.getElementById('badge-guide-count');
@@ -2022,8 +2074,8 @@
     persistWorkspacePref('flaptap_shadow_outline', target);
     persistWorkspacePref('flaptap_shadow_surface', 'flow');
     const curLayout = window.FlaptapStudioLayouts?.getState?.()?.layout;
-    if (curLayout === 'minimal') {
-      window.FlaptapStudioLayouts?.setLayout?.('theater', { silent: true });
+    if (curLayout === 'read') {
+      window.FlaptapStudioLayouts?.setLayout?.('watch', { silent: true });
     }
 
     syncShadowSurfaceChrome();
@@ -2052,12 +2104,12 @@
 
     if (target === 'minimal' && !opts.skipLayoutSync) {
       if (window.innerWidth > 768) {
-        window.FlaptapStudioLayouts?.setLayout?.('minimal', { silent: true });
+        window.FlaptapStudioLayouts?.setLayout?.('read', { silent: true });
       }
     } else if (prevSurface === 'minimal' && target !== 'minimal' && !opts.skipLayoutSync) {
       const curLayout = window.FlaptapStudioLayouts?.getState?.()?.layout;
-      if (curLayout === 'minimal' && window.innerWidth > 768) {
-        window.FlaptapStudioLayouts?.setLayout?.('theater', { silent: true });
+      if (curLayout === 'read' && window.innerWidth > 768) {
+        window.FlaptapStudioLayouts?.setLayout?.('watch', { silent: true });
       }
     }
 
@@ -2547,23 +2599,23 @@
       persistWorkspacePref('flaptap_shadow_outline', studioState.readView);
       if (!opts.skipLayoutSync && window.innerWidth > 768) {
         if (targetSurface === 'minimal') {
-          window.FlaptapStudioLayouts?.setLayout?.('minimal', { silent: true });
-        } else if (window.FlaptapStudioLayouts?.getState?.()?.layout === 'minimal') {
-          window.FlaptapStudioLayouts?.setLayout?.('theater', { silent: true });
+          window.FlaptapStudioLayouts?.setLayout?.('read', { silent: true });
+        } else if (window.FlaptapStudioLayouts?.getState?.()?.layout === 'read') {
+          window.FlaptapStudioLayouts?.setLayout?.('watch', { silent: true });
         }
       }
     } else {
       closeMinimalSentencePopover();
       document.documentElement.setAttribute('data-studio-minimal', '0');
-      if (!opts.skipLayoutSync && window.innerWidth > 768 && window.FlaptapStudioLayouts?.getState?.()?.layout === 'minimal') {
-        window.FlaptapStudioLayouts?.setLayout?.('theater', { silent: true });
+      if (!opts.skipLayoutSync && window.innerWidth > 768 && window.FlaptapStudioLayouts?.getState?.()?.layout === 'read') {
+        window.FlaptapStudioLayouts?.setLayout?.('watch', { silent: true });
       }
     }
     closeWordLookupPopover();
     closeAllControlPopovers();
     closeStudioToolsPopover();
 
-    document.querySelectorAll('.mode-tab-btn[data-mode]').forEach((btn) => {
+    document.querySelectorAll('.st-act[data-mode]').forEach((btn) => {
       const isActive = btn.dataset.mode === target;
       btn.classList.toggle('active', isActive);
       btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
@@ -4154,6 +4206,7 @@
       mountParent.appendChild(mediaEl);
 
       mediaEl.addEventListener('loadedmetadata', () => {
+        if (mediaEl.videoWidth) window.FlaptapPlayer.setRatio(mediaEl.videoWidth / mediaEl.videoHeight);
         const dur = Number(mediaEl.duration || 0);
         if (dur > 0 && window.FlaptapStudioTranscriptTools) {
           const clockTotal = document.getElementById('studio-clock-total');
@@ -8507,7 +8560,7 @@
       loadStudioSession();
     });
 
-    document.querySelectorAll('.mode-tab-btn[data-mode]').forEach((btn) => {
+    document.querySelectorAll('.st-act[data-mode]').forEach((btn) => {
       btn.addEventListener('click', () => switchStudioMode(btn.dataset.mode));
     });
 
@@ -10457,6 +10510,7 @@
     document.addEventListener('keydown', handleStudioKeydown);
 
     window.FlaptapStudioBridge = {
+      syncActionNotes: () => syncActionNotes(),
       getItem: () => studioState.item || null,
       showItem,
       showTranscript,
@@ -10665,18 +10719,18 @@
         uiLang: studioState.uiLang,
         onChange: (meta) => {
           studioState.layout = meta?.id || studioState.layout;
-          if (meta?.id === 'minimal' && studioState.shadowSurface !== 'minimal') {
+          if (meta?.id === 'read' && studioState.shadowSurface !== 'minimal') {
             switchShadowSurface('minimal', { skipLayoutSync: true });
           } else if (
             meta?.id &&
-            meta.id !== 'minimal' &&
+            meta.id !== 'read' &&
             meta.id !== 'reader-only' &&
             studioState.shadowSurface === 'minimal'
           ) {
             switchShadowSurface('drill', { skipLayoutSync: true });
           }
-          // Focus shows one line, so it always needs the Lines surface.
-          if (meta?.id === 'focus' && studioState.shadowSurface !== 'drill') {
+          // Echo shows one line, so it always needs the Lines surface.
+          if (meta?.id === 'echo' && studioState.shadowSurface !== 'drill') {
             switchShadowSurface('drill', { skipLayoutSync: true });
           }
           window.FlaptapStudioLayouts?.syncFloatingVideoUi?.();
@@ -10693,16 +10747,18 @@
           closeAllControlPopovers();
         },
       });
-      studioState.layout = activeMeta?.id || 'theater';
+      studioState.layout = activeMeta?.id || 'watch';
       // The two are saved separately, so an old pair can disagree. A linked reading view wins, then the layout.
-      if (window.innerWidth > 768) {
+      if (studioState.layout === 'echo') {
+        studioState.shadowSurface = 'drill';
+      } else if (window.innerWidth > 768) {
         const linked = new URLSearchParams(window.location.search).get('surface');
-        if (studioState.layout === 'minimal' && linked && linked !== 'minimal') setStudioLayout('theater', { animate: false });
-        else if (studioState.layout === 'minimal') studioState.shadowSurface = 'minimal';
-        else if (studioState.layout === 'focus' || studioState.shadowSurface === 'minimal') studioState.shadowSurface = 'drill';
+        if (studioState.layout === 'read' && linked && linked !== 'minimal') setStudioLayout('watch', { animate: false });
+        else if (studioState.layout === 'read') studioState.shadowSurface = 'minimal';
+        else if (studioState.shadowSurface === 'minimal') studioState.shadowSurface = 'drill';
       }
     } else {
-      setStudioLayout('theater');
+      setStudioLayout('watch');
     }
     setStudioSpeed(studioState.speed);
     setStudioSeekStep(studioState.seekStepSec);

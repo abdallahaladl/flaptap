@@ -1,7 +1,7 @@
 /* ==========================================================================
    FLAPTAP STUDIO — MULTI-LAYOUT ENGINE & FLOATING VIDEO WINDOW
    Zero-Remount CSS Grid Orchestration · GPU FLIP Transitions · Pro PiP Float
-   4 Desktop Layouts · 4 Mobile Layouts · Split Resizer · Floating Video
+   Immerse, Watch, Echo, Study, Read · Split Resizer · Floating Video
    ========================================================================== */
 
 (function () {
@@ -15,20 +15,16 @@
   const STORAGE_CONSOLE_POS_KEY = 'flaptap_studio_console_pos';
   const STORAGE_CONSOLE_COLLAPSED_KEY = 'flaptap_studio_console_collapsed';
 
-  const LEGACY_LAYOUT_MAP = {
-    side: 'theater',
-    top: 'theater',
-    transcript: 'theater',
-    'cinema-stack': 'theater',
-    cockpit: 'theater',
-    zen: 'theater',
-    'reader-only': 'theater',
+  /** What earlier versions saved. */
+  const LEGACY_DESKTOP = {
+    theater: 'watch', 'split-right': 'study', focus: 'echo', minimal: 'read', cinema: 'immerse',
+    side: 'watch', top: 'watch', transcript: 'watch', 'cinema-stack': 'watch', cockpit: 'watch', zen: 'watch',
+    'reader-only': 'watch',
   };
+  const LEGACY_MOBILE = { docked: 'watch', zen: 'echo', 'scroll-dock': 'study', mini: 'read' };
 
-  const DEFAULT_SPLITS = {
-    theater: 62,
-    'split-right': 40,
-  };
+  /** Share of the window the left pane may take, in percent. */
+  const DEFAULT_SPLITS = { watch: 62, study: 58 };
 
   const FLOAT_SIZE_PRESETS = [
     { id: 'S', label: 'Small', width: 360 },
@@ -36,66 +32,56 @@
     { id: 'L', label: 'Large', width: 580 },
   ];
 
+  // From the most picture to the least. One set of names for every screen.
   // `reader-only` is an internal floating-video state that removes the docked video pane.
-  // `minimal` is Minimal Paragraph Mode: the text as paragraphs, no docked video.
-  // `focus` shows only the active sentence, large, under the video.
   const DESKTOP_LAYOUTS = [
     {
-      id: 'theater',
-      tag: '62 / 38',
-      en: { name: 'Theater', desc: 'Large video, all the lines beside it' },
-      ar: { name: 'مسرح', desc: 'فيديو عريض يساراً وقائمة الجمل يميناً' },
+      id: 'immerse',
+      en: { name: 'Immerse', desc: 'The video fills the screen, lines float over it' },
+      ar: { name: 'انغماس', desc: 'الفيديو يملأ الشاشة والجمل فوقه' },
     },
     {
-      id: 'split-right',
-      tag: '40 / 60',
-      en: { name: 'Mirror', desc: 'Lines first and wider, video on the right' },
-      ar: { name: 'معكوس', desc: 'الجمل يساراً للقراءة والفيديو يميناً' },
+      id: 'watch',
+      en: { name: 'Watch', desc: 'Large video, every line beside it' },
+      ar: { name: 'مشاهدة', desc: 'فيديو كبير وكل الجمل بجانبه' },
     },
     {
-      id: 'focus',
-      tag: 'One line',
-      en: { name: 'Focus', desc: 'One big sentence at a time under the video' },
-      ar: { name: 'Focus', desc: 'One big sentence at a time under the video' },
+      id: 'echo',
+      en: { name: 'Echo', desc: 'One large line at a time: hear it, say it' },
+      ar: { name: 'ترديد', desc: 'جملة واحدة كبيرة: اسمعها ثم ردّدها' },
     },
     {
-      id: 'minimal',
-      tag: 'Text only',
-      en: { name: 'Minimal', desc: 'Read the text as paragraphs, no video' },
-      ar: { name: 'قراءة صافية', desc: 'فقرات متصلة بدون قوائم أو بطاقات' },
+      id: 'study',
+      en: { name: 'Study', desc: 'Wide lines and items, a smaller video beside them' },
+      ar: { name: 'دراسة', desc: 'الجمل والعناصر أولاً وفيديو أصغر بجانبها' },
     },
     {
-      id: 'cinema',
-      tag: 'Full screen',
-      en: { name: 'Cinema', desc: 'Video fills the screen, lines and controls on top' },
-      ar: { name: 'Cinema', desc: 'Video fills the screen, lines and controls on top' },
+      id: 'read',
+      en: { name: 'Read', desc: 'The whole text as paragraphs, no video' },
+      ar: { name: 'قراءة', desc: 'النص كاملاً في فقرات بدون فيديو' },
     },
   ];
 
   const MOBILE_LAYOUTS = [
     {
-      id: 'docked',
-      tag: 'Pinned',
-      en: { name: 'Pinned Top', desc: 'Compact video pinned top, free-scroll lines' },
-      ar: { name: 'مثبت علوي', desc: 'فيديو مدمج بالأعلى وقائمة جمل مريحة' },
+      id: 'watch',
+      en: { name: 'Watch', desc: 'The video stays on top, lines scroll under it' },
+      ar: { name: 'مشاهدة', desc: 'الفيديو ثابت بالأعلى والجمل تتحرك تحته' },
     },
     {
-      id: 'mini',
-      tag: 'Max Text',
-      en: { name: 'Audio Mini', desc: 'Hides video box for maximum reading space' },
-      ar: { name: 'شريط مصغر', desc: 'إخفاء الفيديو لأكبر مساحة قراءة وترديد' },
+      id: 'echo',
+      en: { name: 'Echo', desc: 'The line being said stands out, controls below' },
+      ar: { name: 'ترديد', desc: 'الجملة المسموعة بارزة والتحكم بالأسفل' },
     },
     {
-      id: 'scroll-dock',
-      tag: 'Thumb Bar',
-      en: { name: 'Thumb Dock', desc: 'Video scrolls smoothly, controls stay bottom' },
-      ar: { name: 'تحكم سفلي', desc: 'تمرير طبيعي للفيديو وشريط تحكم سفلي ثابت' },
+      id: 'study',
+      en: { name: 'Study', desc: 'Everything scrolls, controls stay at your thumb' },
+      ar: { name: 'دراسة', desc: 'كل شيء يتحرك والتحكم ثابت قرب إبهامك' },
     },
     {
-      id: 'zen',
-      tag: 'Spotlight',
-      en: { name: 'Teleprompter', desc: 'Spotlight active line with bottom controls' },
-      ar: { name: 'تلقين', desc: 'تمييز الجملة النشطة مع شريط تحكم سفلي' },
+      id: 'read',
+      en: { name: 'Read', desc: 'No video, the most room for the text' },
+      ar: { name: 'قراءة', desc: 'بدون فيديو وأكبر مساحة للنص' },
     },
   ];
 
@@ -103,9 +89,9 @@
   const MOBILE_IDS = new Set(MOBILE_LAYOUTS.map((l) => l.id));
 
   const state = {
-    desktopLayout: 'theater',
-    lastDockedDesktopLayout: 'theater',
-    mobileLayout: 'docked',
+    desktopLayout: 'watch',
+    lastDockedDesktopLayout: 'watch',
+    mobileLayout: 'watch',
     floatingVideo: false,
     floatRect: loadSavedFloatRect(),
     consolePos: loadSavedConsolePos(),
@@ -123,13 +109,14 @@
 
   function normalizeDesktopLayout(raw) {
     const val = String(raw || '').trim().toLowerCase();
-    const mapped = LEGACY_LAYOUT_MAP[val] || val;
-    return DESKTOP_IDS.has(mapped) ? mapped : 'theater';
+    const mapped = LEGACY_DESKTOP[val] || val;
+    return DESKTOP_IDS.has(mapped) ? mapped : 'watch';
   }
 
   function normalizeMobileLayout(raw) {
     const val = String(raw || '').trim().toLowerCase();
-    return MOBILE_IDS.has(val) ? val : 'docked';
+    const mapped = LEGACY_MOBILE[val] || val;
+    return MOBILE_IDS.has(mapped) ? mapped : 'watch';
   }
 
   function isMobileViewport() {
@@ -140,8 +127,10 @@
 
   function loadSavedSplits() {
     try {
-      const parsed = JSON.parse(localStorage.getItem(STORAGE_SPLITS_KEY) || '{}');
-      return parsed && typeof parsed === 'object' ? parsed : {};
+      const { watch, study, theater } = JSON.parse(localStorage.getItem(STORAGE_SPLITS_KEY)) || {};
+      // `theater` is Watch's old name. Mirror's width belonged to the other pane, so it is not carried over.
+      const saved = { watch: watch ?? theater, study };
+      return Object.fromEntries(Object.entries(saved).filter(([, width]) => Number.isFinite(width)));
     } catch {
       return {};
     }
@@ -299,7 +288,7 @@
   /** Layouts that already show only text, or a tiny picture, have no video to hide. */
   function canHideVideo() {
     if (!hasVideoMedia()) return false;
-    return isMobileViewport() ? state.mobileLayout !== 'mini' : !['reader-only', 'minimal'].includes(state.desktopLayout);
+    return isMobileViewport() ? state.mobileLayout !== 'read' : !['reader-only', 'read'].includes(state.desktopLayout);
   }
 
   function hasVideoMedia() {
@@ -312,8 +301,8 @@
     const ws = getWorkspace();
     const mobile = isMobileViewport();
     const layoutRemoved = mobile
-      ? state.mobileLayout === 'mini'
-      : state.desktopLayout === 'reader-only' || state.desktopLayout === 'minimal';
+      ? state.mobileLayout === 'read'
+      : state.desktopLayout === 'reader-only' || state.desktopLayout === 'read';
     const hiddenFlag = Boolean(window.studioState?.videoHidden) || ws?.getAttribute('data-video-hidden') === '1';
     return layoutRemoved || hiddenFlag;
   }
@@ -344,7 +333,7 @@
         ? consoleEl.getBoundingClientRect().height
         : 0;
     const consoleEstH = measuredConsoleH > 20 ? Math.round(measuredConsoleH) : state.consoleCollapsed ? 42 : 112;
-    const estHeight = Math.round((width * 9) / 16) + 34 + consoleEstH;
+    const estHeight = Math.round(width / window.FlaptapPlayer.ratio()) + 34 + consoleEstH;
 
     const minX = 12;
     const maxX = Math.max(minX, vw - width - 12);
@@ -508,7 +497,7 @@
     // Floating uses the internal full-canvas state (or Mini on mobile) without
     // persisting it as a selectable desktop layout.
     if (isMobileViewport()) {
-      setLayout('mini', { scope: 'mobile', animate: false, persist: true });
+      setLayout('read', { scope: 'mobile', animate: false, persist: true });
     } else {
       setLayout('reader-only', { scope: 'desktop', animate: false, persist: false, internal: true });
     }
@@ -521,161 +510,35 @@
       window.toggleStudioVideoVisibility(false, { persist: true });
     }
     if (isMobileViewport()) {
-      if (state.mobileLayout === 'mini') {
-        setLayout('docked', { scope: 'mobile', animate: true, persist: true });
+      if (state.mobileLayout === 'read') {
+        setLayout('watch', { scope: 'mobile', animate: true, persist: true });
       }
-    } else if (state.desktopLayout === 'reader-only' || state.desktopLayout === 'minimal') {
+    } else if (state.desktopLayout === 'reader-only' || state.desktopLayout === 'read') {
       const target =
         state.lastDockedDesktopLayout &&
-        state.lastDockedDesktopLayout !== 'minimal' &&
+        state.lastDockedDesktopLayout !== 'read' &&
         DESKTOP_IDS.has(state.lastDockedDesktopLayout)
           ? state.lastDockedDesktopLayout
-          : 'theater';
+          : 'watch';
       setLayout(target, { scope: 'desktop', animate: true, persist: true });
     }
   }
 
   const LAYOUT_ICONS = {
-    theater: 'layout-theater', 'split-right': 'layout-mirror', focus: 'layout-focus', minimal: 'layout-minimal', cinema: 'layout-cinema',
+    watch: 'layout-watch', 'study': 'layout-study', echo: 'layout-echo', read: 'layout-read', immerse: 'layout-immerse',
   };
 
   const getTriggerIconSvg = (id, isMobile) => window.FlaptapIcon(isMobile ? 'phone' : LAYOUT_ICONS[id]);
 
-  function buildLinesHtml(variant) {
-    const trackClass = variant === 'glide' ? 'slp-m-list slp-m-scroll-track' : 'slp-m-list';
-    return `
-      <div class="${trackClass}">
-        <div class="slp-m-line slp-m-line--a ${variant === 'zen' ? '' : 'is-lit'}">
-          <span class="slp-m-barline"></span>
-          <span class="slp-m-barline is-short"></span>
-        </div>
-        <div class="slp-m-line slp-m-line--b ${variant === 'zen' ? 'is-lit' : ''}">
-          <span class="slp-m-barline"></span>
-          <span class="slp-m-barline is-short"></span>
-        </div>
-        <div class="slp-m-line slp-m-line--c">
-          <span class="slp-m-barline"></span>
-        </div>
-      </div>
-    `;
-  }
-
-  function buildVideoBoxHtml() {
-    return `
-      <div class="slp-m-video">
-        <span class="slp-m-ring" aria-hidden="true"></span>
-        <span class="slp-m-play" aria-hidden="true"></span>
-        <span class="slp-m-scrub"><span class="slp-m-scrub-fill"></span></span>
-      </div>
-    `;
-  }
-
-  function buildBarHtml() {
-    return `
-      <div class="slp-m-bar">
-        <span class="slp-m-dot"></span>
-        <span class="slp-m-dot is-primary"></span>
-        <span class="slp-m-dot"></span>
-        <span class="slp-m-pill"></span>
-      </div>
-    `;
-  }
-
-  function buildPreviewStageHtml(id, isMobile) {
-    if (isMobile) {
-      if (id === 'mini') {
-        return `
-          <div class="slp-stage slp-stage--phone" aria-hidden="true">
-            <div class="slp-phone-bezel slp-phone-bezel--mini">
-              ${buildBarHtml()}
-              ${buildLinesHtml('step')}
-            </div>
-          </div>
-        `;
-      }
-      if (id === 'scroll-dock') {
-        return `
-          <div class="slp-stage slp-stage--phone" aria-hidden="true">
-            <div class="slp-phone-bezel slp-phone-bezel--scroll-dock">
-              ${buildLinesHtml('glide')}
-              ${buildBarHtml()}
-            </div>
-          </div>
-        `;
-      }
-      if (id === 'zen') {
-        return `
-          <div class="slp-stage slp-stage--phone" aria-hidden="true">
-            <div class="slp-phone-bezel slp-phone-bezel--zen">
-              ${buildVideoBoxHtml()}
-              ${buildLinesHtml('zen')}
-              ${buildBarHtml()}
-            </div>
-          </div>
-        `;
-      }
-      return `
-        <div class="slp-stage slp-stage--phone" aria-hidden="true">
-          <div class="slp-phone-bezel slp-phone-bezel--docked">
-            ${buildVideoBoxHtml()}
-            ${buildBarHtml()}
-            ${buildLinesHtml('step')}
-          </div>
-        </div>
-      `;
-    }
-
-    switch (id) {
-      case 'split-right':
-        return `
-          <div class="slp-stage slp-stage--split-right" aria-hidden="true">
-            ${buildLinesHtml('step')}
-            <div class="slp-m-col">
-              ${buildVideoBoxHtml()}
-              ${buildBarHtml()}
-            </div>
-          </div>
-        `;
-      case 'focus':
-        return `
-          <div class="slp-stage slp-stage--focus" aria-hidden="true">
-            ${buildVideoBoxHtml()}
-            <span class="slp-m-barline"></span>
-            <span class="slp-m-barline is-short"></span>
-          </div>
-        `;
-      case 'minimal':
-        return `
-          <div class="slp-stage slp-stage--minimal" aria-hidden="true">
-            <div class="slp-m-prose">
-              <span class="slp-m-barline"></span>
-              <span class="slp-m-barline"></span>
-              <span class="slp-m-barline is-short"></span>
-              <span class="slp-m-barline"></span>
-              <span class="slp-m-barline is-short"></span>
-            </div>
-          </div>
-        `;
-      case 'cinema':
-        return `
-          <div class="slp-stage slp-stage--cinema" aria-hidden="true">
-            ${buildVideoBoxHtml()}
-            <span class="slp-m-barline"></span>
-          </div>
-        `;
-      case 'theater':
-      default:
-        return `
-          <div class="slp-stage slp-stage--theater" aria-hidden="true">
-            <div class="slp-m-col">
-              ${buildVideoBoxHtml()}
-              ${buildBarHtml()}
-            </div>
-            ${buildLinesHtml('step')}
-          </div>
-        `;
-    }
-  }
+  const LINES = '<span><b></b><b></b><b></b></span>';
+  /** A small drawing of each layout: `i` is the picture, `b` are lines of text. */
+  const DRAWINGS = {
+    immerse: '<i></i><span><b></b></span>',
+    watch: `<i></i>${LINES}`,
+    echo: '<i></i><span><b></b></span>',
+    study: `${LINES}<i></i>`,
+    read: '<span><b></b><b></b><b></b><b></b></span>',
+  };
 
   function getActiveMeta() {
     const mobile = isMobileViewport();
@@ -684,7 +547,7 @@
     const id = !mobile && currentId === 'reader-only' ? state.lastDockedDesktopLayout : currentId;
     const entry = list.find((l) => l.id === id) || list[0];
     const loc = state.uiLang === 'ar' ? entry.ar : entry.en;
-    return { id: entry.id, isMobile: mobile, name: loc.name, desc: loc.desc, tag: entry.tag };
+    return { id: entry.id, isMobile: mobile, name: loc.name, desc: loc.desc };
   }
 
   function syncTriggerPill({ popAnimation = false } = {}) {
@@ -707,10 +570,7 @@
   function applyCustomSplitsToWorkspace() {
     const ws = getWorkspace();
     if (!ws) return;
-    const map = {
-      theater: '--studio-split-theater',
-      'split-right': '--studio-split-mirror',
-    };
+    const map = { watch: '--studio-split-watch', study: '--studio-split-study' };
     Object.entries(map).forEach(([layoutId, cssVar]) => {
       const val = Number(state.splits[layoutId]);
       if (Number.isFinite(val) && val >= 28 && val <= 72) {
@@ -741,66 +601,29 @@
         : state.desktopLayout;
     const isAr = state.uiLang === 'ar';
 
-    const titleText = mobile
-      ? isAr
-        ? 'تخطيط الهاتف'
-        : 'Mobile Layout'
-      : isAr
-        ? 'تخطيط الاستوديو'
-        : 'Studio Layout';
-    const subText = mobile
-      ? isAr
-        ? 'اختر أسلوب العرض والتمرير الأنسب لهاتفك'
-        : 'Choose how video & controls fit your screen'
-      : isAr
-        ? 'تبديل فوري بدون إيقاف الفيديو أو إعادة التحميل'
-        : 'Instant zero-reload switch — keeps playback alive';
-    const resetLabel = isAr ? 'إعادة ضبط التقسيم' : 'Reset Split';
-
-    const cardsHtml = list
-      .map((item) => {
-        const loc = isAr ? item.ar : item.en;
-        const isActive = item.id === activeId;
-        return `
-          <button
-            type="button"
-            class="slp-card${isActive ? ' is-active' : ''}"
-            data-studio-layout-option="${item.id}"
-            data-layout-scope="${mobile ? 'mobile' : 'desktop'}"
-            aria-pressed="${isActive ? 'true' : 'false'}"
-          >
-            ${buildPreviewStageHtml(item.id, mobile)}
-            <div class="slp-card-meta">
-              <div class="slp-card-top">
-                <span class="slp-card-name">${loc.name}</span>
-                <span class="slp-card-tag ltr-num">${item.tag}</span>
-              </div>
-              <span class="slp-card-desc">${loc.desc}</span>
-            </div>
-          </button>
-        `;
-      })
-      .join('');
+    const copy = isAr
+      ? { title: 'التخطيط', close: 'إغلاق', reset: 'إعادة ضبط العرض' }
+      : { title: 'Layout', close: 'Close', reset: 'Reset the width' };
+    const cards = list.map((item) => {
+      const { name, desc } = isAr ? item.ar : item.en;
+      const active = item.id === activeId;
+      return `
+        <button type="button" class="slp-card${active ? ' is-active' : ''}" data-studio-layout-option="${item.id}" data-layout-scope="${mobile ? 'mobile' : 'desktop'}" aria-pressed="${active}">
+          <span class="slp-stage is-${item.id}" aria-hidden="true">${DRAWINGS[item.id]}</span>
+          <span><span class="slp-name">${name}</span><span class="slp-desc">${desc}</span></span>
+          ${window.FlaptapIcon('check')}
+        </button>`;
+    });
 
     pop.innerHTML = `
       <span class="slp-grabber" aria-hidden="true"></span>
-      <div class="slp-header">
-        <div class="slp-header-copy">
-          <span class="slp-title">${titleText}</span>
-          <span class="slp-subtitle">${subText}</span>
-        </div>
-        <div class="slp-header-meta">
-          <span class="slp-kbd-hint"><kbd class="kbd-chip">Y</kbd> / <kbd class="kbd-chip">⇧Y</kbd></span>
-          <button type="button" class="slp-close-btn" id="slp-close-btn" aria-label="Close layout picker">
-            ${window.FlaptapIcon('x')}
-          </button>
-        </div>
+      <div class="slp-head">
+        <strong>${copy.title}</strong>
+        ${mobile ? '' : '<kbd class="kbd-chip" title="Opens this list">Y</kbd><kbd class="kbd-chip" title="The next layout">⇧Y</kbd>'}
+        <button type="button" class="slp-close" id="slp-close-btn" aria-label="${copy.close}">${window.FlaptapIcon('x')}</button>
       </div>
-      <div class="slp-grid${mobile ? ' slp-grid--mobile' : ''}" role="group" aria-label="${titleText}">
-        ${cardsHtml}
-      </div>
-      ${!mobile && hasAnyCustomSplit() ? `<div class="slp-footer"><button type="button" class="slp-footer-reset" id="slp-reset-split-btn">${resetLabel}</button></div>` : ''}
-    `;
+      <div class="slp-list${mobile ? ' is-phone' : ''}" role="group" aria-label="${copy.title}">${cards.join('')}</div>
+      ${!mobile && hasAnyCustomSplit() ? `<button type="button" class="slp-reset" id="slp-reset-split-btn">${copy.reset}</button>` : ''}`;
 
     bindPopoverInnerEvents(pop);
   }
@@ -850,16 +673,10 @@
       const cards = Array.from(pop.querySelectorAll('[data-studio-layout-option]'));
       const currentIdx = cards.indexOf(document.activeElement);
       if (currentIdx === -1) return;
-      const cols = 2;
-      let nextIdx = -1;
-      if (e.key === 'ArrowRight') nextIdx = (currentIdx + 1) % cards.length;
-      else if (e.key === 'ArrowLeft') nextIdx = (currentIdx - 1 + cards.length) % cards.length;
-      else if (e.key === 'ArrowDown') nextIdx = Math.min(cards.length - 1, currentIdx + cols);
-      else if (e.key === 'ArrowUp') nextIdx = Math.max(0, currentIdx - cols);
-      if (nextIdx >= 0) {
-        e.preventDefault();
-        cards[nextIdx]?.focus();
-      }
+      const delta = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (!delta) return;
+      e.preventDefault();
+      cards.at((currentIdx + delta) % cards.length).focus();
     });
   }
 
@@ -966,7 +783,7 @@
   function syncMiniVideoChip() {
     const chip = document.getElementById('studio-mini-expand-video-btn');
     if (!chip) return;
-    const show = isMobileViewport() && state.mobileLayout === 'mini';
+    const show = isMobileViewport() && state.mobileLayout === 'read';
     chip.hidden = !show;
   }
 
@@ -981,7 +798,7 @@
       w > 900 &&
       h >= 551 &&
       !Boolean(window.studioState?.videoHidden) &&
-      (state.desktopLayout === 'theater' || state.desktopLayout === 'split-right');
+      (state.desktopLayout === 'watch' || state.desktopLayout === 'study');
 
     if (!splitSupported) {
       resizer.hidden = true;
@@ -995,17 +812,14 @@
       return;
     }
 
-    const wsRect = ws.getBoundingClientRect();
-    const deckRect = deck.getBoundingClientRect();
-    const canvasRect = canvas.getBoundingClientRect();
-    if (wsRect.width <= 0 || deckRect.width <= 0 || canvasRect.width <= 0) {
+    if (!deck.offsetWidth || !canvas.offsetWidth) {
       resizer.hidden = true;
       return;
     }
 
-    const leftRect = deckRect.left < canvasRect.left ? deckRect : canvasRect;
-    const rightRect = deckRect.left < canvasRect.left ? canvasRect : deckRect;
-    const gapMidX = (leftRect.right + rightRect.left) / 2 - wsRect.left;
+    // Offsets ignore the morph transforms that run right after a switch.
+    const [first, second] = deck.offsetLeft < canvas.offsetLeft ? [deck, canvas] : [canvas, deck];
+    const gapMidX = (first.offsetLeft + first.offsetWidth + second.offsetLeft) / 2;
 
     resizer.hidden = false;
     ws.style.setProperty('--studio-resizer-x', `${Math.round(gapMidX)}px`);
@@ -1050,7 +864,7 @@
         state.mobileLayout = nextMobile;
         ws.setAttribute('data-mobile-layout', nextMobile);
         document.documentElement.setAttribute('data-studio-mobile-layout', nextMobile);
-        if (nextMobile !== 'mini') {
+        if (nextMobile !== 'read') {
           restoreVideoPaneForLayout(ws);
         }
         if (persist) {
@@ -1061,13 +875,13 @@
       } else {
         const internalReaderOnly = internal && String(rawId || '').trim().toLowerCase() === 'reader-only';
         const nextDesktop = internalReaderOnly ? 'reader-only' : normalizeDesktopLayout(rawId);
-        if (nextDesktop !== 'reader-only' && nextDesktop !== 'minimal') {
+        if (nextDesktop !== 'reader-only' && nextDesktop !== 'read') {
           state.lastDockedDesktopLayout = nextDesktop;
           restoreVideoPaneForLayout(ws);
         }
         state.desktopLayout = nextDesktop;
         ws.setAttribute('data-layout', nextDesktop);
-        document.documentElement.setAttribute('data-studio-minimal', nextDesktop === 'minimal' ? '1' : '0');
+        document.documentElement.setAttribute('data-studio-minimal', nextDesktop === 'read' ? '1' : '0');
         if (window.studioState) {
           window.studioState.layout = nextDesktop;
         }
@@ -1094,9 +908,9 @@
       requestAnimationFrame(updateSplitResizerGeometry);
     };
 
-    // Cinema lifts the player out of the grid, which a grid morph cannot follow.
-    const crossesCinema = targetScope === 'desktop' && [rawId, state.desktopLayout].includes('cinema');
-    if (animate && !crossesCinema) {
+    // Immerse lifts the player out of the grid, which a grid morph cannot follow.
+    const crossesImmerse = targetScope === 'desktop' && [rawId, state.desktopLayout].includes('immerse');
+    if (animate && !crossesImmerse) {
       runFlipMorph(applyFn);
     } else {
       applyFn();
@@ -1432,7 +1246,8 @@
         applyCustomSplitsToWorkspace();
         updateSplitResizerGeometry();
         if (badge) {
-          const videoPct = layoutId === 'split-right' ? 100 - pct : pct;
+          const deckWidth = ws.querySelector('.studio-deck').offsetWidth;
+          const videoPct = (deckWidth / (deckWidth + ws.querySelector('.studio-canvas').offsetWidth)) * 100;
           badge.hidden = false;
           // Keep the badge ordered as video / transcript in both visual modes.
           badge.textContent = `${Math.round(videoPct)}% / ${Math.round(100 - videoPct)}%`;
@@ -1503,7 +1318,7 @@
     if (miniExpandBtn) {
       miniExpandBtn.addEventListener('click', () => {
         setFloatingVideo(false, { persist: true, animate: false });
-        setLayout('docked', { scope: 'mobile', animate: true, persist: true });
+        setLayout('watch', { scope: 'mobile', animate: true, persist: true });
       });
     }
 
@@ -1523,16 +1338,16 @@
     state.onClosePopoverCallback = onClosePopover || null;
 
     try {
-      const savedDesktop = localStorage.getItem(STORAGE_DESKTOP_KEY) || 'theater';
+      const savedDesktop = localStorage.getItem(STORAGE_DESKTOP_KEY) || 'watch';
       state.floatingVideo = localStorage.getItem(STORAGE_FLOAT_VIDEO_KEY) === '1';
       const restoreInternalReader =
         String(savedDesktop).trim().toLowerCase() === 'reader-only' && state.floatingVideo;
       state.desktopLayout = restoreInternalReader ? 'reader-only' : normalizeDesktopLayout(savedDesktop);
       state.lastDockedDesktopLayout =
-        state.desktopLayout === 'reader-only' || state.desktopLayout === 'minimal'
-          ? 'theater'
+        state.desktopLayout === 'reader-only' || state.desktopLayout === 'read'
+          ? 'watch'
           : state.desktopLayout;
-      state.mobileLayout = normalizeMobileLayout(localStorage.getItem(STORAGE_MOBILE_KEY) || 'docked');
+      state.mobileLayout = normalizeMobileLayout(localStorage.getItem(STORAGE_MOBILE_KEY) || 'watch');
     } catch {}
 
     const ws = getWorkspace();
@@ -1541,7 +1356,7 @@
       ws.setAttribute('data-mobile-layout', state.mobileLayout);
     }
     document.documentElement.setAttribute('data-studio-mobile-layout', state.mobileLayout);
-    document.documentElement.setAttribute('data-studio-minimal', state.desktopLayout === 'minimal' ? '1' : '0');
+    document.documentElement.setAttribute('data-studio-minimal', state.desktopLayout === 'read' ? '1' : '0');
 
     applyCustomSplitsToWorkspace();
     state.lastViewportIsMobile = isMobileViewport();

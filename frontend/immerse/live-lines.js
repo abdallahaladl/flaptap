@@ -1,7 +1,7 @@
 /* ==========================================================================
    FLAPTAP LIVE LINES
    The sentence being spoken, word by word, in time with the video.
-   Cinema shows it over or under the picture; the split layouts show it in the
+   Immerse shows it over or under the picture; the split layouts show it in the
    free space below the player.
    ========================================================================== */
 

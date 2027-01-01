@@ -61,8 +61,8 @@
 
 /* The narrowest single rows keep the names of the modes and drop their pictures. */
 @media (max-width: 900px) and (min-width: 769px), (max-width: 900px) and (max-height: 500px) {
-  .st-bar:has(.course-bar:not([hidden])) .st-dock .ft-icon { display: none; }
-  .st-bar:has(.course-bar:not([hidden])) .st-dock :is(.mode-tab-btn, .st-extract) { padding-inline: 12px; }
+  .st-bar:has(.course-bar:not([hidden])) .st-tile { display: none; }
+  .st-bar:has(.course-bar:not([hidden])) .st-act { width: auto; padding-inline: 12px; }
 }
 @media (max-width: 700px) and (max-height: 500px) {
   .st-lead:has(.course-bar:not([hidden])) #course-next { display: none; }

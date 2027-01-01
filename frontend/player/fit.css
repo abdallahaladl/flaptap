@@ -1,0 +1,117 @@
+/* ==========================================================================
+   FLAPTAP PLAYER — EXACT FIT
+   The picture takes the shape of its video in every layout, so there are never
+   bars beside it. player.js puts the real ratio on the workspace (--ratio);
+   each layout only says how much room there is (--pic-w, the width at which
+   the picture uses all the height it may have).
+   ========================================================================== */
+
+.studio-body .studio-workspace {
+  --ratio: 1.7778;
+  --player-radius: 22px;
+  /* The bar under the picture: one row of controls, or two when the picture is narrow. */
+  --console-h: 102px;
+}
+
+.studio-body .studio-workspace[data-video-shape="tall"] { --console-h: 152px; }
+
+.studio-body .studio-workspace .player-frame-card { border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+
+.studio-body .video-aspect-box {
+  isolation: isolate;
+  width: min(100%, var(--pic-w, 100%));
+  height: auto;
+  max-height: none;
+  aspect-ratio: var(--ratio);
+  margin-inline: auto;
+  overflow: hidden;
+  border-radius: var(--player-radius);
+  background: #000;
+}
+
+/* ---- Watch and Study: the picture's column is as wide as the picture ---- */
+
+@media (min-width: 769px) and (min-height: 551px) {
+  .studio-body .studio-workspace {
+    --pic-w: calc((100dvh - var(--st-h) - var(--console-h) - 26px) * var(--ratio));
+    --deck-w: clamp(340px, min(var(--deck-max), var(--pic-w)), 72%);
+  }
+
+  .studio-body .studio-workspace[data-layout="watch"] { --deck-max: var(--studio-split-watch, 62%); grid-template-columns: var(--deck-w) minmax(300px, 1fr); }
+  .studio-body .studio-workspace[data-layout="study"] { --deck-max: calc(100% - var(--studio-split-study, 58%)); grid-template-columns: minmax(300px, 1fr) var(--deck-w); }
+  .studio-body .player-frame-card { flex: 0 1 auto; }
+  /* There is no height left under a tall picture. */
+  .studio-body [data-video-shape="tall"]:is([data-layout="watch"], [data-layout="study"]) .live-lines-slot { display: none; }
+}
+
+/* A tablet held upright: a wide picture goes on top, the text below it. */
+@media (min-width: 769px) and (max-width: 1100px) and (min-height: 551px) and (orientation: portrait) {
+  .studio-body .studio-workspace[data-layout="watch"]:not([data-video-hidden="1"], [data-video-shape="tall"]) { --pic-w: calc(46dvh * var(--ratio)); }
+}
+
+/* ---- Echo: one large line, under a wide picture or beside a tall one ---- */
+
+@media (min-width: 769px) and (min-height: 551px) {
+  .studio-body [data-layout="echo"]:has(.studio-canvas[data-active-mode="shadow"]) .player-frame-card { container-type: size; }
+  .studio-body [data-layout="echo"]:has(.studio-canvas[data-active-mode="shadow"]) .video-aspect-box { width: min(100cqw, 100cqh * var(--ratio)); }
+
+  .studio-body .studio-workspace[data-layout="echo"][data-video-shape="tall"]:not([data-video-hidden="1"]):has(.studio-canvas[data-active-mode="shadow"]) {
+    --console-h: 102px;
+    grid-template: minmax(0, 1fr) auto / min(var(--pic-w), 46%) minmax(0, 720px);
+    justify-content: center;
+    column-gap: 40px;
+  }
+  .studio-body [data-layout="echo"][data-video-shape="tall"]:not([data-video-hidden="1"]) .studio-canvas[data-active-mode="shadow"] { grid-area: 1 / 2; align-self: center; width: 100%; max-height: 100%; }
+  .studio-body [data-layout="echo"][data-video-shape="tall"]:not([data-video-hidden="1"]):has(.studio-canvas[data-active-mode="shadow"]) .player-frame-card { grid-area: 1 / 1; }
+  .studio-body [data-layout="echo"][data-video-shape="tall"]:not([data-video-hidden="1"]):has(.studio-canvas[data-active-mode="shadow"]) .studio-media-console { grid-area: 2 / 1 / auto / -1; }
+}
+
+/* ---- Immerse: the picture stands on the dark page, as large as it can be ---- */
+
+html[data-immerse] .studio-workspace[data-has-video="1"] .player-frame-card { display: grid; place-items: center; container-type: size; }
+html[data-immerse] .studio-workspace[data-has-video="1"] .player-frame-card .video-aspect-box { position: relative; inset: auto; width: min(100cqw, 100cqh * var(--ratio)); height: auto; aspect-ratio: var(--ratio); border-radius: 18px; }
+html[data-immerse] .studio-workspace[data-has-video="1"][data-cine-picture="fill"] .player-frame-card .video-aspect-box,
+html[data-immerse]:fullscreen .studio-workspace[data-has-video="1"] .player-frame-card .video-aspect-box { border-radius: 0; }
+html[data-immerse] .studio-workspace[data-has-video="1"][data-cine-picture="fill"] .player-frame-card .video-aspect-box { width: 100%; height: 100%; aspect-ratio: auto; }
+
+/* A caption on a tall picture stays inside it. */
+html[data-immerse] [data-video-shape="tall"][data-cine-place="over"]:not([data-cine-picture="fill"]) .ll-line { max-width: max(320px, 100dvh * var(--ratio) - 28px); }
+
+/* ---- Phones ---- */
+
+@media (max-width: 768px) and (min-height: 551px) {
+  .studio-body .studio-workspace { --player-radius: 18px; --pic-w: calc(28dvh * var(--ratio)); }
+  .studio-body .studio-workspace[data-video-shape="tall"] { --pic-w: calc(36dvh * var(--ratio)); }
+  /* Study scrolls, so a tall picture may take more of the screen. */
+  .studio-body .studio-workspace[data-mobile-layout="study"][data-video-shape="tall"] { --pic-w: calc(44dvh * var(--ratio)); }
+
+  /* Beside a tall picture there is room for the controls. */
+  .studio-body .studio-workspace:is([data-mobile-layout="watch"], [data-mobile-layout="echo"])[data-video-shape="tall"]:not([data-video-hidden="1"], [data-video-float="1"]) .studio-deck {
+    display: grid !important;
+    grid-template-columns: var(--pic-w) minmax(0, 1fr);
+    gap: 10px !important;
+  }
+  .studio-body .studio-workspace:is([data-mobile-layout="watch"], [data-mobile-layout="echo"])[data-video-shape="tall"]:not([data-video-hidden="1"], [data-video-float="1"]) :is(.player-frame-card, .studio-media-console) { grid-area: auto; }
+  .studio-body .studio-workspace:is([data-mobile-layout="watch"], [data-mobile-layout="echo"])[data-video-shape="tall"]:not([data-video-hidden="1"], [data-video-float="1"]) .studio-media-console { justify-content: center; padding-inline: 10px; }
+}
+
+/* A phone on its side, or any very short window: the height decides. */
+@media (max-height: 550px) and (min-width: 560px) {
+  .studio-body .studio-workspace { --player-radius: 16px; --pic-w: calc((100dvh - var(--st-h) - 16px) * var(--ratio)); }
+  .studio-body .studio-workspace:not([data-layout="immerse"]) .player-frame-card { flex: 1 1 0; min-height: 0; display: grid; place-items: center; container-type: size; }
+  .studio-body .studio-workspace:not([data-layout="immerse"]) .video-aspect-box { width: min(100cqw, 100cqh * var(--ratio)); }
+
+  .studio-body .studio-workspace[data-video-shape="tall"]:is([data-layout="watch"], [data-layout="study"], [data-layout="echo"]):not([data-video-hidden="1"]) { --side: calc(var(--pic-w) + clamp(172px, 24vw, 206px)); grid-template-columns: var(--side) minmax(0, 1fr); }
+  .studio-body .studio-workspace[data-video-shape="tall"][data-layout="study"]:not([data-video-hidden="1"]) { grid-template-columns: minmax(0, 1fr) var(--side); }
+  .studio-body .studio-workspace[data-video-shape="tall"]:is([data-layout="watch"], [data-layout="study"], [data-layout="echo"]):not([data-video-hidden="1"]) .studio-deck { display: grid; grid-template-columns: var(--pic-w) minmax(0, 1fr); gap: 8px; }
+  .studio-body .studio-workspace[data-video-shape="tall"]:is([data-layout="watch"], [data-layout="study"], [data-layout="echo"]):not([data-video-hidden="1"]) .studio-media-console { align-self: center; padding-inline: 10px; }
+}
+
+/* ---- Floating window: the same shape, its own frame ---- */
+
+.studio-body .studio-workspace[data-video-float="1"] .player-frame-card { container-type: normal; }
+.studio-body .studio-workspace[data-video-float="1"] .video-aspect-box { aspect-ratio: var(--ratio) !important; border-radius: 0; }
+
+/* A recording or a spoken text has no picture to fit. */
+.studio-body .studio-workspace .player-frame-card.is-audio-only-media .video-aspect-box,
+.studio-body .studio-workspace .player-frame-card.is-video-hidden .video-aspect-box { width: 100%; aspect-ratio: auto; }

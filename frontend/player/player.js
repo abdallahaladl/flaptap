@@ -63,13 +63,24 @@
   const COMMON = [16 / 9, 9 / 16, 4 / 3, 1];
   const exact = (ratio) => COMMON.find((common) => Math.abs(common / ratio - 1) < 0.02) || ratio;
 
-  function setRatio(reported) {
+  /** `isKnown` is false while the shape is only a guess from the address. */
+  function setRatio(reported, isKnown = true) {
     const ratio = exact(reported);
-    const viewport = el('video-zoom-viewport');
-    viewport.dataset.ratio = '';
-    viewport.style.setProperty('--ratio', String(ratio));
-    el('studio-main-content').dataset.videoShape = ratio < 1 ? 'tall' : 'wide';
+    const workspace = el('studio-main-content');
+    el('video-zoom-viewport').toggleAttribute('data-ratio', isKnown);
+    workspace.style.setProperty('--ratio', String(ratio));
+    workspace.dataset.videoShape = ratio < 1 ? 'tall' : 'wide';
     window.dispatchEvent(new Event('resize'));
+  }
+
+  /** A tall picture in its own column leaves a narrow bar; everywhere else the bar is one row. */
+  function syncRows() {
+    const workspace = el('studio-main-content');
+    const hasPicture = el('video-zoom-viewport').offsetHeight > 2;
+    const isTwoRows = workspace.dataset.videoShape === 'tall' && hasPicture && !document.documentElement.hasAttribute('data-immerse');
+    const bar = el('studio-control-bar');
+    bar.parentElement.classList.toggle('pb-two-rows', isTwoRows);
+    bar.parentElement.classList.toggle('pb-one-row', !isTwoRows);
   }
 
   const loadImage = (src) =>
@@ -94,6 +105,7 @@
   async function shapePicture(videoId) {
     const known = readRatios()[videoId];
     if (known) return setRatio(known);
+    if (/\/shorts\//.test(window.FlaptapStudioBridge.getItem().sourceUrl || '')) setRatio(9 / 16, false);
     const ratio = await detectRatio(videoId).catch(() => null);
     if (!ratio) return;
     try {
@@ -151,6 +163,9 @@
     if (openVideoId && player()?.getPlayerState?.() === YT_ENDED) el('player-poster').hidden = false;
   }
 
+  const ratio = () => parseFloat(el('studio-main-content').style.getPropertyValue('--ratio')) || 16 / 9;
+  window.FlaptapPlayer = { setRatio, ratio };
+
   document.addEventListener('DOMContentLoaded', () => {
     el('player-mute-btn').addEventListener('click', () => (volume === 0 ? setVolume(60) : window.toggleStudioMute()));
     el('player-volume').addEventListener('input', (e) => setVolume(e.target.value));
@@ -160,12 +175,16 @@
       if (e.target.closest('#player-poster, #video-zoom-surface, .studio-html5-video')) return;
       el('deck-play-active-btn').click();
     });
-    el('player-full-btn').addEventListener('click', () => window.FlaptapCinema.toggleFullscreen());
+    el('player-full-btn').addEventListener('click', () => window.FlaptapImmerse.toggleFullscreen());
     document.addEventListener('fullscreenchange', () => {
       const full = Boolean(document.fullscreenElement);
       el('player-full-btn').querySelector('use').setAttribute('href', `/icons.svg#${full ? 'minimize' : 'maximize'}`);
       el('player-full-btn').title = full ? 'Exit full screen (Esc)' : 'Full screen';
     });
+    const watcher = new MutationObserver(syncRows);
+    watcher.observe(el('studio-main-content'), { attributeFilter: ['data-video-shape', 'data-video-hidden', 'data-video-float', 'data-layout', 'data-mobile-layout'] });
+    watcher.observe(document.documentElement, { attributeFilter: ['data-immerse'] });
+    syncRows();
     document.addEventListener('flaptap:volume', renderVolume);
     document.addEventListener('flaptap:playback-state', onState);
     document.addEventListener('flaptap:transcript-rendered', onLessonRendered);

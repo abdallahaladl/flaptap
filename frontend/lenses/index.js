@@ -30,6 +30,7 @@
     const extract = el('studio-extract-btn');
     extract.toggleAttribute('data-busy', Boolean(activeRun));
     if (activeRun) extract.style.setProperty('--done', String(activeRun.progress || 0));
+    bridge()?.syncActionNotes();
     const withResults = lenses.filter((l) => counts.has(l.id));
     const filters = view.levels.size + view.registers.size + (view.hideKnown ? 1 : 0);
     rail.hidden = !store.state.ready;

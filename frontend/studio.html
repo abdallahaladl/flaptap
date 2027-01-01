@@ -33,17 +33,21 @@
         var lang = localStorage.getItem('flaptap_ui_lang') || 'en';
         document.documentElement.setAttribute('lang', lang);
         document.documentElement.setAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
-        var desktopLayout = localStorage.getItem('flaptap_studio_layout') || 'theater';
-        var mobileLayout = localStorage.getItem('flaptap_studio_layout_mobile') || 'docked';
-        document.documentElement.setAttribute('data-studio-mobile-layout', mobileLayout);
-        if (desktopLayout === 'cinema' && window.innerWidth > 768) {
+        // Names from earlier versions are translated once, here, before anything is drawn.
+        var renamed = { theater: 'watch', 'split-right': 'study', focus: 'echo', minimal: 'read', cinema: 'immerse' };
+        var renamedMobile = { docked: 'watch', zen: 'echo', 'scroll-dock': 'study', mini: 'read' };
+        var desktop = localStorage.getItem('flaptap_studio_layout');
+        var mobile = localStorage.getItem('flaptap_studio_layout_mobile');
+        desktop = renamed[desktop] || desktop;
+        mobile = renamedMobile[mobile] || mobile;
+        if (['immerse', 'watch', 'echo', 'study', 'read', 'reader-only'].indexOf(desktop) < 0) desktop = 'watch';
+        if (['watch', 'echo', 'study', 'read'].indexOf(mobile) < 0) mobile = 'watch';
+        document.documentElement.setAttribute('data-studio-mobile-layout', mobile);
+        if (desktop === 'immerse' && window.innerWidth > 768) {
           document.documentElement.setAttribute('data-theme', 'dark');
-          document.documentElement.setAttribute('data-cinema', '');
+          document.documentElement.setAttribute('data-immerse', '');
         }
-        window.__flaptapBootLayout = {
-          desktop: desktopLayout,
-          mobile: mobileLayout,
-        };
+        window.__flaptapBootLayout = { desktop: desktop, mobile: mobile };
         if (!localStorage.getItem('flaptap_guest_token')) {
           var rand = 'guest_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
           localStorage.setItem('flaptap_guest_token', rand);
@@ -69,8 +73,9 @@
   <link rel="stylesheet" href="/studio-shell.css" />
   <link rel="stylesheet" href="/studio-topbar.css" />
   <link rel="stylesheet" href="/player/player.css" />
+  <link rel="stylesheet" href="/player/fit.css" />
   <link rel="stylesheet" href="/lenses/lenses.css" />
-  <link rel="stylesheet" href="/cinema/cinema.css" />
+  <link rel="stylesheet" href="/immerse/immerse.css" />
   <link rel="stylesheet" href="/content-plus/studio-course.css" />
   <link rel="stylesheet" href="/adaptive.css" />
 </head>
@@ -142,21 +147,21 @@
         </div>
       </div>
       <div class="st-center">
+        <!-- What to do with this video. The same place in every layout. -->
         <div class="st-dock">
           <nav class="st-modes" role="tablist" aria-label="Learning modes">
-            <button type="button" class="mode-tab-btn active" data-mode="shadow" role="tab" aria-selected="true" title="Shadow Studio (1)">
-              <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#speaking"></use></svg>
-              <span data-i18n="modeShadow">Shadow</span>
+            <button type="button" class="st-act is-shadow active" data-mode="shadow" role="tab" aria-selected="true" title="Repeat each line after the speaker (1)">
+              <span class="st-tile"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#speaking"></use></svg></span>
+              <span class="st-words"><b data-i18n="modeShadow">Shadow</b><small id="act-shadow-note">&nbsp;</small></span>
             </button>
-            <button type="button" class="mode-tab-btn" data-mode="test" role="tab" aria-selected="false" title="Multi-Skill Testing Hub (2)">
-              <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#quiz"></use></svg>
-              <span data-i18n="modeTest">Test</span>
-              <span class="mode-badge ltr-num" id="badge-test-count" hidden>0%</span>
+            <button type="button" class="st-act is-test" data-mode="test" role="tab" aria-selected="false" title="Check what you can hear, say and write (2)">
+              <span class="st-tile"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#quiz"></use></svg></span>
+              <span class="st-words"><b data-i18n="modeTest">Test</b><small id="act-test-note">&nbsp;</small></span>
             </button>
           </nav>
-          <button type="button" class="st-extract" id="studio-extract-btn" aria-haspopup="dialog" title="Collect terms, fillers, idioms and more from this video">
-            <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#sparkles"></use></svg>
-            <span data-i18n="extractLabel">Extract</span>
+          <button type="button" class="st-act is-extract" id="studio-extract-btn" aria-haspopup="dialog" title="Collect words, idioms, fillers and more from this video">
+            <span class="st-tile"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#sparkles"></use></svg></span>
+            <span class="st-words"><b data-i18n="extractLabel">Extract</b><small id="act-extract-note">&nbsp;</small></span>
           </button>
         </div>
       </div>
@@ -190,13 +195,13 @@
           aria-haspopup="dialog"
           aria-expanded="false"
           aria-controls="studio-layout-popover"
-          title="Switch Studio Layout (Y · Shift+Y to cycle)"
+          title="Layout (Y · Shift+Y for the next one)"
           aria-label="Studio layout"
         >
           <span class="studio-layout-trigger-icon" id="studio-layout-trigger-icon" aria-hidden="true">
-            <svg aria-hidden="true" focusable="false"><use href="/icons.svg#layout-theater"></use></svg>
+            <svg aria-hidden="true" focusable="false"><use href="/icons.svg#layout-watch"></use></svg>
           </span>
-          <span class="studio-layout-trigger-label" id="studio-layout-trigger-label">Theater</span>
+          <span class="studio-layout-trigger-label" id="studio-layout-trigger-label">Watch</span>
           <svg class="studio-layout-trigger-chev" width="11" height="11" aria-hidden="true" focusable="false"><use href="/icons.svg#chevron-down"></use></svg>
         </button>
         <span class="st-rule" aria-hidden="true"></span>
@@ -225,35 +230,21 @@
     </div>
   </header>
 
-  <!-- Theater Studio Grid -->
-  <main id="studio-main-content" class="studio-workspace" data-layout="theater" data-mobile-layout="docked" data-video-float="0">
+  <!-- Studio grid -->
+  <main id="studio-main-content" class="studio-workspace" data-layout="watch" data-mobile-layout="watch" data-video-float="0" data-has-video="1">
   <script>
     (function () {
       try {
         var ws = document.getElementById('studio-main-content');
         var boot = window.__flaptapBootLayout;
         if (ws && boot) {
-          var map = {
-            side: 'theater',
-            top: 'theater',
-            transcript: 'theater',
-            'cinema-stack': 'theater',
-            cockpit: 'theater',
-            zen: 'theater'
-          };
           var videoHidden = localStorage.getItem('flaptap_studio_video_hidden') === '1';
           var floatWanted = localStorage.getItem('flaptap_studio_float_video') === '1';
-          var dl = map[boot.desktop] || boot.desktop || 'theater';
-          if (dl === 'reader-only' && !floatWanted) dl = 'theater';
-          if (dl !== 'theater' && dl !== 'split-right' && dl !== 'minimal' && dl !== 'cinema' && dl !== 'focus' && dl !== 'reader-only') dl = 'theater';
-          ws.setAttribute('data-layout', dl);
-          ws.setAttribute('data-mobile-layout', boot.mobile || 'docked');
-          if (dl === 'minimal') {
-            document.documentElement.setAttribute('data-studio-minimal', '1');
-          }
-          if (floatWanted && (dl === 'reader-only' || dl === 'minimal' || videoHidden || boot.mobile === 'mini')) {
-            ws.setAttribute('data-video-float', '1');
-          }
+          var layout = boot.desktop === 'reader-only' && !floatWanted ? 'watch' : boot.desktop;
+          ws.setAttribute('data-layout', layout);
+          ws.setAttribute('data-mobile-layout', boot.mobile);
+          if (layout === 'read') document.documentElement.setAttribute('data-studio-minimal', '1');
+          if (floatWanted && (layout === 'reader-only' || layout === 'read' || videoHidden || boot.mobile === 'read')) ws.setAttribute('data-video-float', '1');
         }
       } catch (e) {}
     })();
@@ -370,7 +361,7 @@
           </div>
 
           <div class="pb-side pb-side--end" role="group" aria-label="Practice and display">
-            <button type="button" class="studio-video-toggle-pill" id="studio-mini-expand-video-btn" hidden title="Show the video">Show Video</button>
+            <button type="button" class="studio-video-toggle-pill" id="studio-mini-expand-video-btn" hidden title="Show the video" aria-label="Show the video"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#eye"></use></svg><span>Show video</span></button>
             <div class="pb-speed" id="scb-speed-group" role="group" aria-label="Playback speed">
               <button type="button" class="scb-btn pb-step" id="scb-speed-down-btn" title="Slower by 0.05x (Q / [)" aria-label="Slower"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#minus"></use></svg></button>
               <button type="button" class="scb-btn pb-speed-value ltr-num" id="speed-trigger-btn" aria-haspopup="dialog" aria-expanded="false" aria-label="Playback speed: 1.00x" title="Playback speed (` cycles presets · \ resets)"><span id="scb-speed-value">1.00x</span></button>
@@ -400,7 +391,7 @@
       </div>
       <!-- The sentence being spoken, in time with the video -->
       <div class="live-lines-slot"><div id="live-lines" class="live-lines"></div></div>
-      <!-- Cinema: the frame around the transcript. It moves and resizes; the transcript follows. -->
+      <!-- Immerse: the frame around the transcript. It moves and resizes; the transcript follows. -->
       <div id="cine-frame" class="cine-frame" aria-label="Transcript window">
         <div class="cf-bar">
           <button type="button" class="cf-grip" data-window-grip title="Drag to move · Double-click for one line · Arrow keys move, Shift + arrows resize" aria-label="Move the transcript window"><svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#grip"></use></svg><span id="cf-title">Transcript</span></button>
@@ -463,9 +454,9 @@
                   <svg class="ft-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#file-text"></use></svg>
                   <span data-i18n="surfaceFlow">Flow</span>
                 </button>
-                <button type="button" class="shadow-format-btn" data-shadow-format="minimal" role="tab" aria-selected="false" title="Minimal distraction-free paragraph reading (Shift+M)">
+                <button type="button" class="shadow-format-btn" data-shadow-format="minimal" role="tab" aria-selected="false" title="The text as paragraphs, nothing else (Shift+M)">
                   <svg aria-hidden="true" focusable="false"><use href="/icons.svg#text"></use></svg>
-                  <span data-i18n="surfaceMinimal">Minimal</span>
+                  <span data-i18n="surfaceMinimal">Read</span>
                 </button>
               </div>
             <label class="shadow-outline-wrap" id="shadow-outline-wrap" hidden>
@@ -816,7 +807,7 @@
           <span class="shortcut-keys"><kbd class="kbd-chip">1</kbd><span class="kbd-sep">–</span><kbd class="kbd-chip">2</kbd></span>
         </div>
         <div class="shortcut-row">
-          <span class="shortcut-desc">Minimal Paragraph Mode</span>
+          <span class="shortcut-desc">Read layout</span>
           <span class="shortcut-keys"><kbd class="kbd-chip">⇧</kbd><kbd class="kbd-chip">M</kbd></span>
         </div>
         <div class="shortcut-row">
@@ -1149,8 +1140,8 @@
   <script defer src="/content-plus/studio-course.js"></script>
   <script defer src="/studio.js"></script>
   <script defer src="/player/player.js"></script>
-  <script defer src="/cinema/live-lines.js"></script>
-  <script defer src="/cinema/floating-window.js"></script>
-  <script defer src="/cinema/index.js"></script>
+  <script defer src="/immerse/live-lines.js"></script>
+  <script defer src="/immerse/floating-window.js"></script>
+  <script defer src="/immerse/index.js"></script>
 </body>
 </html>

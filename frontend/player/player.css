@@ -163,7 +163,7 @@
 /* On: the accent and a dot, so only play is a filled circle. */
 .studio-body .scb-btn:is(.active, [aria-pressed="true"]):not(.scb-btn--primary, .recording)::after { content: ""; position: absolute; bottom: 3px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: currentColor; }
 
-.studio-body .scb-btn--primary { --size: 44px; margin: 0 4px; background: var(--ap-solid); color: var(--ap-on-solid); }
+.studio-body .scb-btn--primary { --size: 44px; width: var(--size); margin: 0 4px; background: var(--ap-solid); color: var(--ap-on-solid); }
 .studio-body .scb-btn--primary:hover { background: var(--ap-solid-hover); transform: scale(1.05); }
 .studio-body .scb-btn--primary:active { transform: scale(0.95); }
 .studio-body .scb-btn--primary svg { width: 22px; height: 22px; }
@@ -203,42 +203,84 @@
 
 .studio-clip-readout { overflow: hidden; max-width: 160px; color: var(--pb-quiet); font: 500 12px/1.3 var(--ap-font-text); text-overflow: ellipsis; white-space: nowrap; }
 .studio-body :is(.studio-define-pill, .studio-video-toggle-pill) { height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--ap-blue-wash); color: var(--ap-blue); font: 600 12.5px/1 var(--ap-font-text); white-space: nowrap; cursor: pointer; }
+.studio-body .studio-video-toggle-pill { display: inline-flex; align-items: center; gap: 6px; }
+.studio-video-toggle-pill svg { width: 17px; height: 17px; }
 .studio-body :is(.studio-define-pill, .studio-video-toggle-pill, .studio-clip-readout)[hidden] { display: none; }
 
 .studio-body .studio-media-console :is(.studio-shadow-pause-bar, .rec-live-floating) { margin: 0; padding: 6px 2px; border: 0; background: none; }
 
-/* A narrow bar keeps what a learner reaches for most; the rest is in the settings menu or on the keyboard. */
+/* ---- The bar adapts to its picture ----
+   Under a wide picture it is one row, and a narrow row keeps what a learner
+   reaches for most (the rest is in the settings menu or on the keyboard). */
 @container player (max-width: 920px) { .studio-body .pb-zoom-level.is-custom { padding: 0; } .pb-zoom-level span { display: none; } }
 @container player (max-width: 860px) { .clock-total, .studio-clip-readout { display: none; } }
 @container player (max-width: 760px) { .studio-ms-clock { display: none !important; } }
 /* While zoomed, the zoom button takes the mouth button's place: its window holds mouth, face and reset. */
-@container player (max-width: 660px) { .pb-zoom-level:not(.is-custom), .pb-zoom:has(.is-custom) .pb-mouth, .pb-sep { display: none !important; } }
-@container player (max-width: 610px) { .pb-volume, .pb-speed .pb-step { display: none !important; } }
+@container player (max-width: 660px) { .pb-one-row :is(.pb-zoom-level:not(.is-custom), .pb-zoom:has(.is-custom) .pb-mouth, .pb-sep) { display: none !important; } }
+@container player (max-width: 610px) { .pb-one-row :is(.pb-volume, .pb-speed .pb-step) { display: none !important; } }
 @container player (max-width: 480px) {
-  .pb-replay { display: none !important; }
+  .pb-one-row .pb-replay { display: none !important; }
   .studio-control-bar { gap: 2px; }
   .pb-side { gap: 0; }
   .studio-body .scb-btn:not(.scb-btn--primary) { --size: 36px; }
+  .studio-video-toggle-pill span, .studio-body .studio-video-toggle-pill:not([hidden]) ~ .pb-float { display: none; }
 }
-@container player (max-width: 420px) { .pb-mouth, .pb-full, .pb-zoom:has(.is-custom) ~ .pb-float { display: none !important; } }
+@container player (max-width: 420px) { .pb-one-row :is(.pb-mouth, .pb-full, .pb-zoom:has(.is-custom) ~ .pb-float) { display: none !important; } }
 @container player (max-width: 345px) {
-  .pb-float { display: none !important; }
-  .studio-control-bar { gap: 0; margin-inline: -11px; }
-  .studio-body .scb-btn--primary { --size: 44px; }
+  .pb-one-row :is(.pb-float, .studio-video-toggle-pill) { display: none !important; }
+  .pb-one-row .studio-control-bar { gap: 0; margin-inline: -11px; }
+  .studio-body .scb-btn--primary { --size: 40px; }
   .pb-side:has(.pb-zoom-level.is-custom) .pb-speed { margin: 0; }
   .studio-body .studio-control-bar:has(.pb-zoom-level.is-custom) .scb-btn--primary { margin: 0; }
   .studio-body .pb-side:has(.pb-zoom-level.is-custom) .pb-speed .pb-speed-value { min-width: 32px; font-size: 11px; }
 }
 
-/* Cinema adds two buttons, so each step comes sooner. */
-@container player (max-width: 1100px) { html[data-cinema] .studio-body .pb-zoom-level.is-custom { padding: 0; } html[data-cinema] .pb-zoom-level span { display: none; } }
-@container player (max-width: 1000px) { html[data-cinema] :is(.clock-total, .studio-clip-readout) { display: none; } }
-@container player (max-width: 900px) { html[data-cinema] .studio-ms-clock { display: none !important; } }
-@container player (max-width: 760px) { html[data-cinema] :is(.pb-zoom-level:not(.is-custom), .pb-zoom:has(.is-custom) .pb-mouth, .pb-sep) { display: none !important; } }
-@container player (max-width: 700px) { html[data-cinema] :is(.pb-volume, .pb-speed .pb-step) { display: none !important; } }
-@container player (max-width: 600px) { html[data-cinema] .pb-replay { display: none !important; } }
-@container player (max-width: 570px) { html[data-cinema] :is(.pb-mouth, .pb-float) { display: none !important; } }
-@container player (max-width: 430px) { html[data-cinema] .pb-full { display: none !important; } html[data-cinema] .pb-speed { margin: 0; } html[data-cinema] .studio-body .pb-speed .pb-speed-value { min-width: 36px; font-size: 12px; } }
+/* Under or beside a tall picture (.pb-two-rows, set by player.js) there is height to spare and no width: play stands in the middle of its own
+   row, the tools share the next one, and nothing has to be left out. */
+@container player (max-width: 619px) {
+  .studio-body .pb-two-rows .studio-control-bar { flex-wrap: wrap; justify-content: center; gap: 6px 4px; }
+  .studio-body .pb-two-rows .pb-side { display: contents; }
+  .studio-body .pb-two-rows .studio-control-bar > .pb-side > * { order: 7; }
+  .studio-body .pb-two-rows .studio-control-bar::after { content: ""; order: 6; flex: 0 0 100%; height: 0; margin-top: -6px; }
+  .studio-body .pb-two-rows .studio-control-bar .pb-replay { order: 1; }
+  .studio-body .pb-two-rows .studio-control-bar #deck-prev-sent-btn { order: 2; }
+  .studio-body .pb-two-rows .studio-control-bar #deck-play-active-btn { order: 3; }
+  .studio-body .pb-two-rows .studio-control-bar #deck-next-sent-btn { order: 4; }
+  .studio-body .pb-two-rows .studio-control-bar #studio-flow-btn { order: 5; }
+  .studio-body .pb-two-rows .scb-btn--primary { --size: 52px; margin: 0 10px; }
+  .studio-body .pb-two-rows .scb-btn--primary svg { width: 25px; height: 25px; }
+  .studio-body .pb-two-rows :is(.pb-sep, .pb-range, .pb-speed .pb-step) { display: none !important; }
+  .studio-body .pb-two-rows .pb-speed { margin: 0; }
+}
+@container player (max-width: 372px) { .studio-body .pb-two-rows .pb-zoom-level:not(.is-custom), .studio-body .pb-two-rows .pb-zoom:has(.is-custom) .pb-mouth { display: none !important; } }
+/* Beside a tall picture on a phone: play on top, everything else in even rows of four. */
+@container player (max-width: 260px) {
+  .studio-body .pb-two-rows .studio-control-bar .pb-replay, .studio-body .pb-two-rows .studio-control-bar #studio-flow-btn { order: 7; }
+  .studio-body .pb-two-rows .scb-btn--primary { margin: 0 4px; }
+  .studio-body .pb-two-rows .pb-speed .pb-speed-value { min-width: 40px; font-size: 12px; }
+}
+
+/* "Speak now" and the recording level lie over the foot of the picture, so nothing moves when they come. */
+.studio-body .studio-media-console { position: relative; }
+.studio-body .studio-media-console:not(.is-console-in-pip) :is(.studio-shadow-pause-bar, .rec-live-floating):not([hidden]) {
+  position: absolute;
+  z-index: 3;
+  inset: auto 0 calc(100% + 10px);
+  padding: 10px 14px;
+  border-radius: 18px;
+  background: var(--ap-surface-elevated);
+  box-shadow: 0 0 0 1px var(--ap-border), var(--ap-shadow-popover);
+}
+
+/* Immerse adds two buttons, so each step comes sooner. */
+@container player (max-width: 1100px) { html[data-immerse] .studio-body .pb-zoom-level.is-custom { padding: 0; } html[data-immerse] .pb-zoom-level span { display: none; } }
+@container player (max-width: 1000px) { html[data-immerse] :is(.clock-total, .studio-clip-readout) { display: none; } }
+@container player (max-width: 900px) { html[data-immerse] .studio-ms-clock { display: none !important; } }
+@container player (max-width: 760px) { html[data-immerse] :is(.pb-zoom-level:not(.is-custom), .pb-zoom:has(.is-custom) .pb-mouth, .pb-sep) { display: none !important; } }
+@container player (max-width: 700px) { html[data-immerse] :is(.pb-volume, .pb-speed .pb-step) { display: none !important; } }
+@container player (max-width: 600px) { html[data-immerse] .pb-replay { display: none !important; } }
+@container player (max-width: 570px) { html[data-immerse] :is(.pb-mouth, .pb-float) { display: none !important; } }
+@container player (max-width: 430px) { html[data-immerse] .pb-full { display: none !important; } html[data-immerse] .pb-speed { margin: 0; } html[data-immerse] .studio-body .pb-speed .pb-speed-value { min-width: 36px; font-size: 12px; } }
 
 @media (max-width: 768px) { .pb-full { display: none !important; } }
 
@@ -248,20 +290,20 @@
 /* ---- Reading: no docked picture, the bar stays at the foot of the text ---- */
 
 @media (min-width: 769px) and (min-height: 551px) {
-  .studio-body .studio-workspace:is([data-layout="minimal"], [data-layout="reader-only"], [data-video-hidden="1"][data-has-video="1"]) {
+  .studio-body .studio-workspace:is([data-layout="read"], [data-layout="reader-only"], [data-video-hidden="1"][data-has-video="1"]) {
     grid-template-columns: minmax(0, 1fr) !important;
     grid-template-rows: minmax(0, 1fr) auto !important;
     gap: 10px !important;
   }
 
-  .studio-body .studio-workspace:is([data-layout="minimal"], [data-layout="reader-only"], [data-video-hidden="1"][data-has-video="1"]) .studio-media-console:not(.is-console-in-pip, .is-console-floating) {
+  .studio-body .studio-workspace:is([data-layout="read"], [data-layout="reader-only"], [data-video-hidden="1"][data-has-video="1"]) .studio-media-console:not(.is-console-in-pip, .is-console-floating) {
     grid-column: 1;
     grid-row: 2;
     justify-self: center;
     width: min(980px, 100%);
   }
 
-  .studio-body .studio-workspace:is([data-layout="minimal"], [data-layout="reader-only"], [data-video-hidden="1"]) .live-lines-slot { display: none; }
+  .studio-body .studio-workspace:is([data-layout="read"], [data-layout="reader-only"], [data-video-hidden="1"]) .live-lines-slot { display: none; }
 }
 
 /* Collapsed (only while the bar floats): play and the timeline. */

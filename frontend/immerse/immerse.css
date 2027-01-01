@@ -1,0 +1,271 @@
+/* ==========================================================================
+   FLAPTAP IMMERSE & LIVE LINES
+   html[data-immerse] is set only while the full-screen layout is showing.
+   ========================================================================== */
+
+/* ---- Live line under the player (split layouts) ---- */
+
+.live-lines { --mark-base: var(--ap-canvas); font-family: var(--ap-font-display); text-align: center; }
+.live-lines:empty { display: none; }
+.ll-line { margin: 0; cursor: pointer; text-wrap: balance; }
+.ll-line .cine-word { color: var(--ink-faint); transition: color 0.12s linear; }
+.ll-line .cine-word.is-spoken { color: inherit; }
+.studio-body .ll-line .cine-word.is-now:not(.lens-mark) { color: var(--ap-blue); }
+
+.studio-body .cine-only, .cine-display { display: none; }
+
+@media (min-width: 769px) {
+  /* Only shows when the player leaves real room for it. */
+  .live-lines-slot { flex: 1 1 0; display: grid; place-items: center; min-height: 0; container-type: size; }
+  .live-lines-slot .live-lines { max-width: 760px; padding: 8px 24px; color: var(--ink); font-size: clamp(20px, 13cqh, 30px); font-weight: 600; line-height: 1.35; letter-spacing: -0.018em; }
+  .studio-deck:has(#tts-audio-stage:not([hidden])) .live-lines-slot { display: none; } /* Its stage already shows the line. */
+  @container (max-height: 96px) { .live-lines { display: none; } }
+}
+
+@media (max-width: 768px) { .live-lines-slot { display: none; } }
+
+/* ---- Immerse ---- */
+
+html[data-immerse] { --cine-bar: 92px; --cine-top: 68px; background: #000; }
+html[data-immerse] .studio-body { background: #000; }
+html[data-immerse] .studio-body .cine-only { display: inline-flex; align-items: center; justify-content: center; }
+
+html[data-immerse] .studio-workspace[data-layout="immerse"] {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: block;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+html[data-immerse] .studio-deck { display: contents; }
+
+html[data-immerse] .studio-deck .player-frame-card {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  max-width: none;
+  height: auto;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: #000;
+  box-shadow: none;
+  transition: inset 0.32s var(--ap-ease);
+}
+
+/* Without a video the stage fills the page; a video is fitted in player/fit.css. */
+html[data-immerse] .player-frame-card .video-aspect-box { position: absolute; inset: 0; width: 100%; max-width: none; height: 100%; max-height: none; aspect-ratio: auto; border: 0; border-radius: 0; background: #000; }
+html[data-immerse] [data-cine-picture="fill"] #video-zoom-viewport[data-ratio] #video-zoom-stage iframe { width: calc(max(100cqw, 100cqh * var(--ratio)) * var(--shrink)); height: calc((max(100cqw / var(--ratio), 100cqh) + 320px) * var(--shrink)); }
+html[data-immerse] [data-cine-picture="fill"] .player-poster img { width: 100cqw; height: 100cqh; }
+
+/* Beside / below: nothing overlaps the picture. */
+html[data-immerse] [data-cine-panel="beside"][data-cine-side="right"] :is(.player-frame-card, .studio-media-console) { right: calc(var(--cw-w) + 20px); }
+html[data-immerse] [data-cine-panel="beside"][data-cine-side="left"] :is(.player-frame-card, .studio-media-console) { left: calc(var(--cw-w) + 20px); }
+html[data-immerse] [data-cine-place="below"]:not([data-cine-captions="off"], [data-cine-panel="line"]) .player-frame-card { top: var(--cine-top); bottom: calc(var(--cine-bar) + var(--cine-lines)); }
+
+/* Top bar */
+html[data-immerse] .studio-body .studio-topbar { position: fixed; inset: 0 0 auto; background: linear-gradient(to bottom, rgba(0, 0, 0, 0.72), transparent); transition: opacity 0.3s, transform 0.3s var(--ap-ease); }
+html[data-immerse] .st-bar { height: var(--cine-top); }
+html[data-immerse] .st-lead .back-library-link { display: none; }
+html[data-immerse] .cine-exit { background: rgba(255, 255, 255, 0.16); color: #fff; }
+html[data-immerse] .cine-exit:hover { background: rgba(255, 255, 255, 0.28); }
+html[data-immerse] .st-act:not(.active) { background: rgba(44, 44, 48, 0.92); }
+html[data-immerse] .st-right :is(.studio-progress-pill, .studio-layout-trigger, .st-icon) { background: rgba(255, 255, 255, 0.12); }
+[dir="rtl"] .cine-exit svg { transform: scaleX(-1); }
+
+/* Bottom bar */
+html[data-immerse] .studio-body .studio-media-console {
+  position: absolute;
+  --pb-ink: #fff;
+  --pb-quiet: rgba(255, 255, 255, 0.72);
+  --pb-fill: rgba(255, 255, 255, 0.12);
+  --pb-hover: rgba(255, 255, 255, 0.18);
+  --pb-track: rgba(255, 255, 255, 0.28);
+  --pb-on: rgba(255, 255, 255, 0.2);
+  --pb-on-ink: #fff;
+  z-index: 30;
+  inset: auto 0 0;
+  justify-content: flex-end;
+  width: auto;
+  height: var(--cine-bar);
+  max-width: none;
+  margin: 0;
+  padding: 0 24px 12px;
+  border-radius: 0;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.8), transparent);
+  box-shadow: none;
+  transition: opacity 0.3s, transform 0.3s var(--ap-ease);
+}
+
+html[data-immerse] .studio-scrub-thumb { box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5); }
+
+/* Transcript panel */
+html[data-immerse] .cine-frame {
+  --bar: 40px;
+  position: absolute;
+  z-index: 34;
+  left: var(--cw-x);
+  top: var(--cw-y);
+  width: var(--cw-w);
+  height: var(--cw-h);
+  border-radius: 20px;
+  background: #19191b;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 18px 50px rgba(0, 0, 0, 0.45);
+  color: #fff;
+}
+
+.cf-bar { display: flex; align-items: center; justify-content: space-between; height: var(--bar); padding: 0 6px 0 0; }
+.cf-grip { flex: 1; display: flex; align-items: center; gap: 8px; height: 100%; padding: 0 14px; border: 0; border-radius: 20px 0 0 0; background: none; color: rgba(255, 255, 255, 0.62); font: 600 12.5px/1 var(--ap-font-text); cursor: grab; touch-action: none; }
+.cf-grip svg { width: 15px; height: 15px; }
+.cf-actions { display: flex; gap: 2px; }
+.cf-btn { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: none; color: rgba(255, 255, 255, 0.78); cursor: pointer; }
+.cf-btn:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+.cf-btn svg { width: 16px; height: 16px; }
+.cine-frame :is(button):focus-visible { outline: 2px solid var(--ap-blue); outline-offset: -2px; }
+
+/* Wider than they look, so the edge is easy to catch. */
+.cf-edge { position: absolute; z-index: 2; touch-action: none; }
+.cf-edge:is([data-window-edge="n"], [data-window-edge="s"]) { inset-inline: 16px; height: 10px; cursor: ns-resize; }
+.cf-edge:is([data-window-edge="e"], [data-window-edge="w"]) { top: 16px; bottom: 16px; width: 10px; cursor: ew-resize; }
+.cf-edge:is([data-window-edge="ne"], [data-window-edge="sw"]) { width: 20px; height: 20px; cursor: nesw-resize; }
+.cf-edge:is([data-window-edge="nw"], [data-window-edge="se"]) { width: 20px; height: 20px; cursor: nwse-resize; }
+.cf-edge[data-window-edge*="n"] { top: -5px; }
+.cf-edge[data-window-edge*="s"] { bottom: -5px; }
+.cf-edge[data-window-edge*="e"] { right: -5px; }
+.cf-edge[data-window-edge*="w"] { left: -5px; }
+
+body.is-window-moving { cursor: grabbing; user-select: none; }
+body.is-window-moving iframe { pointer-events: none; }
+body.is-window-moving .cf-grip { cursor: grabbing; }
+
+html[data-immerse] .studio-body .studio-canvas {
+  position: absolute;
+  z-index: 35;
+  left: var(--cw-x);
+  top: calc(var(--cw-y) + 40px);
+  width: var(--cw-w);
+  height: calc(var(--cw-h) - 46px);
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0 0 20px 20px;
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-immerse] [data-cine-panel="beside"] .cf-edge:not([data-window-edge="w"], [data-window-edge="e"]),
+html[data-immerse] [data-cine-panel="beside"][data-cine-side="right"] .cf-edge[data-window-edge="e"],
+html[data-immerse] [data-cine-panel="beside"][data-cine-side="left"] .cf-edge[data-window-edge="w"],
+html[data-immerse] [data-cine-panel="line"] .cf-edge:not([data-window-edge="w"], [data-window-edge="e"]) { display: none; }
+
+/* One line: the text grows with the window. */
+html[data-immerse] :is([data-cine-panel="line"], [data-cine-panel="icon"]) .studio-canvas { visibility: hidden; pointer-events: none; }
+html[data-immerse] [data-cine-panel="line"] .cine-frame { container-type: inline-size; height: auto; background: rgba(20, 20, 22, 0.92); }
+.cf-line { display: none; }
+html[data-immerse] [data-cine-panel="line"] .cf-line { display: block; padding: 2px 20px 20px; cursor: grab; touch-action: none; }
+html[data-immerse] .cf-line .live-lines { color: #fff; font-size: clamp(17px, 5.4cqw, 46px); font-weight: 600; line-height: 1.35; }
+html[data-immerse] .cf-line .ll-line { max-width: none; line-height: 1.35; }
+html[data-immerse] .cf-line .ll-line > * { padding: 0; background: none; }
+html[data-immerse] .cf-line .ll-translation { margin-top: 8px; padding: 0; background: none; font-size: 0.72em; }
+
+/* Icon */
+.cf-bubble { display: none; }
+html[data-immerse] [data-cine-panel="icon"] .cine-frame { border-radius: 50%; }
+html[data-immerse] [data-cine-panel="icon"] .cine-frame > :not(.cf-bubble) { display: none; }
+html[data-immerse] [data-cine-panel="icon"] .cf-bubble { display: grid; place-items: center; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 50%; background: var(--ap-blue); color: #fff; cursor: pointer; touch-action: none; }
+.cf-bubble svg { width: 24px; height: 24px; }
+.cf-bubble:hover { filter: brightness(1.12); }
+html:not([data-immerse]) .cine-frame { display: none; }
+
+html[data-immerse] .studio-body .studio-canvas .canvas-header-dock { background: #19191b; }
+html[data-immerse] .studio-body .sentences-list .sent-english-line { font-size: 15.5px; }
+html[data-immerse] .studio-canvas .shadow-format-btn[data-shadow-format="minimal"],
+html[data-immerse] .lens-tool span { display: none; }
+
+/* Lines on the picture */
+html[data-immerse] .studio-canvas { --mark-base: #1a1a1c; }
+html[data-immerse] .live-lines { --mark-base: #141414; }
+html[data-immerse] .studio-workspace { --cine-text: 30px; --cine-lines: 92px; }
+html[data-immerse] [data-cine-size="s"] { --cine-text: 23px; --cine-lines: 76px; }
+html[data-immerse] [data-cine-size="l"] { --cine-text: 40px; --cine-lines: 124px; }
+html[data-immerse] [data-cine-captions="stack"] { --cine-lines: 236px; }
+html[data-immerse] .live-lines-slot { display: block; container-type: normal; }
+
+html[data-immerse] .live-lines-slot .live-lines {
+  position: absolute;
+  z-index: 20;
+  inset: auto var(--cap-right, 0) calc(var(--cine-bar) + 6px) var(--cap-left, 0);
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  max-width: none;
+  margin: 0;
+  padding: 0 32px;
+  color: #fff;
+  font-size: var(--cine-text);
+  pointer-events: none;
+  transition: transform 0.3s var(--ap-ease);
+}
+
+html[data-immerse] .live-lines-slot .live-lines:empty { display: none; }
+html[data-immerse] [data-cine-place="below"] .live-lines-slot .live-lines { align-content: center; height: calc(var(--cine-lines) - 6px); }
+
+html[data-immerse] .ll-line { max-width: 24em; line-height: 1.5; pointer-events: auto; }
+/* The backing hugs each line of text instead of drawing one wide box over the picture. */
+html[data-immerse] [data-cine-place="over"] .ll-text { padding: 0.16em 0.5em; border-radius: 0.3em; background: #141414; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+html[data-immerse] .ll-line:not(.is-current) { font-size: 0.62em; font-weight: 500; color: rgba(255, 255, 255, 0.72); }
+html[data-immerse] .ll-line .cine-word:not(.is-spoken) { color: rgba(255, 255, 255, 0.62); }
+html[data-immerse] .studio-body .ll-line .cine-word.is-now:not(.lens-mark) { color: #64d2ff; }
+html[data-immerse] .ll-translation { padding: 2px 12px; border-radius: 10px; background: rgba(0, 0, 0, 0.6); color: rgba(255, 255, 255, 0.86); font: 500 0.56em/1.5 var(--ap-font-text); }
+
+/* Lessons without video: the spoken line is the picture. */
+html[data-immerse] #tts-audio-stage > :not(:has(#tts-active-quote)):not(#tts-active-quote) { visibility: hidden; }
+html[data-immerse] #tts-active-quote { max-width: 18em; margin-inline: auto; font-size: clamp(28px, 3.4vw, 52px); line-height: 1.3; text-align: center; text-wrap: balance; }
+html[data-immerse] #tts-audio-stage { padding-inline: var(--cap-left, 0) var(--cap-right, 0); direction: ltr; }
+
+/* Idle: only the picture, the line and the transcript remain. */
+html[data-immerse-idle] { cursor: none; }
+html[data-immerse-idle] .studio-body .studio-topbar { opacity: 0; transform: translateY(-12px); pointer-events: none; }
+html[data-immerse-idle] .studio-body .studio-media-console { opacity: 0; transform: translateY(12px); pointer-events: none; }
+html[data-immerse-idle] .cf-actions { opacity: 0; }
+html[data-immerse-idle] .cf-bubble { opacity: 0.45; }
+html[data-immerse-idle] [data-cine-place="over"] .live-lines-slot .live-lines { transform: translateY(calc(var(--cine-bar) - 44px)); }
+
+/* Display options */
+html[data-immerse] .cine-display:not([hidden]) {
+  position: absolute;
+  z-index: 60;
+  right: 24px;
+  bottom: calc(var(--cine-bar) - 14px);
+  display: grid;
+  gap: 10px;
+  width: 400px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: rgba(30, 30, 32, 0.97);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 20px 56px rgba(0, 0, 0, 0.5);
+  color: #fff;
+  font: 400 13px/1.4 var(--ap-font-text);
+  animation: lens-in 0.18s var(--ap-ease);
+}
+
+.cd-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cd-row > span { color: var(--ink-secondary); }
+.cd-reset { height: 34px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.1); color: #fff; font: 500 13px/1 var(--ap-font-text); cursor: pointer; }
+.cd-reset:hover { background: rgba(255, 255, 255, 0.18); }
+
+@media (max-height: 550px) {
+  html[data-immerse] { --cine-top: 48px; --cine-bar: 84px; }
+  html[data-immerse] .studio-workspace { --cine-text: 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-immerse] :is(.studio-topbar, .studio-media-console, .studio-canvas, .live-lines, .player-frame-card, .cine-display) { transition: none !important; animation: none !important; }
+}

@@ -1,10 +1,10 @@
 /* ==========================================================================
    FLAPTAP STUDIO — TOP BAR
-   Where you are on the left, what you are doing in the middle, everything
-   else quiet on the right. The middle is the one loud part of the page.
+   Where you are on the left, everything else quiet on the right. The middle
+   holds the three things to do with a video, large and always in one place.
    ========================================================================== */
 
-.studio-body { --st-h: 68px; --st-hit: 42px; }
+.studio-body { --st-h: 80px; --st-hit: 42px; }
 
 .studio-body .studio-topbar {
   position: sticky;
@@ -100,85 +100,59 @@
 .st-lead .studio-source-chip-arrow { width: 13px; height: 13px; opacity: 0.6; transition: transform 0.2s var(--ap-ease), opacity 0.2s; }
 .st-lead .studio-platform-pill:hover .studio-source-chip-arrow { opacity: 1; transform: translate(1px, -1px); }
 
-/* ---- Middle: what you are doing ---- */
+/* ---- Middle: what to do with this video ----
+   Each action has a colour, a picture and a line that says where you stand. */
 
-.st-dock {
+.st-dock { --gap: 8px; position: relative; isolation: isolate; display: flex; gap: var(--gap); }
+.st-modes { display: flex; gap: var(--gap); min-width: 0; }
+
+.st-act {
+  --tone: #0071E3;
   position: relative;
-  isolation: isolate;
   display: flex;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 999px;
-  background: var(--ap-fill);
-}
-
-.studio-body .st-modes { display: flex; gap: 4px; min-width: 0; }
-
-.studio-body .st-modes .mode-tab-btn,
-.st-extract {
-  position: relative;
-  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
-  height: 44px;
-  min-height: 0;
-  margin: 0;
-  padding: 0 22px 0 18px;
+  gap: 11px;
+  width: clamp(138px, 12.4vw, 186px);
+  height: 60px;
+  padding: 0 14px 0 9px;
   border: 0;
-  border-radius: 999px;
-  background: transparent;
-  box-shadow: none;
-  color: var(--ap-text-secondary);
-  font: 600 15px/1 var(--ap-font-text);
-  letter-spacing: -0.01em;
-  white-space: nowrap;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--tone) 11%, var(--ap-surface));
+  color: var(--ap-text-primary);
+  text-align: start;
   cursor: pointer;
-  transition: color 0.24s var(--ap-ease), background 0.18s, scale 0.18s var(--ap-ease);
+  transition: background 0.2s, color 0.2s, scale 0.25s var(--ap-spring);
 }
 
-.studio-body .st-modes .mode-tab-btn::before { content: none; }
-.studio-body .st-dock svg { display: block; flex: none; width: 20px; height: 20px; margin: 0; color: inherit; opacity: 1; }
-.studio-body .st-modes .mode-tab-btn:hover:not(.active) { background: var(--ap-fill-subtle); color: var(--ap-text-primary); }
-.studio-body :is(.st-modes .mode-tab-btn, .st-extract):active { scale: 0.97; }
+[dir="rtl"] .st-act { padding: 0 9px 0 14px; }
+.st-act.is-test { --tone: #0E9F6E; }
+.st-act.is-extract { --tone: #F26B1D; }
+[data-theme="dark"] .st-act { --tone: #2E8FFF; }
+[data-theme="dark"] .st-act.is-test { --tone: #1FB981; }
+[data-theme="dark"] .st-act.is-extract { --tone: #FF8138; }
+.st-act:hover:not(.active) { background: color-mix(in srgb, var(--tone) 20%, var(--ap-surface)); }
+.st-act:active { scale: 0.97; }
 
-.studio-body .st-modes .mode-tab-btn.active { background: var(--ap-solid); color: var(--ap-on-solid); }
-.studio-body .st-modes .mode-badge { padding: 0; background: none; color: inherit; font: 600 12px/1 var(--ap-font-text); opacity: 0.6; }
+.st-tile { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 14px; background: var(--tone); color: #fff; transition: background 0.2s; }
+.studio-body .st-tile svg { display: block; width: 23px; height: 23px; color: inherit; transition: transform 0.45s var(--ap-spring); }
+.st-act:hover .st-tile svg { transform: scale(1.12) rotate(-4deg); }
+.st-words { display: grid; gap: 3px; min-width: 0; }
+.st-words b { overflow: hidden; font: 650 16px/1.15 var(--ap-font-display); letter-spacing: -0.012em; text-overflow: ellipsis; white-space: nowrap; }
+.st-words small { overflow: hidden; color: var(--ap-text-secondary); font: 500 12px/1.2 var(--ap-font-text); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; transition: color 0.2s; }
 
-/* The chosen mode is one shape that slides, and its icon lands with it. */
-@supports (anchor-name: --x) {
-  .st-dock { anchor-scope: --mode; }
-  .st-modes .mode-tab-btn.active { anchor-name: --mode; }
-  .studio-body .st-modes .mode-tab-btn.active { background: transparent; }
-  .st-dock::before {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    position-anchor: --mode;
-    top: anchor(top);
-    left: anchor(left);
-    width: anchor-size(width);
-    height: anchor-size(height);
-    border-radius: 999px;
-    background: var(--ap-solid);
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
-    transition: left var(--ap-glide), width var(--ap-glide);
-  }
-}
-
-.studio-body .st-modes .mode-tab-btn.active svg { color: inherit; animation: st-land 0.46s var(--ap-bounce); }
+/* The chosen mode is solid. */
+.st-act.active { background: var(--tone); color: #fff; }
+.st-act.active .st-words small { color: rgba(255, 255, 255, 0.86); }
+.st-act.active .st-tile { background: rgba(255, 255, 255, 0.2); }
+.st-act.active .st-tile svg { animation: st-land 0.46s var(--ap-bounce); }
 @keyframes st-land { from { transform: scale(0.6) rotate(-14deg); } }
 
-/* Extract does something, it is not a place: tinted, so it never looks like the chosen mode. */
-.st-extract { overflow: hidden; background: var(--ap-blue-wash-strong); color: var(--ap-blue); }
-.st-extract:hover { background: var(--ap-blue); color: #fff; }
-.st-extract svg { transition: transform 0.5s var(--ap-spring); }
-.st-extract:hover svg { transform: rotate(90deg) scale(1.08); }
-
-/* While it reads the transcript, the button fills up. */
-.st-extract::after { content: ""; position: absolute; inset: auto 0 0; height: 3px; background: currentColor; transform: scaleX(var(--done, 0)); transform-origin: left; opacity: 0; transition: transform 0.4s var(--ap-ease), opacity 0.2s; }
-.st-extract[data-busy]::after { opacity: 1; }
-.st-extract[data-busy] svg { animation: st-think 2.4s var(--ap-ease) infinite; }
+/* While it reads the transcript, the card fills up. */
+.st-act.is-extract { overflow: hidden; }
+.st-act.is-extract::before { content: ""; position: absolute; z-index: -1; inset: 0; background: color-mix(in srgb, var(--tone) 26%, transparent); transform: scaleX(var(--done, 0)); transform-origin: left; opacity: 0; transition: transform 0.4s var(--ap-ease), opacity 0.2s; }
+[dir="rtl"] .st-act.is-extract::before { transform-origin: right; }
+.st-act[data-busy]::before { opacity: 1; }
+.st-act[data-busy] .st-tile svg { animation: st-think 2.4s var(--ap-ease) infinite; }
 @keyframes st-think { 50% { transform: rotate(180deg) scale(0.82); } to { transform: rotate(360deg); } }
 
 /* ---- Right: quiet tools ---- */
@@ -236,9 +210,12 @@
 }
 
 @media (max-width: 1024px) {
-  .studio-body { --st-h: 64px; }
-  .studio-body .st-modes .mode-tab-btn,
-  .st-extract { padding: 0 16px 0 13px; font-size: 14.5px; gap: 7px; }
+  .studio-body { --st-h: 72px; }
+  .st-dock { --gap: 6px; }
+  .st-act { gap: 9px; width: 136px; height: 54px; padding: 0 10px 0 7px; border-radius: 18px; }
+  .st-tile { width: 38px; height: 38px; border-radius: 12px; }
+  .studio-body .st-tile svg { width: 21px; height: 21px; }
+  .st-words b { font-size: 15px; }
   .st-rule,
   .st-lead .studio-rename-btn { display: none; }
   .st-right { gap: 0; }
@@ -264,18 +241,19 @@
   .st-lead .studio-rename-btn,
   .studio-body .st-right .studio-progress-pill { display: none !important; }
   .st-modes { flex: 2; }
-  .st-extract { flex: 1; }
-  .studio-body .st-modes .mode-tab-btn { flex: 1; }
-  .studio-body .st-modes .mode-tab-btn,
-  .st-extract { min-width: 0; padding: 0 8px; }
-  .studio-body .st-modes .mode-badge { display: none; }
+  .st-modes .st-act, .st-act.is-extract { flex: 1 1 0; width: auto; min-width: 0; }
+  .st-act.is-extract { flex: 1 1 calc(-0.5 * var(--gap)); }
 }
 
-@media (max-width: 380px) {
-  .studio-body .st-dock svg { width: 18px; height: 18px; }
-  .studio-body .st-modes .mode-tab-btn,
-  .st-extract { gap: 5px; font-size: 14px; }
+@media (max-width: 420px) {
+  .st-act { gap: 7px; padding-inline: 6px; }
+  .st-tile { width: 32px; height: 32px; border-radius: 11px; }
+  .studio-body .st-tile svg { width: 18px; height: 18px; }
+  .st-words b { font-size: 14.5px; }
+  .st-words small { font-size: 11px; }
 }
+
+@media (max-width: 350px) { .st-tile { display: none; } .st-act { padding-inline: 10px; } }
 
 /* A phone on its side has width, not height: one short row. */
 @media (max-height: 500px) and (orientation: landscape) {
@@ -283,10 +261,11 @@
   .st-bar { grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; height: var(--st-h); padding-block: 0; }
   .st-center { grid-column: auto; grid-row: auto; }
   .st-lead .studio-meta-line { display: none !important; }
-  .studio-body .st-modes .mode-tab-btn,
-  .st-extract { flex: none; height: 40px; padding: 0 14px 0 11px; }
+  .st-act, .st-modes .st-act, .st-act.is-extract { flex: none; width: auto; height: 42px; padding: 0 12px 0 5px; border-radius: 15px; }
+  .st-tile { width: 32px; height: 32px; border-radius: 11px; }
+  .studio-body .st-tile svg { width: 18px; height: 18px; }
+  .st-words small { display: none; }
   .st-modes { flex: none; }
-  .st-dock { padding: 2px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

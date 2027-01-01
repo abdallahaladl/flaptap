@@ -29,7 +29,7 @@
 }
 
 @media (pointer: coarse) {
-  button:not(.ft-pip, .ch-seg, .item-check-btn, .clickable-word, .is-inline-control),
+  button:not(.ft-pip, .ch-seg, .item-check-btn, .clickable-word, .lens-tab, .is-inline-control),
   [role='button']:not(.clickable-word, .is-inline-control),
   .icon-action,
   .brand-link,
@@ -40,7 +40,7 @@
     min-height: var(--tap) !important;
   }
 
-  button:not(.ft-pip, .ch-seg, .item-check-btn, .clickable-word, .is-inline-control),
+  button:not(.ft-pip, .ch-seg, .item-check-btn, .clickable-word, .lens-tab, .is-inline-control),
   .icon-action,
   [role='tab'] {
     min-width: var(--tap) !important;

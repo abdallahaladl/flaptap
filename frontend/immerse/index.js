@@ -1,5 +1,5 @@
 /* ==========================================================================
-   FLAPTAP CINEMA
+   FLAPTAP IMMERSE
    The full-screen studio layout. The player, controls and transcript are the
    studio's own elements; this module only arranges them, so switching layouts
    never reloads the video.
@@ -14,7 +14,9 @@
 (function () {
   'use strict';
 
-  const STORAGE_KEY = 'flaptap_cinema';
+  const STORAGE_KEY = 'flaptap_immerse';
+  /** The name these settings had before the layout was called Immerse. */
+  const OLD_STORAGE_KEY = 'flaptap_cinema';
   const IDLE_MS = 2600;
   const EDGE = 12;
   const BUBBLE = 52;
@@ -25,23 +27,24 @@
     size: { label: 'Text size', values: { s: 'Small', m: 'Medium', l: 'Large' } },
     picture: { label: 'Picture', values: { fit: 'Fit', fill: 'Fill' } },
   };
-  const DEFAULTS = { panel: 'window', captions: 'line', place: 'over', size: 'm', picture: 'fit', side: 'right', translation: false };
+  // A phone on its side has no room for a window over the picture.
+  const DEFAULTS = { panel: window.innerHeight <= 550 ? 'icon' : 'window', captions: 'line', place: 'over', size: 'm', picture: 'fit', side: 'right', translation: false };
   const MIN = { window: { w: 280, h: 200 }, beside: { w: 300, h: 200 }, line: { w: 260, h: 0 }, icon: { w: BUBBLE, h: BUBBLE } };
 
   const prefs = loadPrefs();
   let workspace = null;
   let idleTimer = null;
   let entered = false;
-  let layoutBefore = 'theater';
+  let layoutBefore = 'watch';
   let lastOpenPanel = prefs.panel === 'icon' ? 'window' : prefs.panel;
 
   const el = (id) => document.getElementById(id);
-  const isActive = () => document.documentElement.hasAttribute('data-cinema');
+  const isActive = () => document.documentElement.hasAttribute('data-immerse');
 
   function loadPrefs() {
     let saved = {};
     try {
-      saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {};
+      saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || localStorage.getItem(OLD_STORAGE_KEY) || '{}') || {};
     } catch {}
     saved.panel = { over: 'window', hidden: 'icon' }[saved.panel] || saved.panel;
     const valid = Object.entries(saved).filter(([key, value]) => key === 'translation' || key === 'side' || key === 'rects' || CHOICES[key]?.values[value]);
@@ -111,11 +114,13 @@
 
   /** The caption keeps to the free part of the picture when the window leaves enough of it. */
   function placeCaption(rect) {
-    const covers = prefs.panel === 'beside' || (prefs.panel === 'window' && rect.y + rect.h > innerHeight - cssPx('--cine-bar') - 120);
     const onRight = rect.x + rect.w / 2 > innerWidth / 2;
+    const halfPicture = prefs.picture === 'fill' ? innerWidth / 2 : (innerHeight * window.FlaptapPlayer.ratio()) / 2;
+    const besidePicture = onRight ? rect.x >= innerWidth / 2 + halfPicture : rect.x + rect.w <= innerWidth / 2 - halfPicture;
+    const covers = prefs.panel === 'beside' || (prefs.panel === 'window' && !besidePicture && rect.y + rect.h > innerHeight - cssPx('--cine-bar') - 120);
     const left = covers && !onRight ? rect.x + rect.w : 0;
     const right = covers && onRight ? innerWidth - rect.x : 0;
-    const roomy = innerWidth - left - right > 420;
+    const roomy = innerWidth - left - right > 300;
     workspace.style.setProperty('--cap-left', `${roomy ? left : 0}px`);
     workspace.style.setProperty('--cap-right', `${roomy ? right : 0}px`);
   }
@@ -157,15 +162,16 @@
   /* ---- Entering and leaving ---- */
 
   function sync() {
-    const active = workspace.dataset.layout === 'cinema' && window.innerWidth > 768;
+    const isUprightPhone = window.innerWidth <= 768 && window.innerHeight >= 551;
+    const active = workspace.dataset.layout === 'immerse' && !isUprightPhone;
     if (active === entered) {
       if (active) writeRect(readRect());
       return;
     }
     entered = active;
     const root = document.documentElement;
-    root.toggleAttribute('data-cinema', active);
-    // A light interface over moving video is unreadable, so Cinema is always dark. The saved theme is untouched.
+    root.toggleAttribute('data-immerse', active);
+    // A light interface over moving video is unreadable, so Immerse is always dark. The saved theme is untouched.
     root.dataset.theme = active ? 'dark' : window.studioState?.theme || 'light';
     el('cine-display').hidden = true;
     if (!active && document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -180,11 +186,11 @@
 
   let openedForFullscreen = false;
 
-  /** Full screen is Cinema without the browser around it, so any layout can go there and come back. */
+  /** Full screen is Immerse without the browser around it, so any layout can go there and come back. */
   async function toggleFullscreen() {
     if (document.fullscreenElement) return document.exitFullscreen();
     openedForFullscreen = !isActive();
-    if (openedForFullscreen) window.FlaptapStudioLayouts.setLayout('cinema');
+    if (openedForFullscreen) window.FlaptapStudioLayouts.setLayout('immerse');
     return document.documentElement.requestFullscreen().catch(() => {});
   }
 
@@ -192,7 +198,7 @@
 
   function wake() {
     clearTimeout(idleTimer);
-    document.documentElement.removeAttribute('data-cinema-idle');
+    document.documentElement.removeAttribute('data-immerse-idle');
     if (isActive()) idleTimer = setTimeout(rest, IDLE_MS);
   }
 
@@ -203,7 +209,7 @@
       window.FlaptapLensInspector.isOpen() ||
       window.FlaptapPopup.isOpen() ||
       document.querySelector(':is(.studio-topbar, .studio-media-console, .cine-frame .cf-bar):is(:hover, :has(:focus-visible))');
-    if (playing && !busy) document.documentElement.setAttribute('data-cinema-idle', '');
+    if (playing && !busy) document.documentElement.setAttribute('data-immerse-idle', '');
     else idleTimer = setTimeout(rest, IDLE_MS);
   }
 
@@ -262,7 +268,7 @@
   document.addEventListener('DOMContentLoaded', () => {
     workspace = el('studio-main-content');
     new MutationObserver(([change]) => {
-      if (change.oldValue && change.oldValue !== 'cinema') layoutBefore = change.oldValue;
+      if (change.oldValue && change.oldValue !== 'immerse') layoutBefore = change.oldValue;
       sync();
     }).observe(workspace, { attributes: true, attributeOldValue: true, attributeFilter: ['data-layout'] });
     window.addEventListener('resize', sync);
@@ -297,5 +303,5 @@
     sync();
   });
 
-  window.FlaptapCinema = { toggleFullscreen };
+  window.FlaptapImmerse = { toggleFullscreen };
 })();

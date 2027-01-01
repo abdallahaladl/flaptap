@@ -654,7 +654,7 @@ async function run() {
     const legacyFold = await page.evaluate(() => ({
       surface: document.querySelector('.studio-canvas')?.dataset.shadowSurface,
       outline: document.getElementById('shadow-outline-select')?.value,
-      surfaces: document.querySelectorAll('.mode-tab-btn').length,
+      surfaces: document.querySelectorAll('.st-act[data-mode]').length,
       url: window.location.href,
     }));
     assert.strictEqual(legacyFold.surface, 'flow', 'Legacy Read deep link did not fold into Flow');
@@ -820,7 +820,7 @@ async function run() {
     }));
     assert.ok(!rangePlayIdle.isPlaying && rangePlayIdle.text === 'Play', `Range Play button did not pause cleanly: ${JSON.stringify(rangePlayIdle)}`);
 
-    await page.click('.mode-tab-btn[data-mode="test"]');
+    await page.click('.st-act[data-mode="test"]');
     await page.waitForSelector('#mode-panel-test .test-skill-pill', { visible: true, timeout: 5000 });
     const testHubAudit = await page.evaluate(() => ({
       skillCount: document.querySelectorAll('#mode-panel-test .test-skill-pill').length,
@@ -871,7 +871,7 @@ async function run() {
     ok('Unified Export Popover exposes Full Study Sheet (.md) + all 7 transcript formats');
 
     // The after-sentence button opens a list of named choices; it never cycles
-    await page.click('.mode-tab-btn[data-mode="shadow"]');
+    await page.click('.st-act[data-mode="shadow"]');
     await page.click('[data-shadow-format="drill"]');
     const flowBefore = await page.$eval('#studio-flow-btn', (el) => el.dataset.flowState);
     await page.click('#studio-flow-btn');
