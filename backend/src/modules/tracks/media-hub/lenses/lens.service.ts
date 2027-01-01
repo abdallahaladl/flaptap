@@ -9,13 +9,16 @@ import { HistoryItem, HistoryRepository, SentenceItem } from '../../../../core/d
 import { AntigravityService } from '../../../antigravity/antigravity.service';
 import { TranscriptSentence } from '../media-hub.types';
 import { BUILTIN_LENSES, LENS_COLORS, currentColor, isFirstPalette } from './lens.catalog';
-import { buildCardsPrompt, buildCompilePrompt, buildDetectPrompt, CardRequestTerm, PromptPair } from './lens.prompt';
+import { LensClaims, onePerExpression } from './lens-claims';
+import { buildCardsPrompt, buildCompilePrompt, buildExtractPrompt, CardRequestTerm, PromptPair, sectionCode } from './lens.prompt';
 import { LensRepository, StoredLens } from './lens.repository';
-import { isHopeless, itemsPerRequest, splitEvery } from '../../../../core/ai/request-planner';
+import { JsonItemStream } from '../../../../core/ai/json-item-stream';
+import { isHopeless, itemsPerRequest, partsFor, splitEvery } from '../../../../core/ai/request-planner';
 import { LensTaskPool, LensTaskPriority } from './lens-task-pool';
-import { CHUNK_LIMITS, chunkPendingLines, dropOverlaps, groundQuote, isLineCovered, LineChunk, mergeRanges, toTermKey } from './lens-timing.util';
+import { groundQuote, isLineCovered, LineChunk, lineRange, MAX_PART_WORDS, splitPendingLines, toTermKey } from './lens-timing.util';
 import {
   LensCard,
+  LensCoverage,
   LensDefinition,
   LensDepth,
   LensDraft,
@@ -24,6 +27,7 @@ import {
   LensLessonState,
   LensLine,
   LensRegister,
+  LensRunEstimate,
   LensRunEvent,
   LensRunRecord,
   LensSpec,
@@ -32,10 +36,19 @@ import {
 
 const MAX_PARALLEL_REQUESTS = 10;
 const CARDS_PER_REQUEST = 20;
-const OUTPUT_TOKENS_PER_CARD = 220;
+/** Measured, with its share of thinking. */
+const OUTPUT_TOKENS_PER_CARD = 300;
 const REQUEST_TIMEOUT_MS = 180_000;
-const CHUNK_ATTEMPTS = 2;
+const PART_ATTEMPTS = 2;
+/** Items arrive several a second; the page redraws at most four times a second. */
+const FLUSH_MS = 250;
+const MAX_LISTED_TERMS = 120;
 const MAX_CUSTOM_LENSES = 60;
+
+/** How many items a section usually finds in 100 spoken words. Measured; only used to size requests. */
+const ITEMS_PER_100_WORDS: Record<LensGranularity, number> = { word: 16, phrase: 6, opening: 5, clause: 3, sentence: 5 };
+/** Sections share the same words, so many of them together find less than their sum. */
+const MOST_ITEMS_PER_100_WORDS = 30;
 
 const GRANULARITIES: LensGranularity[] = ['word', 'phrase', 'opening', 'clause', 'sentence'];
 const REGISTERS: LensRegister[] = ['slang', 'casual', 'neutral', 'professional', 'academic'];
@@ -50,6 +63,20 @@ interface LessonContext {
   stamp: string;
 }
 
+/** One request: some lines, read for some sections at once. */
+interface RunPart extends LineChunk {
+  lenses: LensDefinition[];
+}
+
+/** What is known about an expression of this video, so that its repeats need no second description. */
+interface KnownTerm {
+  lensId: string;
+  quote: string;
+  kind: string;
+  cefr: string;
+  register: LensRegister;
+}
+
 interface ActiveRun {
   userId: string;
   record: LensRunRecord;
@@ -57,6 +84,17 @@ interface ActiveRun {
   startedAt: number;
   abort: AbortController;
   events: EventEmitter;
+  lesson: LessonContext;
+  language: ResolvedLanguage;
+  revisions: Map<string, string>;
+  claims: LensClaims;
+  terms: Map<string, KnownTerm>;
+  /** Lens and term of every card that exists in the run's language. */
+  explained: Set<string>;
+  found: LensFinding[];
+  outbox: { findings: LensFinding[]; cards: LensCard[]; timer: NodeJS.Timeout | null };
+  linesRead: Map<RunPart, number>;
+  linesTotal: number;
 }
 
 export interface StartRunInput {
@@ -194,15 +232,12 @@ export class LensService {
   getLessonState(userId: string, lessonId: string, languageTag?: string): LensLessonState {
     const lesson = this.loadLesson(userId, lessonId);
     this.repo.dropStaleResults(lesson, lesson.stamp);
-    const active = [...this.runs.values()].find(
-      (r) => r.userId === userId && r.record.lessonId === lessonId && r.record.status === 'running',
-    );
+    const active = this.runOn(userId, lessonId);
+    const lenses = this.listLenses(userId);
     return {
-      findings: this.repo.listFindings(lesson),
+      findings: onePerExpression(lenses, this.repo.listFindings(lesson)),
       cards: this.repo.listCards(lesson, getLanguage(languageTag).tag),
-      coverage: this.listLenses(userId).flatMap((lens) =>
-        this.coverageOf(lesson, lens).map((range) => ({ lensId: lens.id, ...range })),
-      ),
+      coverage: lenses.flatMap((lens) => this.coverageOf(lesson, lens)),
       knownTerms: this.repo.listKnownTerms(userId),
       runs: this.repo.listRuns(lesson),
       activeRunId: active?.record.id ?? null,
@@ -227,8 +262,12 @@ export class LensService {
     this.repo.clearLens(this.loadLesson(userId, lessonId), lensId);
   }
 
-  private coverageOf(lesson: LessonContext, lens: LensDefinition): MsRange[] {
-    return this.repo.listCoverage(lesson, lens.id, lens.revision, lesson.stamp);
+  private coverageOf(lesson: LessonContext, lens: LensDefinition): LensCoverage[] {
+    return this.repo.listCoverage(lesson, lens.id, lens.revision, lesson.stamp).map((range) => ({ lensId: lens.id, ...range }));
+  }
+
+  private runOn(userId: string, lessonId: string): ActiveRun | undefined {
+    return [...this.runs.values()].find((r) => r.userId === userId && r.record.lessonId === lessonId);
   }
 
   private loadLesson(userId: string, lessonId: string): LessonContext {
@@ -249,6 +288,50 @@ export class LensService {
   /* ---- Runs ---- */
 
   startRun(userId: string, lessonId: string, input: StartRunInput): { run: LensRunRecord | null; skippedMs: number } {
+    const { lesson, lenses, startMs, endMs, depth, parts, skippedMs } = this.planRun(userId, lessonId, input);
+    if (!parts.length) return { run: null, skippedMs };
+
+    const language = getLanguage(input.language);
+    const revisions = new Map(lenses.map((lens) => [lens.id, lens.revision]));
+    // Results of older instructions are about to be replaced, so they claim nothing.
+    const stored = this.repo.listFindings(lesson).filter(
+      (f) => !(revisions.has(f.lensId) && f.revision !== revisions.get(f.lensId) && f.startMs >= startMs && f.startMs < endMs),
+    );
+    const library = this.listLenses(userId);
+    const current = onePerExpression(library, stored);
+    const sibling = this.runOn(userId, lessonId);
+    const run: ActiveRun = {
+      userId, depth, lesson, language, revisions,
+      startedAt: Date.now(),
+      abort: new AbortController(),
+      events: new EventEmitter(),
+      claims: sibling?.claims ?? new LensClaims(library, current),
+      terms: sibling?.terms ?? new Map(current.map((f) => [f.termKey, knownTerm(f)])),
+      explained: new Set(this.repo.listCards(lesson, language.tag).map(cardId)),
+      found: [],
+      outbox: { findings: [], cards: [], timer: null },
+      linesRead: new Map(),
+      linesTotal: parts.reduce((sum, part) => sum + part.to - part.from + 1, 0),
+      record: {
+        id: uuidv4(), lessonId, lensIds: lenses.map((l) => l.id), language: language.tag, startMs, endMs, status: 'running',
+        totalChunks: parts.length, doneChunks: 0, failedChunks: 0, itemCount: 0, durationMs: 0, error: '',
+        createdAt: new Date().toISOString(), progress: 0,
+      },
+    };
+    run.events.setMaxListeners(0);
+    this.runs.set(run.record.id, run);
+    this.repo.saveRun(userId, run.record);
+    void this.executeRun(run, parts);
+    return { run: run.record, skippedMs };
+  }
+
+  estimateRun(userId: string, lessonId: string, input: StartRunInput): LensRunEstimate {
+    const { parts, items, depth } = this.planRun(userId, lessonId, input);
+    return { requests: parts.length * (depth === 'thorough' ? 2 : 1), items };
+  }
+
+  /** Lines that still need the same sections are read together, in as few requests as stay fast and complete. */
+  private planRun(userId: string, lessonId: string, input: StartRunInput) {
     const lesson = this.loadLesson(userId, lessonId);
     const lastMs = lesson.lines[lesson.lines.length - 1].endMs;
     const startMs = Math.max(0, Math.round(Number(input.startMs) || 0));
@@ -258,42 +341,34 @@ export class LensService {
     const lensIds = [...new Set(input.lensIds || [])];
     if (!lensIds.length) throw new BadRequestException('Choose at least one lens.');
     const lenses = lensIds.map((id) => this.requireLens(userId, id));
-    const language = getLanguage(input.language);
+    const coverage = new Map(lenses.map((lens) => [lens.id, this.coverageOf(lesson, lens)]));
     const depth: LensDepth = input.depth === 'thorough' ? 'thorough' : 'standard';
+    const limits = this.ai.workLimits(userId, 'lenses:extract');
 
-    const inRange = (line: LensLine) => line.startMs >= startMs && line.startMs < endMs;
     let skippedMs = 0;
-    const work = lenses.map((lens) => {
-      const coverage = this.coverageOf(lesson, lens);
-      const isPending = (line: LensLine) => {
-        if (!inRange(line)) return false;
-        const done = isLineCovered(line, coverage) || this.reservedLines.has(lineKey(lesson, lens, line));
-        if (done) skippedMs += line.endMs - line.startMs;
-        return !done;
-      };
-      return { lens, chunks: chunkPendingLines(lesson.lines, isPending, CHUNK_LIMITS[depth]) };
+    const groups = new Map<string, LensDefinition[]>();
+    const groupOfLine = lesson.lines.map((line) => {
+      if (line.startMs < startMs || line.startMs >= endMs) return '';
+      const pending = lenses.filter(
+        (lens) => !isLineCovered(line, coverage.get(lens.id)!) && !this.reservedLines.has(lineKey(lesson, lens, line)),
+      );
+      skippedMs += (lenses.length - pending.length) * (line.endMs - line.startMs);
+      const key = pending.map((lens) => lens.id).join('|');
+      if (key) groups.set(key, pending);
+      return key;
     });
 
-    const totalChunks = work.reduce((sum, w) => sum + w.chunks.length, 0);
-    if (!totalChunks) return { run: null, skippedMs };
-
-    const run: ActiveRun = {
-      userId,
-      depth,
-      startedAt: Date.now(),
-      abort: new AbortController(),
-      events: new EventEmitter(),
-      record: {
-        id: uuidv4(), lessonId, lensIds, language: language.tag, startMs, endMs, status: 'running',
-        totalChunks, doneChunks: 0, failedChunks: 0, itemCount: 0, durationMs: 0, error: '',
-        createdAt: new Date().toISOString(),
-      },
-    };
-    run.events.setMaxListeners(0);
-    this.runs.set(run.record.id, run);
-    this.repo.saveRun(userId, run.record);
-    void this.executeRun(run, lesson, language, work);
-    return { run: run.record, skippedMs };
+    let items = 0;
+    const parts = [...groups].flatMap(([key, group]): RunPart[] => {
+      const isPending = (_line: LensLine, index: number) => groupOfLine[index] === key;
+      const words = lesson.lines.reduce((sum, line, i) => sum + (groupOfLine[i] === key ? line.words.length : 0), 0);
+      const density = group.reduce((sum, lens) => sum + ITEMS_PER_100_WORDS[lens.spec.granularity], 0);
+      const expected = (words * Math.min(MOST_ITEMS_PER_100_WORDS, density)) / 100;
+      items += expected;
+      const count = Math.max(partsFor(expected * OUTPUT_TOKENS_PER_CARD, limits), Math.ceil(words / MAX_PART_WORDS[depth]));
+      return splitPendingLines(lesson.lines, isPending, count).map((part) => ({ ...part, lenses: group }));
+    });
+    return { lesson, lenses, startMs, endMs, depth, parts, skippedMs, items: Math.round(items) };
   }
 
   cancelRun(userId: string, runId: string): void {
@@ -314,62 +389,53 @@ export class LensService {
     return run;
   }
 
-  private async executeRun(
-    run: ActiveRun,
-    lesson: LessonContext,
-    language: ResolvedLanguage,
-    work: Array<{ lens: LensDefinition; chunks: LineChunk[] }>,
-  ): Promise<void> {
-    const tasks = work.flatMap(({ lens, chunks }) =>
-      chunks.map((chunk) => {
-        const keys = lesson.lines.slice(chunk.from, chunk.to + 1).map((line) => lineKey(lesson, lens, line));
-        keys.forEach((key) => this.reservedLines.add(key));
-        return this.processChunk(run, lesson, language, lens, chunk).finally(() =>
-          keys.forEach((key) => this.reservedLines.delete(key)),
-        );
-      }),
-    );
+  private async executeRun(run: ActiveRun, parts: RunPart[]): Promise<void> {
+    const { lesson, record } = run;
+    const tasks = parts.map((part) => {
+      const keys = part.lenses.flatMap((lens) =>
+        lesson.lines.slice(part.from, part.to + 1).map((line) => lineKey(lesson, lens, line)),
+      );
+      keys.forEach((key) => this.reservedLines.add(key));
+      return this.pool
+        .run(LensTaskPriority.Extract, () => this.readPart(run, part))
+        .then(() => this.review(run, part))
+        .finally(() => keys.forEach((key) => this.reservedLines.delete(key)));
+    });
     await Promise.allSettled(tasks);
+    await this.explainLeftovers(run);
 
-    const { record } = run;
+    this.flush(run);
     record.durationMs = Date.now() - run.startedAt;
     if (run.abort.signal.aborted && !record.error) record.status = 'cancelled';
     else if (record.failedChunks === 0 && !record.error) record.status = 'completed';
-    else record.status = record.doneChunks > 0 ? 'partial' : 'failed';
+    else record.status = run.found.length > 0 || record.doneChunks > 0 ? 'partial' : 'failed';
     this.persistRun(run);
     this.emit(run, { type: 'done', run: record });
     this.runs.delete(record.id);
   }
 
-  private async processChunk(
-    run: ActiveRun,
-    lesson: LessonContext,
-    language: ResolvedLanguage,
-    lens: LensDefinition,
-    chunk: LineChunk,
-  ): Promise<void> {
-    const { record } = run;
-    let findings: LensFinding[];
-    try {
-      findings = await this.pool.run(LensTaskPriority.Detect, () => this.detect(run, lesson, lens, chunk));
-      this.repo.saveChunk(lesson, {
-        startMs: chunk.startMs, endMs: chunk.endMs, lensId: lens.id, revision: lens.revision, stamp: lesson.stamp, findings,
-      });
-    } catch (err: any) {
-      if (run.abort.signal.aborted) return;
-      record.failedChunks += 1;
-      this.logger.warn(`Lens ${lens.id} chunk failed: ${err?.message || err}`);
-      this.stopIfFatal(run, err);
-      this.emit(run, { type: 'progress', run: record });
-      return;
+  /** Reads one part. An answer that stops early keeps what it brought, and only the rest is asked for again. */
+  private async readPart(run: ActiveRun, part: RunPart): Promise<void> {
+    const { record, lesson } = run;
+    let from = part.from;
+    let failures = 0;
+    while (from <= part.to && failures < PART_ATTEMPTS && !run.abort.signal.aborted) {
+      const { next, error } = await this.extract(run, part, lineRange(lesson.lines, from, part.to));
+      this.flush(run);
+      if (next > from) {
+        this.markRead(run, part, lineRange(lesson.lines, from, next - 1));
+        from = next;
+        failures = 0;
+      }
+      if (!error || run.abort.signal.aborted) continue;
+      failures += 1;
+      this.logger.warn(`Extraction stopped at line ${from}: ${error.message}`);
+      this.stopIfFatal(run, error);
     }
-
-    record.doneChunks += 1;
-    this.announceFindings(run, lesson, lens, findings);
-    await Promise.allSettled([
-      this.explain(run, lesson, language, lens, findings),
-      this.recheck(run, lesson, language, lens, chunk, findings),
-    ]);
+    if (from > part.to) record.doneChunks += 1;
+    else if (!run.abort.signal.aborted || record.error) record.failedChunks += 1;
+    this.persistRun(run);
+    this.emit(run, { type: 'progress', run: record });
   }
 
   /** A used-up quota or a missing sign-in fails every later request too, so the run stops at once. */
@@ -381,85 +447,153 @@ export class LensService {
     run.abort.abort();
   }
 
-  private announceFindings(run: ActiveRun, lesson: LessonContext, lens: LensDefinition, findings: LensFinding[]): void {
-    run.record.itemCount += findings.length;
-    this.persistRun(run);
-    this.emit(run, {
-      type: 'findings', run: run.record, lensId: lens.id, findings, coverage: this.coverageOf(lesson, lens),
-    });
-  }
-
-  private async detect(
-    run: ActiveRun,
-    lesson: LessonContext,
-    lens: LensDefinition,
-    chunk: LineChunk,
-    known: LensFinding[] = [],
-  ): Promise<LensFinding[]> {
-    const lineNumber = (f: LensFinding) =>
-      lesson.lines.findIndex((l, i) => i >= chunk.from && l.startMs === f.lineStartMs) - chunk.from + 1;
-    const prompt = buildDetectPrompt(
-      lens, lesson.lines, chunk, known.map((f) => ({ line: lineNumber(f), quote: f.quote })),
-    );
-
-    let lastError: unknown;
-    for (let attempt = 0; attempt < CHUNK_ATTEMPTS; attempt++) {
-      try {
-        const reply = await this.ask(run.userId, prompt, 'lenses:detect', run.abort.signal);
-        if (!Array.isArray(reply.m)) throw new Error('The model reply had no match list.');
-        return dropOverlaps(this.groundMatches(reply.m, lesson.lines, lens, chunk), known);
-      } catch (err: any) {
-        lastError = err;
-        if (run.abort.signal.aborted || FATAL_AI_ERROR.test(err?.message || '')) break;
+  private markRead(run: ActiveRun, part: RunPart, range: LineChunk): void {
+    const { lesson, record } = run;
+    try {
+      for (const lens of part.lenses) {
+        this.repo.saveCoverage(lesson, {
+          startMs: range.startMs, endMs: range.endMs, lensId: lens.id, revision: lens.revision, stamp: lesson.stamp,
+        });
       }
+    } catch (err: any) {
+      // The lesson was deleted while it was being read; there is nothing left to mark.
+      return this.logger.debug(`Range not saved: ${err?.message || err}`);
     }
-    throw lastError;
+    this.noteProgress(run, part, range.to);
+    this.emit(run, { type: 'coverage', run: record, coverage: part.lenses.flatMap((lens) => this.coverageOf(lesson, lens)) });
   }
 
-  /** Only wording that really exists on the referenced line survives, timed from its own words. */
-  private groundMatches(matches: any[], lines: LensLine[], lens: LensDefinition, chunk: LineChunk): LensFinding[] {
-    const findings: LensFinding[] = [];
-    for (const match of matches) {
-      const index = chunk.from + Number(match?.i) - 1;
-      if (!(index >= chunk.from && index <= chunk.to)) continue;
-      const line = lines[index];
-      const span = groundQuote(line, String(match.q || ''), Number(match.o) || 1);
-      const termKey = span ? toTermKey(span.quote) : '';
-      if (!span || !termKey) continue;
-      const register = String(match.r || '').toLowerCase() as LensRegister;
-      findings.push({
-        id: uuidv4(),
-        lensId: lens.id,
-        termKey,
-        quote: span.quote,
-        kind: String(match.k || '').trim().toLowerCase().slice(0, 32),
-        cefr: normalizeCefrTag(match.l),
-        register: REGISTERS.includes(register) ? register : 'neutral',
-        startMs: span.startMs,
-        endMs: span.endMs,
-        lineText: line.text,
-        lineStartMs: line.startMs,
-        lineEndMs: line.endMs,
-      });
-    }
-    return findings;
+  private noteProgress(run: ActiveRun, part: RunPart, line: number): void {
+    run.linesRead.set(part, Math.max(run.linesRead.get(part) || 0, line - part.from + 1));
+    const read = [...run.linesRead.values()].reduce((sum, n) => sum + n, 0);
+    run.record.progress = Math.min(1, read / Math.max(1, run.linesTotal));
   }
 
-  /** A second reader looks for misses in the background; the first results are already on screen. */
-  private async recheck(
+  /**
+   * One request for these lines and all sections of the part. Items are taken out of the answer while it is being
+   * written. `next` is the first line that was not finished.
+   */
+  private async extract(
     run: ActiveRun,
-    lesson: LessonContext,
-    language: ResolvedLanguage,
-    lens: LensDefinition,
-    chunk: LineChunk,
-    findings: LensFinding[],
-  ): Promise<void> {
-    if (run.depth !== 'thorough' || !findings.length) return;
-    const extra = await this.pool.run(LensTaskPriority.Recheck, () => this.detect(run, lesson, lens, chunk, findings));
-    if (!extra.length) return;
-    this.repo.addFindings(lesson, lens.revision, extra);
-    this.announceFindings(run, lesson, lens, extra);
-    await this.explain(run, lesson, language, lens, extra);
+    part: RunPart,
+    range: LineChunk,
+    found?: LensFinding[],
+  ): Promise<{ next: number; error?: Error }> {
+    const { lesson, language } = run;
+    const lineOf = (f: LensFinding) => lesson.lines.findIndex((l, i) => i >= range.from && l.startMs === f.lineStartMs) - range.from + 1;
+    const prompt = buildExtractPrompt({
+      lenses: part.lenses, lines: lesson.lines, ref: range, language, videoTitle: lesson.title,
+      ...this.alreadyCollected(run, part, range),
+      found: found?.map((f) => ({ line: lineOf(f), quote: f.quote })),
+    });
+
+    let next = range.from;
+    const take = (items: any[]) => {
+      for (const item of items) {
+        const index = range.from + Number(item?.i) - 1;
+        if (!(index >= range.from && index <= range.to)) continue;
+        next = Math.max(next, index);
+        this.accept(run, part, index, item);
+      }
+      if (items.length && !found) this.noteProgress(run, part, next - 1);
+    };
+    try {
+      let list = new JsonItemStream();
+      const answer = await this.chat(run.userId, prompt, 'lenses:extract', run.abort.signal, (chunk) => take(list.push(chunk)));
+      if (!list.started) {
+        // This engine answers in one piece.
+        list = new JsonItemStream();
+        take(list.push(answer));
+      }
+      if (!list.started) throw new Error('The model reply had no item list.');
+      if (!list.complete) throw new Error('The answer stopped early.');
+      return { next: range.to + 1 };
+    } catch (error: any) {
+      return { next, error };
+    }
+  }
+
+  /** Expressions of these lines that need no new card, or belong to a section outside this request. */
+  private alreadyCollected(run: ActiveRun, part: RunPart, range: LineChunk) {
+    const text = ` ${toTermKey(run.lesson.lines.slice(range.from, range.to + 1).map((l) => l.text).join(' '))} `;
+    const explained: Array<{ lensId: string; quote: string }> = [];
+    const skip: string[] = [];
+    for (const [termKey, { lensId, quote }] of run.terms) {
+      if (!text.includes(` ${termKey} `)) continue;
+      if (!part.lenses.some((lens) => lens.id === lensId)) skip.push(quote);
+      else if (run.explained.has(cardId({ lensId, termKey }))) explained.push({ lensId, quote });
+    }
+    return { explained: explained.slice(0, MAX_LISTED_TERMS), skip: skip.slice(0, MAX_LISTED_TERMS) };
+  }
+
+  /** Only wording that really exists on its line survives, once, timed from its own words. */
+  private accept(run: ActiveRun, part: RunPart, index: number, item: any): void {
+    const line = run.lesson.lines[index];
+    const code = String(item.s || '').trim().toUpperCase();
+    const section = part.lenses.find((_lens, i) => sectionCode(i) === code) || (part.lenses.length === 1 ? part.lenses[0] : undefined);
+    if (!section) return;
+
+    const quote = String(item.q || '');
+    const asked = Number(item.n) || 0;
+    let finding: LensFinding | null = null;
+    // Without a number it is the first mention on the line that is not taken yet.
+    for (let nth = asked || 1, before = -1; !finding; nth++) {
+      const span = groundQuote(line, quote, nth);
+      const termKey = span ? toTermKey(span.quote) : '';
+      if (!span || !termKey || span.startMs === before) return;
+      const known = run.terms.get(termKey);
+      const lensId = known?.lensId ?? section.id;
+      if (!part.lenses.some((lens) => lens.id === lensId)) return;
+      const register = String(item.r || '').toLowerCase() as LensRegister;
+      const candidate: LensFinding = {
+        id: uuidv4(), lensId, termKey, quote: span.quote,
+        kind: String(item.k || known?.kind || '').trim().toLowerCase().slice(0, 32),
+        cefr: normalizeCefrTag(item.l) || known?.cefr || '',
+        register: REGISTERS.includes(register) ? register : known?.register || 'neutral',
+        startMs: span.startMs, endMs: span.endMs,
+        lineText: line.text, lineStartMs: line.startMs, lineEndMs: line.endMs,
+      };
+      if (run.claims.claim(candidate)) finding = candidate;
+      else if (asked) return;
+      before = span.startMs;
+    }
+
+    if (!run.terms.has(finding.termKey)) {
+      run.terms.set(finding.termKey, knownTerm(finding));
+      run.record.itemCount += 1;
+    }
+    run.found.push(finding);
+    run.outbox.findings.push(finding);
+    const card = run.explained.has(cardId(finding)) ? null : toCard(item, finding, run.language.tag);
+    if (card) {
+      run.explained.add(cardId(card));
+      run.outbox.cards.push(card);
+    }
+    run.outbox.timer ??= setTimeout(() => this.flush(run), FLUSH_MS);
+  }
+
+  /** Saves and shows what has arrived since the last time. */
+  private flush(run: ActiveRun): void {
+    const { findings, cards, timer } = run.outbox;
+    if (timer) clearTimeout(timer);
+    run.outbox = { findings: [], cards: [], timer: null };
+    if (!findings.length && !cards.length) return;
+    try {
+      this.repo.saveItems(run.lesson, run.revisions, findings, cards);
+    } catch (err: any) {
+      return this.logger.debug(`Items not saved: ${err?.message || err}`);
+    }
+    this.emit(run, { type: 'items', run: run.record, findings, cards });
+  }
+
+  /** A second reader looks for misses; the first results are already on screen. */
+  private async review(run: ActiveRun, part: RunPart): Promise<void> {
+    if (run.depth !== 'thorough' || run.abort.signal.aborted) return;
+    const found = run.found.filter((f) => f.startMs >= part.startMs && f.startMs < part.endMs);
+    if (!found.length) return;
+    const { error } = await this.pool.run(LensTaskPriority.Review, () => this.extract(run, part, part, found));
+    this.flush(run);
+    if (error && !run.abort.signal.aborted) this.stopIfFatal(run, error);
   }
 
   /* ---- Explanation cards ---- */
@@ -473,25 +607,21 @@ export class LensService {
     languageTag?: string,
   ): Promise<LensCard[]> {
     const lesson = this.loadLesson(userId, lessonId);
-    const lens = this.requireLens(userId, lensId);
+    this.requireLens(userId, lensId);
     const language = getLanguage(languageTag);
     const wanted = new Set(termKeys.slice(0, 80));
     const findings = this.repo.listFindings(lesson).filter((f) => f.lensId === lensId && wanted.has(f.termKey));
-    const failure = await this.writeCards(lesson, language, lens, findings, LensTaskPriority.Interactive);
+    const failure = await this.writeCards(lesson, language, findings);
     if (failure) throw failure;
     return this.repo.listCards(lesson, language.tag).filter((c) => c.lensId === lensId && wanted.has(c.termKey));
   }
 
-  private async explain(
-    run: ActiveRun,
-    lesson: LessonContext,
-    language: ResolvedLanguage,
-    lens: LensDefinition,
-    findings: LensFinding[],
-  ): Promise<void> {
-    const failure = await this.writeCards(
-      lesson, language, lens, findings, LensTaskPriority.Explain, run.abort.signal,
-      (cards) => this.emit(run, { type: 'cards', cards }),
+  /** Cards the extraction left out, if any, are written together in one last request. */
+  private async explainLeftovers(run: ActiveRun): Promise<void> {
+    const missing = run.found.filter((f) => !run.explained.has(cardId(f)));
+    if (!missing.length || run.abort.signal.aborted) return;
+    const failure = await this.writeCards(run.lesson, run.language, missing, run.abort.signal, (cards) =>
+      this.emit(run, { type: 'items', run: run.record, findings: [], cards }),
     );
     if (failure) this.stopIfFatal(run, failure);
   }
@@ -500,77 +630,73 @@ export class LensService {
   private async writeCards(
     lesson: LessonContext,
     language: ResolvedLanguage,
-    lens: LensDefinition,
     findings: LensFinding[],
-    priority: LensTaskPriority,
     signal?: AbortSignal,
     onCards?: (cards: LensCard[]) => void,
   ): Promise<Error | null> {
-    const cardKey = (termKey: string) => [lesson.userId, lesson.lessonId, lens.id, language.tag, termKey].join('|');
-    const existing = new Set(
-      this.repo.listCards(lesson, language.tag).filter((c) => c.lensId === lens.id).map((c) => c.termKey),
-    );
-    const terms = new Map<string, CardRequestTerm>();
+    const pendingKey = (f: LensFinding) => [lesson.userId, lesson.lessonId, language.tag, cardId(f)].join('|');
+    const existing = new Set(this.repo.listCards(lesson, language.tag).map(cardId));
+    const terms = new Map<string, LensFinding>();
     const waiting: Promise<void>[] = [];
     for (const f of findings) {
-      if (existing.has(f.termKey) || terms.has(f.termKey)) continue;
-      const inFlight = this.pendingCards.get(cardKey(f.termKey));
+      if (existing.has(cardId(f)) || terms.has(cardId(f))) continue;
+      const inFlight = this.pendingCards.get(pendingKey(f));
       if (inFlight) waiting.push(inFlight);
-      else terms.set(f.termKey, { termKey: f.termKey, quote: f.quote, kind: f.kind || lens.name, lineText: f.lineText });
+      else terms.set(cardId(f), f);
     }
 
-    const batches = splitEvery([...terms.values()], itemsPerRequest(CARDS_PER_REQUEST, OUTPUT_TOKENS_PER_CARD, this.ai.workLimits(lesson.userId, 'lenses:cards'))).map((batch) => {
+    const size = itemsPerRequest(CARDS_PER_REQUEST, OUTPUT_TOKENS_PER_CARD, this.ai.workLimits(lesson.userId, 'lenses:cards'));
+    const batches = splitEvery([...terms.values()], size).map((batch) => {
       const job = this.pool
-        .run(priority, () => this.requestCards(lesson, language, lens, batch, signal))
+        .run(LensTaskPriority.Interactive, () => this.requestCards(lesson, language, batch, signal))
         .then((cards) => {
           this.repo.saveCards(lesson, cards);
           onCards?.(cards);
         })
-        .finally(() => batch.forEach((term) => this.pendingCards.delete(cardKey(term.termKey))));
-      batch.forEach((term) => this.pendingCards.set(cardKey(term.termKey), job));
+        .finally(() => batch.forEach((f) => this.pendingCards.delete(pendingKey(f))));
+      batch.forEach((f) => this.pendingCards.set(pendingKey(f), job));
       return job;
     });
     const results = await Promise.allSettled([...batches, ...waiting]);
     const failure = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
     if (!failure || signal?.aborted) return null;
-    this.logger.warn(`Cards for ${lens.id} failed: ${failure.reason?.message || failure.reason}`);
+    this.logger.warn(`Cards failed: ${failure.reason?.message || failure.reason}`);
     return failure.reason;
   }
 
   private async requestCards(
     lesson: LessonContext,
     language: ResolvedLanguage,
-    lens: LensDefinition,
-    batch: CardRequestTerm[],
+    batch: LensFinding[],
     signal?: AbortSignal,
   ): Promise<LensCard[]> {
-    const reply = await this.ask(
-      lesson.userId, buildCardsPrompt(lens, batch, language, lesson.title), 'lenses:cards', signal,
-    );
-    const text = (value: unknown, max = 400) => String(value ?? '').trim().slice(0, max);
+    const terms: CardRequestTerm[] = batch.map((f) => ({ termKey: f.termKey, quote: f.quote, kind: f.kind || 'phrase', lineText: f.lineText }));
+    const reply = await this.ask(lesson.userId, buildCardsPrompt(terms, language, lesson.title), 'lenses:cards', signal);
     return (Array.isArray(reply.cards) ? reply.cards : []).flatMap((raw: any): LensCard[] => {
-      const term = batch[Number(raw?.n) - 1];
-      if (!term || !text(raw.meaning)) return [];
-      return [{
-        lensId: lens.id,
-        termKey: term.termKey,
-        language: language.tag,
-        meaning: text(raw.meaning),
-        gloss: text(raw.gloss),
-        explanation: text(raw.explain, 600),
-        ipa: text(raw.ipa, 160),
-        spokenForm: text(raw.say, 160),
-        soundTip: text(raw.tip),
-        example: text(raw.ex),
-        exampleGloss: text(raw.exg),
-        alternatives: (Array.isArray(raw.alt) ? raw.alt : []).map((a: unknown) => text(a, 120)).filter(Boolean).slice(0, 3),
-      }];
+      const finding = batch[Number(raw?.n) - 1];
+      const card = finding && toCard(raw, finding, language.tag);
+      return card ? [card] : [];
     });
   }
 
   /* ---- Plumbing ---- */
 
   private async ask(userId: string, prompt: PromptPair, feature: string, signal?: AbortSignal): Promise<any> {
+    const answer = await this.chat(userId, prompt, feature, signal);
+    try {
+      return parseModelJsonObject(answer);
+    } catch (err: any) {
+      throw new ServiceUnavailableException(err.message);
+    }
+  }
+
+  private async chat(
+    userId: string,
+    prompt: PromptPair,
+    feature: string,
+    signal?: AbortSignal,
+    onDelta?: (chunk: string) => void,
+  ): Promise<string> {
     try {
       const response = await this.ai.executeChat(userId, {
         systemPrompt: prompt.system,
@@ -580,8 +706,9 @@ export class LensService {
         timeoutMs: REQUEST_TIMEOUT_MS,
         signal,
         feature,
+        onDelta,
       });
-      return parseModelJsonObject(response.content);
+      return response.content;
     } catch (err: any) {
       throw Object.assign(new ServiceUnavailableException(String(err?.message || 'The AI engine did not answer.').slice(0, 240)), { aiCode: err?.aiCode });
     }
@@ -603,6 +730,28 @@ export class LensService {
 
 function lineKey(lesson: LessonContext, lens: LensDefinition, line: LensLine): string {
   return [lesson.userId, lesson.lessonId, lens.id, lens.revision, line.startMs].join('|');
+}
+
+const cardId = ({ lensId, termKey }: { lensId: string; termKey: string }): string => `${lensId}|${termKey}`;
+
+const knownTerm = ({ lensId, quote, kind, cefr, register }: LensFinding): KnownTerm => ({ lensId, quote, kind, cefr, register });
+
+/** Null when the model gave no explanation, as for a repeat. */
+function toCard(raw: any, { lensId, termKey }: LensFinding, language: string): LensCard | null {
+  const text = (value: unknown, max = 400) => String(value ?? '').trim().slice(0, max);
+  if (!text(raw.m)) return null;
+  return {
+    lensId, termKey, language,
+    meaning: text(raw.m),
+    gloss: text(raw.g),
+    explanation: text(raw.e, 600),
+    ipa: text(raw.p, 160),
+    spokenForm: text(raw.y, 160),
+    soundTip: text(raw.t),
+    example: text(raw.x),
+    exampleGloss: text(raw.z),
+    alternatives: (Array.isArray(raw.a) ? raw.a : []).map((a: unknown) => text(a, 120)).filter(Boolean).slice(0, 3),
+  };
 }
 
 /** Full grammatical sentences with word timing, whichever transcript version the lesson has. */

@@ -55,11 +55,24 @@ const GENERATION = { items: [
   expression('it slipped my mind', 'I forgot', '/ɪt slɪpt maɪ maɪnd/'),
 ] };
 
+/** Explains a few words of every numbered transcript line under the first section, as the extraction prompt asks. */
+function lensItems(text) {
+  const lines = [...text.matchAll(/\\n\[(\d+)\] (.*?)(?=\\n)/g)].map((m) => ({ i: Number(m[1]), words: m[2].replace(/\\"/g, '').split(/\s+/) }));
+  const sections = [...text.matchAll(/\\n\[([A-Z]+)\] /g)].map((m) => m[1]);
+  const items = lines.filter(({ words }) => words.length > 2).map(({ i, words }, n) => ({
+    i, s: sections[n % sections.length] || 'A', q: words.slice(0, 3).join(' ').replace(/[.,?!]+$/, ''), k: 'phrase', l: ['A2', 'B1', 'B2', 'C1'][n % 4], r: 'casual',
+    m: 'what the speaker says here', g: 'معنى العبارة', e: 'بيستخدمها المتكلم هنا بشكل طبيعي في الكلام اليومي.', p: '/ɪn ðə moʊmənt/', y: 'in thuh MOH-munt',
+    t: 'وصّل الكلمات ببعض.', x: 'I said it the same way yesterday.', z: 'قلتها بنفس الطريقة امبارح.', a: ['another way', 'one more way'],
+  }));
+  return JSON.stringify({ items });
+}
+
 function answerFor(body) {
   const text = JSON.stringify(body);
+  if (/American English video transcripts into study items/.test(text)) return lensItems(text);
   if (/spoken American English dialogue lesson for/.test(text)) return JSON.stringify(DIALOGUE);
-  if (/Anything to Phrases/.test(text)) return JSON.stringify(EXTRACTION);
-  if (/REUSABLE PATTERN LAW/.test(text)) return JSON.stringify(GENERATION);
+  if (/study guide of American English/.test(text)) return JSON.stringify(EXTRACTION);
+  if (/REUSABLE FRAMES/.test(text)) return JSON.stringify(GENERATION);
   if (/OUTPUT FORMAT REQUIREMENT/.test(text)) return '{"ok":true,"answer":"mock"}';
   return 'Hello from the mock provider.';
 }

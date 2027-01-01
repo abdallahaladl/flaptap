@@ -21,11 +21,12 @@ const {
   computeTokenSignature,
   LearningDeduplicationIndex,
 } = require(path.join(distDir, 'modules/learning-library/utils/lexical-dedup.util.js'));
-const {
-  extractCompletedItemsSince,
-  parseLearningGenerationResponse,
-} = require(
+const { parseLearningGenerationResponse } = require(
   path.join(distDir, 'modules/learning-library/utils/json-salvage.util.js'),
+);
+const { JsonItemStream } = require(path.join(distDir, 'core/ai/json-item-stream.js'));
+const { readGeneratedItem } = require(
+  path.join(distDir, 'modules/learning-library/domains/base-learning-domain.strategy.js'),
 );
 const { LearningDomainRegistry } = require(
   path.join(distDir, 'modules/learning-library/domains/learning-domain.registry.js'),
@@ -138,15 +139,21 @@ async function run() {
 
   // Incremental streaming extraction test
   const part1 = '{"items":[{"expression":"bet","coreMeaning":"Agreement","examples":[{"sentence":"Bet, see you at five."}]}';
-  const inc1 = extractCompletedItemsSince(part1, 0);
-  const part2 = part1 + ',{"expression":"say less","coreMeaning":"Got it immediately","examples":[]}]}';
-  const inc2 = extractCompletedItemsSince(part2, inc1.nextIndex);
+  const stream = new JsonItemStream();
+  const inc1 = stream.push(part1);
+  const inc2 = stream.push(',{"expression":"say less","coreMeaning":"Got it immediately","examples":[]}]}');
   check(
-    inc1.items.length === 1 &&
-      inc1.items[0].expression === 'bet' &&
-      inc2.items.length === 1 &&
-      inc2.items[0].expression === 'say less',
-    'extractCompletedItemsSince streams completed items incrementally without duplicates',
+    inc1.length === 1 && inc1[0].expression === 'bet' && inc2.length === 1 && inc2[0].expression === 'say less' && stream.complete,
+    'Completed items are read out of a streaming answer once each',
+  );
+  const short = readGeneratedItem({
+    expr: 'run [X] against [Y]', slots: [{ x: 'X', r: 'the change', e: 'the migration' }], loc: 'جرّب [X] على [Y]', cat: 'modern_slang',
+    mean: 'Test it there', stiff: 'perform a test', vars: ['a'], uses: [{ p: 'p', m: 'm', e: 'e', z: 'z' }], ex: [{ w: 'Standup', s: 'Run it.', z: 'جربها', n: 'n' }],
+  });
+  check(
+    short.expression === 'run [X] against [Y]' && short.patternSlots[0].role === 'the change' && short.coreMeaning === 'Test it there' &&
+      short.usagePatterns[0].exampleTranslation === 'z' && short.examples[0].speakerContext === 'Standup' && short.examples[0].translation === 'جربها',
+    'The short field names of the answer become the stored ones',
   );
 
   // ---------------------------------------------------------------------------
@@ -194,10 +201,11 @@ async function run() {
   };
   const patternPrompts = nae.buildGenerationPrompts(patternCtx);
   check(
-    patternPrompts.systemPrompt.includes('REUSABLE PATTERN LAW') &&
+    patternPrompts.systemPrompt.includes('REUSABLE FRAMES') &&
       patternPrompts.userPrompt.includes('Egyptian Arabic') &&
-      patternPrompts.userPrompt.includes('standalone equivalent of ONLY the expression/term itself') &&
-      patternPrompts.userPrompt.includes('never add or drop a slot'),
+      /for the expression itself, with the same slots/.test(patternPrompts.systemPrompt) &&
+      /one category, the one that describes it best/.test(patternPrompts.systemPrompt) &&
+      patternPrompts.systemPrompt.length + patternPrompts.userPrompt.length < 7000,
     'Prompt enforces reusable slot frames and expression-level Egyptian Arabic translation',
   );
 
@@ -540,7 +548,7 @@ async function run() {
     `Batch 2 injected exclusion list, blocked ${gen2.skippedDuplicatesCount} duplicates, and topped up via pass 3 to deliver 2 unique new items`,
   );
 
-  // Batch 3: Parallel sharded streaming test (count=8 -> 2 concurrent 4-item chunks + SSE callbacks)
+  // Batch 3: a longer batch is shared out (count=8 -> 2 concurrent 4-item requests + SSE callbacks)
   let startedEvent = null;
   const chunkEvents = [];
   const gen3 = await service.generateItems(
@@ -634,11 +642,10 @@ async function run() {
     workLimits: () => ({ parallel: 4, scarce: false }),
     activeEngine: () => ({ id: 'antigravity', name: 'Google Antigravity', model: 'gemini-4-hydrogen-medium', effort: 'medium' }),
     executeChat: async (_userId, req) => {
-      const askMatch = /Return exactly (\d+) complete objects/.exec(req.userPrompt || '');
+      const askMatch = /Write exactly (\d+) /.exec(req.userPrompt || '');
       const ask = Number(askMatch?.[1]) || 1;
       budgetPrompts.push({ usr: req.userPrompt, maxTokens: Number(req.maxTokens) || 0 });
-      // First two shards under-deliver (2 items instead of 5/2), simulating a
-      // reasoning model that truncated its JSON at the old 4096 token ceiling.
+      // The first two requests deliver 2 items each, as a model does that runs out of ideas.
       const yielded = budgetPrompts.length <= 2 ? Math.min(ask, 2) : ask;
       const offset = budgetPrompts.length * 10;
       return {
@@ -693,7 +700,7 @@ async function run() {
   );
   check(
     budgetPrompts.every((p) => {
-      const ask = Number(/Return exactly (\d+) complete objects/.exec(p.usr)?.[1]) || 1;
+      const ask = Number(/Write exactly (\d+) /.exec(p.usr)?.[1]) || 1;
       return p.maxTokens >= ask * 600 && p.maxTokens >= 4096;
     }),
     `Every pass sends a reasoning-aware output budget (min=${Math.min(
@@ -701,9 +708,8 @@ async function run() {
     )} tokens)`,
   );
   check(
-    budgetPrompts[0].usr.includes('array length') &&
-      budgetPrompts[0].usr.includes('Return exactly'),
-    'Prompt carries the hard count contract (exact array length)',
+    /^Write exactly \d+ /.test(budgetPrompts[0].usr),
+    'Prompt carries the exact number of items',
   );
 
   sqlite.onModuleDestroy();

@@ -19,7 +19,6 @@
     ready: false,
     lenses: [],
     colors: [],
-    requestMs: { standard: 300000, thorough: 100000 },
     findings: [],
     cards: new Map(),
     coverage: new Map(),
@@ -109,10 +108,9 @@
     await refresh();
   }
 
-  function applyLibrary({ lenses, colors, requestMs }) {
+  function applyLibrary({ lenses, colors }) {
     state.lenses = lenses;
     if (colors) state.colors = colors;
-    if (requestMs) state.requestMs = requestMs;
     emit('library');
   }
 
@@ -122,11 +120,7 @@
     if (state.lessonId !== lessonId) return;
     state.findings = data.findings.sort(byTime);
     state.cards = new Map(data.cards.map((c) => [cardKey(c.lensId, c.termKey), c]));
-    state.coverage = new Map();
-    data.coverage.forEach(({ lensId, startMs, endMs }) => {
-      if (!state.coverage.has(lensId)) state.coverage.set(lensId, []);
-      state.coverage.get(lensId).push({ startMs, endMs });
-    });
+    state.coverage = Map.groupBy(data.coverage, (c) => c.lensId);
     state.known = new Set(data.knownTerms);
     state.runs = data.runs;
     state.ready = true;
@@ -150,6 +144,9 @@
     follow(run);
     return run;
   }
+
+  /** What a run with these choices would send and find. Nothing is sent to the AI. */
+  const estimateRun = (choice) => request('POST', `${lessonPath()}/estimate`, choice);
 
   function cancelRun() {
     if (!state.activeRun) return Promise.resolve();
@@ -204,21 +201,21 @@
 
   function applyRunEvent(event) {
     if (event.run) state.activeRun = event.run;
-    if (event.type === 'findings') {
-      const seen = new Set(state.findings.map((f) => f.id));
-      state.findings = [...state.findings, ...event.findings.filter((f) => !seen.has(f.id))].sort(byTime);
-      state.coverage.set(event.lensId, event.coverage);
-      emit('findings');
-    }
-    if (event.type === 'cards') {
+    if (event.type === 'items') {
       event.cards.forEach((c) => state.cards.set(cardKey(c.lensId, c.termKey), c));
-      emit('cards');
+      const seen = new Set(state.findings.map((f) => f.id));
+      const fresh = event.findings.filter((f) => !seen.has(f.id));
+      if (fresh.length) state.findings = [...state.findings, ...fresh].sort(byTime);
+      emit(fresh.length ? 'findings' : 'cards');
+    }
+    if (event.type === 'coverage') {
+      Map.groupBy(event.coverage, (c) => c.lensId).forEach((ranges, lensId) => state.coverage.set(lensId, ranges));
     }
     emit('run');
   }
 
   function announce(run) {
-    const count = `${run.itemCount} ${run.itemCount === 1 ? 'mention' : 'mentions'}`;
+    const count = `${run.itemCount} ${run.itemCount === 1 ? 'item' : 'items'}`;
     const messages = {
       completed: `Extraction finished: ${count} found.`,
       cancelled: `Extraction stopped. ${count} kept.`,
@@ -398,7 +395,7 @@
 
   window.FlaptapLensStore = {
     setPref, progress, inkOn, lensStyle,
-    LEVELS, REGISTERS, state, subscribe, openLesson, refresh, startRun, cancelRun, friendlyError,
+    LEVELS, REGISTERS, state, subscribe, openLesson, refresh, startRun, estimateRun, cancelRun, friendlyError,
     getCard, loadCard, setKnown, removeFinding, clearLens, compileIdea, saveLens, removeLens,
     getLens, getVisible, groupItems, countsByLens, countOption, updateView, toggleView, uncoveredMs,
   };

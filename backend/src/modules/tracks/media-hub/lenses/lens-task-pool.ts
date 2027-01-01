@@ -1,8 +1,7 @@
 export enum LensTaskPriority {
   Interactive = 0,
-  Detect = 1,
-  Explain = 2,
-  Recheck = 3,
+  Extract = 1,
+  Review = 2,
 }
 
 interface QueuedTask {

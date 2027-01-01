@@ -29,7 +29,7 @@
     const { view, activeRun, lenses } = store.state;
     const extract = el('studio-extract-btn');
     extract.toggleAttribute('data-busy', Boolean(activeRun));
-    if (activeRun) extract.style.setProperty('--done', String((activeRun.doneChunks + activeRun.failedChunks) / Math.max(1, activeRun.totalChunks)));
+    if (activeRun) extract.style.setProperty('--done', String(activeRun.progress || 0));
     const withResults = lenses.filter((l) => counts.has(l.id));
     const filters = view.levels.size + view.registers.size + (view.hideKnown ? 1 : 0);
     rail.hidden = !store.state.ready;
@@ -68,13 +68,12 @@
   }
 
   function renderProgress(run) {
-    const done = run.doneChunks + run.failedChunks;
-    const label = done < run.totalChunks ? `Reading ${done}/${run.totalChunks}` : 'Writing explanations';
+    const percent = Math.round((run.progress || 0) * 100);
     return `
-      <div class="lens-progress" role="status" style="--done:${Math.round((done / Math.max(1, run.totalChunks)) * 100)}%">
+      <div class="lens-progress" role="status" style="--done:${percent}%">
         <span class="lens-spinner" aria-hidden="true"></span>
-        <span class="ltr-num">${label} · ${run.itemCount} ${run.itemCount === 1 ? 'mention' : 'mentions'}</span>
-        <button type="button" class="li-icon" data-rail="cancel" title="Stop. Finished parts are kept." aria-label="Stop extracting">${icon('square')}</button>
+        <span class="ltr-num">${run.itemCount ? `${run.itemCount} ${run.itemCount === 1 ? 'item' : 'items'} · ${percent}%` : 'Reading'}</span>
+        <button type="button" class="li-icon" data-rail="cancel" title="Stop. What was found is kept." aria-label="Stop extracting">${icon('square')}</button>
       </div>`;
   }
 

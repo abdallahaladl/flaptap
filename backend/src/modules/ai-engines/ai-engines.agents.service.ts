@@ -351,7 +351,7 @@ export class AiAgentsService {
     }
     let gate = this.gates.get(kind);
     if (!gate) this.gates.set(kind, (gate = new Gate()));
-    return gate.run(Number(opts.settings.maxParallel) || 3, req.signal, async () => {
+    return gate.run(Number(opts.settings.maxParallel) || 6, req.signal, async () => {
       const startedAt = Date.now();
       const scratch = fs.mkdtempSync(path.join(this.workDir(kind), 'run-'));
       try {

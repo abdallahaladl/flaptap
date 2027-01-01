@@ -5,8 +5,8 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { parseModelJsonObject } from '../../../core/ai/parse-json.util';
-import { isHopeless, runBatches } from '../../../core/ai/request-planner';
+import { JsonItemStream } from '../../../core/ai/json-item-stream';
+import { isHopeless, partsFor, runBatches } from '../../../core/ai/request-planner';
 import { WordDefinitionResponse, WordLookupService } from '../../../core/ai/word-lookup.service';
 import { DEFAULT_LANGUAGE } from '../../../core/ai/languages';
 import {
@@ -34,10 +34,9 @@ import { AntigravityService } from '../../antigravity/antigravity.service';
 export { WordDefinitionResponse };
 
 const ANALYSIS_VERSION = 3;
-const COACH_BATCH_SIZE = 90;
-const COACH_BATCH_WORD_CAP = 2200;
-const COACH_MAX_TOKENS = 16000;
-const COACH_RETRY_MAX_TOKENS = 24000;
+/** What the study items of one transcript word cost in the answer, measured on real lessons. */
+const COACH_TOKENS_PER_WORD = 9;
+const COACH_MAX_TOKENS = 24000;
 const COACH_TIMEOUT_MS = 180000;
 const MAX_FOCUS_TIPS = 4;
 const VALID_CEFR = new Set(['A1', 'A2', 'B1', 'B2', 'C1', 'C2']);
@@ -145,95 +144,83 @@ export class MediaHubAnalysisService {
     };
   }
 
-  private buildBatches(sentences: SentenceItem[]): SentenceItem[][] {
-    if (sentences.length === 0) return [];
-    const batches: SentenceItem[][] = [];
-    let current: SentenceItem[] = [];
-    let currentWords = 0;
-    for (const sent of sentences) {
-      const words = String(sent.text || '').trim().split(/\s+/).filter(Boolean).length;
-      if (
-        current.length > 0 &&
-        (current.length >= COACH_BATCH_SIZE || currentWords + words > COACH_BATCH_WORD_CAP)
-      ) {
-        batches.push(current);
-        current = [];
-        currentWords = 0;
-      }
-      current.push(sent);
-      currentWords += words;
+  /** Even parts of the transcript, cut between sentences. */
+  private buildBatches(sentences: SentenceItem[], parts: number): SentenceItem[][] {
+    const wordsIn = (sentence: SentenceItem) => String(sentence.text || '').split(/\s+/).filter(Boolean).length;
+    const share = sentences.reduce((sum, sentence) => sum + wordsIn(sentence), 0) / parts;
+    const batches: SentenceItem[][] = [[]];
+    let words = 0;
+    for (const sentence of sentences) {
+      if (words >= share * batches.length && batches.length < parts) batches.push([]);
+      batches[batches.length - 1].push(sentence);
+      words += wordsIn(sentence);
     }
-    if (current.length > 0) batches.push(current);
-    return batches;
+    return batches.filter((batch) => batch.length > 0);
   }
 
   private buildCoachSystemPrompt(): string {
     return [
-      'You are an elite American English curriculum architect and General American prosody analyst.',
-      'Transform the transcript into a comprehensive, subscription-grade English Study Guide for advanced fluency.',
+      'You write the study guide of an American English transcript for a learner who wants to understand and speak like a native. Lines are numbered.',
       '',
-      'GROUNDING (STRICT)',
-      '- Every "exactPhrase", "phrase", and "term" MUST appear verbatim (exact contiguous words) inside the referenced [sentenceIndex].',
-      '- "sentenceIndex" MUST be the exact numeric [index] of that sentence.',
+      'WHAT TO TAKE: everything worth studying, from A1 to C2, as one list in transcript order. Skip what teaches nothing.',
+      'Kinds "k":',
+      '- expressions: idiom, phrasal_verb, collocation, discourse_marker, slang, conversational_expression, pragmatics, pattern',
+      '- grammar: grammar_structure, sentence_pattern, clause_frame, tense_aspect, modal_nuance',
+      '- word: a valuable single word or tight compound',
+      '- sound: a stretch whose only lesson is how it is pronounced: reduction, linking, flap T, glottal stop, elision, assimilation, contrastive stress',
+      'Each stretch of words is listed once, under the kind that teaches most. Nothing that lies inside another item is listed again. An expression that also sounds reduced stays an expression and gets "s".',
       '',
-      'EXHAUSTIVE COVERAGE (NO SAMPLING)',
-      '- Cover every valuable learning item from A1 to C2 across all 4 arrays without padding or dropping gems:',
-      '  1. expressions: Idioms, phrasal verbs, natural collocations, slang, conversational openers/hedges, discourse markers, pragmatics/subtext, and native reactions. Include "patternFrame" when reusable (e.g., "keep notes on [someone/something]"), "spokenForm" if reduced, and "nativeContrast" (stiff/textbook phrasing vs natural American phrasing).',
-      '  2. grammarPatterns: Reusable spoken American grammar structures, clause frames, modal/aspect nuances, clefts, and high-utility sentence templates (with "patternFrame" using [X]/[Y] slots, "explanation", and "nativeContrast").',
-      '  3. vocabulary: High-value single words or tight compound terms with exact contextual sense, IPA, usageNote, and natural fresh example.',
-      '  4. connectedSpeech: Real spoken American reductions, C-V linking, flap-T /ɾ/, glottal stops, elision, assimilation, and contrastive stress. Include "spokenForm" (e.g., "back in the day -> back-in-thə-day"), "spokenIpa", "stressPattern", and concise articulatory "mechanics".',
+      'FIELDS (leave out any that does not apply)',
+      '- "i": line number. "q": the exact words, copied from that line.',
+      '- "c": A1 to C2. "m": the meaning here, or how the structure works, or for a sound what the mouth does; 16 words at most.',
+      '- "p": General American IPA between slashes, with primary stress. "s": how it sounds, respelled, when reduced. "f": a reusable frame with [X] and [Y].',
+      '- "r": casual, neutral, professional, slang or spoken. "n": when and with whom, or partner words, 14 words at most. "v": the stiff textbook way against the native one.',
+      '- "e": one natural new American sentence with it. Not for a sound.',
+      '- "w": part of speech, for a word. "h": name of the sound change, and "t": the phrase with the stressed syllables in CAPITALS, for a sound.',
       '',
-      'NO DUPLICATION ACROSS ARRAYS',
-      '- Emit each verbatim span ONCE in its highest-value category. Never emit a nested single word if already covered by an expression or grammarPattern.',
-      '- If an expression also has notable connected speech, keep it once in expressions and put its IPA + spokenForm there.',
-      '',
-      'CONCISE HIGH-DENSITY FIELDS',
-      '- IPA: General American /slashes/ with primary stress ˈ.',
-      '- Keep explanations crisp and immediately actionable (<=18 words per note).',
-      '- "example": one natural, vivid modern American English sentence.',
-      '',
-      'OUTPUT: one compact single-line JSON object only, no markdown fences, no commentary:',
-      '{"overview":{"summary":"1-2 sentences","speakerStyle":"3-6 words","cefrLevel":"A1|A2|B1|B2|C1|C2","focusTips":["tip 1","tip 2","tip 3"]},"connectedSpeech":[{"exactPhrase":"verbatim","spokenForm":"natural sound","spokenIpa":"/IPA/","phenomenon":"mechanism","mechanics":"articulation <=14w","stressPattern":"CAP stress","sentenceIndex":1}],"expressions":[{"phrase":"verbatim","category":"idiom|phrasal_verb|collocation|discourse_marker|slang|conversational_expression|pragmatics|pattern","cefr":"B2","meaning":"contextual sense","register":"casual|neutral|professional|slang|spoken","ipa":"/IPA/","spokenForm":"optional","patternFrame":"optional [X] frame","nativeContrast":"textbook vs native","usageNote":"when/tone <=16w","example":"fresh US sentence","sentenceIndex":1}],"grammarPatterns":[{"phrase":"verbatim","patternFrame":"reusable [X] template","category":"grammar_structure|sentence_pattern|clause_frame|tense_aspect|modal_nuance","cefr":"B2","explanation":"how it works <=16w","nativeContrast":"stiff vs native","ipa":"/IPA/","example":"fresh US sentence","sentenceIndex":1}],"vocabulary":[{"term":"verbatim","cefr":"B2","ipa":"/IPA/","partOfSpeech":"noun|verb|adjective|adverb|phrase","definition":"contextual sense","usageNote":"nuance/partner words","example":"fresh US sentence","sentenceIndex":1}]}',
+      'OUTPUT: minified JSON and nothing else. {"overview":{"summary":"1 or 2 sentences","speakerStyle":"3 to 6 words","cefrLevel":"B2","focusTips":["3 short tips"]},"items":[{"i":1,"q":"…","k":"…","c":"…","m":"…","p":"…","s":"…","f":"…","r":"…","n":"…","v":"…","e":"…","w":"…","h":"…","t":"…"}]}',
     ].join('\n');
   }
 
-  private buildCoachUserPrompt(
-    item: HistoryItem,
-    batch: SentenceItem[],
-    alreadyCovered: string[],
-  ): string {
-    const numberedLines = batch.map((sentence) => `[${sentence.index}] ${sentence.text}`).join('\n');
+  private buildCoachUserPrompt(item: HistoryItem, batch: SentenceItem[], first: boolean): string {
     return [
-      `Title: ${item.title || 'Spoken English Lesson'} | Speaker: ${item.creator || 'Speaker'} | Pace: ${item.pacingWpm || 150} WPM`,
-      alreadyCovered.length > 0
-        ? `Already covered (do not repeat or emit nested fragments): ${alreadyCovered.slice(-140).join(' | ')}`
-        : '',
-      '',
-      'Verbatim sentences:',
-      numberedLines,
-      '',
-      'Extract the complete Study Guide now. Compact single-line JSON only.',
+      `TITLE: ${item.title || 'Spoken English Lesson'}${item.creator ? ` · ${item.creator}` : ''}`,
+      first ? '' : 'This is a later part of the transcript: leave out "overview".',
+      'LINES:',
+      ...batch.map((sentence) => `${sentence.index} ${sentence.text}`),
     ]
       .filter(Boolean)
       .join('\n');
   }
 
-  private async requestCoachRaw(
-    systemPrompt: string,
-    userPrompt: string,
-    options: CoachAnalysisOptions,
-    maxTokens: number,
-  ): Promise<{ content: string; modelUsed: string; effortUsed: string }> {
-    const response = await this.ai.executeChat(options.userId, {
-      systemPrompt,
-      userPrompt,
-      temperature: 0.2,
-      maxTokens,
-      timeoutMs: COACH_TIMEOUT_MS,
-      json: true,
-      feature: 'media-hub:coach',
-    });
-    return { content: response.content, modelUsed: response.modelUsed, effortUsed: response.effortUsed || '' };
+  /** Turns the one short list of the answer into the four lists a lesson stores. */
+  private readCoachAnswer(content: string): any {
+    const lists: any = { overview: null, connectedSpeech: [], expressions: [], grammarPatterns: [], vocabulary: [] };
+    const items = new JsonItemStream().push(content);
+    for (const it of items) {
+      if (!it?.q) continue;
+      const kind = String(it.k || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+      const shared = { sentenceIndex: Number(it.i), cefr: it.c, ipa: it.p, spokenForm: it.s, patternFrame: it.f, nativeContrast: it.v, usageNote: it.n, example: it.e };
+      if (kind === 'sound') {
+        lists.connectedSpeech.push({ exactPhrase: it.q, sentenceIndex: shared.sentenceIndex, spokenForm: it.s, spokenIpa: it.p, phenomenon: it.h, mechanics: it.m, stressPattern: it.t });
+      } else if (kind === 'word') {
+        lists.vocabulary.push({ ...shared, term: it.q, partOfSpeech: it.w, definition: it.m });
+      } else if (GRAMMAR_CATEGORIES.has(kind)) {
+        lists.grammarPatterns.push({ ...shared, phrase: it.q, category: kind, explanation: it.m });
+      } else {
+        lists.expressions.push({ ...shared, phrase: it.q, category: kind, meaning: it.m, register: it.r });
+      }
+    }
+    const overview = /"overview"\s*:\s*(\{[^{}]*\})/.exec(content);
+    if (overview) {
+      try {
+        lists.overview = JSON.parse(overview[1]);
+      } catch {
+        // The lists are what matters; a damaged overview falls back to the default text.
+      }
+    }
+    if (!items.length) throw new ServiceUnavailableException('The coach model returned no study items. Please retry.');
+    return lists;
   }
 
   private async generateAndPersistAnalysis(
@@ -246,7 +233,9 @@ export class MediaHubAnalysisService {
     }
 
     const systemPrompt = this.buildCoachSystemPrompt();
-    const batches = this.buildBatches(allSentences);
+    const limits = this.ai.workLimits(options.userId, 'media-hub:coach');
+    const words = allSentences.reduce((sum, sentence) => sum + String(sentence.text || '').split(/\s+/).length, 0);
+    const batches = this.buildBatches(allSentences, partsFor(words * COACH_TOKENS_PER_WORD, limits));
     const combined: any = {
       overview: null,
       connectedSpeech: [],
@@ -254,33 +243,26 @@ export class MediaHubAnalysisService {
       vocabulary: [],
       grammarPatterns: [],
     };
-    const covered: string[] = [];
     const models = new Set<string>();
     const efforts = new Set<string>();
 
-    // Parts run side by side. Each one is told what the finished ones covered, and grounding removes the rest.
+    // Parts run side by side. What two of them both found is joined by the grounding below.
     const { results, firstError } = await runBatches(
       batches,
-      { parallel: this.ai.workLimits(options.userId, 'media-hub:coach').parallel },
+      { parallel: limits.parallel },
       async (batch, index) => {
-        const userPrompt = this.buildCoachUserPrompt(item, batch, covered);
         try {
-          let response = await this.requestCoachRaw(systemPrompt, userPrompt, options, COACH_MAX_TOKENS);
-          const read = () => parseModelJsonObject(response.content, 'The coach model returned incomplete JSON. Please retry.') as any;
-          let parsed: any;
-          try {
-            parsed = read();
-          } catch {
-            this.logger.warn(`Coach JSON parse failed for "${item.title}" (part ${index + 1}/${batches.length}); retrying with a larger budget.`);
-            response = await this.requestCoachRaw(systemPrompt, userPrompt, options, COACH_RETRY_MAX_TOKENS);
-            parsed = read();
-          }
-          for (const [key, field] of [['connectedSpeech', 'exactPhrase'], ['expressions', 'phrase'], ['grammarPatterns', 'phrase'], ['vocabulary', 'term']]) {
-            for (const entry of Array.isArray(parsed?.[key]) ? parsed[key] : []) {
-              const text = String(entry?.[field] || entry?.term || '').trim();
-              if (text) covered.push(text);
-            }
-          }
+          const response = await this.ai.executeChat(options.userId, {
+            systemPrompt,
+            userPrompt: this.buildCoachUserPrompt(item, batch, index === 0),
+            temperature: 0.2,
+            maxTokens: COACH_MAX_TOKENS,
+            timeoutMs: COACH_TIMEOUT_MS,
+            json: true,
+            textOnly: true,
+            feature: 'media-hub:coach',
+          });
+          const parsed = this.readCoachAnswer(response.content);
           models.add(response.modelUsed);
           if (response.effortUsed) efforts.add(response.effortUsed);
           return parsed;

@@ -80,3 +80,18 @@ export class SharedRequests<R> {
     return job;
   }
 }
+
+/** Output one request writes in well under a minute on a fast model; more is worth a second request side by side. */
+const QUICK_OUTPUT_TOKENS = 5_000;
+/** Past this length a model starts to skip things, whatever its own limit is. */
+const LONGEST_OUTPUT_TOKENS = 16_000;
+
+/**
+ * In how many parts a job that writes `outputTokens` is done fastest without wasting requests: one while it is
+ * short, then as many as the engine answers side by side, and more only when the parts would get too long.
+ */
+export function partsFor(outputTokens: number, limits: AiWorkLimits): number {
+  const room = Math.min(LONGEST_OUTPUT_TOKENS, limits.maxOutputTokens ? limits.maxOutputTokens * 0.6 : Infinity);
+  const quick = limits.scarce ? 1 : Math.min(limits.parallel, Math.ceil(outputTokens / QUICK_OUTPUT_TOKENS));
+  return Math.max(1, quick, Math.ceil(outputTokens / room));
+}

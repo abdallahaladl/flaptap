@@ -72,71 +72,36 @@ export function isLineCovered(line: MsRange, coverage: MsRange[]): boolean {
 
 export type LineChunk = MsRange & LineRef;
 
-export interface ChunkLimits {
-  maxMs: number;
-  maxWords: number;
-  minTailMs: number;
-}
+/** The most words one request reads. Longer parts start to miss things, whatever the model. */
+export const MAX_PART_WORDS: Record<LensDepth, number> = { standard: 1_100, thorough: 360 };
 
-/**
- * Request size is a trade between recall and quota. Measured on a dense five-minute range:
- * one long request kept about 95% of technical terms and 75% of fillers that short ones found,
- * for a third of the requests. Provider plans are capped by request volume, so long is the default.
- */
-export const CHUNK_LIMITS: Record<LensDepth, ChunkLimits> = {
-  standard: { maxMs: 300_000, maxWords: 1_100, minTailMs: 60_000 },
-  thorough: { maxMs: 100_000, maxWords: 360, minTailMs: 25_000 },
-};
-
-/** Splits the still-pending lines into short, contiguous, sentence-aligned chunks. */
-export function chunkPendingLines(
+/** Cuts the still-pending lines into `count` contiguous parts of about the same length, plus one cut per gap. */
+export function splitPendingLines(
   lines: LensLine[],
   isPending: (line: LensLine, index: number) => boolean,
-  limits: ChunkLimits,
+  count: number,
 ): LineChunk[] {
-  const boundary = (index: number) => lines[index + 1]?.startMs ?? lines[index].endMs;
-  const chunks: LineChunk[] = [];
-  let current: LineChunk | null = null;
-  let words = 0;
-
+  const total = lines.reduce((sum, line, i) => sum + (isPending(line, i) ? line.words.length : 0), 0);
+  const parts: LineChunk[] = [];
+  let share = -1;
+  let passed = 0;
+  let open = false;
   lines.forEach((line, index) => {
     if (!isPending(line, index)) {
-      current = null;
+      open = false;
       return;
     }
-    const lineWords = line.words.length;
-    const tooLong =
-      current && (line.endMs - current.startMs > limits.maxMs || words + lineWords > limits.maxWords);
-    if (!current || tooLong) {
-      current = { from: index, to: index, startMs: line.startMs, endMs: boundary(index) };
-      words = 0;
-      chunks.push(current);
-    }
-    current.to = index;
-    current.endMs = Math.max(boundary(index), line.endMs);
-    words += lineWords;
+    const at = Math.min(count - 1, Math.floor(((passed + line.words.length / 2) / Math.max(1, total)) * count));
+    passed += line.words.length;
+    if (open && at === share) parts[parts.length - 1] = lineRange(lines, parts[parts.length - 1].from, index);
+    else parts.push(lineRange(lines, index, index));
+    open = true;
+    share = at;
   });
-
-  // A short leftover reads better, and costs one request less, inside the chunk before it.
-  const tail = chunks[chunks.length - 1];
-  const beforeTail = chunks[chunks.length - 2];
-  if (tail && beforeTail && beforeTail.to + 1 === tail.from && tail.endMs - tail.startMs < limits.minTailMs) {
-    beforeTail.to = tail.to;
-    beforeTail.endMs = tail.endMs;
-    chunks.pop();
-  }
-  return chunks;
+  return parts;
 }
 
-/** Keeps the longest finding when several from the same lens overlap in time. */
-export function dropOverlaps<T extends MsRange>(items: T[], existing: MsRange[] = []): T[] {
-  const kept: MsRange[] = [...existing];
-  const result: T[] = [];
-  const byLength = [...items].sort((a, b) => b.endMs - b.startMs - (a.endMs - a.startMs) || a.startMs - b.startMs);
-  for (const item of byLength) {
-    if (kept.some((k) => item.startMs < k.endMs && item.endMs > k.startMs)) continue;
-    kept.push(item);
-    result.push(item);
-  }
-  return result.sort((a, b) => a.startMs - b.startMs);
+/** Lines `from` to `to`, and the time they cover up to the start of the next line. */
+export function lineRange(lines: LensLine[], from: number, to: number): LineChunk {
+  return { from, to, startMs: lines[from].startMs, endMs: Math.max(lines[to + 1]?.startMs ?? 0, lines[to].endMs) };
 }

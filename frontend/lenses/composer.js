@@ -21,6 +21,7 @@
   const PRESET_MINUTES = [2, 5, 10, 20];
   const FROM_HERE_MS = 5 * 60_000;
   const MIN_RANGE_MS = 10_000;
+  const ESTIMATE_DELAY_MS = 180;
   /** Leftovers this short are sentence edges, not missing work. */
   const DONE_TOLERANCE_MS = 3_000;
   const GRANULARITIES = {
@@ -38,6 +39,8 @@
   let draft = null;
   let busy = false;
   let error = '';
+  let estimate = { key: '' };
+  let estimateTimer = 0;
 
   const bridge = () => window.FlaptapStudioBridge;
 
@@ -117,11 +120,24 @@
     return { left, done: left <= DONE_TOLERANCE_MS, started: left < total - DONE_TOLERANCE_MS };
   }
 
-  function plan() {
-    const lenses = [...selected].filter((id) => store.getLens(id) && !lensProgress(id).done);
-    const requestMs = store.state.requestMs[thorough ? 'thorough' : 'standard'];
-    const requests = lenses.reduce((sum, id) => sum + Math.ceil(lensProgress(id).left / requestMs), 0);
-    return { lenses, requests: requests * (thorough ? 2 : 1) };
+  /** The chosen lenses that still have something to read here. */
+  const pendingLenses = () => [...selected].filter((id) => store.getLens(id) && !lensProgress(id).done);
+  const runChoice = () => ({ lensIds: pendingLenses(), ...range, depth: thorough ? 'thorough' : 'standard' });
+
+  /** Asks what the current choice would take, once the choice rests. */
+  function askEstimate() {
+    const choice = runChoice();
+    const key = JSON.stringify(choice);
+    if (key === estimate.key) return;
+    clearTimeout(estimateTimer);
+    estimate = { key };
+    if (!choice.lensIds.length) return;
+    estimateTimer = setTimeout(async () => {
+      const answer = await store.estimateRun(choice).catch(() => null);
+      if (key !== estimate.key || !answer) return;
+      estimate = { key, ...answer };
+      if (dialog.open && pane === 'extract') dialog.querySelector('.lc-foot').innerHTML = renderFoot();
+    }, ESTIMATE_DELAY_MS);
   }
 
   function renderExtract() {
@@ -171,7 +187,7 @@
   function renderLensCard(lens) {
     const { done, started, left } = lensProgress(lens.id);
     const total = range.endMs - range.startMs;
-    const count = store.state.findings.filter((f) => f.lensId === lens.id).length;
+    const count = store.progress(lens.id).total;
     const status = done ? 'Done here' : started ? `${formatClock(left)} left here` : '';
     return `
       <div class="lc-card${done ? ' is-done' : ''}" style="--lens:${lens.color}">
@@ -190,15 +206,19 @@
   }
 
   function renderFoot() {
-    const { lenses, requests } = plan();
+    const lenses = pendingLenses();
     const running = store.state.activeRun;
+    askEstimate();
+    const cost = estimate.requests
+      ? ` · about ${estimate.items} ${estimate.items === 1 ? 'item' : 'items'} in ${estimate.requests} AI ${estimate.requests === 1 ? 'request' : 'requests'}`
+      : '';
     const summary = running
       ? 'An extraction is already running.'
       : !lenses.length
         ? 'Choose at least one lens that is not finished here.'
-        : `${lenses.length} ${lenses.length === 1 ? 'lens' : 'lenses'} · ${formatClock(range.startMs)}–${formatClock(range.endMs)} · about ${requests} AI ${requests === 1 ? 'request' : 'requests'} plus explanations`;
+        : `${lenses.length} ${lenses.length === 1 ? 'lens' : 'lenses'} · ${formatClock(range.startMs)}–${formatClock(range.endMs)}${cost}`;
     return `
-      <label class="lc-switch" title="Reads in shorter pieces and checks each one twice. Finds a little more, uses about six times the requests.">
+      <label class="lc-switch" title="Reads in shorter parts and looks a second time for what was missed. Finds a little more and takes longer.">
         <input type="checkbox" data-lc-thorough ${thorough ? 'checked' : ''} /><span>Thorough</span>
       </label>
       <p class="${error ? 'is-error' : ''}" role="status">${escapeHtml(error || summary)}</p>
@@ -206,9 +226,9 @@
   }
 
   async function start() {
-    const { lenses } = plan();
+    const choice = runChoice();
     await attempt(async () => {
-      const run = await store.startRun({ lensIds: lenses, ...range, depth: thorough ? 'thorough' : 'standard' });
+      const run = await store.startRun(choice);
       if (!run) throw new Error('Everything in this range is already finished.');
       selected.clear();
       close();
@@ -268,7 +288,7 @@
           runs.length
             ? `<h3>Past extractions</h3><ul class="lc-runs">${runs.map((r) => `
                 <li><strong>${escapeHtml(r.lensIds.map((id) => store.getLens(id)?.name).filter(Boolean).join(', ') || 'Deleted lens')}</strong>
-                  <span class="ltr-num">${formatClock(r.startMs)}–${formatClock(r.endMs)} · ${r.itemCount} ${r.itemCount === 1 ? 'mention' : 'mentions'} · ${new Date(r.createdAt).toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' })}</span>
+                  <span class="ltr-num">${formatClock(r.startMs)}–${formatClock(r.endMs)} · ${r.itemCount} ${r.itemCount === 1 ? 'item' : 'items'} · ${new Date(r.createdAt).toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' })}</span>
                   <em data-status="${r.status}" title="${escapeHtml(r.error)}">${RUN_STATUS[r.status] || r.status}</em></li>`).join('')}</ul>`
             : ''
         }

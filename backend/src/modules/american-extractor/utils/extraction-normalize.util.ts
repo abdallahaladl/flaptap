@@ -3,6 +3,8 @@ import {
   ExtractorItem,
   ExtractorItemCategory,
 } from '../american-extractor.types';
+import { readWireItem } from '../extraction.prompt';
+import { JsonItemStream } from '../../../core/ai/json-item-stream';
 import { getLanguage } from '../../../core/ai/languages';
 import {
   dedupeNestedItems,
@@ -83,73 +85,11 @@ function tryParse(text: string): any | null {
   }
 }
 
-/**
- * Extracts every complete top-level object inside `"items": [ ... ]` from
- * a partial or truncated JSON stream. Used both for live SSE item previews
- * and truncation salvage.
- */
-export function extractCompletedObjectsFromItemsArray(text: string): any[] {
-  const match = /"items"\s*:\s*\[/.exec(String(text || ''));
-  if (!match) return [];
-
-  const startIndex = match.index + match[0].length;
-  const objects: any[] = [];
-  let depth = 0;
-  let inString = false;
-  let escaped = false;
-  let objectStart = -1;
-
-  for (let i = startIndex; i < text.length; i++) {
-    const char = text[i];
-    if (inString) {
-      if (escaped) {
-        escaped = false;
-      } else if (char === '\\') {
-        escaped = true;
-      } else if (char === '"') {
-        inString = false;
-      }
-      continue;
-    }
-    if (char === '"') {
-      inString = true;
-      continue;
-    }
-    if (char === '{') {
-      if (depth === 0) objectStart = i;
-      depth++;
-      continue;
-    }
-    if (char === '}') {
-      depth--;
-      if (depth === 0 && objectStart >= 0) {
-        const rawObj = text.slice(objectStart, i + 1);
-        const parsedObj = tryParse(rawObj);
-        if (parsedObj && typeof parsedObj === 'object') {
-          objects.push(parsedObj);
-        }
-        objectStart = -1;
-      }
-      continue;
-    }
-    if (char === ']' && depth === 0) break;
-  }
-
-  return objects;
-}
-
-/**
- * Emits newly completed lightweight item previews from an accumulating LLM JSON stream.
- */
-export function extractCompletedItemsFromStream(
-  accumulated: string,
-  emittedKeys: Set<string>,
-  sourceText: string,
-): ExtractionItemPreviewEvent[] {
-  const objects = extractCompletedObjectsFromItemsArray(accumulated);
+/** Lightweight previews of items that just arrived. Each expression is shown once, and only when it is in the source. */
+export function previewItems(rawItems: any[], emittedKeys: Set<string>, sourceText: string): ExtractionItemPreviewEvent[] {
   const fresh: ExtractionItemPreviewEvent[] = [];
-
-  for (const raw of objects) {
+  for (const wire of rawItems) {
+    const raw = readWireItem(wire);
     const term = safeText(raw?.term ?? raw?.expression ?? raw?.phrase ?? raw?.word, 120).replace(
       /^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,
       '',
@@ -172,7 +112,6 @@ export function extractCompletedItemsFromStream(
       count: emittedKeys.size,
     });
   }
-
   return fresh;
 }
 
@@ -181,7 +120,7 @@ export function extractCompletedItemsFromStream(
  * them instead of discarding an otherwise valuable extraction.
  */
 function salvageItems(text: string): any | null {
-  const items = extractCompletedObjectsFromItemsArray(text);
+  const items = new JsonItemStream().push(text);
   if (items.length === 0) return null;
 
   const titleMatch = /"title"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(text);
@@ -236,7 +175,7 @@ export function normalizeExtraction(params: {
   let dropped = 0;
 
   for (const raw of rawItems) {
-    const validated = validateAndNormalizeItem(raw, {
+    const validated = validateAndNormalizeItem(readWireItem(raw), {
       sourceText,
       targetLanguage,
       hasAudio,

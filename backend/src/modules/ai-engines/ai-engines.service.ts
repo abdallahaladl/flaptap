@@ -205,7 +205,8 @@ export class AiEnginesService implements OnModuleInit, OnModuleDestroy {
     return {
       contextTokens: info?.contextTokens,
       maxOutputTokens: Number(profile.settings.maxOutputTokens) || info?.maxOutputTokens,
-      parallel: scarce ? 2 : profile.kind === 'api' ? 4 : Number(profile.settings.maxParallel) || 3,
+      // One place stays free, so a word someone clicks never waits behind a long extraction.
+      parallel: scarce ? 2 : profile.kind === 'api' ? 4 : Math.max(1, (Number(profile.settings.maxParallel) || 6) - 1),
       scarce,
     };
   }

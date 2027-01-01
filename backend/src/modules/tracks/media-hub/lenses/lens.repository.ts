@@ -177,13 +177,14 @@ export class LensRepository {
 
   /* ---- Findings & coverage ---- */
 
-  listFindings({ userId, lessonId }: LessonKey): LensFinding[] {
+  listFindings({ userId, lessonId }: LessonKey): Array<LensFinding & { revision: string }> {
     const rows = this.sqlite.db
       .prepare('SELECT * FROM lens_findings WHERE user_id = ? AND lesson_id = ? ORDER BY start_ms, end_ms')
       .all(userId, lessonId) as any[];
     return rows.map((r) => ({
       id: r.id,
       lensId: r.lens_id,
+      revision: r.revision,
       termKey: r.term_key,
       quote: r.quote,
       kind: r.kind,
@@ -207,56 +208,61 @@ export class LensRepository {
     return mergeRanges(rows.map((r) => ({ startMs: Number(r.start_ms), endMs: Number(r.end_ms) })));
   }
 
-  /**
-   * Stores one finished chunk atomically: findings and the range they cover always land together,
-   * so an interrupted run never marks a range as done without its results.
-   */
-  saveChunk(
-    key: LessonKey,
-    chunk: MsRange & { lensId: string; revision: string; stamp: string; findings: LensFinding[] },
-  ): void {
+  /** Stores what one moment of a run brought in, so nothing is lost when the run stops half way. */
+  saveItems(key: LessonKey, revisions: Map<string, string>, findings: LensFinding[], cards: LensCard[]): void {
+    this.transaction(() => {
+      this.insertFindings(key, revisions, findings);
+      this.insertCards(key, cards);
+    });
+  }
+
+  /** Marks a range as read, and drops what older instructions had found in it. */
+  saveCoverage(key: LessonKey, done: MsRange & { lensId: string; revision: string; stamp: string }): void {
     const { userId, lessonId } = key;
     this.transaction(() => {
       this.sqlite.db
         .prepare(
           `DELETE FROM lens_findings
-           WHERE user_id = ? AND lesson_id = ? AND lens_id = ? AND start_ms >= ? AND start_ms < ?`,
+           WHERE user_id = ? AND lesson_id = ? AND lens_id = ? AND revision != ? AND start_ms >= ? AND start_ms < ?`,
         )
-        .run(userId, lessonId, chunk.lensId, chunk.startMs, chunk.endMs);
-      this.insertFindings(key, chunk.revision, chunk.findings);
+        .run(userId, lessonId, done.lensId, done.revision, done.startMs, done.endMs);
       this.sqlite.db
         .prepare(
           `INSERT INTO lens_coverage (user_id, lesson_id, lens_id, revision, transcript_stamp, start_ms, end_ms)
            VALUES (?, ?, ?, ?, ?, ?, ?)`,
         )
-        .run(userId, lessonId, chunk.lensId, chunk.revision, chunk.stamp, chunk.startMs, chunk.endMs);
+        .run(userId, lessonId, done.lensId, done.revision, done.stamp, done.startMs, done.endMs);
     });
   }
 
-  addFindings(key: LessonKey, revision: string, findings: LensFinding[]): void {
-    this.transaction(() => this.insertFindings(key, revision, findings));
-  }
-
-  private insertFindings({ userId, lessonId }: LessonKey, revision: string, findings: LensFinding[]): void {
+  private insertFindings({ userId, lessonId }: LessonKey, revisions: Map<string, string>, findings: LensFinding[]): void {
     const insert = this.sqlite.db.prepare(
-      `INSERT OR IGNORE INTO lens_findings
+      `INSERT INTO lens_findings
          (id, user_id, lesson_id, lens_id, revision, term_key, quote, kind, cefr, register,
           start_ms, end_ms, line_text, line_start_ms, line_end_ms)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(user_id, lesson_id, lens_id, start_ms, end_ms) DO UPDATE SET
+         id = excluded.id, revision = excluded.revision, term_key = excluded.term_key, quote = excluded.quote,
+         kind = excluded.kind, cefr = excluded.cefr, register = excluded.register`,
     );
     for (const f of findings) {
       insert.run(
-        f.id, userId, lessonId, f.lensId, revision, f.termKey, f.quote, f.kind, f.cefr, f.register,
+        f.id, userId, lessonId, f.lensId, revisions.get(f.lensId) || '', f.termKey, f.quote, f.kind, f.cefr, f.register,
         f.startMs, f.endMs, f.lineText, f.lineStartMs, f.lineEndMs,
       );
     }
   }
 
+  /** Removes one mention, in every section an older version may have filed it under. */
   deleteFinding({ userId, lessonId }: LessonKey, findingId: string): boolean {
-    const res = this.sqlite.db
-      .prepare('DELETE FROM lens_findings WHERE id = ? AND user_id = ? AND lesson_id = ?')
-      .run(findingId, userId, lessonId);
-    return Number(res.changes) > 0;
+    const found = this.sqlite.db
+      .prepare('SELECT term_key, start_ms FROM lens_findings WHERE id = ? AND user_id = ? AND lesson_id = ?')
+      .get(findingId, userId, lessonId) as any;
+    if (!found) return false;
+    this.sqlite.db
+      .prepare('DELETE FROM lens_findings WHERE user_id = ? AND lesson_id = ? AND term_key = ? AND start_ms = ?')
+      .run(userId, lessonId, found.term_key, found.start_ms);
+    return true;
   }
 
   /** Drops everything a lens found in a lesson so the learner can deliberately extract it again. */
@@ -299,17 +305,19 @@ export class LensRepository {
     }));
   }
 
-  saveCards({ userId, lessonId }: LessonKey, cards: LensCard[]): void {
+  saveCards(key: LessonKey, cards: LensCard[]): void {
+    this.transaction(() => this.insertCards(key, cards));
+  }
+
+  private insertCards({ userId, lessonId }: LessonKey, cards: LensCard[]): void {
     const insert = this.sqlite.db.prepare(
       `INSERT INTO lens_cards (user_id, lesson_id, lens_id, term_key, language, card_json)
        VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT(user_id, lesson_id, lens_id, term_key, language) DO UPDATE SET card_json = excluded.card_json`,
     );
-    this.transaction(() => {
-      for (const { lensId, termKey, language, ...body } of cards) {
-        insert.run(userId, lessonId, lensId, termKey, language, JSON.stringify(body));
-      }
-    });
+    for (const { lensId, termKey, language, ...body } of cards) {
+      insert.run(userId, lessonId, lensId, termKey, language, JSON.stringify(body));
+    }
   }
 
   /* ---- Known terms ---- */

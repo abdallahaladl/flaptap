@@ -62,8 +62,8 @@ const TIMEOUT = (seconds: number): AiSettingField => ({
 const PARALLEL: AiSettingField = {
   key: 'maxParallel',
   label: 'Requests at once',
-  help: 'Extra requests wait their turn.',
-  group: 'limits', type: 'number', min: 1, max: 8, step: 1, default: 3,
+  help: 'Extra requests wait their turn. Long extractions leave one place free, so quick answers never queue behind them.',
+  group: 'limits', type: 'number', min: 1, max: 8, step: 1, default: 6,
 };
 const CONNECTION = (help: string): AiSettingField => ({
   key: 'connectionId', label: 'Runs on', help, group: 'connection', type: 'connection', default: '',

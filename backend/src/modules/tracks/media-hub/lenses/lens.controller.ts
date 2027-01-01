@@ -5,7 +5,6 @@ import { Request, Response } from 'express';
 import { requireAuthenticatedUser } from '../../../auth/auth.request';
 import { AuthService } from '../../../auth/auth.service';
 import { LENS_COLORS } from './lens.catalog';
-import { CHUNK_LIMITS } from './lens-timing.util';
 import { LensService, StartRunInput } from './lens.service';
 import { LensDraft } from './lens.types';
 
@@ -23,7 +22,6 @@ export class LensController {
     return {
       lenses: this.lenses.listLenses(this.userId(req)),
       colors: LENS_COLORS,
-      requestMs: { standard: CHUNK_LIMITS.standard.maxMs, thorough: CHUNK_LIMITS.thorough.maxMs },
     };
   }
 
@@ -90,6 +88,13 @@ export class LensController {
   startRun(@Req() req: Request, @Param('lessonId') lessonId: string, @Body() body: StartRunInput) {
     if (!Array.isArray(body?.lensIds)) throw new BadRequestException('Choose at least one lens.');
     return this.lenses.startRun(this.userId(req), lessonId, body);
+  }
+
+  @Post('lessons/:lessonId/estimate')
+  @HttpCode(200)
+  estimate(@Req() req: Request, @Param('lessonId') lessonId: string, @Body() body: StartRunInput) {
+    if (!Array.isArray(body?.lensIds)) throw new BadRequestException('Choose at least one lens.');
+    return this.lenses.estimateRun(this.userId(req), lessonId, body);
   }
 
   @Post('lessons/:lessonId/cards')

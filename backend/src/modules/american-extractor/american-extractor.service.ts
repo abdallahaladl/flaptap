@@ -8,7 +8,8 @@ import { randomUUID } from 'crypto';
 import { getLanguage } from '../../core/ai/languages';
 import { WordDefinitionResponse, WordLookupService } from '../../core/ai/word-lookup.service';
 import { HistoryRepository } from '../../core/database/history.repository';
-import { runBatches } from '../../core/ai/request-planner';
+import { JsonItemStream } from '../../core/ai/json-item-stream';
+import { partsFor, runBatches } from '../../core/ai/request-planner';
 import { AntigravityService } from '../antigravity/antigravity.service';
 import { SharedSourcesService } from '../shared-sources/shared-sources.service';
 import { AmericanExtractorRepository } from './american-extractor.repository';
@@ -33,6 +34,7 @@ import {
   EXTRACTION_ORDERS,
   EXTRACTION_STYLES,
   EXTRACTION_TYPES,
+  expectedItems,
   normalizeDepth,
   normalizeExtractionType,
   normalizeFocus,
@@ -47,17 +49,18 @@ import { MAX_IMAGE_BYTES, MAX_IMAGES_PER_EXTRACTION } from './sources/vision-ocr
 import {
   cleanModelTitle,
   deriveContextualFallbackTitle,
-  extractCompletedItemsFromStream,
   isGenericOrFilenameTitle,
   mergeChunkExtractions,
   NormalizedExtraction,
   normalizeExtraction,
+  previewItems,
   suppressNestedExtractionItems,
   parseModelJson,
 } from './utils/extraction-normalize.util';
 import {
   computeExtractionHash,
   countWords,
+  DEFAULT_CHUNK_CHARS,
   findContextSentence,
   normalizeWhitespace,
   splitSourceIntoChunks,
@@ -65,6 +68,10 @@ import {
 import { anchorItemsToSegments, anchorItemsToTimedSentences } from './utils/timestamp-anchor.util';
 
 const MAX_UPLOAD_MB = 50;
+/** Measured, with its share of thinking. */
+const OUTPUT_TOKENS_PER_ITEM = 380;
+/** A short pick needs to see as much of the source as possible at once. */
+const PICK_CHUNK_CHARS = 60_000;
 const EXTRACTOR_PREFERRED_MODELS = ['gemini-4-argon', 'gpt-5.6-luna', 'gpt-6-luna'];
 const EXTRACTOR_PREFERRED_VARIANTS = ['high', 'medium', 'low', 'standard'];
 
@@ -420,11 +427,17 @@ export class AmericanExtractorService {
       order: order.id,
     });
 
-    const chunks =
-      depth.id === 'exhaustive'
-        ? splitSourceIntoChunks(source.text, { maxChunkChars: 6000, maxChunks: 12 })
-        : splitSourceIntoChunks(source.text);
     const wordCount = countWords(source.text);
+    const limits = this.antigravity.workLimits(userId, 'american-extractor:extract');
+    // One request while the guide is short; a longer one is shared out, so the wait stays about the same.
+    const parts = Math.max(
+      partsFor(expectedItems(depth.id, wordCount) * OUTPUT_TOKENS_PER_ITEM, limits),
+      Math.ceil(source.text.length / (['essentials', 'focused'].includes(depth.id) ? PICK_CHUNK_CHARS : DEFAULT_CHUNK_CHARS)),
+    );
+    const chunks = splitSourceIntoChunks(source.text, {
+      maxChunkChars: Math.ceil((source.text.length / parts) * 1.1),
+      maxChunks: 12,
+    });
 
     hooks.onStage?.({
       stage: 'cleaning',
@@ -525,6 +538,7 @@ export class AmericanExtractorService {
         chunkText,
         chunkIndex,
         totalChunks: chunks.length,
+        otherParts: chunkIndex === 0 ? chunks.slice(1, 7).map((c) => c.slice(0, 240).replace(/\s+/g, ' ').trim()) : [],
         excludeTerms: seenTerms,
         targetLanguage: language.tag,
         extractionType: extractionType.id,
@@ -538,9 +552,8 @@ export class AmericanExtractorService {
         order: order.id,
       });
 
-      let accumulatedStream = '';
       const executePass = async (expanded: boolean) => {
-        accumulatedStream = '';
+        const stream = new JsonItemStream();
         return this.antigravity.executeChat(userId, {
           systemPrompt: prompt.systemPrompt,
           userPrompt: prompt.userPrompt,
@@ -548,19 +561,14 @@ export class AmericanExtractorService {
           maxTokens: expanded ? 32768 : 24576,
           timeoutMs: 180000,
           json: true,
+          textOnly: true,
           signal,
           feature: 'american-extractor:extract',
           onDelta: hooks.onItemPreview
             ? (delta) => {
-                accumulatedStream += delta;
-                const previews = extractCompletedItemsFromStream(
-                  accumulatedStream,
-                  emittedPreviewKeys,
-                  chunkText,
-                );
-                for (const preview of previews) {
-                  hooks.onItemPreview?.(preview);
-                }
+                const arrived = stream.push(delta);
+                if (!arrived.length) return;
+                for (const preview of previewItems(arrived, emittedPreviewKeys, chunkText)) hooks.onItemPreview?.(preview);
               }
             : undefined,
         });
@@ -607,7 +615,7 @@ export class AmericanExtractorService {
     let failure: unknown;
     const { results } = await runBatches(
       chunks,
-      { parallel: this.antigravity.workLimits(userId, 'american-extractor:extract').parallel, failFast: true, signal: hooks.signal },
+      { parallel: limits.parallel, failFast: true, signal: hooks.signal },
       (chunk, index) =>
         extractSection(chunk, index).catch((err) => {
           failure = failure ?? err;
@@ -628,15 +636,12 @@ export class AmericanExtractorService {
       progress: 88,
     });
 
-    const merged =
-      chunkResults.length === 1
-        ? chunkResults[0]
-        : mergeChunkExtractions({
-            chunks: chunkResults,
-            sourceText: source.text,
-            fallbackTitle: source.title,
-            order: order.id,
-          });
+    const merged = mergeChunkExtractions({
+      chunks: chunkResults,
+      sourceText: source.text,
+      fallbackTitle: source.title,
+      order: order.id,
+    });
 
     // Anchor exact millisecond source timestamps (word-level when timedSentences exist)
     const anchoredItems =
@@ -651,42 +656,9 @@ export class AmericanExtractorService {
       items: suppressNestedExtractionItems(anchoredItems),
     };
 
-    let synthesizedTitle = '';
-    if (needsContextualTitle && chunks.length > 1) {
-      try {
-        const excerptLines = chunks
-          .slice(0, 6)
-          .map((chunk, idx) => `Excerpt ${idx + 1}: ${chunk.slice(0, 400).replace(/\s+/g, ' ').trim()}`);
-        const chunkTitles = chunkResults
-          .map((c) => c.title)
-          .filter(Boolean)
-          .slice(0, 4)
-          .join(' | ');
-        const titleResp = await this.antigravity.executeChat(userId, {
-          temperature: 0.2,
-          maxTokens: 64,
-          timeoutMs: 25000,
-          signal: hooks.signal,
-          feature: 'american-extractor:title',
-          systemPrompt:
-            'Generate ONE concise 3-8 word English title describing the shared topic across the combined excerpts. Never output filenames, file extensions, camera codes, quotes, or generic words like Screenshot or Image. Return ONLY the title.',
-          userPrompt: [
-            chunkTitles ? `Section candidates: ${chunkTitles}` : '',
-            normalized.summary ? `Summary: ${normalized.summary}` : '',
-            ...excerptLines,
-          ]
-            .filter(Boolean)
-            .join('\n\n'),
-        });
-        synthesizedTitle = cleanModelTitle(titleResp?.content || '');
-      } catch (err: any) {
-        this.logger.warn(`Multi-chunk contextual title synthesis failed cleanly: ${err?.message || err}`);
-      }
-    }
-
     let resolvedTitle = '';
     if (needsContextualTitle) {
-      const candidate = cleanModelTitle(synthesizedTitle || normalized.title || '');
+      const candidate = cleanModelTitle(normalized.title || '');
       resolvedTitle = isGenericOrFilenameTitle(candidate, source.submittedFileNames || [])
         ? deriveContextualFallbackTitle(normalized.summary, source.text)
         : candidate;

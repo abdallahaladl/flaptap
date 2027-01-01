@@ -7,7 +7,8 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { DEFAULT_LANGUAGE, getLanguage } from '../../core/ai/languages';
-import { isHopeless } from '../../core/ai/request-planner';
+import { JsonItemStream } from '../../core/ai/json-item-stream';
+import { isHopeless, partsFor } from '../../core/ai/request-planner';
 import {
   SHARED_CEFR_LEVELS,
   SHARED_STUDY_GOALS,
@@ -30,32 +31,19 @@ import {
   ListLibraryItemsQuery,
   UpdateLibraryItemDto,
 } from './learning-library.types';
-import {
-  extractCompletedItemsSince,
-  extractJsonBlock,
-  parseLearningGenerationResponse,
-} from './utils/json-salvage.util';
+import { readGeneratedItem } from './domains/base-learning-domain.strategy';
+import { parseLearningGenerationResponse } from './utils/json-salvage.util';
 import { LearningDeduplicationIndex } from './utils/lexical-dedup.util';
 
 const MIN_GENERATION_COUNT = 1;
 const MAX_GENERATION_COUNT = 25;
 const DEFAULT_GENERATION_COUNT = 8;
-const MAX_ITEMS_PER_CHUNK = 5;
-/** On models with a counted quota, larger requests save calls. */
-const MAX_ITEMS_PER_CHUNK_SCARCE = 10;
-const MAX_PARALLEL_WORKERS = 5;
 const MAX_EXCLUSION_PROMPT_ITEMS = 40;
 /** Hard stop for the whole generation so a slow upstream can never run for minutes. */
 const GENERATION_DEADLINE_MS = 120000;
 const HEAVY_GENERATION_DEADLINE_MS = 165000;
 
-/**
- * Output budget per item. The full item schema (slots, IPA, 2 examples, 2
- * variations, 2 combinations, patterns, related expressions, localized
- * meaning) costs roughly 450-600 tokens in minified JSON. Budgeting 420 tokens
- * per item used to truncate a 5-item chunk mid-array, which is exactly how a
- * 10-item request ended up saving only 4.
- */
+/** What one complete item costs in minified JSON, with room for a long one so that an answer is never cut off. */
 const OUTPUT_TOKENS_PER_ITEM = 760;
 /** Reasoning models bill thinking tokens inside max_tokens before any JSON. */
 const REASONING_HEADROOM_TOKENS = 4800;
@@ -64,7 +52,6 @@ const MIN_OUTPUT_TOKENS = 4096;
 const MAX_OUTPUT_TOKENS = 24576;
 /** Extra refill rounds after the sharded first wave, each asking the real deficit. */
 const MAX_REFILL_WAVES = 3;
-const MAX_REFILL_PLANS_PER_WAVE = 2;
 
 const REFILL_ANGLES = [
   'Cover high-frequency expressions still missing: everyday reactions and quick agreements.',
@@ -348,7 +335,8 @@ export class LearningLibraryService {
 
     this.repository.createBatchRecord(userId, batch);
 
-    const maxPerChunk = this.antigravity.workLimits(userId, `learning-library:${domainId}`).scarce ? MAX_ITEMS_PER_CHUNK_SCARCE : MAX_ITEMS_PER_CHUNK;
+    const limits = this.antigravity.workLimits(userId, `learning-library:${domainId}`);
+    const maxPerChunk = Math.ceil(requestedCount / partsFor(requestedCount * OUTPUT_TOKENS_PER_ITEM, limits));
     const plans = this.buildChunkPlans(requestedCount, strategy.metadata, categoryFilter, maxPerChunk);
     callbacks?.onStarted?.({
       batchId,
@@ -439,10 +427,8 @@ export class LearningLibraryService {
     );
     const deadlineAt =
       startedAtMs + (isHeavyTier ? HEAVY_GENERATION_DEADLINE_MS : GENERATION_DEADLINE_MS);
-    const rescueVariantId: string | undefined = undefined;
 
-    // Extra headroom in Wave 1 costs a few output tokens but avoids a slow
-    // sequential top-up roundtrip when the library already holds duplicates.
+    // A few items to spare cost little and avoid a second round trip when the library already holds duplicates.
     if (dedupIndex.size >= 5 && plans.length > 0) {
       plans[0].askCount += dedupIndex.size >= 20 ? 2 : 1;
       if (plans.length > 1 && requestedCount >= 8) {
@@ -450,17 +436,13 @@ export class LearningLibraryService {
       }
     }
 
-    const runSinglePlan = async (
-      plan: ChunkWorkPlan,
-      totalChunksPlanned: number,
-      options?: { variantId?: string; timeoutMs?: number },
-    ) => {
+    const runSinglePlan = async (plan: ChunkWorkPlan, totalChunksPlanned: number) => {
       if (callbacks?.signal?.aborted) return;
 
       const requestTimeoutMs = Math.max(
         15000,
         Math.min(
-          options?.timeoutMs ?? (isHeavyTier ? 105000 : 48000),
+          isHeavyTier ? 105000 : 48000,
           deadlineAt - Date.now(),
         ),
       );
@@ -488,7 +470,6 @@ export class LearningLibraryService {
       };
       const { systemPrompt, userPrompt, temperature } = strategy.buildGenerationPrompts(genCtx);
 
-      let streamCursor = 0;
       const streamedNormKeys = new Set<string>();
       const contentTokenBudget = plan.askCount * OUTPUT_TOKENS_PER_ITEM;
       const proportionalMaxTokens = Math.max(
@@ -503,39 +484,25 @@ export class LearningLibraryService {
       const passPersistedStart = persistedItems.length;
 
       const unsigned: string[] = [];
-      let accumulatedStream = '';
+      const stream = new JsonItemStream();
       const res = await this.antigravity.executeChat(userId, {
         systemPrompt,
         userPrompt,
         temperature,
         maxTokens: proportionalMaxTokens,
         json: true,
+        textOnly: true,
         timeoutMs: requestTimeoutMs,
         signal: callbacks?.signal,
         feature: `learning-library:${domainId}`,
         onDelta: (delta) => {
-          accumulatedStream += delta;
-          if (callbacks?.signal?.aborted || persistedItems.length >= requestedCount) return;
-          const { items: completedNow, nextIndex } = extractCompletedItemsSince(
-            accumulatedStream,
-            streamCursor,
-          );
-          streamCursor = nextIndex;
-          if (completedNow.length > 0) {
-            for (const it of completedNow) {
-              const key = String(it?.expression || '').trim().toLowerCase();
-              if (key) streamedNormKeys.add(key);
-            }
-            ingestCandidateObjects(
-              plan.chunkIndex,
-              totalChunksPlanned,
-              completedNow,
-              '',
-              genCtx,
-              false,
-              unsigned,
-            );
+          const completedNow = stream.push(delta).map(readGeneratedItem);
+          if (!completedNow.length || callbacks?.signal?.aborted || persistedItems.length >= requestedCount) return;
+          for (const it of completedNow) {
+            const key = String(it?.expression || '').trim().toLowerCase();
+            if (key) streamedNormKeys.add(key);
           }
+          ingestCandidateObjects(plan.chunkIndex, totalChunksPlanned, completedNow, '', genCtx, false, unsigned);
         },
       });
 
@@ -547,7 +514,7 @@ export class LearningLibraryService {
       let parsedItems: any[] = [];
       try {
         const parsed = parseLearningGenerationResponse(res.content);
-        parsedItems = Array.isArray(parsed?.items) ? parsed.items : [];
+        parsedItems = (Array.isArray(parsed?.items) ? parsed.items : []).map(readGeneratedItem);
       } catch (parseErr: any) {
         // A truncated or malformed response still delivered whatever streamed
         // before the cutoff. Keep those items instead of failing the whole pass.
@@ -586,13 +553,11 @@ export class LearningLibraryService {
       );
     };
 
-    // Wave 1: Execute sharded micro-batches concurrently (keep heavy reasoning concurrency at 2 to prevent upstream starvation)
     let cursor = 0;
-    const maxWorkers = isHeavyTier ? 2 : MAX_PARALLEL_WORKERS;
-    const workerCount = Math.min(maxWorkers, plans.length);
+    const workerCount = Math.min(limits.parallel, plans.length);
     await Promise.all(
       Array.from({ length: workerCount }, async () => {
-  while (cursor < plans.length && !callbacks?.signal?.aborted && !workerErrors.some(isHopeless)) {
+        while (cursor < plans.length && !callbacks?.signal?.aborted && !workerErrors.some(isHopeless)) {
           if (Date.now() > deadlineAt - 20000) break;
           const plan = plans[cursor++];
           try {
@@ -606,9 +571,7 @@ export class LearningLibraryService {
       }),
     );
 
-    // Wave 2+: bounded refill waves. Each wave asks for the exact deficit (plus
-    // one spare against duplicates) and runs up to two plans concurrently.
-    // A single capped top-up is why a 10-item request could settle at 4 items.
+    // What duplicates left open is asked for again, all of it in one request.
     let refillWave = 0;
     let emptyWaves = 0;
     while (
@@ -619,56 +582,27 @@ export class LearningLibraryService {
       emptyWaves < 2
     ) {
       const remaining = requestedCount - persistedItems.length;
-      const useRescue = false;
       const requiredWindowMs = isHeavyTier ? 60000 : 18000;
       if (deadlineAt - Date.now() < requiredWindowMs) break;
 
-      // Ask one spare item on every refill: a single duplicate must not cost a
-      // whole extra roundtrip. Extra items are dropped by the requestedCount cap.
+      // One or two to spare: a single duplicate must not cost another round trip.
       const headroom = dedupIndex.size >= 40 ? 2 : 1;
-      const plansToRun = Math.min(
-        MAX_REFILL_PLANS_PER_WAVE,
-        Math.ceil(remaining / maxPerChunk),
-      );
-      const wavePlans: ChunkWorkPlan[] = Array.from({ length: plansToRun }, (_, i) => {
-        const slotRemaining = remaining - i * maxPerChunk;
-        return {
-          chunkIndex: plans.length + refillWave * MAX_REFILL_PLANS_PER_WAVE + i,
-          askCount: Math.max(
-            1,
-            Math.min(maxPerChunk, slotRemaining + headroom),
-          ),
-          angleHint:
-            categoryFilter === 'all'
-              ? REFILL_ANGLES[(refillWave * MAX_REFILL_PLANS_PER_WAVE + i) % REFILL_ANGLES.length]
-              : SINGLE_CATEGORY_ANGLES[
-                  (plans.length + refillWave + i) % SINGLE_CATEGORY_ANGLES.length
-                ],
-        };
-      });
+      const angles = categoryFilter === 'all' ? REFILL_ANGLES : SINGLE_CATEGORY_ANGLES;
+      const plan: ChunkWorkPlan = {
+        chunkIndex: plans.length + refillWave,
+        askCount: Math.min(maxPerChunk, remaining) + headroom,
+        angleHint: angles[refillWave % angles.length],
+      };
 
       const beforeWave = persistedItems.length;
-      await Promise.all(
-        wavePlans.map(async (plan) => {
-          try {
-            await runSinglePlan(
-              plan,
-              plans.length + wavePlans.length,
-              {
-                variantId: useRescue ? rescueVariantId : undefined,
-                timeoutMs: useRescue ? 45000 : undefined,
-              },
-            );
-          } catch (err: any) {
-            if (!callbacks?.signal?.aborted) {
-              workerErrors.push(err);
-              this.logger.warn(
-                `Refill wave ${refillWave + 1} chunk #${plan.chunkIndex} failed: ${err?.message}`,
-              );
-            }
-          }
-        }),
-      );
+      try {
+        await runSinglePlan(plan, plans.length + refillWave + 1);
+      } catch (err: any) {
+        if (!callbacks?.signal?.aborted) {
+          workerErrors.push(err);
+          this.logger.warn(`Refill ${refillWave + 1} failed: ${err?.message}`);
+        }
+      }
 
       emptyWaves = persistedItems.length > beforeWave ? 0 : emptyWaves + 1;
       refillWave++;

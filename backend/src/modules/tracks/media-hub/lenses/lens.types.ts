@@ -89,7 +89,7 @@ export interface LensCoverage extends MsRange {
   lensId: string;
 }
 
-/** Standard spends the fewest requests; thorough uses short requests plus a second reader. */
+/** Standard reads once; thorough reads in shorter parts and sends a second reader for what was missed. */
 export type LensDepth = 'standard' | 'thorough';
 
 export type LensRunStatus = 'running' | 'completed' | 'partial' | 'cancelled' | 'failed' | 'interrupted';
@@ -103,17 +103,26 @@ export interface LensRunRecord extends MsRange {
   totalChunks: number;
   doneChunks: number;
   failedChunks: number;
+  /** Different expressions, however often each one is said. */
   itemCount: number;
   durationMs: number;
   error: string;
   createdAt: string;
+  /** Share of the lines already read, 0 to 1. Only known while the run is live. */
+  progress?: number;
 }
 
 export type LensRunEvent =
   | { type: 'progress'; run: LensRunRecord }
-  | { type: 'findings'; run: LensRunRecord; lensId: string; findings: LensFinding[]; coverage: MsRange[] }
-  | { type: 'cards'; cards: LensCard[] }
+  | { type: 'items'; run: LensRunRecord; findings: LensFinding[]; cards: LensCard[] }
+  | { type: 'coverage'; run: LensRunRecord; coverage: LensCoverage[] }
   | { type: 'done'; run: LensRunRecord };
+
+/** What a run would cost, shown before it starts. */
+export interface LensRunEstimate {
+  requests: number;
+  items: number;
+}
 
 export interface LensLessonState {
   findings: LensFinding[];

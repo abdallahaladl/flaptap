@@ -1,7 +1,5 @@
 import { getLanguage } from '../../../core/ai/languages';
 import {
-  buildSentenceTranslationGuidance,
-  buildTermTranslationGuidance,
   findLinguisticOption,
   normalizeCefrTag,
   SHARED_CEFR_LEVELS,
@@ -17,6 +15,30 @@ import {
   LearningUsagePattern,
 } from '../learning-library.types';
 import { ILearningDomainStrategy, LearningPromptBundle } from './learning-domain.interface';
+
+/** Short names the model writes, and what they are stored as. They keep the answer, and the wait, shorter. */
+const ITEM_NAMES: Record<string, string> = {
+  expr: 'expression', slots: 'patternSlots', loc: 'localizedMeaning', cat: 'categoryId', reg: 'register', say: 'spokenForm',
+  sound: 'phoneticBreakdown', mean: 'coreMeaning', stiff: 'textbookEquivalent', when: 'nativeContext', avoid: 'mistakesToAvoid',
+  vars: 'variations', combos: 'combinations', uses: 'usagePatterns', ex: 'examples', rel: 'relatedExpressions',
+};
+const PART_NAMES: Record<string, Record<string, string>> = {
+  slots: { x: 'slot', r: 'role', e: 'example' },
+  uses: { p: 'pattern', m: 'meaning', e: 'example', z: 'exampleTranslation' },
+  ex: { w: 'speakerContext', s: 'sentence', z: 'translation', n: 'explanation' },
+};
+
+export function readGeneratedItem(raw: any): any {
+  if (!raw || typeof raw !== 'object' || raw.expr === undefined) return raw;
+  const rename = (value: any, names: Record<string, string>) =>
+    value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([k, v]) => [names[k] || k, v])) : value;
+  return Object.fromEntries(
+    Object.entries(raw).map(([key, value]) => [
+      ITEM_NAMES[key] || key,
+      PART_NAMES[key] && Array.isArray(value) ? value.map((part) => rename(part, PART_NAMES[key])) : value,
+    ]),
+  );
+}
 
 /**
  * Shared abstract base class providing common prompt schema formatting,
@@ -44,91 +66,59 @@ export abstract class BaseLearningDomainStrategy implements ILearningDomainStrat
     const activeCategories = assignedCategories.length > 0 ? assignedCategories : validCategories;
 
     const categoryLines = activeCategories
-      .map((c) => `- ${c.id} | ${c.label} | ${c.promptGuidance}`)
+      .map((c) => `- ${c.id}: ${c.promptGuidance}`)
       .join('\n');
 
-    // Static per domain: identical system prompt across chunks/runs keeps the
-    // provider prefix cache warm and keeps the contract unambiguous.
+    // The same for every request of a domain, so providers can reuse it from their cache.
     const systemPrompt = [
       this.getDomainPersonaPrompt(ctx),
       '',
       this.getQualityAndDiversityRules(ctx),
       '',
-      'COUNT CONTRACT (non-negotiable):',
-      '- The user asks for N items. Return EXACTLY N complete objects in the "items" array — count them before you finish.',
-      '- Never return fewer than N and never emit prose, notes, or a partial array. If you run out of ideas inside the assigned categories, widen to other angles of the same domain instead of shortening the array.',
-      '- Every object in the batch must be a different expression from a different idea family: no repeats, no trivial inflections, no same phrase re-categorized.',
+      'ITEMS',
+      '- "expr" is something the learner can say again, never a one-off sentence about a single event.',
+      '- REUSABLE FRAMES: where a part changes, put a slot: "run [X] against [Y]", "not me [doing X]", "for what it\'s worth, [X]". Slots are named [X], [Y], [Z] or [doing X]; words of the phrase itself are never in brackets. Fixed terms and reductions need no slot.',
+      '- Every item comes from a different family of ideas and has one category, the one that describes it best. No repeats, no inflections of each other.',
+      '- General American only: rhotic r, flap T, schwa; American words and spelling.',
+      '- Return exactly as many items as asked for. When a category runs dry, take another angle instead of returning fewer.',
       '',
-      'REUSABLE PATTERN LAW (highest priority):',
-      '- "expression" is always the reusable frame the learner will say again — never a one-off sentence about a single event ("Could you run it against staging?" is forbidden).',
-      '- Put a square-bracket slot wherever a filler can change: "run [X] against [Y]", "not me [doing X]", "for what it\'s worth, [X]". Use abstract slot names only (X, Y, Z, [doing X]); never bracket literal phrase words.',
-      '- "patternSlots" explains every slot in expression order: {"slot":"X","role":"what X stands for (<=10 words)","example":"real filler (1-4 words)"}. No invented slots, no omissions.',
-      '- Every example sentence fills the slots with concrete natural fillers.',
-      '- A genuinely fixed single term or reduction (e.g. "deadlock", "whatcha") may omit slots; every other item must include them.',
-      '- Slot markers map 1:1 between "expression" and "localizedMeaning": never add or drop a slot in the translation.',
-      '- "spokenForm" is one filled natural spoken line (3-7 words, no brackets or bare slot letters), never the expression repeated.',
+      'FIELDS',
+      '- "slots": one entry per slot, in order: "x" its name, "r" what it stands for in 10 words at most, "e" a real filler of 1 to 4 words.',
+      '- "loc": what a native speaker of the learner language says for the expression itself, with the same slots and the same register. Never an explanation.',
+      '- "cat": category id. "reg": one of the registers given. "tone": 1 word. "level": 2 to 3 words. "cefr": A1 to C2.',
+      '- "ipa": between slashes, with primary stress, for the words as they are said.',
+      '- "say": one filled spoken line of 3 to 7 words, without brackets. "sound": how it is pronounced, 12 words at most.',
+      '- "mean": 16 words at most. "stiff": the textbook way to say it, 3 to 7 words. "when": who says it and where, 12 words at most. "avoid": the usual mistake, 12 words at most.',
+      '- "vars": 2 variations, not the expression again. "combos": 2 typical combinations. "rel": 2 related expressions.',
+      '- "uses": 1 or 2 usage patterns: "p" the pattern, "m" its meaning in 8 words at most, "e" an example of 12 words at most, "z" the example in the learner language.',
+      '- "ex": 2 examples from different situations: "w" where and when in 3 to 6 words, "s" a sentence of 16 words at most with every slot filled, "z" the sentence in the learner language, "n" a note of 8 words at most.',
+      '- When the learner language is English, leave out every "z" and write "loc" as a plain English paraphrase.',
       '',
-      'LANGUAGE & SHAPE:',
-      '- "localizedMeaning" is the expression\'s own equivalent in the target language named by the user, same register, same slots; never the explanation, never an example, never a literal word-for-word rendering.',
-      '- Whenever the target language is NOT English ("en"), EVERY example in "examples" MUST include a natural, idiomatic "translation" of its "sentence", and EVERY item in "usagePatterns" with an "example" MUST include its idiomatic "exampleTranslation".',
-      '- Everything else is crisp native English; zero ESL textbook basics ("good morning", "how are you", "in my opinion", "a lot of").',
-      '- ACCENT SOURCE OF TRUTH: General American only (rhotic /ɹ/, Flap-T /ɾ/, schwa /ə/, linking, stress). Never British IPA, British vocabulary, or spelling.',
-      '- ipa is required on every item: transcribe the pronounced expression or spokenForm exactly, marking primary stress (ˈ) on the stressed syllable.',
-      '- cefr is required on every item: honest CEFR tag ("A1" | "A2" | "B1" | "B2" | "C1" | "C2").',
-      '- phoneticBreakdown <=12 words (Flap-T /ɾ/, schwa /ə/, linking, stress).',
-      '- coreMeaning <=16 words. textbookEquivalent = stiff ESL contrast (3-7 words). nativeContext <=12 words (who/when). mistakesToAvoid <=12 words.',
-      '- Exactly 2 examples with distinct 3-6 word where/when contexts (each with idiomatic "translation" when target language != en); exactly 2 variations (never restate the expression itself); exactly 2 combinations; 1-2 usagePatterns (with "exampleTranslation" when target language != en); exactly 2 relatedExpressions.',
-      '',
-      'OUTPUT (minified JSON only — no markdown, no commentary, no emojis):',
-      '{"items":[{',
-      '"expression":"reusable [X]/[Y] frame or fixed canonical term",',
-      '"patternSlots":[{"slot":"X","role":"what X stands for","example":"real filler"}],',
-      '"localizedMeaning":"expression\'s own Target Language equivalent, slots kept",',
-      '"categoryId":"exact id from the user\'s list","register":"exact register",',
-      '"tone":"1 word","level":"2-3 words","cefr":"A1|A2|B1|B2|C1|C2","ipa":"/General American IPA/",',
-      '"spokenForm":"one filled spoken line, no brackets","phoneticBreakdown":"<=12 words",',
-      '"coreMeaning":"<=16 words","textbookEquivalent":"3-7 words",',
-      '"nativeContext":"<=12 words","mistakesToAvoid":"<=12 words",',
-      '"variations":["..."],"combinations":["..."],',
-      '"usagePatterns":[{"pattern":"...","meaning":"<=8 words","example":"<=12 words","exampleTranslation":"idiomatic target-language translation of example"}],',
-      '"examples":[{"speakerContext":"where, when","sentence":"<=16 words, fills slots","translation":"idiomatic target-language translation of sentence","explanation":"<=8 words"},{...}],',
-      '"relatedExpressions":["...","..."]',
-      '}]}',
+      'OUTPUT: minified JSON and nothing else. {"items":[{"expr":"…","slots":[{"x":"X","r":"…","e":"…"}],"loc":"…","cat":"…","reg":"…","tone":"…","level":"…","cefr":"B2","ipa":"/…/","say":"…","sound":"…","mean":"…","stiff":"…","when":"…","avoid":"…","vars":["…"],"combos":["…"],"uses":[{"p":"…","m":"…","e":"…","z":"…"}],"ex":[{"w":"…","s":"…","z":"…","n":"…"}],"rel":["…"]}]}',
     ].join('\n');
 
     const language = getLanguage(ctx.targetLanguageCode);
-    const localizedMeaningRule = buildTermTranslationGuidance(language, {
-      preserveSlots: true,
-      multiSense: false,
-    });
-    const sentenceTranslationRule = buildSentenceTranslationGuidance(language, [
-      'examples[].translation',
-      'usagePatterns[].exampleTranslation',
-    ]);
     const levelOpt = findLinguisticOption(SHARED_CEFR_LEVELS, ctx.level);
     const goalOpt = findLinguisticOption(SHARED_STUDY_GOALS, ctx.studyGoal);
 
-    const exclusionSection =
-      ctx.excludedExpressions.length > 0
-        ? `Do not repeat or trivially inflect: ${ctx.excludedExpressions.join(', ')}`
-        : '';
-
     const userPrompt = [
-      `Generate exactly ${ctx.askCount} unique ${this.metadata.itemNounPlural} for "${this.metadata.title}".`,
-      `Return exactly ${ctx.askCount} complete objects in "items" (array length ${ctx.askCount}) — no fewer, no placeholders.`,
-      `Target language & dialect: ${language.displayLabel}. ${localizedMeaningRule}`,
-      language.code !== 'en' ? `Sentence translations: ${sentenceTranslationRule}` : '',
+      `Write exactly ${ctx.askCount} ${this.metadata.itemNounPlural} for "${this.metadata.title}".`,
+      language.code === 'en'
+        ? 'LEARNER LANGUAGE: English'
+        : `LEARNER LANGUAGE: ${language.displayLabel}, written as ${language.promptStyle}. Translate what is meant, never word for word; keep names and technical terms in Latin script.`,
+      language.tag === 'ar-eg'
+        ? 'For example "off the top of my head, [X]" is "من دماغي كده، [X]", never "على راسي"; "fat-finger [X]" is "تدوس على [X] بالغلط".'
+        : '',
       focusedCategory
-        ? `Category: ${focusedCategory.id} | ${focusedCategory.label} | ${focusedCategory.promptGuidance}`
-        : `Categories (use only these ids, distribute evenly):\n${categoryLines}`,
-      `Registers: ${this.metadata.registers.join(' | ')}`,
-      levelOpt.id !== 'all' ? `Learner level (CEFR): ${levelOpt.prompt}` : '',
-      goalOpt.id !== 'full' ? `Study goal: ${goalOpt.prompt}` : '',
-      ctx.angleHint ? `Angle: ${ctx.angleHint}` : '',
-      ctx.focusTopic ? `Topic / vibe: "${ctx.focusTopic}"` : '',
-      ctx.preferredRegister ? `Preferred register: ${ctx.preferredRegister}` : '',
-      exclusionSection,
-      'Return minified JSON only.',
+        ? `CATEGORY: ${focusedCategory.id}: ${focusedCategory.promptGuidance}`
+        : `CATEGORIES, shared out evenly:\n${categoryLines}`,
+      `REGISTERS: ${this.metadata.registers.join(' | ')}`,
+      levelOpt.id !== 'all' ? `LEVEL: ${levelOpt.prompt}` : '',
+      goalOpt.id !== 'full' ? `STUDY GOAL: ${goalOpt.prompt}` : '',
+      ctx.angleHint ? `ANGLE: ${ctx.angleHint}` : '',
+      ctx.focusTopic ? `TOPIC: "${ctx.focusTopic}"` : '',
+      ctx.preferredRegister ? `PREFERRED REGISTER: ${ctx.preferredRegister}` : '',
+      ctx.excludedExpressions.length ? `The learner already has, leave out: ${ctx.excludedExpressions.join(', ')}` : '',
     ]
       .filter(Boolean)
       .join('\n');

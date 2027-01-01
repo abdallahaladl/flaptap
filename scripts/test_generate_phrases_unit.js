@@ -92,10 +92,10 @@ test('NaturalAmericanEnglishDomainStrategy preserves example translations, patte
   };
   const bundle = strategy.buildGenerationPrompts(ctx);
   assert(bundle.systemPrompt.includes('"cefr"'));
-  assert(bundle.systemPrompt.includes('"exampleTranslation"'));
-  assert(bundle.userPrompt.includes('Sentence translations:'));
-  assert(bundle.userPrompt.includes('Learner level (CEFR):'));
-  assert(bundle.userPrompt.includes('Study goal:'));
+  assert(bundle.systemPrompt.includes('"z" the example in the learner language'));
+  assert(bundle.userPrompt.includes('LEARNER LANGUAGE: Arabic'));
+  assert(bundle.userPrompt.includes('LEVEL: '));
+  assert(bundle.userPrompt.includes('STUDY GOAL: '));
 
   const normalized = strategy.normalizeCandidate(
     {

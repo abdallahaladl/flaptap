@@ -36,7 +36,7 @@ const {
 } = require(path.join(dist, 'utils/timestamp-anchor.util.js'));
 const {
   deriveContextualFallbackTitle,
-  extractCompletedItemsFromStream,
+  previewItems,
   isGenericOrFilenameTitle,
   mergeChunkExtractions,
   normalizeExtraction,
@@ -55,6 +55,7 @@ const {
   EXTRACTION_ORDERS,
   resolveEffectiveCategories,
 } = require(path.join(dist, 'extraction.prompt.js'));
+const { JsonItemStream } = require(path.resolve(__dirname, '../backend/dist/core/ai/json-item-stream.js'));
 const { extractTextFromPdfBuffer } = require(
   path.resolve(__dirname, '../backend/dist/modules/shared-sources/pdf-text.util.js'),
 );
@@ -317,15 +318,19 @@ const enPrompt = buildExtractionPrompts({
   focus: 'balanced',
 });
 check(
-  !enPrompt.systemPrompt.includes('"contextSentence"') &&
-    !enPrompt.systemPrompt.includes('"tags"') &&
-    !enPrompt.systemPrompt.includes('"generalMeaning"') &&
-    !enPrompt.systemPrompt.includes('"techNote"') &&
-    !enPrompt.systemPrompt.includes('"localizedMeaning"') &&
-    enPrompt.systemPrompt.includes('"cefr"') &&
-    enPrompt.systemPrompt.includes('"frequency"') &&
-    enPrompt.systemPrompt.includes('Anything to Phrases'),
-  'Rewritten American English prompt includes CEFR & frequency while omitting backend-derived fields and English translation',
+  !/contextSentence|tags|generalMeaning|techNote|LEARNER LANGUAGE/.test(enPrompt.systemPrompt) &&
+    !/^- "[ghz]":/m.test(enPrompt.systemPrompt) &&
+    /^- .*"l": CEFR level.*"f": very common/m.test(enPrompt.systemPrompt) &&
+    enPrompt.systemPrompt.includes('study guide of American English'),
+  'The prompt asks for CEFR & frequency while omitting backend-derived fields and, for English, every translation',
+);
+check(
+  enPrompt.systemPrompt.length < 5200 && !/Level|Target CEFR|Weight toward/.test(enPrompt.systemPrompt),
+  `The prompt stays short and leaves out settings nobody changed (${enPrompt.systemPrompt.length} characters)`,
+);
+check(
+  /one category: when several fit/i.test(enPrompt.systemPrompt) && /^- idiom: fixed figurative expressions/m.test(enPrompt.systemPrompt),
+  'Every category is defined, and an item belongs to one of them',
 );
 
 const arPrompt = buildExtractionPrompts({
@@ -344,17 +349,14 @@ const arPrompt = buildExtractionPrompts({
   focus: 'professional',
 });
 check(
-  arPrompt.systemPrompt.includes('"localizedMeaning"') &&
-    arPrompt.systemPrompt.includes('"contextTranslation"') &&
-    arPrompt.systemPrompt.includes('"exampleTranslation"') &&
-    /standalone equivalent/i.test(arPrompt.systemPrompt) &&
-    /separated by Arabic commas/i.test(arPrompt.systemPrompt) &&
-    !arPrompt.systemPrompt.includes('"contextSentence"'),
+  /^- "g": .*equivalent of the expression alone.*separated by Arabic commas/m.test(arPrompt.systemPrompt) &&
+    /^- "h": .*whole source sentence/m.test(arPrompt.systemPrompt) &&
+    /^- "z": "x" in /m.test(arPrompt.systemPrompt) &&
+    !arPrompt.systemPrompt.includes('contextSentence'),
   'Non-English prompt enforces standalone comma-separated term meanings plus context/example translations while omitting contextSentence',
 );
 check(
-  !enPrompt.systemPrompt.includes('"contextTranslation"') &&
-    !enPrompt.systemPrompt.includes('"exampleTranslation"'),
+  !enPrompt.systemPrompt.includes('"h":') && !enPrompt.systemPrompt.includes('"z":'),
   'English target prompt omits contextTranslation and exampleTranslation',
 );
 
@@ -457,8 +459,9 @@ const customPrompt = buildExtractionPrompts({
 });
 check(
   customPrompt.extractionType.id === 'vocabulary' &&
-    /STRICT (?:TYPE FILTER|CATEGORY)/i.test(customPrompt.systemPrompt) &&
-    customPrompt.systemPrompt.includes('"category":"vocabulary"'),
+    /"c": always vocabulary/.test(customPrompt.systemPrompt) &&
+    !/^- idiom:/m.test(customPrompt.systemPrompt) &&
+    customPrompt.systemPrompt.includes('"c":"vocabulary"'),
   'Single-category extractionType injects strict category constraint and itemShape',
 );
 check(
@@ -471,7 +474,7 @@ check(
     customPrompt.studyGoal.id === 'speaking' &&
     /spoken delivery/i.test(customPrompt.systemPrompt) &&
     customPrompt.order.id === 'importance' &&
-    /frequency/i.test(customPrompt.systemPrompt),
+    /in everyday American use/.test(customPrompt.systemPrompt),
   'Style, A1-C2 level, depth, study goal, and ordering options steer the extraction prompt',
 );
 
@@ -629,8 +632,9 @@ const chunkPrompt = buildExtractionPrompts({
   targetLanguage: 'ar',
 });
 check(
-  chunkPrompt.systemPrompt.includes('part 2 of 4') &&
-    chunkPrompt.userPrompt.includes('Already extracted (skip these): double down on, kick off'),
+  chunkPrompt.userPrompt.includes('part 2 of 4') &&
+    chunkPrompt.userPrompt.includes('Already collected, leave out: double down on, kick off') &&
+    !chunkPrompt.systemPrompt.includes('"title"'),
   'Chunked prompt injects part indicator and exclusion list to prevent cross-chunk duplicates',
 );
 
@@ -671,19 +675,29 @@ check(hashA === hashB && hashA !== hashC, 'Content hash is whitespace/case-stabl
 
 const partialStream = '{"title":"Standup","items":[{"term":"kick this off","surface":"kick this off","category":"phrasal_verb","ipa":"/kɪk ðɪs ɔf/","cefr":"B2","meaning":"start"},{"term":"fake idiom","surface":"fake idiom","category":"idiom","meaning":"hallucinated"},{"term":"double down on","surface":"double down';
 const emitted = new Set();
-const previews1 = extractCompletedItemsFromStream(partialStream, emitted, source);
+const itemStream = new JsonItemStream();
+const previews1 = previewItems(itemStream.push(partialStream), emitted, source);
 check(
   previews1.length === 1 && previews1[0].term === 'kick this off' && previews1[0].cefr === 'B2',
   'Streaming preview parser emits grounded completed objects and drops hallucinated ones',
 );
-const previews2 = extractCompletedItemsFromStream(
-  `${partialStream} on","category":"phrasal_verb","ipa":"/ˈdʌbəl daʊn ɑn/","cefr":"C1","meaning":"commit"}]`,
+const previews2 = previewItems(
+  itemStream.push(' on","category":"phrasal_verb","ipa":"/ˈdʌbəl daʊn ɑn/","cefr":"C1","meaning":"commit"}]'),
   emitted,
   source,
 );
 check(
   previews2.length === 1 && previews2[0].term === 'double down on' && previews2[0].count === 2,
   'Streaming preview parser emits only newly completed items on subsequent deltas',
+);
+const wired = normalizeExtraction({
+  parsed: { title: 'T', items: [{ t: 'double down on', c: 'phrasal_verb', o: 'phrasal_verb', l: 'C1', f: 'common', p: '/p/', m: 'commit', g: 'يلتزم', h: 'جملة', u: 'usage', x: 'We doubled down on it.', z: 'مثال' }] },
+  sourceText: source, fallbackTitle: 'T', targetLanguage: 'ar',
+}).items[0];
+check(
+  wired.term === 'double down on' && wired.surface === 'double down on' && wired.category === 'phrasal_verb' && wired.cefr === 'C1' &&
+    wired.localizedMeaning === 'يلتزم' && wired.exampleTranslation === 'مثال' && wired.usageNote === 'usage',
+  'The short field names of the answer become the stored ones',
 );
 
 const mergedByAppearance = mergeChunkExtractions({
@@ -985,7 +999,7 @@ try {
   });
   check(
     arPrompt.systemPrompt.includes('Egyptian Arabic') &&
-      arPrompt.systemPrompt.includes('NO AUDIO IS AVAILABLE'),
+      /text without audio: make no claim/.test(arPrompt.systemPrompt),
     'Arabic prompt requests natural Egyptian Arabic and enforces strict no-audio anti-fabrication contract',
   );
 
@@ -1167,8 +1181,8 @@ try {
   check(
     !imagePrompt.userPrompt.includes('IMG_4829') &&
       !imagePrompt.userPrompt.includes('Screenshot_2026_11_21') &&
-      /unified contextual title/i.test(imagePrompt.userPrompt) &&
-      /Title rule:/i.test(imagePrompt.systemPrompt),
+      /2 images that belong together/.test(imagePrompt.userPrompt) &&
+      /"title" names the topic of the whole source.*never a file name/.test(imagePrompt.systemPrompt),
     'Multi-image extraction prompt enforces contextual naming and never leaks filenames',
   );
 
