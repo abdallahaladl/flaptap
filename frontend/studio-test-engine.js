@@ -706,6 +706,7 @@
           ${Number.isFinite(q.startSec) ? `<button type="button" class="btn-secondary btn-sm" data-test-play-q="${escapeHtml(q.id)}">Hear Context</button>` : ''}
           <button type="button" class="btn-secondary btn-sm" data-test-write-local="${escapeHtml(q.id)}">Check Locally</button>
           <button type="button" class="btn-vox btn-sm" data-test-write-ai="${escapeHtml(q.id)}" ${state.evaluatingWriting ? 'disabled' : ''}>${state.evaluatingWriting ? 'Evaluating…' : 'Evaluate with AI'}</button>
+          <ai-used for="lesson"></ai-used>
           ${isDone ? '<span class="test-badge-done">Completed ✓</span>' : ''}
         </div>
         ${
@@ -760,6 +761,7 @@
           <div class="test-action-row">
             <button type="button" class="btn-vox btn-sm" id="test-empty-open-guide">Open Study Guide</button>
             <button type="button" class="btn-secondary btn-sm" id="test-empty-gen-ai">Generate AI Deep Assessment</button>
+            <ai-used for="lesson"></ai-used>
           </div>
         </div>
       `;
@@ -800,7 +802,7 @@
             <h2 class="test-hub-title">${escapeHtml(activeMeta.label)} — ${escapeHtml(activeMeta.desc)}</h2>
           </div>
           <div class="test-hub-actions">
-            <button type="button" class="btn-secondary btn-xs" id="test-ai-model-btn">AI Model</button>
+            <ai-used for="lesson"></ai-used>
             <button type="button" class="btn-vox btn-xs" id="test-generate-pack-btn" ${state.generatingAi ? 'disabled' : ''}>
               ${state.generatingAi ? 'Generating AI Test…' : hasAiPack ? 'Refresh AI Deep Test' : 'AI Deep Assessment'}
             </button>
@@ -833,7 +835,7 @@
     try {
       const res = await b.apiFetch(`/api/tracks/media-hub/${encodeURIComponent(item.id)}/test/generate`, {
         method: 'POST',
-        body: JSON.stringify({ force: Boolean(item.testPack), ...(b.getAiModelSelection?.() || {}) }),
+        body: JSON.stringify({ force: Boolean(item.testPack) }),
       });
       if (res?.testPack) {
         item.testPack = res.testPack;
@@ -916,10 +918,6 @@
       }
       if (e.target.closest('#test-generate-pack-btn') || e.target.closest('#test-empty-gen-ai')) {
         void generateAiDeepAssessment();
-        return;
-      }
-      if (e.target.closest('#test-ai-model-btn')) {
-        b?.openAiDialog?.();
         return;
       }
       if (e.target.closest('#test-empty-open-guide')) {
@@ -1080,7 +1078,6 @@
               targetPhrase: q.targetPhrase || q.contextSentence || 'sentence',
               userSentence: draft,
               contextSentence: q.contextSentence || '',
-              ...(b.getAiModelSelection?.() || {}),
             }),
           });
           if (res?.evaluation) {

@@ -595,6 +595,7 @@
           </div>
           <button type="button" class="btn-vox" style="height: 32px; width: 34px; padding: 0; font-size: 0.79rem;" id="wp-save-btn" aria-label="Save to Vocabulary"></button>
         </div>
+        <ai-used for="words"></ai-used>
       `;
       document.body.appendChild(popover);
     } else {

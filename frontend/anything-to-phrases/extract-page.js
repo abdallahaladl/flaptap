@@ -44,7 +44,6 @@
       appendNextPick: false,
       selectedCategories: new Set(), // empty = 'all' (default)
       pendingLessonId: '',
-      aiSelector: null,
       running: false,
       abortController: null,
       progressTimer: null,
@@ -654,15 +653,15 @@
       showToast('Options reset to defaults.');
     }
 
-    function mountAiSelector() {
-      const mount = el('aex-ai-selector-mount');
+    function mountRunRow() {
+      const mount = el('aex-run-mount');
       if (!mount || local.aiMountReady) return;
       local.aiMountReady = true;
 
       mount.innerHTML = `
         <div class="aex-run-row">
           <div class="aex-run-info">
-            <span id="aex-ag-link-slot"></span>
+            <ai-used for="phrases"></ai-used>
             <span class="aex-run-hint">Press Enter to extract. Only you can see it.</span>
           </div>
           <button type="button" class="btn-vox ll-generate-btn" id="aex-run-btn">
@@ -672,10 +671,6 @@
         </div>
       `;
 
-      const linkSlot = el('aex-ag-link-slot');
-      if (linkSlot && global.FlaptapAiEngines) {
-        local.aiSelector = global.FlaptapAiEngines.mount(linkSlot);
-      }
       el('aex-run-btn')?.addEventListener('click', () => handleRun());
     }
 
@@ -1397,7 +1392,7 @@
       if (local.mounted) return;
       local.mounted = true;
       bindEvents();
-      mountAiSelector();
+      mountRunRow();
       populateLanguageSelect();
       populateExtractionOptions(store.loadSavedOptions());
       renderCategoryPicker();
@@ -1496,7 +1491,6 @@
       resumePending,
       reextractFromNote,
       focusUrl: () => el('aex-url-input')?.focus(),
-      getAiSelector: () => local.aiSelector,
     };
   }
 

@@ -383,31 +383,6 @@
 }
 
 /* --------------------------------------------------------------------------
-   5. Study layers popover
-   -------------------------------------------------------------------------- */
-
-.shadow-ai-dialog {
-  position: fixed;
-  z-index: 160;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: min(560px, calc(100vw - 24px));
-  max-height: min(760px, calc(100vh - 32px));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 0 0 12px;
-  border: 1px solid var(--ap-border-strong);
-  border-radius: 18px;
-  background: var(--ap-surface-elevated);
-  box-shadow: var(--ap-shadow-hero), var(--ap-specular);
-}
-
-.shadow-ai-dialog[hidden] {
-  display: none;
-}
-
-/* --------------------------------------------------------------------------
    7. Responsive
    -------------------------------------------------------------------------- */
 
@@ -470,14 +445,6 @@
   font-size: 0.84rem;
   line-height: 1.55;
   color: var(--ap-text-secondary);
-}
-
-@media (max-width: 560px) {
-  .shadow-ai-dialog {
-    width: calc(100vw - 12px);
-    max-height: calc(100vh - 12px);
-    border-radius: 16px;
-  }
 }
 
 /* Coach detail: one fresh example line under the meaning. */

@@ -120,7 +120,8 @@
     if (state.lessonId !== lessonId) return;
     state.findings = data.findings.sort(byTime);
     state.cards = new Map(data.cards.map((c) => [cardKey(c.lensId, c.termKey), c]));
-    state.coverage = Map.groupBy(data.coverage, (c) => c.lensId);
+    state.coverage = new Map();
+    addCoverage(data.coverage);
     state.known = new Set(data.knownTerms);
     state.runs = data.runs;
     state.ready = true;
@@ -129,6 +130,13 @@
     else if (!running) state.activeRun = null;
     emit('findings');
     emit('run');
+  }
+
+  function addCoverage(ranges) {
+    ranges.forEach(({ lensId, startMs, endMs }) => {
+      if (!state.coverage.has(lensId)) state.coverage.set(lensId, []);
+      state.coverage.get(lensId).push({ startMs, endMs });
+    });
   }
 
   const byTime = (a, b) => a.startMs - b.startMs || b.endMs - a.endMs;
@@ -209,7 +217,8 @@
       emit(fresh.length ? 'findings' : 'cards');
     }
     if (event.type === 'coverage') {
-      Map.groupBy(event.coverage, (c) => c.lensId).forEach((ranges, lensId) => state.coverage.set(lensId, ranges));
+      event.coverage.forEach(({ lensId }) => state.coverage.delete(lensId));
+      addCoverage(event.coverage);
     }
     emit('run');
   }

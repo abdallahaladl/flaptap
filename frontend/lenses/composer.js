@@ -221,7 +221,7 @@
       <label class="lc-switch" title="Reads in shorter parts and looks a second time for what was missed. Finds a little more and takes longer.">
         <input type="checkbox" data-lc-thorough ${thorough ? 'checked' : ''} /><span>Thorough</span>
       </label>
-      <p class="${error ? 'is-error' : ''}" role="status">${escapeHtml(error || summary)}</p>
+      <div class="lc-sum"><p class="${error ? 'is-error' : ''}" role="status">${escapeHtml(error || summary)}</p><ai-used for="lenses"></ai-used></div>
       <button type="button" class="lens-btn is-primary" data-lc="start" ${busy || running || !lenses.length ? 'disabled' : ''}>${busy ? 'Starting' : 'Extract'}</button>`;
   }
 
@@ -321,6 +321,7 @@
         <div class="lc-build">
           <button type="button" class="lens-btn${spec ? '' : ' is-primary'}" data-lc="compile" ${busy ? 'disabled' : ''}>${icon('sparkles')}${busy ? 'Writing instructions' : spec ? 'Rewrite with AI' : 'Build with AI'}</button>
           ${spec ? '' : '<button type="button" class="lc-link" data-lc="manual">Write it myself</button>'}
+          <ai-used for="lenses"></ai-used>
         </div>
         ${
           spec

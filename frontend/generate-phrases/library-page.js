@@ -334,12 +334,14 @@
         : String(lang || '').split(/[-_:]/)[0];
       if (!store.currentUser() || baseCode === 'en') {
         btn.hidden = true;
+        el('ll-translate-ai').hidden = true;
         return;
       }
       const missing = (store.state.items || []).filter((it) =>
         store.hasMissingSentenceTranslations(it, lang),
       );
       btn.hidden = missing.length === 0;
+      el('ll-translate-ai').hidden = btn.hidden;
       btn.disabled = local.batchTranslating;
       if (countSpan) countSpan.textContent = String(missing.length);
       const label = btn.querySelector('.ll-tr-btn-text');

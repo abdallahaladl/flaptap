@@ -6,7 +6,7 @@ import { requireAuthenticatedUser, resolveRequestIdentity } from '../auth/auth.r
 import { AuthService } from '../auth/auth.service';
 import { agentsAllowed, AiEnginesService, ConnectionInput } from './ai-engines.service';
 import { featureGroupFor, FEATURE_GROUPS } from './ai-engines.settings';
-import { AiEngineCard, AiEngineFacts } from './ai-engines.types';
+import { AiEngineCard, AiEngineFacts, AiSpeed } from './ai-engines.types';
 
 /** True only for a browser on the machine that runs Flaptap, never through a tunnel or proxy. */
 function isThisComputer(req: Request): boolean {
@@ -63,22 +63,33 @@ export class AiEnginesController {
     return this.overview(resolveRequestIdentity(req, this.auth).userId, wait === '1');
   }
 
-  /** What answers right now. Called on every page, so it starts no programs and contacts nobody. */
+  /**
+   * What answers right now, and what answers where a feature has its own engine. Shown beside every AI action
+   * and called on every page, so it starts no programs and contacts nobody.
+   */
   @Get('status')
   async status(@Req() req: Request) {
     const { userId } = resolveRequestIdentity(req, this.auth);
-    const { activeEngineId, speed } = this.engines.getState(userId);
-    const [engine] = this.engines.plan(userId, '', activeEngineId);
+    const { activeEngineId, speed, routes } = this.engines.getState(userId);
+    const facts = (engineId: string, atSpeed: string) => this.engineFacts(userId, engineId, atSpeed);
+    return {
+      ...facts(activeEngineId, speed),
+      routes: Object.fromEntries(
+        Object.entries(routes).map(([group, route]) => [group, facts(route.engineId || activeEngineId, route.speed || speed)]),
+      ),
+    };
+  }
+
+  private engineFacts(userId: string | null, engineId: string, speed: string) {
+    const [planned] = this.engines.plan(userId, '', engineId);
+    const engine = { ...planned, speed: speed as AiSpeed };
+    const shared = { engineId: engine.id, kind: engine.kind, name: engine.name, speed };
     if (engine.kind === 'antigravity') {
       const own = this.antigravity.quickStatus(userId);
-      return {
-        engineId: engine.id, kind: engine.kind, name: engine.name, speed,
-        ready: own.installed && !this.engines.lastError(userId, engine.id),
-        ...antigravityFacts(own),
-      };
+      return { ...shared, ready: own.installed && !this.engines.lastError(userId, engine.id), ...antigravityFacts(own) };
     }
     return {
-      engineId: engine.id, kind: engine.kind, name: engine.name, speed,
+      ...shared,
       ready: this.engines.looksReady(engine) && !this.engines.lastError(userId, engine.id, engine.profile?.updatedAt),
       ...this.engines.describe(engine),
     };

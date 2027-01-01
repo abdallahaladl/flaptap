@@ -40,7 +40,6 @@
   ];
 
   let mounted = false;
-  let aiSelector = null;
   let voiceCtrl = null;
   let scrollStickyLock = true;
   let streamRenderRaf = 0;
@@ -221,10 +220,7 @@
               <svg width="10" height="10" aria-hidden="true" focusable="false"><use href="/icons.svg#chevron-down"></use></svg>
             </button>
 
-            <button type="button" id="ft-ai-model-btn" class="ft-ai-pill-btn ft-ai-model-chip" title="Change the AI engine">
-              <svg width="12" height="12" aria-hidden="true" focusable="false"><use href="/icons.svg#wand"></use></svg>
-              <span id="ft-ai-model-pill-label">AI engine</span>
-            </button>
+            <ai-used for="chat"></ai-used>
           </div>
 
           <!-- Extensible Visual Display Mode Picker Popover -->
@@ -365,15 +361,6 @@
     ensureVoice();
     bindDomEvents();
     syncDisplayHost();
-  }
-
-  function ensureAiSelector() {
-    const lbl = el('ft-ai-model-pill-label');
-    if (lbl) {
-      lbl.textContent = global.FlaptapAiEngines?.label() || 'AI engine';
-      lbl.title = global.FlaptapAiEngines?.describe() || '';
-    }
-    Store().state.handlers.getActiveModelSelection = () => ({});
   }
 
   function syncComposerReadyState() {
@@ -517,12 +504,10 @@
     const s = Store().state;
     const hadAny =
       s.modePopoverOpen ||
-      s.modelPanelOpen ||
       s.settingsPanelOpen ||
       s.contextPopoverOpen ||
       personaPopoverOpen;
     s.modePopoverOpen = false;
-    s.modelPanelOpen = false;
     s.settingsPanelOpen = false;
     s.contextPopoverOpen = false;
     personaPopoverOpen = false;
@@ -533,31 +518,26 @@
   function syncHeaderSubpanelAria() {
     const s = Store().state;
     const modePop = el('ft-ai-mode-popover');
-    const modelPanel = el('ft-ai-model-panel');
     const settingsPop = el('ft-ai-settings-popover');
     const ctxPop = el('ft-ai-ctx-popover');
     const personaPop = el('ft-ai-persona-popover');
     if (modePop) modePop.hidden = !s.modePopoverOpen;
-    if (modelPanel) modelPanel.hidden = !s.modelPanelOpen;
     if (settingsPop) settingsPop.hidden = !s.settingsPanelOpen;
     if (ctxPop) ctxPop.hidden = !s.contextPopoverOpen;
     if (personaPop) personaPop.hidden = !personaPopoverOpen;
 
     const modeBtn = el('ft-ai-mode-btn');
-    const modelBtn = el('ft-ai-model-btn');
     const settingsBtn = el('ft-ai-settings-btn');
     const ctxPill = el('ft-ai-ctx-pill');
     const personaChip = el('ft-ai-persona-chip');
     const sidebarToggle = el('ft-ai-sidebar-toggle-btn');
 
     modeBtn?.setAttribute('aria-expanded', s.modePopoverOpen ? 'true' : 'false');
-    modelBtn?.setAttribute('aria-expanded', s.modelPanelOpen ? 'true' : 'false');
     settingsBtn?.setAttribute('aria-expanded', s.settingsPanelOpen ? 'true' : 'false');
     ctxPill?.setAttribute('aria-expanded', s.contextPopoverOpen ? 'true' : 'false');
     personaChip?.setAttribute('aria-expanded', personaPopoverOpen ? 'true' : 'false');
 
     modeBtn?.classList.toggle('is-active', Boolean(s.modePopoverOpen));
-    modelBtn?.classList.toggle('is-active', Boolean(s.modelPanelOpen));
     settingsBtn?.classList.toggle('is-active', Boolean(s.settingsPanelOpen));
     ctxPill?.classList.toggle('is-active', Boolean(s.contextPopoverOpen));
     personaChip?.classList.toggle('is-active', Boolean(personaPopoverOpen));
@@ -644,7 +624,6 @@
     syncHeaderSubpanelAria();
 
     if (s.isOpen || isFull) {
-      ensureAiSelector();
     }
   }
 
@@ -1285,12 +1264,6 @@
       }, 200);
     });
 
-    el('ft-ai-model-btn')?.addEventListener('click', (e) => {
-      closeAllPopovers();
-      global.FlaptapAiEngines?.openSwitcher(e.currentTarget);
-    });
-    global.addEventListener('flaptap:ai-engine-changed', ensureAiSelector);
-
     el('ft-ai-settings-btn')?.addEventListener('click', () => {
       const s = Store().state;
       const next = !s.settingsPanelOpen;
@@ -1658,10 +1631,6 @@
       const s = Store().state;
       if (s.modePopoverOpen && !target.closest('#ft-ai-mode-popover, #ft-ai-mode-btn')) {
         s.modePopoverOpen = false;
-        syncHeaderSubpanelAria();
-      }
-      if (s.modelPanelOpen && !target.closest('#ft-ai-model-panel, #ft-ai-model-btn')) {
-        s.modelPanelOpen = false;
         syncHeaderSubpanelAria();
       }
       if (s.settingsPanelOpen && !target.closest('#ft-ai-settings-popover, #ft-ai-settings-btn')) {

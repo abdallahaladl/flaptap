@@ -4,9 +4,6 @@
       <h1 data-i18n="navDialogue">Dialogues</h1>
       <p data-i18n="dialogueSub">Describe a situation and get a natural American conversation to listen to and repeat.</p>
     </div>
-    <div class="page-head-actions">
-      <span data-slot="engine" class="ag-feature-link-slot"></span>
-    </div>
   </header>
 
   <form class="panel command-form" data-slot="form" novalidate>
@@ -16,6 +13,7 @@
     </div>
     <button type="submit" class="btn-vox"><span data-i18n="createDialogueBtn">Create dialogue</span></button>
   </form>
+  <ai-used for="generate"></ai-used>
   <div class="section-head">
     <h2><span data-i18n="dialogueHeading">Your dialogues</span> <span class="section-count ltr-num" data-slot="count"></span></h2>
   </div>
@@ -32,9 +30,6 @@
       <h1 data-i18n="navPronunciation">Phonetics</h1>
       <p data-i18n="pronunciationSub">Pick a sound or rhythm and train it with mouth positions and spoken drills.</p>
     </div>
-    <div class="page-head-actions">
-      <span data-slot="engine" class="ag-feature-link-slot"></span>
-    </div>
   </header>
 
   <form class="panel command-form" data-slot="form" novalidate>
@@ -44,6 +39,7 @@
     </div>
     <button type="submit" class="btn-vox"><span data-i18n="createWorkoutBtn">Create workout</span></button>
   </form>
+  <ai-used for="generate"></ai-used>
   <div class="section-head">
     <h2><span data-i18n="pronunciationHeading">Your workouts</span> <span class="section-count ltr-num" data-slot="count"></span></h2>
   </div>

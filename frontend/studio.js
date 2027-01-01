@@ -1274,7 +1274,6 @@
         });
       }
       if (popoverId === 'studio-review-popover') {
-        ensureStudioReviewAiSelector();
         void fetchShadowingConfig().then(() => syncEnhancementsPopoverUi());
         syncEnhancementsPopoverUi();
         loadLanguagesCatalog().then(() => {
@@ -2377,7 +2376,7 @@
             <button type="button" class="btn-vox" id="guide-extract-btn" ${studioState.coachGenerating ? 'disabled' : ''}>
               ${studioState.coachGenerating ? 'Extracting Study Guide…' : 'Extract Study Guide with AI'}
             </button>
-            <button type="button" class="btn-secondary" id="guide-ai-model-btn">Choose AI Model</button>
+            <ai-used for="lesson"></ai-used>
           </div>
         </div>`;
       return;
@@ -2425,9 +2424,9 @@
             ${analysis.aiModel ? `<span class="shadow-coach-pill ltr-num">${escapeHtml([analysis.aiModel, window.FlaptapAiEngines?.effortLabel(analysis.aiEffort)].filter(Boolean).join(' · '))}</span>` : ''}
           </div>
           <div class="guide-overview-actions">
-            <button type="button" class="btn-secondary btn-xs" id="guide-ai-model-btn" title="Choose AI provider/model">AI Model</button>
             <button type="button" class="btn-secondary btn-xs" id="guide-translate-all-btn" title="Translate Study Guide items (${escapeHtml(langBadge)})">Translate (${escapeHtml(langBadge)})</button>
             <button type="button" class="btn-secondary btn-xs" id="guide-reextract-btn" ${studioState.coachGenerating ? 'disabled' : ''}>${studioState.coachGenerating ? 'Extracting…' : 'Re-extract'}</button>
+            <ai-used for="lesson"></ai-used>
           </div>
         </div>
         <p class="guide-overview-summary">${escapeHtml(overview.summary || 'Native-level expressions, connected speech, grammar patterns, and key vocabulary grounded in this transcript.')}</p>
@@ -6722,25 +6721,6 @@
      MODE 4: DYNAMIC AI COACH
      ======================================================================== */
 
-  function readStudioAiSelection() {
-    return {};
-  }
-
-  function getStudioAiSelectionLabel() {
-    return window.FlaptapAiEngines?.label() || 'AI engine';
-  }
-
-  function syncStudioAiLabel() {
-    const label = document.getElementById('shadow-ai-model-label');
-    if (label) label.textContent = getStudioAiSelectionLabel();
-  }
-
-  function openStudioAiDialog() {
-    window.FlaptapAiEngines?.openSwitcher(document.activeElement);
-  }
-
-  function closeStudioAiDialog() {}
-
   async function triggerDynamicCoachAnalysis(force) {
     if (!studioState.item || studioState.analysisInFlight) return;
 
@@ -6758,7 +6738,6 @@
         body: JSON.stringify({
           historyId: studioState.item.id,
           force: Boolean(force),
-          ...readStudioAiSelection(),
         }),
       });
 
@@ -6989,7 +6968,6 @@
         language: language.tag,
         dialect: language.dialect || undefined,
         force: Boolean(opts.force),
-        ...readStudioAiSelection(),
       }),
     })
       .then((res) => {
@@ -7500,13 +7478,6 @@
      AI VERBATIM REVIEW SSE · INLINE TITLE & SPEAKER RENAME · LIVE SEARCH ·
      REPAIR DIFF POPOVER · SCRUB BAR · WORD CLICK MODES · 7-FORMAT EXPORTER
      ======================================================================== */
-
-  function ensureStudioReviewAiSelector() {
-    if (studioState.reviewAiSelector || !window.FlaptapAiEngines) return;
-    const mount = document.getElementById('studio-review-ai-mount');
-    if (!mount) return;
-    studioState.reviewAiSelector = window.FlaptapAiEngines.mount(mount);
-  }
 
   function getSavedReviewOptions() {
     return {};
@@ -8678,10 +8649,6 @@
         void triggerDynamicCoachAnalysis(isReextract);
         return;
       }
-      if (e.target.closest('#guide-ai-model-btn')) {
-        void openStudioAiDialog();
-        return;
-      }
       if (e.target.closest('#guide-translate-all-btn')) {
         void hydrateCoachGlosses(studioState.item?.aiAnalysis, { explicit: true, force: false });
         return;
@@ -8800,11 +8767,6 @@
       handleCoachMediaOrActionClick(e, '#minimal-item-popover');
     });
 
-    document.getElementById('shadow-ai-model-btn')?.addEventListener('click', () => {
-      openStudioAiDialog();
-    });
-    syncStudioAiLabel();
-    ensureStudioReviewAiSelector();
 
     document.addEventListener('click', (e) => {
       const minPop = document.getElementById('minimal-item-popover');
@@ -8814,12 +8776,6 @@
     });
 
     document.addEventListener('keydown', (e) => {
-      const aiDialog = document.getElementById('shadow-ai-dialog');
-      if (aiDialog && !aiDialog.hidden && e.key === 'Escape') {
-        e.preventDefault();
-        closeStudioAiDialog();
-        return;
-      }
       if (e.key !== 'Escape') return;
       const minPop = document.getElementById('minimal-item-popover');
       if (minPop && !minPop.hidden) {
@@ -10553,8 +10509,6 @@
         syncStudioTopProgressDom();
         return res?.testProgress || item.testProgress;
       },
-      getAiModelSelection: () => readStudioAiSelection(),
-      openAiDialog: () => openStudioAiDialog(),
       jumpToShadowSentence: (sentenceIndex) => {
         const targetIdx = Number(sentenceIndex) || 1;
         switchStudioMode('shadow');

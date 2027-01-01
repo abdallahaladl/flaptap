@@ -21,7 +21,6 @@
 
     const local = {
       mounted: false,
-      aiSelector: null,
       abortController: null,
       elapsedTimer: null,
       streamingItems: [],
@@ -217,13 +216,6 @@
           : domain?.itemNounPlural || 'expressions';
       const lbl = el('ll-generate-btn-label');
       if (lbl) lbl.textContent = `Generate ${store.state.requestedCount} ${store.capitalize(noun)}`;
-    }
-
-    function mountAiSelector() {
-      if (local.aiSelector || !global.FlaptapAiEngines) return;
-      const mount = el('ll-ai-selector-mount');
-      if (!mount) return;
-      local.aiSelector = global.FlaptapAiEngines.mount(mount);
     }
 
     /* --------------------------------------------------------------------
@@ -715,7 +707,6 @@
       if (local.mounted) return;
       local.mounted = true;
       bindEvents();
-      mountAiSelector();
       populateLanguagesSelect();
       renderCountControls();
       renderGenSelects();

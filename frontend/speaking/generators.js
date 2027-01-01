@@ -45,7 +45,6 @@
       if (Shell.requireAuth({ type: section, request })) void create(request);
     });
     ['flaptap:lessons-changed', 'flaptap:ui-lang-changed'].forEach((name) => global.addEventListener(name, render));
-    global.FlaptapAiEngines.mount(slot('engine'));
 
     return {
       async open() {

@@ -13,7 +13,6 @@
 
     const local = {
       mounted: false,
-      aiSelector: null,
       starterIdx: 0,
       engineIdx: 0,
       tailIdx: 0,
@@ -28,13 +27,6 @@
     function activePack() {
       const packs = store.state.spinePacks || [];
       return packs.find((p) => p.id === store.state.selectedPackId) || packs[0] || null;
-    }
-
-    function mountAiSelector() {
-      if (local.aiSelector || !global.FlaptapAiEngines) return;
-      const mount = el('ta-spine-ai-mount');
-      if (!mount) return;
-      local.aiSelector = global.FlaptapAiEngines.mount(mount);
     }
 
     async function loadSpines() {
@@ -500,7 +492,6 @@
     function mount() {
       if (local.mounted) return;
       local.mounted = true;
-      mountAiSelector();
       bindEvents();
       renderAll();
     }

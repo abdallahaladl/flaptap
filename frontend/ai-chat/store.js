@@ -48,7 +48,6 @@
     floatingPos: readInitialFloatingPos(),
     sidebarOpen: false,
     modePopoverOpen: false,
-    modelPanelOpen: false,
     settingsPanelOpen: false,
     contextPopoverOpen: false,
     slashMenuOpen: false,
@@ -93,7 +92,6 @@
       seekToSeconds: null,
       speakText: null,
       showToast: null,
-      getActiveModelSelection: null,
       onAuthRequired: null,
     },
   };
@@ -299,7 +297,6 @@
       base64: img.base64,
       name: img.name,
     }));
-    const modelSel = state.handlers.getActiveModelSelection?.() || {};
 
     const tempUserId = `tmp_u_${Date.now()}`;
     const tempAsstId = `tmp_a_${Date.now()}`;
@@ -449,7 +446,6 @@
     });
 
     const ctx = getEffectiveContext();
-    const modelSel = state.handlers.getActiveModelSelection?.() || {};
     const ac = new AbortController();
     state.abortCtrl = ac;
     state.streaming = true;
@@ -536,7 +532,6 @@
     });
 
     const ctx = getEffectiveContext();
-    const modelSel = state.handlers.getActiveModelSelection?.() || {};
     const ac = new AbortController();
     state.abortCtrl = ac;
     state.streaming = true;
@@ -608,7 +603,6 @@
     if (!target) return;
 
     const baseContent = target.content;
-    const modelSel = state.handlers.getActiveModelSelection?.() || {};
     const ac = new AbortController();
     state.abortCtrl = ac;
     state.streaming = true;

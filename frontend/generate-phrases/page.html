@@ -155,12 +155,12 @@
             </div>
           </div>
 
-          <!-- Unified AI Provider, Model & Thinking Selector -->
-          <div id="ll-ai-selector-mount"></div>
-
           <!-- Clean Studio Footer Action Bar (Mirrors Anything to Phrases Extract CTA) -->
           <div class="ll-source-footer">
-            <span class="ll-footer-hint">Press Enter to create. No repeats, and only you can see them.</span>
+            <div class="ll-footer-info">
+              <ai-used for="phrases"></ai-used>
+              <span class="ll-footer-hint">Press Enter to create. No repeats, and only you can see them.</span>
+            </div>
             <button type="submit" class="btn-vox ll-generate-btn" id="ll-generate-btn">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
               <span id="ll-generate-btn-label">Generate 8 Expressions</span>
@@ -246,6 +246,7 @@
               <span class="ll-tr-btn-text">Translate missing</span>
               <span class="ll-tr-count ltr-num" id="ll-translate-missing-count">0</span>
             </button>
+            <ai-used for="translate" id="ll-translate-ai" hidden></ai-used>
 
             <div class="ll-view-nav" role="group" aria-label="View mode">
               <button type="button" class="ll-view-tab filter-pill active" id="ll-view-table-btn" aria-pressed="true" title="Full-width detailed phrase cards">

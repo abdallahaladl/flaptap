@@ -12,7 +12,6 @@
 
     const local = {
       mounted: false,
-      aiSelector: null,
       wordLookupTeardown: null,
       arena: null, // active drill runtime state
       timerId: null,
@@ -41,17 +40,6 @@
       local.audioLevel = 0;
       const vid = el('ta-camera-preview');
       recorder?.cleanup?.(vid);
-    }
-
-    function mountAiSelector() {
-      if (local.aiSelector || !global.FlaptapAiEngines) return;
-      const mount = el('ta-ai-selector-mount');
-      if (!mount) return;
-      local.aiSelector = global.FlaptapAiEngines.mount(mount);
-    }
-
-    function getAiSelection() {
-      return {};
     }
 
     /* ----------------------------------------------------------------------
@@ -996,7 +984,6 @@
         frameworkId: store.state.frameworkId,
         presetId: store.state.presetId,
         customTopic: store.state.customTopic,
-        ...getAiSelection(),
       };
 
       if (!store.currentUser() && ws?.requireAuthBeforeAction) {
@@ -1052,7 +1039,6 @@
           forbiddenWords: r.forbiddenWords,
           curveballTriggered: Boolean(r.curveballTriggered),
         })),
-        ...getAiSelection(),
       };
 
       if (!payload.rounds.some((r) => String(r.transcript || '').trim().length > 0)) {
@@ -1319,7 +1305,6 @@
     function mount() {
       if (local.mounted) return;
       local.mounted = true;
-      mountAiSelector();
       renderOverviewStrip();
       renderConfigurator();
       bindEvents();
