@@ -150,9 +150,11 @@ test('alignReviewedWordsToRawTiming aligns 2,500-word podcast monotonically in u
     raw.push({ i, word: w, clean: w, startMs: i * 280, endMs: i * 280 + 230 });
     reviewed.push(i % 120 === 0 ? 'PyTorch' : w);
   }
-  const t0 = Date.now();
+  // Its own computing time: the clock on the wall also counts what other programs are doing.
+  const before = process.cpuUsage();
   const res = alignReviewedWordsToRawTiming(raw, reviewed);
-  const elapsed = Date.now() - t0;
+  const used = process.cpuUsage(before);
+  const elapsed = (used.user + used.system) / 1000;
   assert.strictEqual(res.words.length, 2500);
   assert.ok(elapsed < 250, `Expected <250ms, got ${elapsed}ms`);
   for (let i = 1; i < res.words.length; i++) {
