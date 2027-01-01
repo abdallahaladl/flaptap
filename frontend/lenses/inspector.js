@@ -9,6 +9,7 @@
   'use strict';
 
   const store = window.FlaptapLensStore;
+  const { t } = window.FlaptapLensText;
   const { escapeHtml } = window.FlaptapUtils;
   const icon = window.FlaptapIcon;
   /** Same natural lead-in and decay the studio uses for single words. */
@@ -97,7 +98,7 @@
     render();
     try {
       await store.loadCard(requested);
-      if (current === requested && !store.getCard(requested)) failure = 'No explanation came back.';
+      if (current === requested && !store.getCard(requested)) failure = t('noCard');
     } catch (err) {
       if (current === requested) failure = store.friendlyError(err?.message);
     }
@@ -183,10 +184,10 @@
     const finding = current;
     window.FlaptapPopup.choose({
       anchor: () => button('more'),
-      title: 'More actions',
+      title: t('moreActions'),
       options: [
-        { id: 'copy', icon: 'copy', label: 'Copy the phrase' },
-        { id: 'remove', icon: 'trash', label: 'Remove from this video' },
+        { id: 'copy', icon: 'copy', label: t('copyPhrase') },
+        { id: 'remove', icon: 'trash', label: t('removeItem') },
       ],
       onPick: (id) => run(id, finding),
     });
@@ -221,7 +222,7 @@
     },
     async copy(finding) {
       await navigator.clipboard.writeText(finding.quote);
-      bridge().showToast('Copied.');
+      bridge().showToast(t('copied'));
     },
     async save(finding) {
       const card = store.getCard(finding);
@@ -252,7 +253,7 @@
     try {
       await ACTIONS[act](finding);
     } catch (err) {
-      bridge().showToast(err?.message || 'That did not work. Try again.');
+      bridge().showToast(err?.message || t('failed'));
     }
   }
 
@@ -282,23 +283,23 @@
         <strong>${escapeHtml(current.quote)}</strong>
         ${card?.ipa ? `<span>${escapeHtml(card.ipa)}</span>` : ''}
       </div>
-      <div class="li-player" role="group" aria-label="Listen">
+      <div class="li-player" role="group" aria-label="${t('listen')}">
         <button type="button" class="li-play" data-lens-act="play"><i>${icon('play-solid')}${icon('pause-solid')}</i><span></span></button>
-        <div class="li-scope" role="radiogroup" aria-label="What to play">
-          <button type="button" role="radio" data-lens-act="phrase">Phrase</button>
-          <button type="button" role="radio" data-lens-act="sentence">Sentence</button>
+        <div class="li-scope" role="radiogroup" aria-label="${t('whatToPlay')}">
+          <button type="button" role="radio" data-lens-act="phrase">${t('phrase')}</button>
+          <button type="button" role="radio" data-lens-act="sentence">${t('sentence')}</button>
         </div>
-        <button type="button" class="li-loop" data-lens-act="loop" aria-label="Loop" title="Repeat what you play. Stays on for every item.">${icon('repeat')}<span>Loop</span></button>
+        <button type="button" class="li-loop" data-lens-act="loop" aria-label="${t('loop')}" title="${t('loopHint')}">${icon('repeat')}<span>${t('loop')}</span></button>
       </div>
       ${card ? renderCard(card) : failure ? renderFailure() : renderSkeleton()}
       <footer class="li-foot">
         <button type="button" class="li-known" role="checkbox" data-lens-act="known">
           <i class="lens-tick" aria-hidden="true">${window.FlaptapCheck.ICON_SVG}</i>
-          <span><b></b><small class="ltr-num"></small></span>
+          <span><b></b><small class="lens-words"></small></span>
         </button>
         <button type="button" class="li-side" data-lens-act="save"></button>
-        <button type="button" class="li-side" data-lens-act="ask" title="Ask AI about it" aria-label="Ask AI about it">${icon('message-square')}</button>
-        <button type="button" class="li-next" data-lens-act="forward" title="Next item you have not learned" aria-label="Next"><span>Next</span>${icon('arrow-right')}</button>
+        <button type="button" class="li-side" data-lens-act="ask" title="${t('askAi')}" aria-label="${t('askAi')}">${icon('message-square')}</button>
+        <button type="button" class="li-next" data-lens-act="forward" title="${t('nextHint')}" aria-label="${t('next')}"><span>${t('next')}</span>${icon('arrow-right')}</button>
       </footer>`;
     syncActions();
     if (card) showView(view);
@@ -308,21 +309,21 @@
     const all = occurrences();
     const name = (f) => escapeHtml(store.getLens(f.lensId).name);
     const lenses = siblings.length > 1
-      ? `<div class="li-lenses" role="tablist" aria-label="Found here">${siblings.map((f, i) => `
+      ? `<div class="li-lenses" role="tablist" aria-label="${t('foundHere')}">${siblings.map((f, i) => `
           <button type="button" role="tab" data-lens-tab="${i}" aria-selected="${f === current}" title="${escapeHtml(f.quote)}" style="${store.lensStyle(f.lensId)}"><i class="lens-dot"></i>${name(f)}</button>`).join('')}</div>`
       : `<span class="li-lens"><i class="lens-dot"></i>${name(current)}</span>`;
     return `
       <header class="li-top">
         ${lenses}
-        ${current.cefr ? `<span class="li-level ltr-num" title="Level">${escapeHtml(current.cefr)}</span>` : ''}
+        ${current.cefr ? `<span class="li-level ltr-num" title="${t('level')}">${escapeHtml(current.cefr)}</span>` : ''}
         <span class="li-tools">
           ${all.length > 1
-            ? `<button type="button" class="li-icon" data-lens-act="prev" title="Previous time it is said" aria-label="Previous time it is said">${icon('chevron-left')}</button>
-               <span class="li-count ltr-num" title="Said ${all.length} times in this video">${all.indexOf(current) + 1}/${all.length}</span>
-               <button type="button" class="li-icon" data-lens-act="next" title="Next time it is said" aria-label="Next time it is said">${icon('chevron-right')}</button>`
+            ? `<button type="button" class="li-icon" data-lens-act="prev" title="${t('previousTime')}" aria-label="${t('previousTime')}">${icon('chevron-left')}</button>
+               <span class="li-count ltr-num" title="${t('saidInVideo', { n: all.length })}">${all.indexOf(current) + 1}/${all.length}</span>
+               <button type="button" class="li-icon" data-lens-act="next" title="${t('nextTime')}" aria-label="${t('nextTime')}">${icon('chevron-right')}</button>`
             : ''}
-          <button type="button" class="li-icon" data-lens-act="more" title="More" aria-label="More" aria-haspopup="menu" aria-expanded="false">${icon('more-horizontal')}</button>
-          <button type="button" class="li-icon" data-lens-act="close" title="Close" aria-label="Close">${icon('x')}</button>
+          <button type="button" class="li-icon" data-lens-act="more" title="${t('more')}" aria-label="${t('more')}" aria-haspopup="menu" aria-expanded="false">${icon('more-horizontal')}</button>
+          <button type="button" class="li-icon" data-lens-act="close" title="${t('close')}" aria-label="${t('close')}">${icon('x')}</button>
         </span>
       </header>`;
   }
@@ -332,7 +333,7 @@
     if (!root || root.hidden || !current) return;
     const play = button('play');
     play.classList.toggle('is-playing', playing);
-    play.querySelector('span').textContent = playing ? 'Pause' : 'Play';
+    play.querySelector('span').textContent = t(playing ? 'pause' : 'play');
     button('loop').setAttribute('aria-pressed', String(prefs.loop));
     for (const name of ['phrase', 'sentence']) button(name).setAttribute('aria-checked', String(scope === name));
 
@@ -341,13 +342,13 @@
     const check = button('known');
     check.setAttribute('aria-checked', String(known));
     check.style.setProperty('--learned', total ? done / total : 0);
-    check.querySelector('b').textContent = known ? 'Learned' : 'Mark as learned';
-    check.querySelector('small').textContent = `${done} of ${total} ${store.getLens(current.lensId).name}`;
+    check.querySelector('b').textContent = t(known ? 'learned' : 'markLearned');
+    check.querySelector('small').textContent = t('doneOf', { done, total, lens: store.getLens(current.lensId).name });
 
     const save = button('save');
     const saved = bridge().isTermSaved(current.quote);
     save.disabled = saved;
-    save.title = saved ? 'Saved to Vocabulary' : 'Save to Vocabulary';
+    save.title = t(saved ? 'savedWord' : 'saveWord');
     save.setAttribute('aria-label', save.title);
     save.innerHTML = icon(saved ? 'bookmark-check' : 'bookmark-plus');
     const forward = button('forward');
@@ -361,17 +362,17 @@
     const dir = RTL.test(`${card.gloss || ''}${card.explanation || ''}`) ? 'rtl' : 'ltr';
     const text = (tag, cls, value, d = dir) => (value ? `<${tag} class="${cls}" dir="${d}">${escapeHtml(value)}</${tag}>` : '');
     return [
-      { id: 'meaning', label: 'Meaning', glyph: 'lightbulb', html: text('p', 'li-lead', card.gloss || card.meaning, card.gloss ? dir : 'ltr') + text('p', 'li-text', card.explanation) },
+      { id: 'meaning', label: t('meaning'), glyph: 'lightbulb', html: text('p', 'li-lead', card.gloss || card.meaning, card.gloss ? dir : 'ltr') + text('p', 'li-text', card.explanation) },
       {
         id: 'example',
-        label: 'Example',
+        label: t('example'),
         glyph: 'quote',
         html: card.example
           ? text('p', 'li-lead is-sentence', card.example, 'ltr') + text('p', 'li-text', card.exampleGloss)
-            + (card.alternatives?.length ? `<p class="li-similar" dir="ltr"><span>Or say</span>${card.alternatives.map((a) => `<b>${escapeHtml(a)}</b>`).join('')}</p>` : '')
+            + (card.alternatives?.length ? `<p class="li-similar" dir="ltr"><span>${t('orSay')}</span>${card.alternatives.map((a) => `<b>${escapeHtml(a)}</b>`).join('')}</p>` : '')
           : '',
       },
-      { id: 'sound', label: 'Sound', glyph: 'audio-lines', html: text('p', 'li-lead is-sentence', card.spokenForm, 'ltr') + text('p', 'li-text', card.soundTip) },
+      { id: 'sound', label: t('sound'), glyph: 'audio-lines', html: text('p', 'li-lead is-sentence', card.spokenForm, 'ltr') + text('p', 'li-text', card.soundTip) },
     ].filter((v) => v.html);
   }
 
@@ -380,7 +381,7 @@
     return `
       <div class="li-main" style="--of:${list.length}">
         ${list.length > 1
-          ? `<div class="li-nav" role="tablist" aria-orientation="vertical" aria-label="About this phrase">${list.map((v) => `
+          ? `<div class="li-nav" role="tablist" aria-orientation="vertical" aria-label="${t('aboutPhrase')}">${list.map((v) => `
               <button type="button" role="tab" id="li-tab-${v.id}" aria-controls="li-panel-${v.id}" data-lens-view="${v.id}">${icon(v.glyph)}<span>${v.label}</span></button>`).join('')}</div>`
           : ''}
         <div class="li-body">${list.map((v) => `
@@ -390,10 +391,10 @@
 
   const renderFailure = () => `
     <div class="li-main"><div class="li-body li-note"><p>${escapeHtml(failure)}</p>
-      <button type="button" class="lens-btn" data-lens-act="retry">Try again</button><ai-used for="lenses"></ai-used></div></div>`;
+      <button type="button" class="lens-btn" data-lens-act="retry">${t('tryAgain')}</button><ai-used for="lenses"></ai-used></div></div>`;
 
   const renderSkeleton = () => `
-    <div class="li-main"><div class="li-body li-skeleton" aria-busy="true" aria-label="Writing the explanation"><i></i><i></i><i></i><ai-used for="lenses"></ai-used></div></div>`;
+    <div class="li-main"><div class="li-body li-skeleton" aria-busy="true" aria-label="${t('writingCard')}"><i></i><i></i><i></i><ai-used for="lenses"></ai-used></div></div>`;
 
   /** Next to the phrase where there is room; CSS turns it into a bottom sheet on phones. */
   function position() {
@@ -439,5 +440,11 @@
   document.addEventListener('flaptap:playback-state', onPlaybackState);
   document.addEventListener('flaptap:playback-frame', onPlaybackFrame);
 
-  window.FlaptapLensInspector = { open, close, anchorWord: () => (root && !root.hidden && anchor?.isConnected && anchor.matches('.lens-mark') ? anchor : null), isOpen: () => Boolean(root && !root.hidden), contains: (el) => Boolean(root?.contains(el)) };
+  function redraw() {
+    if (!current || root.hidden) return;
+    render();
+    position();
+  }
+
+  window.FlaptapLensInspector = { open, close, redraw, anchorWord: () => (root && !root.hidden && anchor?.isConnected && anchor.matches('.lens-mark') ? anchor : null), isOpen: () => Boolean(root && !root.hidden), contains: (el) => Boolean(root?.contains(el)) };
 })();

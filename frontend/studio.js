@@ -137,6 +137,8 @@
       surfaceDrill: 'Lines',
       surfaceFlow: 'Flow',
       surfaceMinimal: 'Read',
+      searchLines: 'Search lines...',
+      searchTranscript: 'Search transcript...',
       translateBtn: 'Translate',
       translationLangLabel: 'Language',
       transLangNone: 'None (Off)',
@@ -304,6 +306,12 @@
       showTranslationsLabel: 'إظهار الترجمة',
       translateAllBtn: 'ترجمة الكل',
       translateRemainingBtn: 'ترجمة المتبقي',
+      surfaceDrill: 'الجمل',
+      surfaceFlow: 'فقرات',
+      surfaceMinimal: 'قراءة',
+      translateBtn: 'ترجمة',
+      searchLines: 'ابحث في الجمل...',
+      searchTranscript: 'ابحث في النص...',
       translatingShort: 'جارٍ الترجمة...',
       allTranslatedBtn: 'تمت ترجمة الكل',
       allTranslatedHint: 'تمت ترجمة جميع الجمل وحفظها نهائياً — بدون استهلاك رصيد الذكاء الاصطناعي',
@@ -362,6 +370,10 @@
       errTimeoutDetail: 'استغرق يوتيوب وقتاً طويلاً للاستجابة. يرجى المحاولة مرة أخرى.',
       markComplete: 'تم',
       completedLabel: 'مكتمل',
+      filterAll: 'الكل',
+      showAllItemsBtn: 'عرض الكل',
+      emptyRemaining: 'أنجزت كل العناصر في هذا القسم.',
+      emptyCompleted: 'لا عناصر مكتملة هنا بعد.',
       pacingShort: 'قصيرة',
       pacingNormal: 'عادية',
       pacingSwitchFailed: 'تعذر تغيير طول السطور.',
@@ -798,7 +810,7 @@
     });
 
     const searchInput = document.getElementById('studio-search-input');
-    MC.applyChrome(caps, {
+    MC.applyChrome({ ...caps, searchPlaceholder: t(caps.searchPlaceholder) }, {
       workspaceBar: document.getElementById('studio-transcript-tools'),
       toolsBar: document.getElementById('studio-transcript-tools'),
       searchWrap: document.querySelector('.studio-search-wrap'),
@@ -925,6 +937,8 @@
     }
 
     window.FlaptapStudioLayouts?.onUiLanguageChange(studioState.uiLang);
+    window.FlaptapLenses?.onUiLanguageChange();
+    if (studioState.item) applyStudioModeChrome();
   }
 
   /* ========================================================================

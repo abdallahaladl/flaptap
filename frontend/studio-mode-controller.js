@@ -181,7 +181,7 @@
       showToolsBar: isShadow,
       showReadSubbar: false,
       showSearch: isShadow && !isMinimal,
-      searchPlaceholder: surface === 'drill' ? 'Search lines...' : 'Search transcript...',
+      searchPlaceholder: surface === 'drill' ? 'searchLines' : 'searchTranscript',
       showPacing: isShadow && surface === 'drill' && isShadowingTrack,
       showKaraokeToggle: isShadow && Boolean(ctx.hasTimedMedia),
       showRepairsToggle: isShadow && !isFlowRaw && Number(ctx.repairCount) > 0,

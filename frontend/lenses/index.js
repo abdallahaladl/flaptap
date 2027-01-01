@@ -8,6 +8,7 @@
   'use strict';
 
   const store = window.FlaptapLensStore;
+  const { t } = window.FlaptapLensText;
   const painter = window.FlaptapLensPainter;
   const inspector = window.FlaptapLensInspector;
   const composer = window.FlaptapLensComposer;
@@ -15,6 +16,7 @@
   const icon = window.FlaptapIcon;
 
   const LIST_LIMIT = 300;
+  const STYLES = { slang: 'styleSlang', casual: 'styleCasual', neutral: 'styleNeutral', professional: 'styleProfessional', academic: 'styleAcademic' };
   let listOpen = false;
   let framePending = false;
 
@@ -40,7 +42,7 @@
       .map((l) => {
         const { done, total } = store.progress(l.id);
         const on = !view.hiddenLenses.has(l.id);
-        return `<button type="button" class="lens-chip" data-rail-lens="${escapeHtml(l.id)}" aria-pressed="${on}" style="--lens:${l.color};--part:${part(done, total)}" title="${on ? 'Hide' : 'Show'} ${escapeHtml(l.name)} · ${done} of ${total} learned"><i class="lens-ring${done === total ? ' is-full' : ''}"></i>${escapeHtml(l.name)}<span class="ltr-num">${done}/${total}</span></button>`;
+        return `<button type="button" class="lens-chip" data-rail-lens="${escapeHtml(l.id)}" aria-pressed="${on}" style="--lens:${l.color};--part:${part(done, total)}" title="${escapeHtml(t(on ? 'hideLens' : 'showLens', { name: l.name, done, total }))}"><i class="lens-ring${done === total ? ' is-full' : ''}"></i>${escapeHtml(l.name)}<span class="ltr-num">${done}/${total}</span></button>`;
       })
       .join('');
     const scrollLeft = rail.querySelector('.lens-chips')?.scrollLeft || 0;
@@ -50,8 +52,8 @@
       <div class="lens-chips">${chips}</div>
       ${
         withResults.length
-          ? `<button type="button" class="lens-tool" data-rail="filter" aria-expanded="${!el('lens-filter').hidden}" aria-controls="lens-filter" title="Filter by level and style">${icon('filter')}<span>Filter</span>${filters ? `<b class="ltr-num">${filters}</b>` : ''}</button>
-             <button type="button" class="lens-tool" data-rail="list" aria-pressed="${listOpen}" title="Show everything found as a list">${icon('list')}<span>Items</span></button>`
+          ? `<button type="button" class="lens-tool" data-rail="filter" aria-expanded="${!el('lens-filter').hidden}" aria-controls="lens-filter" title="${t('filterHint')}">${icon('filter')}<span>${t('filter')}</span>${filters ? `<b class="ltr-num">${filters}</b>` : ''}</button>
+             <button type="button" class="lens-tool" data-rail="list" aria-pressed="${listOpen}" title="${t('listHint')}">${icon('list')}<span>${t('list')}</span></button>`
           : ''
       }`;
     rail.querySelector('.lens-chips').scrollLeft = scrollLeft;
@@ -63,7 +65,7 @@
   function renderStudied() {
     const { done, total } = store.progress();
     return `
-      <div class="lens-studied" role="progressbar" aria-label="Learned items" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}" title="${done} of ${total} items learned in this video" style="--part:${part(done, total)}">
+      <div class="lens-studied" role="progressbar" aria-label="${t('learnedItems')}" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}" title="${t('learnedInVideo', { done, total })}" style="--part:${part(done, total)}">
         ${icon(done === total ? 'trophy' : 'circle-check')}<b class="ltr-num">${done}/${total}</b><i></i>
       </div>`;
   }
@@ -73,8 +75,8 @@
     return `
       <div class="lens-progress" role="status" style="--done:${percent}%">
         <span class="lens-spinner" aria-hidden="true"></span>
-        <span class="ltr-num">${run.itemCount ? `${run.itemCount} ${run.itemCount === 1 ? 'item' : 'items'} · ${percent}%` : 'Reading'}</span>
-        <button type="button" class="li-icon" data-rail="cancel" title="Stop. What was found is kept." aria-label="Stop extracting">${icon('square')}</button>
+        <span class="lens-words">${run.itemCount ? `${t('items', { n: run.itemCount })} · ${percent}%` : t('reading')}</span>
+        <button type="button" class="li-icon" data-rail="cancel" title="${t('stopHint')}" aria-label="${t('stop')}">${icon('square')}</button>
       </div>`;
   }
 
@@ -88,15 +90,15 @@
       values
         .map((v) => {
           const count = store.countOption(setName, key, v);
-          return `<button type="button" data-filter-set="${setName}" data-filter-value="${v}" aria-pressed="${view[setName].has(v)}" ${count ? '' : 'data-empty'}>${v}<span class="ltr-num">${count}</span></button>`;
+          return `<button type="button" data-filter-set="${setName}" data-filter-value="${v}" aria-pressed="${view[setName].has(v)}" ${count ? '' : 'data-empty'}>${STYLES[v] ? t(STYLES[v]) : v}<span class="ltr-num">${count}</span></button>`;
         })
         .join('');
     panel.innerHTML = `
-      <div class="lf-group"><h4>Level</h4><div class="lf-pills">${pills('levels', 'cefr', store.LEVELS)}</div></div>
-      <div class="lf-group"><h4>Style</h4><div class="lf-pills">${pills('registers', 'register', store.REGISTERS)}</div></div>
+      <div class="lf-group"><h4>${t('level')}</h4><div class="lf-pills">${pills('levels', 'cefr', store.LEVELS)}</div></div>
+      <div class="lf-group"><h4>${t('style')}</h4><div class="lf-pills">${pills('registers', 'register', store.REGISTERS)}</div></div>
       <div class="lf-foot">
-        <label class="lc-switch"><input type="checkbox" data-filter-known ${view.hideKnown ? 'checked' : ''} /><span>Hide learned</span></label>
-        <button type="button" class="lc-link" data-filter-reset>Show all</button>
+        <label class="lc-switch"><input type="checkbox" data-filter-known ${view.hideKnown ? 'checked' : ''} /><span>${t('hideLearned')}</span></label>
+        <button type="button" class="lc-link" data-filter-reset>${t('showAll')}</button>
       </div>`;
   }
 
@@ -127,14 +129,14 @@
 
     list.innerHTML = `
       <div class="ll-head">
-        <span class="ltr-num">${rows.length} ${rows.length === 1 ? 'item' : 'items'}${visible.length > rows.length ? ` · said ${visible.length} times` : ''}</span>
-        <div class="lc-seg" role="group" aria-label="Sort">
-          ${[['time', 'In order'], ['often', 'Most said'], ['level', 'Hardest']].map(([id, label]) => `<button type="button" data-list-sort="${id}" aria-selected="${sort === id}">${label}</button>`).join('')}
+        <span class="lens-words">${t('items', { n: rows.length })}${visible.length > rows.length ? ` · ${t('saidTimes', { n: visible.length })}` : ''}</span>
+        <div class="lc-seg" role="group" aria-label="${t('sort')}">
+          ${[['time', t('sortTime')], ['often', t('sortOften')], ['level', t('sortLevel')]].map(([id, label]) => `<button type="button" data-list-sort="${id}" aria-selected="${sort === id}">${label}</button>`).join('')}
         </div>
       </div>
-      ${rows.length ? '' : '<p class="lc-empty">Nothing matches these filters.</p>'}
+      ${rows.length ? '' : `<p class="lc-empty">${t('noMatch')}</p>`}
       <ul>${rows.slice(0, LIST_LIMIT).map(renderRow).join('')}</ul>
-      ${rows.length > LIST_LIMIT ? `<p class="lc-empty">Showing the first ${LIST_LIMIT}. Filter by level or lens to see the rest.</p>` : ''}`;
+      ${rows.length > LIST_LIMIT ? `<p class="lc-empty">${t('firstShown', { n: LIST_LIMIT })}</p>` : ''}`;
   }
 
   function renderRow(group) {
@@ -143,7 +145,7 @@
     const known = store.state.known.has(first.termKey);
     return `
       <li class="${known ? 'is-studied' : ''}" style="${store.lensStyle(first.lensId)}">
-        <button type="button" class="ll-check" role="checkbox" aria-checked="${known}" data-list-check="${escapeHtml(first.termKey)}" aria-label="Learned: ${escapeHtml(first.quote)}" title="${known ? 'Learned' : 'Mark as learned'}"><i class="lens-tick">${window.FlaptapCheck.ICON_SVG}</i></button>
+        <button type="button" class="ll-check" role="checkbox" aria-checked="${known}" data-list-check="${escapeHtml(first.termKey)}" aria-label="${t('learned')}: ${escapeHtml(first.quote)}" title="${t(known ? 'learned' : 'markLearned')}"><i class="lens-tick">${window.FlaptapCheck.ICON_SVG}</i></button>
         <button type="button" class="ll-open" data-list-item="${first.id}">
         <span class="ll-main"><strong dir="ltr">${escapeHtml(first.quote)}</strong>${card ? `<span dir="auto">${escapeHtml(card.gloss || card.meaning)}</span>` : ''}</span>
         <span class="ll-side ltr-num">${group.length > 1 ? `<b>×${group.length}</b>` : ''}${first.cefr ? `<em>${first.cefr}</em>` : ''}${composer.formatClock(first.startMs)}</span>
@@ -211,7 +213,7 @@
     const check = e.target.closest('[data-list-check]');
     if (check) {
       const key = check.dataset.listCheck;
-      store.setKnown(key, !store.state.known.has(key)).catch((err) => bridge().showToast(err?.message || 'That did not work. Try again.'));
+      store.setKnown(key, !store.state.known.has(key)).catch((err) => bridge().showToast(err?.message || t('failed')));
       const redrawn = document.querySelector(`[data-list-check="${CSS.escape(key)}"]`);
       redrawn?.focus({ preventScroll: true });
       window.FlaptapCheck.animate(redrawn, store.state.known.has(key));
@@ -282,5 +284,14 @@
     store.subscribe(onStoreChange);
   });
 
-  window.FlaptapLenses = { openComposer: () => composer.open(), toggleList };
+  function onUiLanguageChange() {
+    if (!store.state.ready) return;
+    renderRail();
+    renderFilter();
+    renderList();
+    inspector.redraw();
+    composer.redraw();
+  }
+
+  window.FlaptapLenses = { openComposer: () => composer.open(), toggleList, onUiLanguageChange };
 })();

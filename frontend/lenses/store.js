@@ -7,6 +7,7 @@
 (function () {
   'use strict';
 
+  const { t } = window.FlaptapLensText;
   const VIEW_KEY = 'flaptap_lens_view';
   const PREFS_KEY = 'flaptap_lens_prefs';
   const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
@@ -224,12 +225,12 @@
   }
 
   function announce(run) {
-    const count = `${run.itemCount} ${run.itemCount === 1 ? 'item' : 'items'}`;
+    const items = t('items', { n: run.itemCount });
     const messages = {
-      completed: `Extraction finished: ${count} found.`,
-      cancelled: `Extraction stopped. ${count} kept.`,
-      partial: `Some parts were not finished. ${count} kept. ${friendlyError(run.error)}`,
-      failed: `Extraction failed. ${friendlyError(run.error)}`,
+      completed: t('finished', { items }),
+      cancelled: t('stopped', { items }),
+      partial: `${t('partly', { items })} ${friendlyError(run.error)}`,
+      failed: `${t('notDone')} ${friendlyError(run.error)}`,
     };
     bridge().showToast((messages[run.status] || messages.completed).trim());
   }
@@ -238,10 +239,10 @@
     const text = String(message || '');
     const hours = Number(/resets in (\d+)h/i.exec(text)?.[1]);
     if (/quota/i.test(text) && Number.isFinite(hours)) {
-      const wait = hours >= 48 ? `${Math.round(hours / 24)} days` : hours >= 1 ? `${hours} hours` : 'under an hour';
-      return `This AI engine’s limit is used up. It resets in ${wait}. You can switch to another engine now.`;
+      const wait = hours >= 48 ? t('days', { n: Math.round(hours / 24) }) : hours >= 1 ? t('hours', { n: hours }) : t('underHour');
+      return t('limitUsed', { wait });
     }
-    return text || 'Try again to finish the rest.';
+    return text || t('retryRest');
   }
 
   /* ---- Explanations and terms ---- */

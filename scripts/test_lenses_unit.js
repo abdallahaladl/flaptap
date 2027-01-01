@@ -559,6 +559,7 @@ async function openStore({ storage = {}, offline = false } = {}) {
       },
     },
   };
+  window.FlaptapLensText = require('../frontend/lenses/text.js');
   const source = fs.readFileSync(path.resolve(__dirname, '../frontend/lenses/store.js'), 'utf8');
   new Function('window', 'localStorage', source)(window, { getItem: (k) => storage[k] ?? null, setItem: (k, v) => (storage[k] = v) });
   await window.FlaptapLensStore.openLesson('lesson');
